@@ -3,6 +3,7 @@ package mx.boletera.mobile.ui.v4
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.view.Window
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -256,22 +259,44 @@ fun V4Piel(matiz: Float? = null, content: @Composable () -> Unit) {
 fun V4BarrasDelSistema(oscuro: Boolean, iconosClaros: Boolean = false) {
     val vista = LocalView.current
     if (vista.isInEditMode) return
-    val appOscura = Bt.colores.oscuro
-    SideEffect {
-        val ventana = vista.context.actividad()?.window ?: return@SideEffect
+    val appOscura by rememberUpdatedState(Bt.colores.oscuro)
+    val mia = remember { BarrasPedidas() }
+    fun aplicar() {
+        val ventana = vista.context.actividad()?.window ?: return
         val control = WindowCompat.getInsetsController(ventana, vista)
-        control.isAppearanceLightStatusBars = !(oscuro || iconosClaros)
-        control.isAppearanceLightNavigationBars = !oscuro
+        // Manda la última pantalla que entró; sin ninguna, la apariencia general.
+        val manda = barrasPedidas.lastOrNull { it.ventana === ventana }
+        control.isAppearanceLightStatusBars = manda?.estadoOscuro ?: !appOscura
+        control.isAppearanceLightNavigationBars = manda?.navegacionOscura ?: !appOscura
     }
-    DisposableEffect(appOscura) {
+    DisposableEffect(vista) {
+        mia.ventana = vista.context.actividad()?.window
+        barrasPedidas += mia
         onDispose {
-            val ventana = vista.context.actividad()?.window ?: return@onDispose
-            val control = WindowCompat.getInsetsController(ventana, vista)
-            control.isAppearanceLightStatusBars = !appOscura
-            control.isAppearanceLightNavigationBars = !appOscura
+            barrasPedidas -= mia
+            aplicar()
+            mia.ventana = null
         }
     }
+    SideEffect {
+        mia.estadoOscuro = !(oscuro || iconosClaros)
+        mia.navegacionOscura = !oscuro
+        aplicar()
+    }
 }
+
+/**
+ * Lo que pide cada pantalla v4 a la vista, en el orden en que entraron. En un cambio de pantalla la que sale se quita después de que
+ * la nueva ya fijó sus íconos: si restaurara los generales, la hora quedaría negra sobre la foto de Inicio. Solo se toca en el hilo
+ * principal.
+ */
+private class BarrasPedidas {
+    var ventana: Window? = null
+    var estadoOscuro: Boolean = true
+    var navegacionOscura: Boolean = true
+}
+
+private val barrasPedidas = mutableListOf<BarrasPedidas>()
 
 private fun Context.actividad(): Activity? {
     var c: Context? = this

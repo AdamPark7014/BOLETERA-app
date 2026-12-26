@@ -299,6 +299,17 @@ def elegir_tema(p: Pantalla, nombre: str) -> bool:
 # ---------------------------------------------------------------------------------------------------------------------
 # Comprador
 # ---------------------------------------------------------------------------------------------------------------------
+def ida_y_vuelta_a_la_ficha(p: Pantalla, prefijo: str = "") -> None:
+    """De la portada de Inicio a su ficha y de regreso: la hora y la batería se leen sobre la foto al entrar y al volver."""
+    p.volcar()
+    if not p.tocar_si_hay("Ver lugares", exacto=True, ymin=0.1, ymax=0.9):
+        p.omitir(prefijo + "inicio-ficha", "no vi «Ver lugares» en la portada", p.pantallazo())
+        return
+    p.captura(prefijo + "inicio-ficha", ["Elegir lugares", "Elige tu lugar", "Elegir boletos"], t=40, extra_espera=1.5)
+    p.atras()
+    p.captura(prefijo + "inicio-regreso-de-la-ficha", ["Todas las ciudades"], t=15, extra_espera=1)
+
+
 def abrir_evento_por_busqueda(p: Pantalla, consulta: str, titulo: str) -> None:
     """Abre la ficha de un evento desde Buscar (no todos salen en Inicio: «Concierto de Prueba» y «Clásico de prueba» no)."""
     pestana(p, "Buscar", ["Búsquedas populares", "rock este sábado"], t=15)
@@ -437,7 +448,8 @@ def comprador(p: Pantalla) -> None:
         if p.tocar_si_hay("Abrir QR", ymin=0.1, ymax=0.9):
             p.captura("inicio-abrir-qr", ["Código de acceso del boleto", "Cambia en", "Boleto 1 de", "Tu boleto"], t=30, extra_espera=1)
             p.atras()
-            time.sleep(1)
+            p.captura("inicio-regreso-del-boleto", ["Todas las ciudades"], t=15, extra_espera=1)
+        ida_y_vuelta_a_la_ficha(p)
 
     with Paso(p, "buscar", rec):
         pestana(p, "Buscar", ["Búsquedas populares", "rock este sábado"], t=20)
@@ -839,6 +851,12 @@ def comprador(p: Pantalla) -> None:
         pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30)
         time.sleep(2)
         p.captura("noche-inicio", ["Buscar eventos", "Todas las ciudades"], t=20)
+        p.volcar()
+        if p.tocar_si_hay("Abrir QR", ymin=0.1, ymax=0.9):
+            p.captura("noche-boleto", ["Código de acceso del boleto", "Cambia en", "Boleto 1 de", "Tu boleto"], t=30, extra_espera=1)
+            p.atras()
+            p.captura("noche-inicio-regreso-del-boleto", ["Todas las ciudades"], t=15, extra_espera=1)
+        ida_y_vuelta_a_la_ficha(p, "noche-")
         pestana(p, "Buscar", ["Búsquedas populares", "rock este sábado"], t=15)
         campos = p.campos()
         if campos:

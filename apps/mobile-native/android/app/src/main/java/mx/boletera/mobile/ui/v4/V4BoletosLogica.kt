@@ -3,6 +3,7 @@ package mx.boletera.mobile.ui.v4
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.WalletEvent
 import mx.boletera.mobile.data.WalletTicket
+import mx.boletera.mobile.data.textoCuentaRegresiva
 import mx.boletera.mobile.ui.comprador.GrupoBoletos
 import mx.boletera.mobile.ui.comprador.eventoYaPaso
 import mx.boletera.mobile.ui.comprador.resumenDeGrupo
@@ -32,6 +33,16 @@ object V4BoletosLogica {
         val fila = boletos.firstOrNull()?.row?.trim().orEmpty()
         val asientos = V4InicioBoletoLogica.lugares(boletos)
         return if (asientos != null && fila.isNotEmpty()) "Fila $fila, $asientos" else textoCantidadBoletos(boletos.size)
+    }
+
+    /**
+     * La cuenta dentro del boleto. De dos días en adelante son los mismos días de calendario del recinto que [etiquetaDeDias] («En 3
+     * días» en la lista, «Faltan 3 días» aquí); hoy y mañana se cuentan en horas. Null si ya empezó o no trae fecha.
+     */
+    fun cuentaDelBoleto(inicio: String?, ahora: Long, zona: String? = null): String? {
+        val empieza = FormatoEquipo.parseInstante(inicio) ?: return null
+        val dias = FormatoEquipo.diasDeCalendarioHasta(inicio, ahora, zona) ?: return null
+        return if (dias >= 2) "Faltan $dias días" else textoCuentaRegresiva(empieza - ahora)
     }
 
     /** «Hoy», «Mañana», «En 7 días»; null si el evento ya pasó, no trae fecha o falta mucho. Días de calendario de México. */

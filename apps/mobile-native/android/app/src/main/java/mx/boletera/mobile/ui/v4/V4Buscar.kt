@@ -539,7 +539,7 @@ private fun V4CampoDeBusqueda(
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Cancelar", color = c.info, style = V4Letra.Body, maxLines = 1)
+                Text("Cancelar", color = c.goldText, style = V4Letra.Body, maxLines = 1)
             }
         }
     }
@@ -713,7 +713,7 @@ private fun V4BarraDeFiltros(
             item(key = "todo") {
                 Text(
                     "Quitar todo",
-                    color = c.info,
+                    color = c.goldText,
                     style = V4Letra.Label,
                     maxLines = 1,
                     modifier = Modifier
@@ -766,7 +766,7 @@ private fun V4HojaDeFiltros(
             if (f.activos > 0) {
                 Text(
                     "Limpiar",
-                    color = c.info,
+                    color = c.goldText,
                     style = V4Letra.Strong,
                     modifier = Modifier
                         .heightIn(min = V4Dim.Tap)

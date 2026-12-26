@@ -29,6 +29,32 @@ class V4BoletosLogicaTest {
         assertEquals("En 7 días", V4BoletosLogica.etiquetaDeDias("2027-02-28T03:00:00.000Z", ahora))
     }
 
+    /** 22 feb, 21:00 en Ciudad de México. Un minuto antes y uno después de la medianoche del recinto. */
+    @Test
+    fun laListaYElBoletoCuentanLosMismosDiasCercaDeLaMedianoche() {
+        val inicio = "2027-02-23T03:00:00.000Z"
+        val antes = FormatoEquipo.parseInstante("2027-02-21T05:59:00.000Z")!!
+        val despues = FormatoEquipo.parseInstante("2027-02-21T06:01:00.000Z")!!
+        val mexico = "America/Mexico_City"
+        assertEquals("En 2 días", V4BoletosLogica.etiquetaDeDias(inicio, antes, mexico))
+        assertEquals("Faltan 2 días", V4BoletosLogica.cuentaDelBoleto(inicio, antes, mexico))
+        assertEquals("Mañana", V4BoletosLogica.etiquetaDeDias(inicio, despues, mexico))
+        assertEquals("Falta 1 día y 20 h", V4BoletosLogica.cuentaDelBoleto(inicio, despues, mexico))
+        // En Tijuana todavía es el día anterior: manda la hora del recinto.
+        assertEquals("En 2 días", V4BoletosLogica.etiquetaDeDias(inicio, despues, "America/Tijuana"))
+        assertEquals("Faltan 2 días", V4BoletosLogica.cuentaDelBoleto(inicio, despues, "America/Tijuana"))
+    }
+
+    /** El caso real: faltan 2 días y 23 horas, pero en el calendario son 3. */
+    @Test
+    fun dosDiasYMedioSonTresEnElCalendario() {
+        val ahora = FormatoEquipo.parseInstante("2026-12-26T02:53:00.000Z")!!
+        assertEquals("En 3 días", V4BoletosLogica.etiquetaDeDias("2026-12-29T02:00:00.000Z", ahora))
+        assertEquals("Faltan 3 días", V4BoletosLogica.cuentaDelBoleto("2026-12-29T02:00:00.000Z", ahora))
+        assertNull(V4BoletosLogica.cuentaDelBoleto("2026-12-26T02:00:00.000Z", ahora))
+        assertNull(V4BoletosLogica.cuentaDelBoleto(null, ahora))
+    }
+
     @Test
     fun sinFechaPasadoOMuyLejosNoHayEtiquetaDeDias() {
         assertNull(V4BoletosLogica.etiquetaDeDias(null, ahora))

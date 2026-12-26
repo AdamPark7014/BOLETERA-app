@@ -12,7 +12,7 @@ name: Android · capturas del emulador (capataz)
 #          hace todo menos instalar Postgres/Redis (eso es de macOS), y `android/scripts/api-ci-linux.sh` solo cubre
 #          esa etapa en Linux y delega el resto sin duplicar la siembra.
 #        · Un emulador (`reactivecircus/android-emulator-runner`, Pixel 6: 1080x2400 a densidad 420, imagen
-#          google_apis x86_64, GPU por software `swiftshader_indirect` para que el WebView dibuje el 3D con WebGL).
+#          google_apis x86_64, GPU por software `swangle_indirect` para que el WebView dibuje el 3D con WebGL).
 #        · `android/scripts/capturas.py` maneja la app por fuera (adb + uiautomator, como una persona): entra con la
 #          cuenta del perfil (@ci.example.com, contraseña inventada en el runner y enmascarada) y recorre sus pantallas.
 #          Cada captura se guarda solo si apareció un elemento propio de su pantalla; lo omitido queda anotado en
@@ -54,9 +54,9 @@ on:
         default: false
         type: boolean
       gpu:
-        description: 'Cómo dibuja el emulador (-gpu): swiftshader_indirect (el de siempre) o swangle_indirect, para saber si un cierre del emulador es del dibujo o de la app'
+        description: 'Cómo dibuja el emulador (-gpu): swangle_indirect (con swiftshader_indirect el emulador se cierra a los pocos minutos) o swiftshader_indirect'
         required: false
-        default: 'swiftshader_indirect'
+        default: 'swangle_indirect'
         type: string
 
 permissions:
@@ -215,7 +215,7 @@ jobs:
           disk-size: 6G
           force-avd-creation: true
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu ${{ inputs.gpu || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
+          emulator-options: -no-window -gpu ${{ inputs.gpu || 'swangle_indirect' }} -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
           disable-animations: ${{ !inputs.animaciones }}
           script: bash apps/mobile-native/android/scripts/capturas-android.sh
 

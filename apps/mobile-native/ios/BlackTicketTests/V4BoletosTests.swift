@@ -37,6 +37,16 @@ final class V4BoletosTests: XCTestCase {
         XCTAssertEqual(V4BoletosLogica.etiquetaDeDias("2027-02-22T02:00:00.000Z", ahora: try ahora()), "Mañana")
     }
 
+    /// 22 feb, 21:00 en Ciudad de México: un minuto antes y uno después de la medianoche del recinto (la misma prueba que Android).
+    func testCercaDeLaMedianocheMandaLaHoraDelRecinto() throws {
+        let inicio = "2027-02-23T03:00:00.000Z"
+        let antes: Date = try instante("2027-02-21T05:59:00.000Z")
+        let despues: Date = try instante("2027-02-21T06:01:00.000Z")
+        XCTAssertEqual(V4BoletosLogica.etiquetaDeDias(inicio, ahora: antes, zonaId: "America/Mexico_City"), "En 2 días")
+        XCTAssertEqual(V4BoletosLogica.etiquetaDeDias(inicio, ahora: despues, zonaId: "America/Mexico_City"), "Mañana")
+        XCTAssertEqual(V4BoletosLogica.etiquetaDeDias(inicio, ahora: despues, zonaId: "America/Tijuana"), "En 2 días")
+    }
+
     func testSinChipSiYaPasoSiNoHayFechaOSiFaltaMucho() throws {
         XCTAssertNil(V4BoletosLogica.etiquetaDeDias("2027-02-10T03:00:00.000Z", ahora: try ahora()))
         XCTAssertNil(V4BoletosLogica.etiquetaDeDias(nil, ahora: try ahora()))

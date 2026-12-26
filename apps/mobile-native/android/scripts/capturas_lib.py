@@ -446,6 +446,11 @@ class Pantalla:
                 if hit:
                     res.append(n)
                     break
+        # «Guardar Gala en el Foro» también contiene el nombre del evento: el corazón y las opciones de una tarjeta van al final,
+        # salvo que se busquen por su palabra. Solo cambia el orden (sort es estable).
+        accion = ("guardar ", "quitar ", "opciones de ")
+        if not any(isinstance(a, re.Pattern) or nz(a).startswith(tuple(x.strip() for x in accion)) for a in alternativas):
+            res.sort(key=lambda n: nz(n.desc).startswith(accion))
         return res
 
     def hay(self, q, **kw) -> bool:

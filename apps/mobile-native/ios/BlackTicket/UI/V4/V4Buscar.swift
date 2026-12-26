@@ -98,7 +98,7 @@ struct V4BuscarCampo: View {
         } label: {
             Text("Cancelar")
                 .font(V4Rol.cuerpo.font)
-                .foregroundStyle(c.info)
+                .foregroundStyle(c.goldText)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(minHeight: V4Espacio.toque)
@@ -331,7 +331,7 @@ struct V4BarraDeFiltros: View {
                     } label: {
                         Text("Quitar todo")
                             .font(V4Rol.etiqueta.font)
-                            .foregroundStyle(c.info)
+                            .foregroundStyle(c.goldText)
                             .padding(.horizontal, V4Espacio.s2)
                             .frame(minHeight: V4Espacio.toque)
                             .contentShape(Rectangle())

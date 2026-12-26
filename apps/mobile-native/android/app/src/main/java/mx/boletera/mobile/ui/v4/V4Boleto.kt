@@ -88,7 +88,6 @@ import mx.boletera.mobile.data.ZonaDelEvento
 import mx.boletera.mobile.data.enModoDiaDelShow
 import mx.boletera.mobile.data.faseDelShow
 import mx.boletera.mobile.data.lineaDeAcceso
-import mx.boletera.mobile.data.textoCuentaRegresiva
 import mx.boletera.mobile.ui.INTENSIDAD_DESTELLO_QR
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.QrRenderer
@@ -929,7 +928,7 @@ private fun V4FranjaDelShow(evento: WalletEvent, boleto: WalletTicket) {
     val fase = faseDelShow(ahora, inicio, puertas)
     if (fase == FaseDelShow.Terminado) return
     val resto = inicio - ahora
-    val cuenta = textoCuentaRegresiva(resto) ?: "Ya empezó"
+    val cuenta = V4BoletosLogica.cuentaDelBoleto(evento.startsAt, ahora, evento.timezone) ?: "Ya empezó"
     val acceso = lineaDeAcceso(
         fase,
         puertas?.takeIf { it < inicio }?.let { ZonaDelEvento.hora24(it, evento.timezone) },
