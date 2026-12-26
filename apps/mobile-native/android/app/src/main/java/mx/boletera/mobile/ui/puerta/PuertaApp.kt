@@ -79,6 +79,7 @@ import mx.boletera.mobile.ui.v4.V4Oro
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.admin.PosterDeEvento
 import mx.boletera.mobile.ui.v4.V4BarraInferior
+import mx.boletera.mobile.ui.v4.v4DesvanecerArriba
 import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4GlEquipo
 import mx.boletera.mobile.ui.v4.V4Icono
@@ -200,7 +201,11 @@ private fun PuertaContenido(
             containerColor = piel.fondo,
             contentWindowInsets = WindowInsets(0),
             bottomBar = {
-                if (mostrarNavegacion && !usarRiel) BarraPuerta(pestana) { pestanaNombre = it.name }
+                if (mostrarNavegacion && !usarRiel) {
+                    // Sobre la cámara no hay velo: ahí la imagen llega hasta la barra.
+                    val velo = if (pestana == PestanaPuerta.ESCANEAR) Modifier else Modifier.v4DesvanecerArriba(piel.fondo)
+                    Box(Modifier.fillMaxWidth().then(velo)) { BarraPuerta(pestana) { pestanaNombre = it.name } }
+                }
             },
         ) { pad ->
             Row(Modifier.padding(pad).fillMaxSize()) {
@@ -228,7 +233,7 @@ private fun PuertaContenido(
                                     ExtraDePerfilEquipo(
                                         "Esta sesión en la puerta",
                                         cifrasDeLaPuerta(vm, enLinea),
-                                        detalleDeSonido = "Cada veredicto suena y vibra distinto: pasa, pide ID, rechazo y repite",
+                                        detalleDeSonido = "Al leer cada boleto",
                                     )
                                 },
                             )
@@ -562,11 +567,15 @@ private fun BandaSinRed(vm: PuertaViewModel, enLinea: Boolean) {
 /** Aviso pequeño y callado: no es una falla, solo explica por qué esta lista no comprueba la firma del QR sin señal. */
 @Composable
 private fun AvisoDeClaves(texto: String, onDescartar: () -> Unit) {
+    val forma = RoundedCornerShape(22.dp)
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Color.White.copy(alpha = 0.06f))
-            .padding(start = 16.dp, top = 2.dp, bottom = 2.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(forma)
+            .background(LocalPiel.current.superficie.copy(alpha = 0.92f))
+            .border(1.dp, Color.White.copy(alpha = 0.10f), forma)
+            .padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val suave = LocalPiel.current.tintaSuave

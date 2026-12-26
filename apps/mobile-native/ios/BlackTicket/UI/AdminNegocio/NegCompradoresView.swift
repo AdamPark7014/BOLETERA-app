@@ -177,7 +177,7 @@ struct NegCompradoresView: View {
     private func fila(_ c: NegComprador) -> some View {
         NegTarjeta {
             HStack(spacing: Esp.m) {
-                AvatarBT(iniciales: inicialesDe(nombre: c.nombre, correo: c.correo), color: piel.acento, tamano: 44)
+                V4TaqAvatar(nombre: c.nombre ?? c.titulo, lado: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(c.titulo).btRol(BtLetra.bodyStrong).foregroundStyle(piel.bt.text1).lineLimit(1)
                     if let correo = c.correo, correo != c.titulo {

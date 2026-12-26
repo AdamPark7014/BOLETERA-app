@@ -241,6 +241,19 @@ struct PerfilEquipoView<Extra: View>: View {
         }
     }
 
+    /// El mismo círculo negro con filo champaña de «Más», en todos los perfiles del equipo.
+    private func circuloDeCuenta(_ iniciales: String) -> some View {
+        Text(iniciales)
+            .font(Font.custom(V4Fuente.anchoBold, fixedSize: 24))
+            .foregroundStyle(V4Oro.c300)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .frame(width: 72, height: 72)
+            .background(Circle().fill(V4Negro.marca))
+            .overlay(Circle().strokeBorder(V4Oro.c500, lineWidth: 1.5))
+            .accessibilityHidden(true)
+    }
+
     /// Sistema v4: el avatar a la izquierda y, a su derecha, el nombre en la letra ancha, el correo y el rol. Con letra grande los datos
     /// bajan debajo del avatar para que nada se corte.
     @ViewBuilder private func encabezadoV4(usuario: Usuario?, activo: Perfil, esComprador: Bool) -> some View {
@@ -263,12 +276,12 @@ struct PerfilEquipoView<Extra: View>: View {
         }
         if Adaptable.esLetraGrande(tamanoLetra) {
             VStack(alignment: .leading, spacing: Esp.s) {
-                AvatarBT(iniciales: iniciales, color: activo.colorAvatar, tamano: 72)
+                circuloDeCuenta(iniciales)
                 datos
             }
         } else {
             HStack(alignment: .center, spacing: Esp.m) {
-                AvatarBT(iniciales: iniciales, color: activo.colorAvatar, tamano: 72)
+                circuloDeCuenta(iniciales)
                 datos.frame(maxWidth: .infinity, alignment: .leading)
             }
         }

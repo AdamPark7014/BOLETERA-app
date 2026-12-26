@@ -519,15 +519,15 @@ struct V4AdminOrdenTarjeta: View {
     }
 
     private var circulo: some View {
-        let t: V4Tinte = tinte
+        let c: V4Colores = piel.v4
         return Text(V4AdminLogica.inicialesDeOrden(fila.titulo))
             .font(Font.custom(V4Fuente.anchoBold, size: 18, relativeTo: .headline))
-            .foregroundStyle(t.evInk)
+            .foregroundStyle(c.tx)
             .minimumScaleFactor(0.7)
             .lineLimit(1)
             .frame(width: 52, height: 52)
-            .background(Circle().fill(t.evSoft))
-            .overlay(Circle().strokeBorder(t.ev.opacity(0.45), lineWidth: 1.5))
+            .background(Circle().fill(c.bg2))
+            .overlay(Circle().strokeBorder(c.line2, lineWidth: 1))
             .accessibilityHidden(true)
     }
 
@@ -689,7 +689,6 @@ struct V4AdminOrdenFilaTabla: View {
 
     private var renglon: some View {
         let c: V4Colores = piel.v4
-        let t: V4Tinte = tinte
         return Button {
             Haptica.toque(.light)
             accion()
@@ -698,12 +697,12 @@ struct V4AdminOrdenFilaTabla: View {
                 HStack(alignment: .center, spacing: V4Espacio.s4) {
                     Text(V4AdminLogica.inicialesDeOrden(fila.titulo))
                         .font(Font.custom(V4Fuente.anchoBold, size: 16, relativeTo: .headline))
-                        .foregroundStyle(t.evInk)
+                        .foregroundStyle(c.tx)
                         .minimumScaleFactor(0.7)
                         .lineLimit(1)
                         .frame(width: 44, height: 44)
-                        .background(Circle().fill(t.evSoft))
-                        .overlay(Circle().strokeBorder(t.ev.opacity(0.45), lineWidth: 1.5))
+                        .background(Circle().fill(c.bg2))
+                        .overlay(Circle().strokeBorder(c.line2, lineWidth: 1))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(fila.titulo)

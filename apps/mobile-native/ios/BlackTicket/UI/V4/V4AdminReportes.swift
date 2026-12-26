@@ -703,10 +703,6 @@ struct V4AdminVentasContenido: View {
                 if filas.isEmpty {
                     V4AdminNota(texto: "Todavía no hay eventos con aforo para medir.", tono: .info)
                 } else {
-                    Text("Toca un evento para ver sus ventas por día, zona y canal, y exportarlas.")
-                        .font(V4Rol.meta.font)
-                        .foregroundStyle(c.tx3)
-                        .fixedSize(horizontal: false, vertical: true)
                     VStack(spacing: V4Espacio.s3) {
                         ForEach(filas) { (e: AdminRitmoEvento) in
                             filaDeEvento(e)

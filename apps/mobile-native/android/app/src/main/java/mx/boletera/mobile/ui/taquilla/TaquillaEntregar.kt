@@ -148,12 +148,15 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     alto = 52.dp,
                 )
-                Texto(
-                    if (vm.soloFuncionDelTurno) "Órdenes de $tituloTurno" else "Órdenes de todas las funciones",
-                    color = piel.tintaSuave,
-                    maxLineas = 2,
-                    modifier = Modifier.padding(top = 6.dp, start = 4.dp),
-                )
+                // «Todas» ya se explica sola; con «Esta función» se dice cuál es.
+                if (vm.soloFuncionDelTurno) {
+                    Texto(
+                        "Órdenes de $tituloTurno",
+                        color = piel.tintaSuave,
+                        maxLineas = 2,
+                        modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+                    )
+                }
             }
         }
 

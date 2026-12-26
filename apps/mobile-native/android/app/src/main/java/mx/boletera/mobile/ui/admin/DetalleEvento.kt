@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -43,7 +44,8 @@ import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.v4.LocalV4
-import mx.boletera.mobile.ui.v4.LocalV4Tinte
+import mx.boletera.mobile.ui.v4.V4Negro
+import mx.boletera.mobile.ui.v4.V4Oro
 import mx.boletera.mobile.ui.v4.V4AvisoDeActualizacion
 import mx.boletera.mobile.ui.v4.V4BarraPlegadaDeEvento
 import mx.boletera.mobile.ui.v4.V4CabeceraDeEvento
@@ -244,6 +246,17 @@ internal fun EventoDetalle(
             }
         }
         if (sangrado) {
+            // Al bajar, el estado y el título pasan por debajo de la hora: un velo negro la deja leer hasta que aparece la barra.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(with(densidad) { barraPx.toDp() } - 36.dp)
+                    .graphicsLayer {
+                        val bajado = if (lista.firstVisibleItemIndex == 0) lista.firstVisibleItemScrollOffset / 48.dp.toPx() else 0f
+                        alpha = bajado.coerceIn(0f, 1f) * (1f - fraccionDeBarra)
+                    }
+                    .background(Brush.verticalGradient(0f to V4Negro, 0.7f to V4Negro.copy(alpha = 0.94f), 1f to Color.Transparent)),
+            )
             V4BarraPlegadaDeEvento(titulo, fraccionDeBarra, mostrarVolver, volverA, onVolver, Modifier.align(Alignment.TopCenter))
         }
         }
@@ -441,7 +454,7 @@ private fun FilaGrupo(nombre: String, zonas: List<ZonaResumen>, abierto: Boolean
             )
         }
         Spacer(Modifier.height(Esp.S))
-        BarraAvance(if (capacidad <= 0) 0f else vendidos.toFloat() / capacidad, LocalV4Tinte.current.ev)
+        BarraAvance(if (capacidad <= 0) 0f else vendidos.toFloat() / capacidad, V4Oro.C500)
     }
 }
 
@@ -472,7 +485,7 @@ private fun FilaZona(z: ZonaResumen, conIngreso: Boolean, modifier: Modifier = M
             }
         }
         Spacer(Modifier.height(Esp.S))
-        BarraAvance(z.avance, LocalV4Tinte.current.ev)
+        BarraAvance(z.avance, V4Oro.C500)
     }
 }
 
@@ -481,7 +494,7 @@ private fun FilaZona(z: ZonaResumen, conIngreso: Boolean, modifier: Modifier = M
 @Composable
 private fun SeccionDias(r: ResumenEvento) {
     TituloSeccion("Ventas por día")
-    VentasPorDia(r, LocalV4Tinte.current.ev, Modifier.padding(top = Esp.S))
+    VentasPorDia(r, V4Oro.C500, Modifier.padding(top = Esp.S))
 }
 
 /** Las ventas de los últimos días: barras de dinero por día y la lista de los 7 días más recientes con venta. */

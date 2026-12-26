@@ -46,7 +46,6 @@ import mx.boletera.mobile.data.Perfil
 import mx.boletera.mobile.data.nombreDeRol
 import mx.boletera.mobile.data.SessionStore
 import mx.boletera.mobile.ui.comun.Apariencia
-import mx.boletera.mobile.ui.comun.AvatarBT
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.ConfirmacionBT
 import mx.boletera.mobile.ui.comun.DatosFila
@@ -152,7 +151,6 @@ fun PerfilEquipoScreen(
     val esComprador = perfilActual == Perfil.COMPRADOR
     // La Puerta es un quiosco siempre Noche: sus grupos heredan esa piel y no la apariencia de la app.
     val heredarPiel = perfilActual == Perfil.PUERTA
-    val colorAvatar = colorDePerfil(perfilActual, piel.oscura)
     val variantes = Pieles.tieneVariantes(perfilActual)
 
     val cfgRaiz = LocalConfiguration.current
@@ -211,11 +209,8 @@ fun PerfilEquipoScreen(
                     }
                 }
             }
-            // Administración ya lleva el diseño nuevo: el mismo círculo que en «Más».
-            val avatar: @Composable () -> Unit = {
-                if (perfilActual == Perfil.ADMIN) mx.boletera.mobile.ui.v4.V4CirculoDeCuenta(inicialesDe(nombre, correo))
-                else AvatarBT(inicialesDe(nombre, correo), colorAvatar)
-            }
+            // El mismo círculo que en «Más» de Administración, en todos los perfiles del equipo.
+            val avatar: @Composable () -> Unit = { mx.boletera.mobile.ui.v4.V4CirculoDeCuenta(inicialesDe(nombre, correo)) }
             if (apilado) {
                 Column(Modifier.fillMaxWidth()) {
                     avatar()

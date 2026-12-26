@@ -495,7 +495,6 @@ private fun OcupacionV4(fallo: Boolean, cargando: Boolean, eventos: List<RitmoEv
                     Text("Todavía no hay eventos con aforo para medir.", color = c.tx2, style = V4Letra.Body)
                 }
             } else {
-                Text("Toca un evento para ver sus ventas por día, zona y canal, y exportarlas.", color = c.tx3, style = V4Letra.Meta)
                 filas.forEach { ev -> FilaDeOcupacion(ev, onClick = { onAbrir(ev) }) }
             }
         }
@@ -505,7 +504,6 @@ private fun OcupacionV4(fallo: Boolean, cargando: Boolean, eventos: List<RitmoEv
 @Composable
 private fun FilaDeOcupacion(ev: RitmoEvento, onClick: () -> Unit) {
     val c = LocalV4.current
-    val tinte = remember(ev.id, c.oscuro) { V4Tinte.de(v4MatizDe(ev.id), c.oscuro) }
     val dice = ritmoSeDice(ev.ritmoEsperado, ev.terminado, ev.vendidos, ev.capacidad)
     val esperado = ev.ritmoEsperado.toFloat().takeIf { dice && it > 0f && it < 1f }
     V4Tarjeta(onClick = onClick, etiquetaDeToque = "Ver las ventas de ${ev.titulo}", relleno = PaddingValues(16.dp)) {
@@ -515,7 +513,7 @@ private fun FilaDeOcupacion(ev: RitmoEvento, onClick: () -> Unit) {
             Text(FormatoEquipo.pctTexto(FormatoEquipo.porcentaje(ev.ocupacionPct)), color = c.tx, style = V4Letra.FigS, maxLines = 1)
         }
         Spacer(Modifier.height(10.dp))
-        BarraDeOcupacion(ev.avance, esperado, tinte.ev)
+        BarraDeOcupacion(ev.avance, esperado, V4Oro.C500)
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -534,7 +532,7 @@ private fun FilaDeOcupacion(ev: RitmoEvento, onClick: () -> Unit) {
     }
 }
 
-/** Barra de avance con el color del evento y, si hay meta de fecha, una marca donde debería ir. */
+/** Barra de avance en champaña y, si hay meta de fecha, una marca donde debería ir. */
 @Composable
 private fun BarraDeOcupacion(avance: Float, esperado: Float?, color: Color) {
     val c = LocalV4.current
@@ -601,7 +599,7 @@ private fun MetaYEmbudoV4(
                 V4Tarjeta(radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
                     SelectorDeEvento(ev.titulo, candidatos.size > 1) { hoja = true }
                     Spacer(Modifier.height(16.dp))
-                    AvanceDeMeta(a, tinte)
+                    AvanceDeMeta(a)
                 }
             }
             V4SeccionConCuenta("Embudo de venta", null)
@@ -657,19 +655,21 @@ private fun SelectorDeEvento(titulo: String, puedeCambiar: Boolean, onClick: () 
 }
 
 @Composable
-private fun AvanceDeMeta(a: AnaliticaDeEvento, tinte: V4Tinte) {
+private fun AvanceDeMeta(a: AnaliticaDeEvento) {
     val c = LocalV4.current
     val letraGrande = LocalDensity.current.fontScale > 1.3f
     val metaIngresos = a.metaIngresos
     val metaBoletos = a.metaBoletos
     val pIng = v4ProgresoDeMeta(a.ingresos, metaIngresos)
     val pBol = v4ProgresoDeMeta(a.boletos.toDouble(), metaBoletos?.toDouble())
+    // Ingresos en negro (blanco en Noche) y boletos en champaña: dos anillos que no se confunden.
+    val tinta = c.tx
     val champana = V4Oro.C500
     val anillos: @Composable () -> Unit = {
         Box(contentAlignment = Alignment.Center) {
             if (pIng != null && pBol != null) {
                 V4AnilloMeta(
-                    progreso = pIng, arco = tinte.ev, pista = tinte.ev.copy(alpha = 0.16f), marca = Color.Transparent,
+                    progreso = pIng, arco = tinta, pista = tinta.copy(alpha = 0.16f), marca = Color.Transparent,
                     descripcion = "Ingresos ${FormatoEquipo.pctTexto(FormatoEquipo.porcentaje(pIng * 100.0))} de la meta",
                     tam = 148.dp, grosor = 14.dp,
                 )
@@ -680,7 +680,7 @@ private fun AvanceDeMeta(a: AnaliticaDeEvento, tinte: V4Tinte) {
                 )
             } else {
                 val unico = pIng ?: pBol ?: 0f
-                val color = if (pIng != null) tinte.ev else champana
+                val color = if (pIng != null) tinta else champana
                 V4AnilloMeta(
                     progreso = unico, arco = color, pista = color.copy(alpha = 0.16f), marca = Color.Transparent,
                     descripcion = "${FormatoEquipo.pctTexto(FormatoEquipo.porcentaje(unico * 100.0))} de la meta",
@@ -692,7 +692,7 @@ private fun AvanceDeMeta(a: AnaliticaDeEvento, tinte: V4Tinte) {
     val cifras: @Composable (Modifier) -> Unit = { m ->
         Column(m, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (pIng != null && metaIngresos != null) {
-                CifraDeMeta("Ingresos", pIng, "${v4Pesos(a.ingresos)} de ${v4Pesos(metaIngresos)}", tinte.ev)
+                CifraDeMeta("Ingresos", pIng, "${v4Pesos(a.ingresos)} de ${v4Pesos(metaIngresos)}", tinta)
             }
             if (pBol != null && metaBoletos != null) {
                 CifraDeMeta("Boletos", pBol, "${FormatoEquipo.entero(a.boletos)} de ${FormatoEquipo.entero(metaBoletos)}", champana)

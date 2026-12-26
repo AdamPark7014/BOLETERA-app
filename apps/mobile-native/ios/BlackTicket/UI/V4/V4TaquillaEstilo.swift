@@ -301,7 +301,7 @@ enum V4TaqIniciales {
     }
 }
 
-/// Círculo con las iniciales de quien compró (azul suave de información).
+/// Círculo con las iniciales de quien compró (neutro: el color no decía nada).
 struct V4TaqAvatar: View {
     @Environment(\.piel) private var piel
     let nombre: String
@@ -311,10 +311,10 @@ struct V4TaqAvatar: View {
         let c: V4Colores = piel.v4
         Text(V4TaqIniciales.de(nombre))
             .font(Font.custom(V4Fuente.anchoBold, size: lado * 0.34, relativeTo: .body))
-            .foregroundStyle(c.info)
+            .foregroundStyle(c.tx)
             .frame(width: lado, height: lado)
-            .background(Circle().fill(c.infoBg))
-            .overlay(Circle().strokeBorder(c.info.opacity(0.28), lineWidth: 1.5))
+            .background(Circle().fill(c.bg2))
+            .overlay(Circle().strokeBorder(c.line2, lineWidth: 1))
             .accessibilityHidden(true)
     }
 }

@@ -611,13 +611,6 @@ private fun UltimosEscaneosDeBuscar(vm: PuertaViewModel) {
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Busca por nombre, correo o código del boleto, confirma su identificación y déjalo pasar.",
-            color = c.tx2,
-            style = V4Letra.Meta.copy(fontSize = 14.sp),
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
     }
 }
 

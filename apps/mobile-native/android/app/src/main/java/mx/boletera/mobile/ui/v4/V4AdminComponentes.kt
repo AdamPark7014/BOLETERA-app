@@ -469,15 +469,14 @@ internal fun V4Dona(
     }
 }
 
-/** Círculo con las iniciales de quien compró, tintado con el color del evento. */
+/** Círculo neutro con las iniciales de quien compró, el mismo de Taquilla. `matiz` ya no se pinta: el color no decía nada. */
 @Composable
-internal fun V4AvatarIniciales(iniciales: String, matiz: Float, modifier: Modifier = Modifier, tam: Dp = 44.dp) {
+internal fun V4AvatarIniciales(iniciales: String, @Suppress("UNUSED_PARAMETER") matiz: Float, modifier: Modifier = Modifier, tam: Dp = 44.dp) {
     val c = LocalV4.current
-    val t = remember(matiz, c.oscuro) { V4Tinte.de(matiz, c.oscuro) }
-    Box(modifier.size(tam).clip(CircleShape).background(t.evSoft), contentAlignment = Alignment.Center) {
+    Box(modifier.size(tam).clip(CircleShape).background(c.bg2), contentAlignment = Alignment.Center) {
         Text(
             iniciales,
-            color = t.evInk,
+            color = c.tx,
             style = V4Letra.FigS.copy(fontSize = (tam.value * 0.36f).sp, lineHeight = (tam.value * 0.42f).sp),
             maxLines = 1,
         )

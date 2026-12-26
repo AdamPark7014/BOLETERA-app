@@ -280,10 +280,6 @@ private struct NegVentasContenido: View {
                     Text("Todavía no hay eventos con aforo para medir.").btRol(BtLetra.body).foregroundStyle(piel.bt.text2)
                 }
             } else {
-                Text("Toca un evento para ver sus ventas por día, zona y canal, y exportarlas.")
-                    .btRol(BtLetra.caption)
-                    .foregroundStyle(piel.bt.text2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 ForEach(filas) { (e: AdminRitmoEvento) in
                     Button { abierto = e } label: { filaDeEvento(e) }
                         .buttonStyle(EstiloPresionado())
