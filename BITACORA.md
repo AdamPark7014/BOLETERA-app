@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 26-12-2026 01:55 UTC — claude-code (coordinación): CI en verde de cd63c444/c08add40 y la corrección de correo para después
+
+- **CI de c08add40 en verde.** Ese commit incluye el enlace firmado y updateBuyer de cd63c444.
+- **Corrección de un correo real (decisión del coordinador, 01:36 UTC):** se hace después de los parches 2, 3, la terminal y el corte. Reutiliza el mecanismo de la transferencia: rotar la llave (keyEpoch) y el código de cada boleto, revocarlos en los escáneres (también en los que estaban sin red, al volver), invalidar el PDF anterior, mandar el nuevo y avisar al correo anterior. Vale para el cajero al momento (mismo turno, mismo cajero, 30 min) y para el administrador. Mientras tanto, la caja le dice al cajero que lo pida a un administrador.
+- **Parche 2 v3** (apartado mientras se paga, sha1 7ec80d6e, rehecho sobre 1cdae2b4): aplica limpio sobre main; está en revisión fría del delta.
+
 ## 26-12-2026 01:45 UTC — claude-code (coordinación): enlace firmado de la compra y cobro en dos pasos aprobado
 
 - **Commit cd63c444 (API + tienda + caja web):** `POST taquilla/orders/:id/share-link` da un enlace firmado aparte (`s1.`) que no invalida el del correo del comprador. Con ese enlace se ve la compra; para el QR, el PDF y la cartera se pide el código de 6 dígitos del correo (regla de Adam del 19-12). Si la compra está reembolsada, cancelada o transferida, el enlace enseña solo el estado. Nueva `POST taquilla/orders/:id/send-tickets` para «Enviar por correo» desde la caja. La orden pública dejó de devolver los datos internos del cobro. Pasó tres rondas de revisión en frío más una lectura de `updateBuyer`.
