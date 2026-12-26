@@ -9,6 +9,7 @@ import {
   Request,
   ForbiddenException,
   Patch,
+  HttpCode,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -217,6 +218,19 @@ export class TaquillaPosController {
     );
   }
 
+  /** «Enviar por correo»: reenvía los boletos al correo guardado de la venta (`{ orderId, sentTo }`, correo enmascarado). */
+  @Post('orders/:orderId/send-tickets')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Email the tickets of a paid box office sale to its buyer' })
+  async sendTickets(@Request() req: { user: JwtUser }, @Param('orderId') orderId: string) {
+    return await this.posService.sendTickets(
+      orderId,
+      posOrgScope(req.user),
+      actorOf(req.user),
+      soloSusVentas(req.user)
+    );
+  }
+
   /** Pone o corrige el correo del comprador de una venta ya cobrada (misma organización, auditado). */
   @Patch('orders/:orderId/buyer')
   @ApiOperation({ summary: 'Set or fix the buyer email of a paid box office sale' })
@@ -230,7 +244,10 @@ export class TaquillaPosController {
       body ?? {},
       posOrgScope(req.user),
       actorOf(req.user),
-      soloSusVentas(req.user)
+      soloSusVentas(req.user),
+      req.user?.role === 'ADMIN' || req.user?.role === 'SUPER_ADMIN'
+        ? { userId: req.user.sub, role: req.user.role }
+        : undefined
     );
   }
 

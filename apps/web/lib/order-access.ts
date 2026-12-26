@@ -69,6 +69,9 @@ export function forgetOrderAccessToken(publicId: string): void {
 export function resolveOrderAccessToken(publicId: string, urlToken?: string | null): string | null {
   const fromUrl = urlToken?.trim();
   if (fromUrl) {
+    // El enlace de la taquilla (`s1.…`) solo deja ver la compra: no pisa el token del correo ya guardado, que sí
+    // permite reenviar, reembolsar y confirmar el teléfono.
+    if (fromUrl.startsWith('s1.')) return readStoredOrderAccessToken(publicId) ?? fromUrl;
     saveOrderAccessToken(publicId, fromUrl);
     return fromUrl;
   }

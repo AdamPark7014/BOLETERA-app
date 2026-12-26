@@ -1,3 +1,4 @@
+import { isRealBuyerEmail } from '../../common/buyer-email';
 import {
   BadRequestException,
   ConflictException,
@@ -58,9 +59,18 @@ export class OrderDeviceService {
   ) {}
 
   async sendDeviceCode(publicId: string, requester: OrderRequester) {
-    const order = await this.orders.authorizeBuyerAction(publicId, requester);
+    // También con el enlace de la taquilla: el código llega al correo del comprador, así que solo él lo usa.
+    const order = await this.orders.authorizeBuyerAction(publicId, requester, {
+      enlaceDeTaquilla: true,
+    });
     if (order.status !== 'COMPLETED' && order.status !== 'PARTIALLY_REFUNDED') {
       throw new ConflictException('Tus boletos aparecen aquí en cuanto se confirme el pago.');
+    }
+    // Venta de taquilla sin correo: el código no llegaría a nadie.
+    if (!isRealBuyerEmail(order.buyerEmail)) {
+      throw new ConflictException(
+        'Esta compra no tiene correo. Pide en taquilla que lo agreguen para recibir el código.'
+      );
     }
     const event = await this.prisma.order.findUnique({
       where: { id: order.id },
@@ -119,7 +129,9 @@ export class OrderDeviceService {
   }
 
   async verifyDeviceCode(publicId: string, requester: OrderRequester, rawCode: string) {
-    const order = await this.orders.authorizeBuyerAction(publicId, requester);
+    const order = await this.orders.authorizeBuyerAction(publicId, requester, {
+      enlaceDeTaquilla: true,
+    });
     const code = rawCode.replace(/\D/g, '');
     if (code.length !== 6) throw new BadRequestException('Escribe los 6 dígitos del código.');
     this.requireRedis();
@@ -155,6 +167,12 @@ export class OrderDeviceService {
     await this.redis.del(this.triesKey(order.id));
     this.logger.log(`Teléfono confirmado para la orden ${order.publicId}`);
     return issueDeviceToken(order.id);
+  }
+
+  /** Al cambiar el correo de la orden, el código que se mandó al anterior deja de servir. */
+  async olvidarCodigo(orderId: string): Promise<void> {
+    await this.redis.del(this.codeKey(orderId));
+    await this.redis.del(this.triesKey(orderId));
   }
 
   private codeKey(orderId: string) {

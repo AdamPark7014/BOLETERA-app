@@ -17,6 +17,9 @@ import { orderFailedConflict, refundRequiredConflict } from '../orders/settlemen
 import { liberarBoletos } from '../../common/liberar-boleto';
 import { MOTIVO_VENTA, motivoObligatorio } from '../../common/motivo';
 import { isRealBuyerEmail } from '../../common/buyer-email';
+import { sameEmail } from '../../common/email-match';
+import { BuyerSelfServiceService } from '../orders/buyer-self-service.service';
+import { OrderDeviceService } from '../orders/order-device.service';
 import { isDevRuntime } from '../../common/runtime';
 import { eventTimeZone } from '@boletera/shared';
 import { isMixedPayment, paymentMethodOfOrder, paymentSplit } from '../../common/payment-parts';
@@ -169,7 +172,9 @@ export class TaquillaPosService {
   constructor(
     private prisma: PrismaService,
     private inventory: InventoryService,
-    private orders: OrdersService
+    private orders: OrdersService,
+    private selfService?: BuyerSelfServiceService,
+    private device?: OrderDeviceService
   ) {}
 
   async initializeTerminal(data: {
@@ -1150,7 +1155,41 @@ export class TaquillaPosService {
     };
   }
 
-  /** Enlace nuevo para reenviar la compra (reimpresión o el cobro no lo trajo). */
+  /**
+   * «Enviar por correo» desde la caja: reenvía los boletos al correo guardado de la venta. Mismas reglas que el enlace
+   * (organización, venta cobrada, el gerente de recinto solo las suyas) y además un correo real.
+   */
+  async sendTickets(
+    orderId: string,
+    organizationId?: string,
+    actorId?: string,
+    soloDeCajero?: string
+  ) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { id: true, organizationId: true, status: true, cashierId: true, buyerEmail: true },
+    });
+    if (!order || (organizationId && order.organizationId !== organizationId)) {
+      throw new BadRequestException('Order not found');
+    }
+    if (soloDeCajero && order.cashierId !== soloDeCajero) {
+      throw new BadRequestException('Order not found');
+    }
+    if (order.status !== 'COMPLETED') {
+      throw new BadRequestException('Solo se envía una venta cobrada.');
+    }
+    if (!isRealBuyerEmail(order.buyerEmail)) {
+      throw new BadRequestException('Primero escribe el correo del comprador.');
+    }
+    if (!this.selfService) throw new Error('BuyerSelfServiceService no disponible');
+    const r = await this.selfService.resendTicketsAsStaff(order.id);
+    this.logger.log(
+      `POS envío de boletos por correo, orden ${order.id} (por ${actorId ?? 'desconocido'})`
+    );
+    return { orderId: order.id, sentTo: r.sentTo };
+  }
+
+  /** Enlace firmado de la compra para WhatsApp o copiar; no cambia el enlace del correo del comprador. */
   async shareLink(
     orderId: string,
     organizationId?: string,
@@ -1160,7 +1199,14 @@ export class TaquillaPosService {
   ) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      select: { id: true, organizationId: true, status: true, channel: true, cashierId: true },
+      select: {
+        id: true,
+        organizationId: true,
+        status: true,
+        channel: true,
+        cashierId: true,
+        buyerEmail: true,
+      },
     });
     if (!order || (organizationId && order.organizationId !== organizationId)) {
       throw new BadRequestException('Order not found');
@@ -1171,9 +1217,16 @@ export class TaquillaPosService {
     if (order.status !== 'COMPLETED') {
       throw new BadRequestException('Solo se comparte una venta cobrada.');
     }
-    const link = await this.orders.mintShareLink(order.id);
+    // Firmado y aparte: no rota el token del comprador (su enlace del correo sigue abriendo).
+    const link = await this.orders.mintStaffShareLink(order.id);
     this.logger.log(`POS enlace nuevo de la orden ${order.id} (por ${actorId ?? 'desconocido'})`);
-    return { orderId: order.id, shareUrl: link.shareUrl };
+    // El enlace solo enseña la compra: para abrir los boletos (QR, PDF, cartera) pide el código que llega al correo
+    // (regla de Adam, 19-12-2026). Sin correo real, la caja lo pide ahí mismo u ofrece imprimir.
+    return {
+      orderId: order.id,
+      shareUrl: link.shareUrl,
+      necesitaCorreo: !isRealBuyerEmail(order.buyerEmail),
+    };
   }
 
   /**
@@ -1187,7 +1240,9 @@ export class TaquillaPosService {
     organizationId?: string,
     actorId?: string,
     /** Con valor, solo se toca la venta que cobró esa persona; otra contesta igual que una que no existe. */
-    soloDeCajero?: string
+    soloDeCajero?: string,
+    /** Con valor, quien lo pide es ADMIN o SUPER_ADMIN: puede cambiar un correo real por otro (queda su id). */
+    administrador?: { userId: string; role: string }
   ) {
     const email = String(data?.email ?? '')
       .trim()
@@ -1218,10 +1273,10 @@ export class TaquillaPosService {
       },
     });
     if (!order || (organizationId && order.organizationId !== organizationId)) {
-      throw new BadRequestException('Order not found');
+      throw new NotFoundException('Order not found');
     }
     if (soloDeCajero && order.cashierId !== soloDeCajero) {
-      throw new BadRequestException('Order not found');
+      throw new NotFoundException('Order not found');
     }
     if (order.channel !== SalesChannel.TAQUILLA && order.channel !== SalesChannel.COURTESY) {
       throw new BadRequestException('Solo se corrigen ventas de taquilla.');
@@ -1229,28 +1284,75 @@ export class TaquillaPosService {
     if (order.status !== 'COMPLETED') {
       throw new BadRequestException('Solo se corrige una venta cobrada.');
     }
-    const updated = await this.prisma.order.update({
-      where: { id: order.id },
-      data: {
-        buyerEmail: email,
-        ...(name ? { buyerName: name } : {}),
-        ...(phone !== undefined ? { buyerPhone: phone } : {}),
-      },
-      select: { id: true, publicId: true, buyerEmail: true, buyerName: true, buyerPhone: true },
-    });
-    await this.prisma.auditEvent.create({
-      data: {
-        action: 'pos.order_buyer_updated',
-        entityType: 'Order',
-        entityId: order.id,
-        organizationId: order.organizationId,
-        userId: actorId,
-        metadata: {
-          before: { email: order.buyerEmail, name: order.buyerName, phone: order.buyerPhone },
-          after: { email: updated.buyerEmail, name: updated.buyerName, phone: updated.buyerPhone },
+    // Un correo real ya recibió los boletos (PDF con sus códigos), así que cambiarlo por otro desde la caja sería una
+    // forma de quedarse con ellos: solo un administrador, y sin mover boletos. Corregirlo al momento desde la caja
+    // necesita antes cambiar las claves de los boletos (pendiente). Poner el mismo correo (nombre o teléfono) sí.
+    const teniaCorreoReal = isRealBuyerEmail(order.buyerEmail);
+    const cambiaCorreo = !sameEmail(order.buyerEmail, email);
+    let via: 'relleno' | 'administrador' | 'mismo-correo' = 'mismo-correo';
+    if (!teniaCorreoReal) via = 'relleno';
+    else if (cambiaCorreo) {
+      if (!administrador) {
+        throw new ForbiddenException(
+          'Esta venta ya tiene correo. Para cambiarlo, pídeselo a un administrador.'
+        );
+      }
+      via = 'administrador';
+    }
+    // Solo desde el correo de relleno (que nunca recibió nada) los boletos pasan al correo nuevo; los usados o
+    // transferidos no se tocan. Sin esto, el enlace y el QR decían que los boletos eran de otra persona.
+    let boletosMovidos = 0;
+    const updated = await this.prisma.$transaction(async (tx) => {
+      // Solo si el correo sigue siendo el que se revisó: dos cambios a la vez no se pisan.
+      const escrito = await tx.order.updateMany({
+        where: { id: order.id, buyerEmail: order.buyerEmail },
+        data: {
+          buyerEmail: email,
+          ...(name ? { buyerName: name } : {}),
+          ...(phone !== undefined ? { buyerPhone: phone } : {}),
         },
-      },
+      });
+      if (escrito.count !== 1) {
+        throw new ConflictException('El correo de esta venta acaba de cambiar. Vuelve a abrirla.');
+      }
+      const o = await tx.order.findUniqueOrThrow({
+        where: { id: order.id },
+        select: { id: true, publicId: true, buyerEmail: true, buyerName: true, buyerPhone: true },
+      });
+      if (via === 'relleno') {
+        const movidos = await tx.ticket.updateMany({
+          where: {
+            orderItem: { orderId: order.id },
+            buyerEmail: order.buyerEmail,
+            status: 'SOLD',
+            checkedInAt: null,
+            usedAt: null,
+          },
+          data: { buyerEmail: email, ...(name ? { buyerName: name } : {}) },
+        });
+        boletosMovidos = movidos?.count ?? 0;
+      }
+      // En la misma transacción: sin auditoría no hay cambio.
+      await tx.auditEvent.create({
+        data: {
+          action: 'pos.order_buyer_updated',
+          entityType: 'Order',
+          entityId: order.id,
+          organizationId: order.organizationId,
+          userId: actorId,
+          metadata: {
+            before: { email: order.buyerEmail, name: order.buyerName, phone: order.buyerPhone },
+            after: { email: o.buyerEmail, name: o.buyerName, phone: o.buyerPhone },
+            via,
+            boletosMovidos,
+            ...(administrador ? { hechoPor: administrador } : {}),
+          },
+        },
+      });
+      return o;
     });
+    // El código que se mandó al correo anterior ya no abre nada.
+    if (cambiaCorreo) await this.device?.olvidarCodigo(order.id);
     return {
       orderId: updated.id,
       publicId: updated.publicId,

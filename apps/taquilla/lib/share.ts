@@ -1,13 +1,13 @@
-import { apiJson, getApiBase } from './auth';
+import { apiJson } from './auth';
 
 /**
  * Entregar el boleto al comprador sin papel: enlace de la orden (WhatsApp o copiar) y reenvío por correo.
- * El API ya tenía las tres rutas (`share-link`, `buyer`, `resend`); la ventanilla no las usaba.
+ * Rutas de personal: `share-link` (enlace firmado que solo deja ver la compra), `buyer` y `send-tickets`.
  */
 
 export type ShareLink = { shareUrl: string; publicId: string; accessToken: string };
 
-/** Enlace nuevo de la orden. Cada llamada cambia el enlace anterior: se pide al momento de enviar, no antes. */
+/** Enlace de la orden para compartir. No cambia el enlace del correo del comprador; vence 7 días después del evento. */
 export async function mintOrderLink(orderId: string): Promise<ShareLink> {
   const data = await apiJson<{ shareUrl: string }>(
     `/taquilla/orders/${encodeURIComponent(orderId)}/share-link`,
@@ -37,18 +37,12 @@ export function setOrderBuyer(
 
 /** Manda los boletos al correo guardado de la orden. Devuelve el correo enmascarado que contestó el API. */
 export async function emailOrderTickets(orderId: string): Promise<string> {
-  const link = await mintOrderLink(orderId);
-  if (!link.publicId || !link.accessToken) throw new Error('No se pudo preparar el envío.');
-  const res = await fetch(
-    `${getApiBase()}/orders/${encodeURIComponent(link.publicId)}/resend?accessToken=${encodeURIComponent(link.accessToken)}`,
-    { method: 'POST' }
+  // Ruta de personal: el enlace de la taquilla solo deja ver la compra, no reenviar como el comprador.
+  const data = await apiJson<{ sentTo?: string }>(
+    `/taquilla/orders/${encodeURIComponent(orderId)}/send-tickets`,
+    { method: 'POST', body: '{}' }
   );
-  const body = (await res.json().catch(() => ({}))) as { sentTo?: string; message?: string };
-  if (!res.ok) {
-    const text = typeof body.message === 'string' ? body.message : '';
-    throw new Error(text || 'No se pudo enviar el correo. Intenta de nuevo.');
-  }
-  return body.sentTo ?? '';
+  return data.sentTo ?? '';
 }
 
 /** Enlace de WhatsApp con el texto ya escrito. Con teléfono de 10 dígitos abre el chat; sin él, deja elegir contacto. */

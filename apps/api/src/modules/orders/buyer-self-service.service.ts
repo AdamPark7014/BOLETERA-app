@@ -68,6 +68,32 @@ export class BuyerSelfServiceService {
 
   async resendTickets(publicId: string, requester: OrderRequester) {
     const order = await this.orders.authorizeBuyerAction(publicId, requester);
+    return this.sendTicketsEmail(order, 'el comprador');
+  }
+
+  /**
+   * Reenvío pedido por la taquilla («Enviar por correo»): la caja ya validó organización y venta. Mismos topes que el
+   * comprador. Antes la caja pedía el enlace de la orden y usaba su token; el enlace de taquilla ya no sirve para eso.
+   */
+  async resendTicketsAsStaff(orderId: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { id: true, publicId: true, status: true, buyerEmail: true, buyerName: true },
+    });
+    if (!order) throw new NotFoundException('Order not found');
+    return this.sendTicketsEmail(order, 'la taquilla');
+  }
+
+  private async sendTicketsEmail(
+    order: {
+      id: string;
+      publicId: string;
+      status: string;
+      buyerEmail: string;
+      buyerName: string | null;
+    },
+    quien: string
+  ) {
     if (!RESENDABLE_STATUSES.has(order.status)) {
       throw new ConflictException(
         'Solo podemos reenviar el boleto de una orden pagada. Si pagaste en OXXO o SPEI, llega en cuanto se acredite.'
@@ -85,9 +111,7 @@ export class BuyerSelfServiceService {
     await this.notifications.enqueueTicketPDF(order.id, order.buyerEmail);
 
     const sentTo = maskEmail(order.buyerEmail);
-    this.logger.log(
-      `Reenvío de boleto pedido por el comprador: orden ${order.publicId} → ${sentTo}`
-    );
+    this.logger.log(`Reenvío de boleto pedido por ${quien}: orden ${order.publicId} → ${sentTo}`);
     return { ok: true, sentTo };
   }
 

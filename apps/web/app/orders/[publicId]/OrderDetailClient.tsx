@@ -55,6 +55,9 @@ type OrderDetail = {
   id: string;
   /** false = abierta solo con el enlace del correo, sin confirmar este teléfono. */
   deviceVerified?: boolean;
+  /** Enlace de la taquilla sobre una compra reembolsada, cancelada o ya transferida: solo dice en qué quedó. */
+  soloEstado?: boolean;
+  todoTransferido?: boolean;
   publicId: string;
   status: string;
   subtotal?: string;
@@ -194,6 +197,11 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
       return;
     }
     if (result.forbidden) {
+      // Un token del correo guardado y ya vencido no debe tapar el enlace válido que trae la URL.
+      if (urlToken && token !== urlToken) {
+        setToken(urlToken);
+        return;
+      }
       // La compra es de su correo, pero falta confirmarlo.
       const reason = result.code === 'EMAIL_NOT_VERIFIED' ? 'verify' : 'forbidden';
       setState({ phase: 'denied', reason });
@@ -204,7 +212,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
       return;
     }
     setState({ phase: 'denied', reason: 'error', message: result.message });
-  }, [publicId, token]);
+  }, [publicId, token, urlToken]);
 
   useEffect(() => {
     if (!tokenReady) return;
@@ -317,6 +325,26 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
   }
 
   const order = state.order;
+  // Enlace de la taquilla: deja ver la compra y confirmar el teléfono, no reenviar ni pedir el reembolso.
+  const deTaquilla = token?.startsWith('s1.') ?? false;
+  if (order.soloEstado) {
+    const texto = order.todoTransferido
+      ? 'Los boletos de esta compra ya los tiene otra persona.'
+      : order.status === 'REFUNDED'
+        ? 'Esta compra se reembolsó: sus boletos ya no permiten la entrada.'
+        : 'Esta compra se canceló: sus boletos ya no permiten la entrada.';
+    return envoltura(
+      <main id="contenido" tabIndex={-1} className={c.pagina}>
+        <div className={t.envoltura}>
+          <section className={c.tarjeta} aria-labelledby="solo-estado-titulo">
+            <h1 id="solo-estado-titulo">{order.event?.title ?? 'Tu orden'}</h1>
+            <p>{texto}</p>
+            <p className={c.muted}>Orden {order.publicId}</p>
+          </section>
+        </div>
+      </main>
+    );
+  }
   const tickets = order.items
     .flatMap((i) => i.tickets.map((t) => ({ ...t, buyerTypeName: i.buyerTypeName ?? null })))
     .map((t) => ({
@@ -494,17 +522,19 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
       {eventCancelled || refunded || reembolso ? (
         <div className={`${t.envoltura} ${c.avisos}`}>
           <EventCancelledBanner order={order} />
-          <RefundStatusPanel
-            order={order}
-            access={{
-              apiBase: API,
-              publicId: order.publicId,
-              accessToken: token,
-              onSaved: () => void load(),
-              // «Descargar PDF» ya es el primario cuando la orden sigue cobrada.
-              primary: !completed,
-            }}
-          />
+          {deTaquilla ? null : (
+            <RefundStatusPanel
+              order={order}
+              access={{
+                apiBase: API,
+                publicId: order.publicId,
+                accessToken: token,
+                onSaved: () => void load(),
+                // «Descargar PDF» ya es el primario cuando la orden sigue cobrada.
+                primary: !completed,
+              }}
+            />
+          )}
         </div>
       ) : null}
 
@@ -620,7 +650,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                   msgClassName={c.filaMsg}
                 />
               ) : null}
-              {completed || order.status === 'PARTIALLY_REFUNDED' ? (
+              {(completed || order.status === 'PARTIALLY_REFUNDED') && !deTaquilla ? (
                 <ResendTicketButton
                   apiBase={API}
                   publicId={order.publicId}

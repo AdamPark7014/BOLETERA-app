@@ -101,6 +101,7 @@ import {
   sameHoldSet,
 } from './order-resume';
 import { walletTicketFields } from './ticket-wallet-fields';
+import { enlaceAbre, esEnlaceFirmado, firmarEnlace, venceElEnlace } from './order-share-token';
 
 initDefaultProviders();
 
@@ -2467,18 +2468,32 @@ export class OrdersService {
    */
   async getForRequester(publicId: string, requester: OrderRequester) {
     const order = await this.getByPublicId(publicId);
-    const via = await this.assertOrderAccess(order, requester);
+    const via = await this.assertOrderAccess(order, requester, { enlaceDeTaquilla: true });
+    // Enlace firmado de la taquilla (order-share-token.ts): solo ve la compra.
+    const deTaquilla = via === 'link' && esEnlaceFirmado(requester.accessToken);
     // Con solo el enlace del correo se ve la compra, no los códigos de los boletos:
     // esos piden el teléfono confirmado (código de 6 dígitos al correo).
     const deviceVerified = via === 'account' || verifyDeviceToken(requester.deviceToken, order.id);
     // El token nunca vuelve en una lectura: solo se entregó al crear la orden.
+    // Lo interno de la caja (desglose del cobro, cajero, folio del aparato) no es del comprador.
     const {
       accessTokenHash: _hash,
       accessTokenAt: _issuedAt,
       accessTokenPrevHash: _prev,
+      posOps: _posOps,
+      cashierId: _cashierId,
+      clientSaleId: _clientSaleId,
+      // Comisión de la plataforma y a quién va cada cargo: datos del organizador, no del comprador.
+      commissionAmount: _commission,
+      chargeLines: _chargeLines,
       ...safe
     } = order;
     void _prev;
+    void _posOps;
+    void _cashierId;
+    void _clientSaleId;
+    void _commission;
+    void _chargeLines;
     // Auditoría 19-12-2026: `ticket.code` se teclea en la puerta; el comprador original
     // no debe verlo en boletos que ya transfirió o revendió.
     const held = new Set(
@@ -2496,6 +2511,41 @@ export class OrdersService {
       ),
     }));
     const policies = await this.deadlineDaysByOrg([order.organizationId]);
+    // Con el enlace de la taquilla, una orden reembolsada, cancelada o con todos sus boletos transferidos enseña solo su
+    // estado: ni boletos ni datos de quién compró ni del reembolso.
+    const boletos = order.items.reduce((n, item) => n + item.tickets.length, 0);
+    if (
+      deTaquilla &&
+      (order.status === OrderStatus.REFUNDED ||
+        order.status === OrderStatus.CANCELLED ||
+        (boletos > 0 && held.size === 0))
+    ) {
+      // Lista cerrada: solo lo que dice qué evento era y en qué quedó la compra. Ni montos, ni reembolso, ni ids.
+      return {
+        publicId: order.publicId,
+        status: order.status,
+        currency: order.currency,
+        createdAt: order.createdAt,
+        // Del evento, solo lo que se lee en pantalla: ni ids, ni dirección, ni configuración.
+        event: {
+          title: order.event.title,
+          slug: order.event.slug,
+          startsAt: order.event.startsAt,
+          status: order.event.status,
+          venue: order.event.venue
+            ? { name: order.event.venue.name, city: order.event.venue.city }
+            : null,
+        },
+        items: [],
+        refunds: [],
+        devolucion: null,
+        pendingPayment: null,
+        soloEstado: true,
+        todoTransferido:
+          order.status !== OrderStatus.REFUNDED && order.status !== OrderStatus.CANCELLED,
+        deviceVerified: false,
+      };
+    }
     return {
       ...safe,
       // El enlace se reenvía por WhatsApp: abre la compra, pero no dice el correo ni el teléfono de quien compró.
@@ -2682,12 +2732,18 @@ export class OrdersService {
     };
   }
 
-  async authorizeBuyerAction(publicId: string, requester: OrderRequester) {
+  async authorizeBuyerAction(
+    publicId: string,
+    requester: OrderRequester,
+    /** Solo pedir y confirmar el código del teléfono aceptan el enlace de la taquilla (el código llega al correo). */
+    opts: { enlaceDeTaquilla?: boolean } = {}
+  ) {
     const order = await this.prisma.order.findUnique({
       where: { publicId },
       select: {
         id: true,
         publicId: true,
+        organizationId: true,
         status: true,
         userId: true,
         buyerEmail: true,
@@ -2700,7 +2756,7 @@ export class OrdersService {
       },
     });
     if (!order) throw new NotFoundException('Order not found');
-    await this.assertOrderAccess(order, requester);
+    await this.assertOrderAccess(order, requester, opts);
     const {
       accessTokenHash: _hash,
       accessTokenAt: _issuedAt,
@@ -2734,19 +2790,37 @@ export class OrdersService {
    */
   async assertOrderAccess(
     order: {
+      id?: string;
+      organizationId?: string;
       userId: string | null;
       buyerEmail: string;
       accessTokenHash: string | null;
       accessTokenAt: Date | null;
       accessTokenPrevHash?: string | null;
     },
-    requester: OrderRequester
+    requester: OrderRequester,
+    /** Solo la vista de la compra acepta el enlace firmado de la taquilla; las acciones del comprador, no. */
+    opts: { enlaceDeTaquilla?: boolean } = {}
   ): Promise<'account' | 'link'> {
     if (requester.userId && order.userId === requester.userId) return 'account';
 
     // El correo de la sesión no basta: se pregunta a la base si la cuenta probó que es suyo.
     const account = requester.userId ? await accountEmail(this.prisma, requester.userId) : null;
     if (account?.verified && sameEmail(account.verified, order.buyerEmail)) return 'account';
+
+    if (
+      opts.enlaceDeTaquilla &&
+      esEnlaceFirmado(requester.accessToken) &&
+      order.id &&
+      order.organizationId &&
+      enlaceAbre(requester.accessToken, {
+        id: order.id,
+        organizationId: order.organizationId,
+        accessTokenAt: order.accessTokenAt,
+      })
+    ) {
+      return 'link';
+    }
 
     if (requester.accessToken && order.accessTokenHash && order.accessTokenAt) {
       const fresh = Date.now() - order.accessTokenAt.getTime() < ACCESS_TOKEN_TTL_MS;
@@ -2769,7 +2843,30 @@ export class OrdersService {
   }
 
   /**
-   * Enlace nuevo de la orden para mandarlo por WhatsApp o correo desde taquilla
+   * Enlace de la orden para la taquilla: firmado y aparte (order-share-token.ts). No rota el token del comprador, así
+   * que su enlace del correo sigue abriendo. Vence DIAS_TRAS_EL_EVENTO después del evento.
+   */
+  async mintStaffShareLink(orderId: string): Promise<{ shareUrl: string }> {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        publicId: true,
+        organizationId: true,
+        accessTokenAt: true,
+        event: { select: { startsAt: true, endsAt: true } },
+      },
+    });
+    if (!order) throw new NotFoundException('Order not found');
+    // Sin token de acceso (cuenta borrada): la compra ya no se comparte.
+    if (!order.accessTokenAt)
+      throw new BadRequestException('Esta compra ya no se puede compartir.');
+    const vence = venceElEnlace(order.event.endsAt ?? order.event.startsAt);
+    return { shareUrl: orderShareUrl(order.publicId, firmarEnlace(order, vence)) };
+  }
+
+  /**
+   * Enlace de comprador rotando su token (lo usa el correo de confirmación)
    * (`{WEB_URL}/orders/{publicId}?t=…`). El texto del token solo existe al crearlo, así
    * que se rota como en el correo de confirmación: el anterior sigue valiendo 24 h.
    * Abre la orden, no los boletos: para ver el QR sigue pidiendo el código del correo.
@@ -2812,7 +2909,8 @@ export class OrdersService {
     order: Parameters<OrdersService['assertOrderAccess']>[0] & { id: string },
     requester: OrderRequester
   ): Promise<'account' | 'link'> {
-    const via = await this.assertOrderAccess(order, requester);
+    // El enlace de la taquilla también llega aquí: igual que el del correo, pide el teléfono confirmado.
+    const via = await this.assertOrderAccess(order, requester, { enlaceDeTaquilla: true });
     if (via === 'account' || verifyDeviceToken(requester.deviceToken, order.id)) return via;
     throw new ForbiddenException({
       statusCode: 403,

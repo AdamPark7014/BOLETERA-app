@@ -465,7 +465,8 @@ function Stub({
               {pdfBusy ? 'Descargando…' : 'PDF'}
             </button>
           ) : null}
-          {publicId ? (
+          {/* El enlace de la taquilla no reenvía: el servidor lo rechaza. */}
+          {publicId && !accessToken?.startsWith('s1.') ? (
             <button
               type="button"
               className={styles.stubButton}
