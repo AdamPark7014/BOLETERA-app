@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 26-12-2026 21:05 UTC · claude-code (API) · Hora en 24 h en correos y PDF; imágenes de fuera copiadas a /media
+
+- **`82dcbc08`:** correos y boleto PDF dicen «Sábado, 13 de febrero de 2027, 20:05», en la zona del recinto y sin «GMT-6». Visto en un boleto y un correo de muestra armados en local; no se envió nada.
+- **`cd51b2fa`:** si un evento se guarda con el enlace de una imagen de otro sitio, el servidor la copia a `/media/art/externa-…` en segundo plano (al crear, editar, cambiar la imagen y extender una serie). Si no se puede traer, el enlace se queda y el evento se guarda igual. La copia sigue siendo del promotor: el arte automático no la reemplaza.
+- **Producción (solo lectura):** los 530 eventos ya usan `/media`; no hay nada que copiar, así que no lleva guion de relleno. Los artistas no entran.
+- **Pruebas:** API completa 2,196 pasan y 527 con base se saltan en local; tipos y lint en verde; una descarga real de prueba en local.
+- **Paridad:** API hecho. Web, Android e iOS no cambian: leen la misma ruta de imagen.
+- **Pendiente:** publicar, con el sí de Adam. En la hora faltan `salas/api.ts:289` y `sistema/boletos.ts:57`, que son de otros hilos.
+
 ## 26-12-2026 20:55 UTC · claude-code (cuenta nueva, hilo «continuar desde la otra cuenta») · Venta y devoluciones de caja en el servidor
 
 - **Qué:** entra a main el parche 6 de la otra cuenta, sin cambios: el servidor lleva cada venta de caja y cada devolución (tablas `PosVenta` y `PosDevolucion`), una sola cuenta de lo que falta devolver y el corte por movimientos.
