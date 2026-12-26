@@ -237,7 +237,7 @@ internal fun V4BarrasDeDias(puntos: List<PuntoDeSerie>, modifier: Modifier = Mod
 
 /**
  * Embudo de venta: la primera etapa (visitas) como cifra y, debajo, una barra por etapa con su cifra y su proporción frente a la
- * anterior. Las barras van en tonos del color del evento, de más claro a más oscuro.
+ * anterior. Las barras van del champaña a la tinta.
  */
 @Composable
 internal fun V4EmbudoDeVenta(
@@ -246,8 +246,7 @@ internal fun V4EmbudoDeVenta(
     modifier: Modifier = Modifier,
 ) {
     val c = LocalV4.current
-    val t = LocalV4Tinte.current
-    val tonos = listOf(t.zAlta, t.zBaja, t.zLuneta)
+    val tonos = listOf(V4Oro.C300, V4Oro.C500, c.tx)
     // Con más órdenes que visitas contadas (ventas de taquilla, visitas sin medir) la base es la etapa más grande.
     val base = maxOf(visitas, etapas.maxOfOrNull { it.second } ?: 0)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {

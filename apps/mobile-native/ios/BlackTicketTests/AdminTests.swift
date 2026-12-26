@@ -375,11 +375,14 @@ final class AdminTests: XCTestCase {
         XCTAssertEqual(iconos.count, 4)
     }
 
-    func testEventosEnAlertaVanCriticosPrimeroYSinBoletosNoCuentan() throws {
+    func testEventosEnAlertaVanDelMasAtrasadoAlMenosYSinBoletosNoCuentan() throws {
         let ritmo = try decodificarAdmin(AdminRitmo.self, ritmoDeVentas)
-        let alertas = AdminRitmoLogica.eventosEnAlerta(ritmo.eventos)
-        // evt_1 crítico y evt_5 en riesgo. evt_2 va bien, evt_3 no tiene boletos a la venta y evt_4 ya terminó.
-        XCTAssertEqual(alertas.map { $0.id }, ["evt_1", "evt_5"])
+        // evt_1 va 35 puntos abajo. evt_5 va 20 abajo: se vigila, no es alerta. evt_2 va bien, evt_3 no tiene boletos y evt_4 ya terminó.
+        XCTAssertEqual(AdminRitmoLogica.eventosEnAlerta(ritmo.eventos).map { $0.id }, ["evt_1"])
+        // Con evt_5 a 50 puntos abajo hay dos alertas y va primero la que está más lejos.
+        let peor = try decodificarAdmin(
+            AdminRitmo.self, ritmoDeVentas.replacingOccurrences(of: "\"paceDelta\":-0.2}", with: "\"paceDelta\":-0.5}"))
+        XCTAssertEqual(AdminRitmoLogica.eventosEnAlerta(peor.eventos).map { $0.id }, ["evt_5", "evt_1"])
         let sinBoletos = ritmo.eventos[2]
         XCTAssertFalse(sinBoletos.enAlerta)
         XCTAssertTrue(ritmo.eventos[3].terminado)

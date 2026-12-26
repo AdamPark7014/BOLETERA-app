@@ -1167,12 +1167,12 @@ struct V4AdminEmbudo: View {
                             Spacer(minLength: V4Espacio.s2)
                             Text(Formato.entero(e.valor)).v4(.cifraS)
                         }
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(c.onInk)
                         .lineLimit(1)
                         .padding(.horizontal, V4Espacio.s4)
                         .frame(width: ancho, height: 52)
                         .background(
-                            RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).fill(V4Modulos.azul.opacity(e.tono))
+                            RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).fill(c.ink.opacity(e.tono))
                         )
                         .frame(maxWidth: .infinity)
                     }

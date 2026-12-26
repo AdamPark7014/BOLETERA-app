@@ -594,6 +594,7 @@ struct V4InicioContenido: View {
     @Environment(\.piel) private var piel
     @Environment(\.displayScale) private var escala
     @Environment(\.medidasComprador) private var medidas
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     @Environment(SessionStore.self) private var sesion
     @Environment(CompradorNavegacion.self) private var nav
     let eventos: [EventoCatalogo]
@@ -602,6 +603,8 @@ struct V4InicioContenido: View {
     var elegirCiudad: () -> Void = {}
     /// Jalar para actualizar en el panel de la cartelera (solo con dos paneles: ahí cada panel se desplaza solo).
     var alRefrescar: (() async -> Void)? = nil
+    /// El destacado que se ve en la portada.
+    @State private var enPortada: String?
 
     /// Un teléfono vertical usa esta pantalla; con más ancho sigue la portada de siempre.
     static func aplica(ancho: CGFloat) -> Bool { ancho < 600 }
@@ -771,31 +774,40 @@ struct V4InicioContenido: View {
 
     // MARK: Teléfono vertical
 
+    /// Los destacados a sangre con tu boleto montado sobre el borde, «Esta semana» en carteles, las categorías y lo demás.
     private var telefono: some View {
         let c: V4Colores = piel.v4
         let ahora: Date = Date()
         let ciudades: [String] = CompradorLogica.ciudadesPresentes(eventos)
         let base: [EventoCatalogo] = CompradorLogica.filtrarInicio(eventos, filtro, ahora: ahora)
+        let conBoleto: Set<String> = Set(
+            V4InicioBoletoLogica.funciones(carteras: nav.carteras, ahora: ahora).map { (f: V4FuncionConBoleto) -> String in f.eventoId })
+        let portada: [EventoCatalogo] = destacados(sin: conBoleto, ahora: ahora)
         return VStack(alignment: .leading, spacing: V4Espacio.seccion) {
-            VStack(alignment: .leading, spacing: V4Espacio.s5) {
-                cabecera(ciudades: ciudades, c)
-                saludo(ahora: ahora, c)
+            VStack(alignment: .leading, spacing: 0) {
+                if portada.isEmpty {
+                    cabecera(ciudades: ciudades, c, conBuscar: false)
+                        .padding(.horizontal, V4Espacio.margen)
+                        .padding(.bottom, conBoleto.isEmpty ? 0 : V4Espacio.s5)
+                } else {
+                    portadaDeDestacados(portada, ciudades: ciudades, hayBoleto: !conBoleto.isEmpty, ahora: ahora)
+                }
+                if !conBoleto.isEmpty {
+                    V4ProximoBoleto(eventos: eventos)
+                        .padding(.horizontal, V4Espacio.s4)
+                        .padding(.top, portada.isEmpty ? 0 : -V4PortadaMedidas.montado)
+                }
+                creditoDeLaPortada(portada)
             }
-            .padding(.horizontal, V4Espacio.margen)
-            if let aviso {
-                V4LineaSinSenal(texto: aviso)
-                    .padding(.horizontal, V4Espacio.margen)
-                    .padding(.top, -V4Espacio.s3)
-            }
-            tarjetaPrincipal(ahora: ahora)
-                .padding(.horizontal, V4Espacio.margen)
-            categorias(c)
+            avisoDeSenal
             if filtro.hayFiltros {
+                categorias(c)
                 resultados(base, ahora: ahora, c)
                     .padding(.horizontal, V4Espacio.margen)
             } else {
                 let s: V4SeccionesInicio = V4InicioLogica.secciones(base, ahora: ahora)
-                franja(s, ahora: ahora, ancho: medidas.ancho)
+                franjaDeCarteles(s)
+                categorias(c)
                 if !s.resto.isEmpty {
                     listaPlana(titulo: "Más eventos", eventos: s.resto, ahora: ahora)
                         .padding(.horizontal, V4Espacio.margen)
@@ -803,6 +815,63 @@ struct V4InicioContenido: View {
             }
         }
         .environment(\.v4Tinte, V4Tinte(oscuro: c.oscuro))
+    }
+
+    /// Hasta cinco, de la ciudad elegida y sin repetir los eventos de los que ya tienes boleto (salvo que no haya otros).
+    private func destacados(sin conBoleto: Set<String>, ahora: Date) -> [EventoCatalogo] {
+        var soloCiudad: CompradorFiltroInicio = CompradorFiltroInicio()
+        soloCiudad.ciudad = filtro.ciudad
+        let enCiudad: [EventoCatalogo] = CompradorLogica.filtrarInicio(eventos, soloCiudad, ahora: ahora)
+        let nuevos: [EventoCatalogo] = enCiudad.filter { (e: EventoCatalogo) -> Bool in !conBoleto.contains(e.id) }
+        return CompradorLogica.elegirDestacados(nuevos.isEmpty ? enCiudad : nuevos)
+    }
+
+    private func portadaDeDestacados(_ lista: [EventoCatalogo], ciudades: [String], hayBoleto: Bool, ahora: Date) -> some View {
+        let arriba: CGFloat = MainActor.assumeIsolated { AreaSegura.arriba }
+        return V4PortadaDeInicio(
+            destacados: lista, ancho: medidas.ancho,
+            alto: V4PortadaMedidas.alto(contenido: medidas.alto, arriba: arriba, letraGrande: Adaptable.esLetraGrande(tamanoDeLetra)),
+            arriba: arriba,
+            ciudad: filtro.ciudad ?? ciudades.first ?? "Todas las ciudades", variasCiudades: ciudades.count > 1,
+            hayBoleto: hayBoleto, ahora: ahora, pagina: $enPortada, elegirCiudad: elegirCiudad)
+            // La foto sube hasta el borde de la pantalla: lo que mide la barra de estado más el aire que pone la página.
+            .padding(.top, -(arriba + Esp.s))
+    }
+
+    /// El crédito de la foto que se ve (licencias que lo exigen). El renglón se aparta para que la pantalla no brinque al pasar de página.
+    @ViewBuilder
+    private func creditoDeLaPortada(_ lista: [EventoCatalogo]) -> some View {
+        if lista.contains(where: { (e: EventoCatalogo) -> Bool in e.artwork?.creditoVisible != nil }) {
+            let actual: EventoCatalogo? = lista.first(where: { (e: EventoCatalogo) -> Bool in e.id == enPortada }) ?? lista.first
+            ZStack(alignment: .bottomTrailing) {
+                Color.clear.frame(height: 26)
+                if let actual { V4EventoCredito(evento: actual) }
+            }
+            .padding(.horizontal, V4Espacio.margen)
+        }
+    }
+
+    /// «Esta semana»: carteles de 224 pt que se deslizan de lado, con su fecha, su corazón y el texto debajo.
+    @ViewBuilder
+    private func franjaDeCarteles(_ s: V4SeccionesInicio) -> some View {
+        if !s.franja.isEmpty {
+            let verTodo: (() -> Void)? = s.esSemana ? { withAnimation(V4Mov.suave) { filtro.estaSemana = true } } : nil
+            VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+                V4TituloSeccion(titulo: s.tituloFranja, accionTitulo: s.esSemana ? "Ver todo" : nil, accion: verTodo)
+                    .padding(.horizontal, V4Espacio.margen)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 14) {
+                        ForEach(s.franja) { (evento: EventoCatalogo) in
+                            V4TarjetaDeCartel(evento: evento, ancho: 224, alto: 296)
+                                .frame(width: 224)
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .contentMargins(.horizontal, V4Espacio.margen, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+            }
+        }
     }
 
     // MARK: Cabecera

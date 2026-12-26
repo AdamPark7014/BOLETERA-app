@@ -27,6 +27,30 @@ final class V4InicioBoletoTests: XCTestCase {
         return Wallet(publicId: "mine:\(id)", event: evento, rotationSeconds: 15, tickets: boletos)
     }
 
+    // MARK: Renglón dorado de Inicio
+
+    func testElRenglonDelBoletoDiceHoyMananaOLaFecha() throws {
+        let ahora: Date = try instante("2026-12-21T18:00:00.000Z")
+        func en(_ iso: String) throws -> String { V4InicioBoletoLogica.renglonDeCuando(try instante(iso), ahora: ahora, zona: mexico) }
+        XCTAssertEqual(try en("2026-12-22T03:00:00.000Z"), "Hoy · 21:00")
+        XCTAssertEqual(try en("2026-12-23T02:00:00.000Z"), "Mañana · 20:00")
+        XCTAssertEqual(try en("2026-12-29T02:00:00.000Z"), "Lun 28 dic · 20:00")
+        XCTAssertEqual(try en("2026-12-21T17:00:00.000Z"), "En curso")
+        XCTAssertEqual(V4InicioBoletoLogica.renglonDeCuando(nil, ahora: ahora, zona: mexico), "")
+    }
+
+    func testLaPortadaDejaVerElBoletoEnCualquierTelefono() {
+        // iPhone SE, iPhone de 6.1 y de 6.9: nunca menos de 500 ni más de 640; con letra grande crece para que quepa todo.
+        XCTAssertEqual(V4PortadaMedidas.alto(contenido: 647, arriba: 20, letraGrande: false), 537)
+        XCTAssertEqual(V4PortadaMedidas.alto(contenido: 763, arriba: 47, letraGrande: false), 640)
+        XCTAssertEqual(V4PortadaMedidas.alto(contenido: 860, arriba: 62, letraGrande: false), 640)
+        XCTAssertEqual(V4PortadaMedidas.alto(contenido: 480, arriba: 20, letraGrande: false), 500)
+        XCTAssertEqual(V4PortadaMedidas.alto(contenido: 763, arriba: 47, letraGrande: true), 680)
+        XCTAssertEqual(V4Cuadricula.porRenglon(ancho: 402, escalaDeLetra: 1), 2)
+        XCTAssertEqual(V4Cuadricula.porRenglon(ancho: 820, escalaDeLetra: 1), 3)
+        XCTAssertEqual(V4Cuadricula.porRenglon(ancho: 820, escalaDeLetra: 1.6), 1)
+    }
+
     // MARK: Cuenta regresiva
 
     func testSieteDiasOnceHorasDiecinueveMinutos() throws {

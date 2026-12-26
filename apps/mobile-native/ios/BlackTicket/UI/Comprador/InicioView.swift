@@ -67,8 +67,18 @@ struct InicioView: View {
     @Environment(\.dynamicTypeSize) private var tamano
     @Environment(\.medidasComprador) private var medidas
     @State private var modelo = InicioModelo()
+    /// La foto de la portada está bajo el reloj.
+    @State private var fotoBajoElReloj = false
+    /// Inicio es lo que se está viendo (no otra pestaña ni un evento abierto encima).
+    @State private var aLaVista = false
 
     init() {}
+
+    /// Con la foto bajo el reloj la hora va en blanco. Con Apariencia automática y el teléfono en claro no se puede pedir la hora en
+    /// blanco sin cambiar el tema de toda la app: ahí se queda el velo de siempre.
+    private var horaSobreLaFoto: Bool {
+        fotoBajoElReloj && (piel.oscura || Apariencia.compartida.modoEfectivo(para: .comprador) == .claro)
+    }
 
     var body: some View {
         NavigationStack {
@@ -76,12 +86,16 @@ struct InicioView: View {
                 .background(fondoDePagina.ignoresSafeArea())
                 // Sin barra de navegación, lo que se desplaza pasaba por debajo del reloj (COMP-05): fondo bajo la barra de estado.
                 .modifier(VeloBarraEstadoCondicional(activo: !usaV4))
-                .v4ScrimBarraEstado(activo: usaV4)
+                .v4ScrimBarraEstado(activo: usaV4 && !horaSobreLaFoto)
+                .onPreferenceChange(V4PortadaBajoElReloj.self) { (bajo: Bool) in fotoBajoElReloj = bajo }
+                .onAppear { aLaVista = true }
+                .onDisappear { aLaVista = false }
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: CarteleraDestino.self) { (destino: CarteleraDestino) in
                     CarteleraDestinoVista(destino: destino)
                 }
         }
+        .preferredColorScheme((aLaVista && horaSobreLaFoto && !piel.oscura) ? ColorScheme.dark : nil)
         .task { await modelo.cargarSiHaceFalta(api: sesion.comprador) }
     }
 

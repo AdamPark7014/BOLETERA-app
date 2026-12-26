@@ -269,6 +269,21 @@ enum V4InicioBoletoLogica {
         return base + " · " + nota
     }
 
+    /// El renglón dorado del boleto en Inicio: «Hoy · 20:00», «Mañana · 20:00», «Lun 28 dic · 20:00» o «En curso».
+    static func renglonDeCuando(_ inicio: Date?, ahora: Date, zona: TimeZone) -> String {
+        guard let inicio else { return "" }
+        if inicio <= ahora { return "En curso" }
+        let completo: String = fechaYHora(inicio, zona: zona)
+        let dia: String
+        switch dias(inicio: inicio, ahora: ahora, zona: zona) {
+        case 0: dia = "Hoy"
+        case 1: dia = "Mañana"
+        default: return completo.prefix(1).uppercased() + String(completo.dropFirst())
+        }
+        guard let corte = completo.range(of: " · ") else { return dia }
+        return dia + " · " + String(completo[corte.upperBound...])
+    }
+
     /// Un recinto de la zona horaria que el API dice; sin ella (o con una que no existe), la de la Ciudad de México.
     static func zona(_ id: String?) -> TimeZone {
         Formato.zonaDelEvento(id)
