@@ -6,19 +6,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,12 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -58,7 +53,6 @@ import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.avisos.Recordatorios
 import mx.boletera.mobile.data.ArteEvento
 import mx.boletera.mobile.data.Perfil
-import mx.boletera.mobile.data.UsoArte
 import mx.boletera.mobile.ui.CifraPerfil
 import mx.boletera.mobile.ui.colorDePerfil
 import mx.boletera.mobile.ui.comprador.SeccionMembresias
@@ -73,8 +67,8 @@ import mx.boletera.mobile.ui.descripcionDePerfil
 import mx.boletera.mobile.ui.iconoDePerfil
 
 /*
- * Perfil del comprador, sistema v4 (maquetas 13 y 14). Cabecera negra con los carteles de la cartelera, el avatar con sus iniciales y la
- * tarjeta de cifras encima; luego Compras, Mi cuenta, Ayuda y Legal en tarjetas de filas con su ícono 3D, «Cerrar sesión» y «Eliminar mi
+ * Perfil del comprador, sistema v4 (maquetas 13 y 14). Las iniciales con el nombre y el correo; los accesos en tarjetas con su
+ * ícono 3D (compras, guardados, transferencias, reventa, abonos y recordatorios); luego Mi cuenta, Ayuda y Legal en tarjetas de filas con su ícono 3D, «Cerrar sesión» y «Eliminar mi
  * cuenta». Solo la presentación: cada fila hace lo mismo que antes y las hojas (cerrar sesión, eliminar la cuenta, Ajustes, abonos,
  * reventa…) son las de siempre. Mismos nombres y orden que en iPhone.
  */
@@ -98,6 +92,8 @@ class V4PerfilFila(
 @Immutable
 class V4PerfilCartel(val titulo: String, val url: String?, val arte: ArteEvento?)
 
+/** `cifras`, `carteles` y `onBoletos` ya no se dibujan (los boletos tienen su pestaña); siguen en la firma porque `MainActivity` los manda. */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun V4PerfilScreen(
     nombre: String?,
@@ -131,45 +127,27 @@ fun V4PerfilScreen(
     val contexto = LocalContext.current
     var verSalir by rememberSaveable { mutableStateOf(false) }
     val lista = rememberLazyListState()
-    val densidad = LocalDensity.current
-    val umbral = with(densidad) { (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 24.dp).toPx() }
-    // Mientras la cabecera negra siga bajo la barra de estado, la hora y la batería van en blanco aunque el tema sea Marfil.
-    val cabeceraALaVista by remember(lista, umbral) {
-        derivedStateOf {
-            val primera = lista.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
-            primera != null && V4PerfilLogica.cabeceraALaVista((primera.offset + primera.size).toFloat(), umbral)
-        }
-    }
 
-    V4Tema(barrasClaras = cabeceraALaVista, ancho = v4AnchoDeLectura()) {
+    V4Tema(ancho = v4AnchoDeLectura()) {
         val c = LocalV4.current
         val iniciales = remember(nombre, correo) { inicialesDe(nombre, correo) }
         val oscuro = c.oscuro
-        val compras = remember(guardados, ventasActivas) {
-            listOf(
-                V4PerfilFila("Abonos de temporada", "Compra y consulta tus abonos", modulo = "abonos", onClick = onAbonos),
-                V4PerfilFila("Mis boletos", modulo = "boletos", onClick = onBoletos),
-                V4PerfilFila("Mis compras", "Recibos, reembolsos y facturas", modulo = "compras", onClick = onMisCompras),
-                V4PerfilFila("Transferencias", "Los boletos que mandas y recibes", modulo = "transferencias", onClick = onTransferencias),
-                V4PerfilFila("Guardados", V4PerfilLogica.subtituloDeGuardados(guardados), modulo = "guardados", onClick = onGuardados),
-                V4PerfilFila("Mis ventas en reventa", V4PerfilLogica.subtituloDeVentas(ventasActivas), modulo = "reventa", onClick = onReventa),
-            )
-        }
+        val accesos = listOf(
+            V4PerfilAcceso("Mis compras", "compras", onClick = onMisCompras),
+            V4PerfilAcceso("Guardados", "guardados", guardados?.takeIf { it > 0 }?.toString(), onGuardados),
+            V4PerfilAcceso("Transferencias", "transferencias", onClick = onTransferencias),
+            V4PerfilAcceso("Reventa", "reventa", V4PerfilLogica.anuncios(ventasActivas), onReventa),
+            V4PerfilAcceso("Abonos", "abonos", onClick = onAbonos),
+            V4PerfilAcceso("Recordatorios", "recordatorios", if (Recordatorios.activos(contexto)) "Encendidos" else "Apagados", onAjustes),
+        )
         val cuenta = buildList {
-            add(V4PerfilFila("Datos y seguridad", "Nombre, celular y contraseña", modulo = "seguridad", onClick = onDatos))
-            add(
-                V4PerfilFila(
-                    "Recordatorios", V4PerfilLogica.subtituloDeRecordatorios(Recordatorios.activos(contexto)),
-                    modulo = "recordatorios", onClick = onAjustes,
-                ),
-            )
-            V4PerfilLogica.celular(celular)?.let { add(V4PerfilFila("Celular", valor = it, chevron = false)) }
+            add(V4PerfilFila("Datos y seguridad", V4PerfilLogica.celular(celular), modulo = "seguridad", onClick = onDatos))
             add(V4PerfilFila("Apariencia", valor = "Automática", modulo = "apariencia", onClick = onAjustes))
         }
         val ayuda = buildList {
             if (BuildConfig.SOPORTE_WHATSAPP.isNotBlank()) {
                 add(
-                    V4PerfilFila("Escribir por WhatsApp", "Te respondemos en el día", modulo = "ayuda") {
+                    V4PerfilFila("Escribir por WhatsApp", modulo = "ayuda") {
                         abrirWhatsApp(
                             contexto, BuildConfig.SOPORTE_WHATSAPP,
                             "Hola, necesito ayuda con mi cuenta de Black Ticket${correo?.let { " ($it)" }.orEmpty()}.",
@@ -178,14 +156,14 @@ fun V4PerfilScreen(
                 )
             }
             add(
-                V4PerfilFila("Escribir a soporte", "Te respondemos por correo", modulo = "soporte") {
+                V4PerfilFila("Escribir a soporte", modulo = "soporte") {
                     escribirCorreo(
                         contexto, BuildConfig.SOPORTE_EMAIL, "Ayuda con Black Ticket",
                         "Hola, necesito ayuda con mi cuenta${correo?.let { " ($it)" }.orEmpty()}.\n\n",
                     )
                 },
             )
-            if (hayPuntosDeVenta) add(V4PerfilFila("Puntos de venta", "Dónde comprar en persona", modulo = "como_llegar", onClick = onPuntosDeVenta))
+            if (hayPuntosDeVenta) add(V4PerfilFila("Puntos de venta", modulo = "como_llegar", onClick = onPuntosDeVenta))
         }
         val legal = listOf(
             V4PerfilFila("Términos de uso") { abrirLegal(contexto, Legal.RUTA_TERMINOS) },
@@ -194,24 +172,8 @@ fun V4PerfilScreen(
         )
 
         LazyColumn(Modifier.fillMaxSize().v4VeloDeBarraDeEstado(lista), state = lista, contentPadding = PaddingValues(bottom = 32.dp)) {
-            item(key = "cabecera") {
-                V4PerfilCabecera(nombre, correo, iniciales, carteles, conCifras = cifras.isNotEmpty())
-            }
-            if (cifras.isNotEmpty()) {
-                item(key = "cifras") {
-                    V4PerfilCifras(
-                        cifras.take(3),
-                        Modifier
-                            .padding(horizontal = V4Dim.Pad)
-                            // La tarjeta monta la cabecera: sube 40 dp sobre ella y el resto del contenido sube con ella.
-                            .layout { medida, restricciones ->
-                                val colocada = medida.measure(restricciones)
-                                val solape = 40.dp.roundToPx()
-                                layout(colocada.width, colocada.height - solape) { colocada.placeRelative(0, -solape) }
-                            },
-                    )
-                }
-            }
+            item(key = "cabecera") { V4PerfilCabecera(nombre, correo, iniciales) }
+            item(key = "accesos") { V4PerfilAccesos(accesos, Modifier.padding(horizontal = V4Dim.Pad).padding(top = 24.dp)) }
             if (perfilesDeTrabajo.isNotEmpty()) {
                 item(key = "modos") {
                     val filasDeModo = (perfilesDeTrabajo + Perfil.COMPRADOR).map { p ->
@@ -236,7 +198,6 @@ fun V4PerfilScreen(
                     SeccionMembresias(Modifier.padding(top = V4Dim.GapSec))
                 }
             }
-            item(key = "compras") { V4PerfilGrupo("Compras", compras, Modifier.padding(horizontal = V4Dim.Pad).padding(top = V4Dim.GapSec)) }
             item(key = "cuenta") { V4PerfilGrupo("Mi cuenta", cuenta, Modifier.padding(horizontal = V4Dim.Pad).padding(top = V4Dim.GapSec)) }
             item(key = "ayuda") { V4PerfilGrupo("Ayuda", ayuda, Modifier.padding(horizontal = V4Dim.Pad).padding(top = V4Dim.GapSec)) }
             item(key = "legal") { V4PerfilGrupo("Legal", legal, Modifier.padding(horizontal = V4Dim.Pad).padding(top = V4Dim.GapSec)) }
@@ -287,101 +248,60 @@ fun V4PerfilScreen(
 
 /* ── Cabecera ── */
 
-/** Negro de marca, los carteles de la cartelera desenfocados y un velo que los hunde hacia abajo; las esquinas de abajo, redondas. */
+/** Las iniciales en su círculo negro con filo champaña, el nombre grande y el correo. */
 @Composable
-private fun V4PerfilCabecera(nombre: String?, correo: String?, iniciales: String, carteles: List<V4PerfilCartel>, conCifras: Boolean) {
-    val forma = RoundedCornerShape(bottomStart = V4Dim.R2xl, bottomEnd = V4Dim.R2xl)
-    val apilado = LocalDensity.current.fontScale > 1.3f
-    Box(Modifier.fillMaxWidth().clip(forma).background(V4Negro)) {
-        if (carteles.isNotEmpty()) {
-            Row(
-                Modifier.matchParentSize().alpha(0.5f).blur(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                carteles.forEach { cartel ->
-                    V4ImagenEvento(
-                        url = cartel.url,
-                        titulo = cartel.titulo,
-                        arte = cartel.arte,
-                        uso = UsoArte.CARTEL,
-                        modifier = Modifier.width(140.dp).fillMaxHeight(),
-                        anchoPx = 420,
-                    )
-                }
-            }
-        }
+private fun V4PerfilCabecera(nombre: String?, correo: String?, iniciales: String) {
+    val c = LocalV4.current
+    Row(
+        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = V4Dim.Pad).padding(top = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
         Box(
-            Modifier.matchParentSize().background(
-                Brush.verticalGradient(
-                    0f to V4Negro.copy(alpha = 0.35f),
-                    0.55f to V4Negro.copy(alpha = 0.8f),
-                    1f to V4Negro,
-                ),
-            ),
-        )
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 16.dp, bottom = if (conCifras) 72.dp else 32.dp),
+            Modifier.size(68.dp).clip(CircleShape).background(V4Negro).border(1.5.dp, V4Oro.C300, CircleShape),
+            contentAlignment = Alignment.Center,
         ) {
-            Text("Perfil", color = Color.White, style = V4Letra.Display, modifier = Modifier.semantics { heading() })
-            Spacer(Modifier.height(24.dp))
-            val avatar: @Composable () -> Unit = {
-                Box(
-                    Modifier.size(100.dp).clip(CircleShape).background(V4Negro).border(2.dp, V4Oro.C300, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(iniciales, color = V4Oro.C200, style = V4Letra.Title, maxLines = 1)
-                }
-            }
-            val datos: @Composable (Modifier) -> Unit = { m ->
-                Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        nombre?.takeIf { it.isNotBlank() } ?: "Tu cuenta",
-                        color = Color.White,
-                        style = V4Letra.FigL.copy(fontSize = 28.sp, lineHeight = 32.sp),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (!correo.isNullOrBlank()) {
-                        Text(correo, color = Color.White.copy(alpha = 0.72f), style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-            if (apilado) {
-                avatar()
-                Spacer(Modifier.height(12.dp))
-                datos(Modifier.fillMaxWidth())
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(V4Dim.Pad)) {
-                    avatar()
-                    datos(Modifier.weight(1f))
-                }
-            }
+            // Las iniciales no crecen con la letra del sistema: son un dibujo y el círculo no cambia de tamaño.
+            val fijo = with(LocalDensity.current) { 24.dp.toSp() }
+            Text(iniciales, color = V4Oro.C200, style = V4Letra.Title.copy(fontSize = fijo, lineHeight = fijo), maxLines = 1, softWrap = false)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                nombre?.takeIf { it.isNotBlank() } ?: "Tu cuenta",
+                color = c.tx,
+                style = V4Letra.Title.copy(fontSize = 28.sp, lineHeight = 32.sp),
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (!correo.isNullOrBlank()) Text(correo, color = c.tx2, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-/** Boletos próximos, eventos asistidos y ventas activas (solo las que tienen datos), sobre la tarjeta que monta la cabecera. */
+/** Un acceso del Perfil: su ícono, su nombre y, si lo hay, cuántos o cómo está. */
+@Immutable
+private class V4PerfilAcceso(val titulo: String, val modulo: String, val dato: String? = null, val onClick: () -> Unit)
+
+/** Los accesos en tarjetas de dos en dos (tres en tableta; uno por renglón con la letra más grande), todas las de un renglón del mismo alto. */
 @Composable
-private fun V4PerfilCifras(cifras: List<CifraPerfil>, modifier: Modifier) {
+private fun V4PerfilAccesos(accesos: List<V4PerfilAcceso>, modifier: Modifier) {
     val c = LocalV4.current
-    V4Tarjeta(modifier = modifier, radio = V4Dim.RXl) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            cifras.forEachIndexed { i, cifra ->
-                if (i > 0) Box(Modifier.width(1.dp).height(44.dp).background(c.line))
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .padding(vertical = V4Dim.Pad, horizontal = 8.dp)
-                        .semantics(mergeDescendants = true) {},
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(cifra.valor, color = c.tx, style = V4Letra.FigL, maxLines = 1)
-                    Text(cifra.etiqueta, color = c.tx2, style = V4Letra.Meta, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val porRenglon = v4CartelesPorRenglon()
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        accesos.chunked(porRenglon).forEach { renglon ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                renglon.forEach { a ->
+                    V4Tarjeta(Modifier.weight(1f).fillMaxHeight(), radio = V4Dim.RXl, onClick = a.onClick, etiquetaDeToque = "Abrir ${a.titulo}") {
+                        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                            V4IconoModulo(a.modulo, tam = 56.dp)
+                            Spacer(Modifier.height(14.dp))
+                            Text(a.titulo, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (a.dato != null) Text(a.dato, color = c.tx2, style = V4Letra.Label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
+                repeat(porRenglon - renglon.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

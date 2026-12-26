@@ -48,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -65,7 +64,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.data.CausaDeFalla
-import mx.boletera.mobile.data.UsoArte
 import mx.boletera.mobile.data.detalleDeError
 import mx.boletera.mobile.ui.comprador.BuscarState
 import mx.boletera.mobile.ui.comprador.EstadoProximos
@@ -78,7 +76,6 @@ import mx.boletera.mobile.ui.comprador.MINIMO_PARA_NO_RELLENAR
 import mx.boletera.mobile.ui.comprador.aplicarFiltrosBusqueda
 import mx.boletera.mobile.ui.comprador.ciudadesPresentes
 import mx.boletera.mobile.ui.comprador.estadoDeProximos
-import mx.boletera.mobile.ui.comprador.lugarDeTarjeta
 import mx.boletera.mobile.ui.comprador.mismaCiudad
 import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comprador.precio
@@ -88,8 +85,8 @@ import mx.boletera.mobile.ui.comun.Ph
 /**
  * Buscar (diseño v4, maquetas 10 y 11). Arriba, fijos: el título, el campo (pastilla blanca de 52 dp con lupa, texto, borrar y voz; con
  * el teclado el título cede su lugar y aparece «Cancelar») y, con resultados, la fila «Filtros · N» con los chips que se quitan.
- * Debajo se desliza: en reposo, la pista, lo reciente, lo popular, las categorías y frases de prueba; con resultados, tarjetas con el
- * cartel. Misma lógica que antes: el teclado solo se abre solo al llegar tocando la lupa de Inicio, la búsqueda entiende frases y
+ * Debajo se desliza: en reposo, lo reciente, lo popular, las categorías y los próximos eventos; con resultados, los carteles en
+ * cuadrícula. Misma lógica que antes: el teclado solo se abre solo al llegar tocando la lupa de Inicio, la búsqueda entiende frases y
  * enseña lo que entendió en chips con la ×, los filtros sobreviven a girar el teléfono y las cuatro fallas (sin señal, sesión,
  * servidor, catálogo) dicen lo suyo con «Reintentar».
  */
@@ -156,6 +153,7 @@ fun V4BuscarScreen(
 
     V4Tema(ancho = v4AnchoDeLectura()) {
         val c = LocalV4.current
+        val porRenglon = v4CartelesPorRenglon()
         Column(Modifier.fillMaxSize().imePadding()) {
             // La cabecera queda fija: lo que se desliza no pasa por debajo del reloj ni del campo.
             Column(
@@ -227,6 +225,7 @@ fun V4BuscarScreen(
                     }
                     !hayConsulta -> enReposo(
                         proximos = proximos,
+                        porRenglon = porRenglon,
                         hayDondeBuscar = hayDondeBuscar,
                         recientes = recientes,
                         catalogoCargando = catalogoCargando,
@@ -242,6 +241,7 @@ fun V4BuscarScreen(
                     )
                     estado.resultados.isNotEmpty() -> conResultados(
                         estado = estado,
+                        porRenglon = porRenglon,
                         filtros = filtros,
                         filtrados = filtrados,
                         relleno = relleno,
@@ -250,8 +250,8 @@ fun V4BuscarScreen(
                         onAbrir = onAbrir,
                         onGuardar = onGuardar,
                     )
-                    estado.parecidos.isNotEmpty() -> soloParecidos(estado, guardados, onAbrir, onGuardar)
-                    estado.buscado && !estado.cargando -> sinNada(estado, relleno, guardados, onSugerencia, onAbrir, onGuardar)
+                    estado.parecidos.isNotEmpty() -> soloParecidos(estado, porRenglon, guardados, onAbrir, onGuardar)
+                    estado.buscado && !estado.cargando -> sinNada(estado, porRenglon, relleno, guardados, onSugerencia, onAbrir, onGuardar)
                     estado.cargando -> item(key = "cargando") { V4EsqueletoDeResultados() }
                 }
             }
@@ -271,9 +271,10 @@ fun V4BuscarScreen(
 
 /* ── Secciones de la lista ── */
 
-/** Sin texto: la pista, lo reciente, lo popular, las categorías, frases de prueba y los próximos eventos. */
+/** Sin texto: lo reciente, lo popular, las categorías y los próximos eventos. */
 private fun LazyListScope.enReposo(
     proximos: List<EventoCard>,
+    porRenglon: Int,
     hayDondeBuscar: Boolean,
     recientes: List<String>,
     catalogoCargando: Boolean,
@@ -287,7 +288,6 @@ private fun LazyListScope.enReposo(
     onGuardar: (EventoCard) -> Unit,
     onReintentarCatalogo: () -> Unit,
 ) {
-    item(key = "pista") { V4Pista() }
     // Las búsquedas sugeridas solo se ofrecen si hay un catálogo donde buscar: con la cartelera caída o vacía llevaban a «no
     // encontramos» (eran un camino a ninguna parte).
     if (hayDondeBuscar && recientes.isNotEmpty()) {
@@ -309,10 +309,10 @@ private fun LazyListScope.enReposo(
     }
     if (hayDondeBuscar) {
         item(key = "populares") {
-            Column(Modifier.padding(horizontal = V4Dim.Pad)) {
-                V4Seccion("Búsquedas populares")
+            Column {
+                V4Seccion("Búsquedas populares", Modifier.padding(horizontal = V4Dim.Pad))
                 Spacer(Modifier.height(V4Dim.TituloAContenido))
-                V4Populares(V4BuscarLogica.POPULARES, onSugerencia)
+                V4Populares(V4BuscarLogica.POPULARES + V4BuscarLogica.EJEMPLOS, onSugerencia)
             }
         }
         item(key = "categorias") {
@@ -322,23 +322,10 @@ private fun LazyListScope.enReposo(
                 V4CategoriasParaBuscar(V4BuscarLogica.CATEGORIAS) { nombre -> onSugerencia(nombre) }
             }
         }
-        item(key = "ejemplos") {
-            Column(Modifier.padding(horizontal = V4Dim.Pad)) {
-                V4Seccion("Prueba buscando")
-                Spacer(Modifier.height(4.dp))
-                V4BuscarLogica.EJEMPLOS.forEachIndexed { i, frase ->
-                    V4FraseTocable(texto = frase, glifo = V4Gl.SparkleFill, conLinea = i > 0, destello = true, onClick = { onSugerencia(frase) })
-                }
-            }
-        }
     }
     if (proximos.isNotEmpty()) {
         item(key = "proximos-t") { V4Seccion("Próximos eventos", Modifier.padding(horizontal = V4Dim.Pad)) }
-        items(proximos.take(8), key = { "p-" + it.id }) { e ->
-            Box(Modifier.padding(horizontal = V4Dim.Pad)) {
-                V4TarjetaResultado(e, guardado = e.id in guardados, onClick = { onAbrir(e) }, onGuardar = { onGuardar(e) })
-            }
-        }
+        cuadricula(proximos.take(8), "p", porRenglon, guardados, onAbrir, onGuardar)
     } else {
         // Cuatro estados distintos, no una sola pantalla de barras grises: cargando (esqueleto), falla con su causa y «Reintentar»,
         // sin señal, y vacío de verdad (A6-COMP-01).
@@ -367,9 +354,26 @@ private fun LazyListScope.enReposo(
     }
 }
 
+/** Los eventos en cuadrícula, con la misma tarjeta de Inicio. */
+private fun LazyListScope.cuadricula(
+    eventos: List<EventoCard>,
+    clave: String,
+    porRenglon: Int,
+    guardados: Set<String>,
+    onAbrir: (EventoCard) -> Unit,
+    onGuardar: (EventoCard) -> Unit,
+) {
+    items(eventos.chunked(porRenglon), key = { "$clave-" + it.first().id }) { renglon ->
+        V4RenglonDeCarteles(renglon, porRenglon) { e, m ->
+            V4TarjetaDeCartel(e, guardado = e.id in guardados, onClick = { onAbrir(e) }, onGuardar = { onGuardar(e) }, modifier = m, alto = 212.dp)
+        }
+    }
+}
+
 /** Con resultados: lo que se buscó y cuántos hay, las tarjetas (los agotados al final) y, si son pocos, un carril de lo que sigue. */
 private fun LazyListScope.conResultados(
     estado: BuscarState,
+    porRenglon: Int,
     filtros: FiltrosBusqueda,
     filtrados: List<EventoCard>,
     relleno: List<EventoCard>,
@@ -392,26 +396,19 @@ private fun LazyListScope.conResultados(
         item(key = "cuenta") {
             V4CabeceraDeResultados(V4BuscarLogica.tituloResultados(estado.consulta), V4BuscarLogica.textoResultados(filtrados.size))
         }
-        items(filtrados, key = { "r-" + it.id }) { e ->
-            Box(Modifier.padding(horizontal = V4Dim.Pad)) {
-                V4TarjetaResultado(e, guardado = e.id in guardados, onClick = { onAbrir(e) }, onGuardar = { onGuardar(e) })
-            }
-        }
+        cuadricula(filtrados, "r", porRenglon, guardados, onAbrir, onGuardar)
     }
     // Con pocos resultados la pantalla no se queda en blanco: lo que sigue.
     if (filtrados.size < MINIMO_PARA_NO_RELLENAR && relleno.isNotEmpty()) {
         item(key = "relleno-t") { V4Seccion("También te puede gustar", Modifier.padding(horizontal = V4Dim.Pad)) }
-        items(relleno.take(3), key = { "g-" + it.id }) { e ->
-            Box(Modifier.padding(horizontal = V4Dim.Pad)) {
-                V4TarjetaResultado(e, guardado = e.id in guardados, onClick = { onAbrir(e) }, onGuardar = { onGuardar(e) })
-            }
-        }
+        cuadricula(relleno.take(4), "g", porRenglon, guardados, onAbrir, onGuardar)
     }
 }
 
 /** Nada exacto, pero el buscador sí encontró parecidos. */
 private fun LazyListScope.soloParecidos(
     estado: BuscarState,
+    porRenglon: Int,
     guardados: Set<String>,
     onAbrir: (EventoCard) -> Unit,
     onGuardar: (EventoCard) -> Unit,
@@ -423,16 +420,13 @@ private fun LazyListScope.soloParecidos(
             detalle = "Quizá te interesen estos.",
         )
     }
-    items(estado.parecidos, key = { "a-" + it.id }) { e ->
-        Box(Modifier.padding(horizontal = V4Dim.Pad)) {
-            V4TarjetaResultado(e, guardado = e.id in guardados, onClick = { onAbrir(e) }, onGuardar = { onGuardar(e) })
-        }
-    }
+    cuadricula(estado.parecidos, "a", porRenglon, guardados, onAbrir, onGuardar)
 }
 
 /** Se buscó y no hay nada: lo dice, ofrece búsquedas populares y los próximos eventos para seguir. */
 private fun LazyListScope.sinNada(
     estado: BuscarState,
+    porRenglon: Int,
     relleno: List<EventoCard>,
     guardados: Set<String>,
     onSugerencia: (String) -> Unit,
@@ -448,18 +442,14 @@ private fun LazyListScope.sinNada(
     }
     if (relleno.isNotEmpty()) {
         item(key = "no-hay-pop") {
-            Column(Modifier.padding(horizontal = V4Dim.Pad)) {
-                V4Seccion("Búsquedas populares")
+            Column {
+                V4Seccion("Búsquedas populares", Modifier.padding(horizontal = V4Dim.Pad))
                 Spacer(Modifier.height(V4Dim.TituloAContenido))
-                V4Populares(V4BuscarLogica.POPULARES, onSugerencia)
+                V4Populares(V4BuscarLogica.POPULARES + V4BuscarLogica.EJEMPLOS, onSugerencia)
             }
         }
         item(key = "no-hay-prox") { V4Seccion("Próximos eventos", Modifier.padding(horizontal = V4Dim.Pad)) }
-        items(relleno.take(3), key = { "n-" + it.id }) { e ->
-            Box(Modifier.padding(horizontal = V4Dim.Pad)) {
-                V4TarjetaResultado(e, guardado = e.id in guardados, onClick = { onAbrir(e) }, onGuardar = { onGuardar(e) })
-            }
-        }
+        cuadricula(relleno.take(4), "n", porRenglon, guardados, onAbrir, onGuardar)
     }
 }
 
@@ -555,20 +545,7 @@ private fun V4CampoDeBusqueda(
     }
 }
 
-/** «Escribe como hablas:» y, debajo, un ejemplo: enseña que se puede escribir una frase completa. */
-@Composable
-private fun V4Pista() {
-    val c = LocalV4.current
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad).semantics(mergeDescendants = true) {},
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(V4BuscarLogica.PISTA_TITULO, color = c.tx3, style = V4Letra.Body)
-        Text("«${V4BuscarLogica.PISTA_EJEMPLO}»", color = c.tx2, style = V4Letra.Body)
-    }
-}
-
-/** Una frase que se toca para buscar: lo reciente (reloj y flecha que la sube al campo) o un ejemplo (destello champaña). */
+/** Una frase que se toca para buscar: lo reciente, con su reloj y la flecha que la sube al campo. */
 @Composable
 private fun V4FraseTocable(
     texto: String,
@@ -576,7 +553,6 @@ private fun V4FraseTocable(
     conLinea: Boolean,
     onClick: () -> Unit,
     onSubir: (() -> Unit)? = null,
-    destello: Boolean = false,
 ) {
     val c = LocalV4.current
     Column(Modifier.fillMaxWidth()) {
@@ -588,7 +564,7 @@ private fun V4FraseTocable(
                 .clickable(role = Role.Button, onClickLabel = "Buscar «$texto»", onClick = onClick),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            V4Icono(glifo, if (destello) c.goldText else c.tx3, tam = 24.dp)
+            V4Icono(glifo, c.tx3, tam = 24.dp)
             Spacer(Modifier.width(16.dp))
             Text(texto, color = c.tx, style = V4Letra.Body, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
             if (onSubir != null) {
@@ -606,33 +582,23 @@ private fun V4FraseTocable(
     }
 }
 
-/** Búsquedas populares: pastillas blancas con la llama coral, en renglones que se acomodan (nada se corta). */
-@OptIn(ExperimentalLayoutApi::class)
+/** Búsquedas populares y frases completas, en pastillas que se deslizan de lado. */
 @Composable
 private fun V4Populares(populares: List<String>, onElegir: (String) -> Unit) {
     val c = LocalV4.current
     val forma = RoundedCornerShape(50)
-    FlowRow(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        populares.forEach { texto ->
-            Row(
+    LazyRow(contentPadding = PaddingValues(horizontal = V4Dim.Pad), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(populares, key = { it }) { texto ->
+            Box(
                 Modifier
                     .heightIn(min = V4Dim.Tap)
-                    .v4Sombra(1, forma)
                     .clip(forma)
                     .background(c.card)
-                    .then(if (c.oscuro) Modifier.border(1.dp, c.line, forma) else Modifier)
+                    .border(1.dp, c.line, forma)
                     .clickable(role = Role.Button, onClickLabel = "Buscar $texto") { onElegir(texto) }
                     .padding(horizontal = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                V4Icono(V4Gl.FireFill, V4Modulos.Coral, tam = 18.dp)
-                Spacer(Modifier.width(8.dp))
-                Text(texto, color = c.tx, style = V4Letra.Strong, maxLines = 1)
-            }
+                contentAlignment = Alignment.Center,
+            ) { Text(texto, color = c.tx, style = V4Letra.LabelStrong, maxLines = 1) }
         }
     }
 }
@@ -761,122 +727,14 @@ private fun V4BarraDeFiltros(
     }
 }
 
-/**
- * Un resultado: cartel de 88 × 118, la categoría con el color del evento, el título, cuándo (24 h), dónde y «desde» el precio
- * final. Agotado atenúa el cartel y dice «Agotado». El corazón queda fuera del toque de la tarjeta: guardar no abre el evento.
- */
-@Composable
-private fun V4TarjetaResultado(e: EventoCard, guardado: Boolean, onClick: () -> Unit, onGuardar: () -> Unit) {
-    val c = LocalV4.current
-    val forma = RoundedCornerShape(V4Dim.RLg)
-    val matiz = rememberMatizDelEvento(e.arte, e.imagen)
-    val tinte = remember(matiz, c.oscuro) { V4Tinte.de(matiz ?: V4Tinte.MATIZ_RESPALDO, c.oscuro) }
-    val fecha = V4BuscarLogica.fechaYHora(e)
-    val lugar = lugarDeTarjeta(e)
-    Box(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .then(
-                    if (c.oscuro) Modifier
-                    else Modifier.shadow(16.dp, forma, clip = false, ambientColor = tinte.evGlow, spotColor = tinte.evGlow),
-                )
-                .clip(forma)
-                .background(c.card)
-                .then(if (c.oscuro) Modifier.border(1.dp, c.line, forma) else Modifier)
-                .clickable(role = Role.Button, onClickLabel = "Ver ${e.titulo}", onClick = onClick)
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            V4ImagenEvento(
-                url = e.imagen,
-                titulo = e.titulo,
-                modifier = Modifier
-                    .size(88.dp, 118.dp)
-                    .clip(RoundedCornerShape(V4Dim.RMd))
-                    .alpha(if (e.agotado) 0.55f else 1f),
-                arte = e.arte,
-                uso = UsoArte.TARJETA,
-                anchoPx = 360,
-                tituloDeRespaldo = false,
-            )
-            Column(Modifier.weight(1f).heightIn(min = 118.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                V4PastillaDeCategoria(e, tinte)
-                Text(
-                    e.titulo,
-                    color = c.tx,
-                    style = V4Letra.Section,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                // La fecha nunca se corta: con letra grande pasa a dos o tres renglones.
-                if (fecha.isNotEmpty()) Text(fecha, color = c.tx, style = V4Letra.Strong, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                if (!lugar.isNullOrBlank()) Text(lugar, color = c.tx3, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.weight(1f))
-                if (e.agotado) {
-                    V4Insignia("Agotado", V4Tono.Neutro, Modifier.padding(top = 4.dp))
-                } else e.precioDesde?.let { p ->
-                    if (letraGrande()) {
-                        // El precio baja debajo de «desde» y por encima del corazón: ni se corta ni lo tapa.
-                        Column(Modifier.padding(top = 4.dp, bottom = 36.dp)) {
-                            Text("desde", color = c.tx3, style = V4Letra.Body, maxLines = 1)
-                            Text(precio(p), color = c.tx, style = V4Letra.FigM, maxLines = 1, softWrap = false)
-                        }
-                    } else {
-                        Row(Modifier.padding(top = 4.dp, end = 44.dp), verticalAlignment = Alignment.Bottom) {
-                            Text("desde ", color = c.tx3, style = V4Letra.Body, maxLines = 1)
-                            Text(precio(p), color = c.tx, style = V4Letra.FigM, maxLines = 1, softWrap = false)
-                        }
-                    }
-                }
-            }
-        }
-        Box(
-            Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 4.dp, bottom = 4.dp)
-                .size(V4Dim.Tap)
-                .clip(CircleShape)
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = if (guardado) "Quitar de guardados" else "Guardar evento",
-                    onClick = onGuardar,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            V4Icono(
-                if (guardado) V4Gl.HeartFill else V4Gl.Heart,
-                if (guardado) c.bad else c.tx2,
-                tam = 22.dp,
-                descripcion = if (guardado) "Quitar de guardados" else "Guardar evento",
-            )
-        }
-    }
-}
-
-/** La categoría («Música») en el color del evento, con el glifo de línea de su módulo. */
-@Composable
-private fun V4PastillaDeCategoria(e: EventoCard, tinte: V4Tinte) {
-    val modulo = V4Mod.categoria(e.categoria)
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background(tinte.evSoft)
-            .padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        V4Icono(modulo.glifo, tinte.evInk, tam = 16.dp)
-        Spacer(Modifier.width(6.dp))
-        Text(modulo.nombre, color = tinte.evInk, style = V4Letra.LabelStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** Tres tarjetas grises que respiran mientras llega la búsqueda, del mismo tamaño que las reales. */
+/** Los carteles en gris que respiran mientras llega la búsqueda, del mismo tamaño que los reales. */
 @Composable
 private fun V4EsqueletoDeResultados() {
-    Column(Modifier.padding(horizontal = V4Dim.Pad), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        repeat(3) { V4Esqueleto(Modifier.fillMaxWidth().height(142.dp), radio = V4Dim.RLg) }
+    val porRenglon = v4CartelesPorRenglon()
+    Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
+        repeat(2) {
+            V4RenglonDeCarteles(List(porRenglon) { it }, porRenglon) { _, m -> V4Esqueleto(m.height(280.dp), radio = 26.dp) }
+        }
     }
 }
 

@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -341,14 +343,53 @@ internal fun V4TarjetaDeCartel(
     alto: Dp = 296.dp,
 ) {
     val c = LocalV4.current
-    val fecha = diaYMes(e.inicio, e.zonaHoraria)
-    Column(modifier.v4Pulsable(onClick, "Ver ${e.titulo}")) {
+    V4CartelConPie(
+        titulo = e.titulo,
+        imagen = e.imagen,
+        arte = e.arte,
+        fecha = diaYMes(e.inicio, e.zonaHoraria),
+        guardado = guardado,
+        apagado = e.agotado,
+        onClick = onClick,
+        onGuardar = onGuardar,
+        modifier = modifier,
+        alto = alto,
+    ) {
+        lugarDeTarjeta(e)?.let { Text(it, color = c.tx2, style = V4Letra.Label.copy(fontWeight = FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        if (e.agotado) {
+            Text("Agotado", color = c.warn, style = V4Letra.LabelStrong, maxLines = 1)
+        } else e.precioDesde?.let {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("desde", color = c.tx2, style = V4Letra.Label.copy(fontWeight = FontWeight.Normal), maxLines = 1, modifier = Modifier.alignByBaseline())
+                Text(precio(it), color = c.tx, style = V4Letra.FigS.copy(fontSize = 16.sp, lineHeight = 20.sp), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+            }
+        }
+    }
+}
+
+/** La foto con su fecha y su corazón, el nombre debajo y lo que cada pantalla ponga al pie. La usan Inicio, Buscar y Guardados. */
+@Composable
+internal fun V4CartelConPie(
+    titulo: String,
+    imagen: String?,
+    arte: ArteEvento?,
+    fecha: Pair<String, String>?,
+    guardado: Boolean,
+    apagado: Boolean,
+    onClick: () -> Unit,
+    onGuardar: () -> Unit,
+    modifier: Modifier = Modifier,
+    alto: Dp = 212.dp,
+    pie: @Composable () -> Unit,
+) {
+    val c = LocalV4.current
+    Column(modifier.v4Pulsable(onClick, "Ver $titulo")) {
         Box(Modifier.fillMaxWidth().height(alto).clip(RoundedCornerShape(26.dp))) {
             V4ImagenEvento(
-                url = e.imagen,
-                titulo = e.titulo,
-                modifier = Modifier.fillMaxSize(),
-                arte = e.arte,
+                url = imagen,
+                titulo = titulo,
+                modifier = Modifier.fillMaxSize().alpha(if (apagado) 0.55f else 1f),
+                arte = arte,
                 uso = UsoArte.TARJETA,
                 anchoPx = 700,
                 foco = BiasAlignment(0f, -0.5f),
@@ -356,7 +397,7 @@ internal fun V4TarjetaDeCartel(
             if (fecha != null) V4CuadroDeFecha(fecha, Modifier.align(Alignment.TopStart).padding(12.dp))
             V4BotonIcono(
                 if (guardado) V4Gl.HeartFill else V4Gl.Heart,
-                if (guardado) "Quitar ${e.titulo} de guardados" else "Guardar ${e.titulo}",
+                if (guardado) "Quitar $titulo de guardados" else "Guardar $titulo",
                 onGuardar,
                 Modifier.align(Alignment.TopEnd).padding(8.dp),
                 sobreArte = true,
@@ -364,17 +405,26 @@ internal fun V4TarjetaDeCartel(
             )
         }
         Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 11.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(e.titulo, color = c.tx, style = V4Letra.FigS, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            lugarDeTarjeta(e)?.let { Text(it, color = c.tx2, style = V4Letra.Label.copy(fontWeight = FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            if (e.agotado) {
-                Text("Agotado", color = c.warn, style = V4Letra.LabelStrong, maxLines = 1)
-            } else e.precioDesde?.let {
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("desde", color = c.tx2, style = V4Letra.Label.copy(fontWeight = FontWeight.Normal), maxLines = 1, modifier = Modifier.alignByBaseline())
-                    Text(precio(it), color = c.tx, style = V4Letra.FigS.copy(fontSize = 16.sp, lineHeight = 20.sp), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
-                }
-            }
+            Text(titulo, color = c.tx, style = V4Letra.FigS, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            pie()
         }
+    }
+}
+
+/** Cuántos carteles caben por renglón: dos en el teléfono, tres en tableta y uno con la letra más grande. */
+@Composable
+internal fun v4CartelesPorRenglon(): Int = when {
+    LocalDensity.current.fontScale >= 1.5f -> 1
+    v4Forma().esTableta || v4Forma().acostada -> 3
+    else -> 2
+}
+
+/** Un renglón de la cuadrícula: los carteles que toquen y, si faltan, su hueco (para que ninguno se estire). */
+@Composable
+internal fun <T> V4RenglonDeCarteles(renglon: List<T>, porRenglon: Int, cartel: @Composable (T, Modifier) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        renglon.forEach { cartel(it, Modifier.weight(1f)) }
+        repeat(porRenglon - renglon.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 

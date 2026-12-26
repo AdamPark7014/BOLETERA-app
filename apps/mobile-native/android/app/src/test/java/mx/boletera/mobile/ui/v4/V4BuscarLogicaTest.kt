@@ -86,9 +86,7 @@ class V4BuscarLogicaTest {
     }
 
     @Test
-    fun laPistaYLasBusquedasSonLasDelIphone() {
-        assertEquals("Escribe como hablas:", V4BuscarLogica.PISTA_TITULO)
-        assertEquals("rock este fin en CDMX, menos de \$800", V4BuscarLogica.PISTA_EJEMPLO)
+    fun lasBusquedasSonLasDelIphone() {
         assertEquals(listOf("Rock", "Pop", "Reggaetón", "Stand up", "Fútbol", "Teatro"), V4BuscarLogica.POPULARES)
         assertEquals(3, V4BuscarLogica.EJEMPLOS.size)
     }

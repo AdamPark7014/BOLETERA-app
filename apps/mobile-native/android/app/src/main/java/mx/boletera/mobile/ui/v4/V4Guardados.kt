@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,13 +14,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,12 +29,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.coroutines.cancellation.CancellationException
@@ -52,16 +50,16 @@ import mx.boletera.mobile.data.ApiClient
 import mx.boletera.mobile.data.CatalogEvent
 import mx.boletera.mobile.data.CausaDeFalla
 import mx.boletera.mobile.data.Guardado
-import mx.boletera.mobile.data.UsoArte
 import mx.boletera.mobile.data.detalleSinRepetirTitulo
 import mx.boletera.mobile.data.parseCatalogEvent
+import mx.boletera.mobile.ui.comprador.diaYMes
 import mx.boletera.mobile.ui.comprador.recintoCorto
 import org.json.JSONObject
 
 /**
- * «Guardados» (Perfil), láminas 147 y 148: los eventos con el corazón, cada uno con su cartel, fecha, recinto y un chip con lo que
+ * «Guardados» (Perfil), láminas 147 y 148: los eventos con el corazón, en cuadrícula, cada uno con su cartel, fecha, recinto y un chip con lo que
  * sirve para decidir (`V4GuardadosLogica.chip`). Con la lista a la vista un error no la tapa; vacío invita a guardar; cargando es el
- * esqueleto de las tarjetas; sin señal y sesión vencida dicen lo suyo. Hora en 24 h.
+ * esqueleto de las tarjetas; sin señal y sesión vencida dicen lo suyo.
  */
 @Composable
 fun V4GuardadosScreen(
@@ -105,6 +103,7 @@ fun V4GuardadosScreen(
     V4Tema(ancho = v4AnchoDeLectura()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             val vacia = estado.items.isEmpty()
+            val porRenglon = v4CartelesPorRenglon()
             val encabezado: @Composable (Modifier) -> Unit = { m ->
                 val subtitulo = estado.items.size.takeIf { estado.cargado && it > 0 }?.let { if (it == 1) "1 evento" else "$it eventos" }.orEmpty()
                 V4PantallaTitulo("Guardados", subtitulo, onVolver, m)
@@ -139,22 +138,27 @@ fun V4GuardadosScreen(
                 }
                 else -> LazyColumn(
                     Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = V4Dim.Pad, end = V4Dim.Pad, top = 8.dp, bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
-                    item(key = "encabezado") { encabezado(Modifier.padding(bottom = 4.dp)) }
+                    item(key = "encabezado") { encabezado(Modifier.padding(horizontal = V4Dim.Pad)) }
                     // La lista que se ve puede ser la de antes: si no se pudo actualizar, se dice y se ofrece otra vez.
                     if (estado.causa != null) {
-                        item(key = "sin-actualizar") { V4ListaDeAntes(estado.causa == CausaDeFalla.SIN_SENAL, onReintentar) }
+                        item(key = "sin-actualizar") {
+                            Box(Modifier.padding(horizontal = V4Dim.Pad)) { V4ListaDeAntes(estado.causa == CausaDeFalla.SIN_SENAL, onReintentar) }
+                        }
                     }
-                    items(estado.items, key = { it.eventId }) { g ->
-                        V4TarjetaDeGuardado(
-                            g = g,
-                            chip = V4GuardadosLogica.chip(g, fichas[g.eventId], ahora, g.eventId in enListaDeEspera),
-                            apagado = V4GuardadosLogica.apagado(g, ahora),
-                            onAbrir = { onAbrir(g) },
-                            onQuitar = { onQuitar(g) },
-                        )
+                    items(estado.items.chunked(porRenglon), key = { it.first().eventId }) { renglon ->
+                        V4RenglonDeCarteles(renglon, porRenglon) { g, m ->
+                            V4TarjetaDeGuardado(
+                                g = g,
+                                chip = V4GuardadosLogica.chip(g, fichas[g.eventId], ahora, g.eventId in enListaDeEspera),
+                                apagado = V4GuardadosLogica.apagado(g, ahora),
+                                onAbrir = { onAbrir(g) },
+                                onQuitar = { onQuitar(g) },
+                                modifier = m,
+                            )
+                        }
                     }
                 }
             }
@@ -185,62 +189,32 @@ internal fun V4ListaDeAntes(sinSenal: Boolean, onReintentar: () -> Unit) {
 }
 
 @Composable
-private fun V4TarjetaDeGuardado(g: Guardado, chip: V4ChipDeGuardado?, apagado: Boolean, onAbrir: () -> Unit, onQuitar: () -> Unit) {
+private fun V4TarjetaDeGuardado(
+    g: Guardado,
+    chip: V4ChipDeGuardado?,
+    apagado: Boolean,
+    onAbrir: () -> Unit,
+    onQuitar: () -> Unit,
+    modifier: Modifier,
+) {
     val c = LocalV4.current
-    // Con letra muy grande el texto ya no cabe al lado del cartel sin partir palabras: baja debajo.
-    val apilada = LocalDensity.current.fontScale >= 1.5f
-    val cartel: @Composable () -> Unit = {
-        V4ImagenEvento(
-            url = g.imagen,
-            titulo = g.titulo,
-            modifier = Modifier.size(84.dp, 112.dp).clip(RoundedCornerShape(14.dp)).alpha(if (apagado) 0.55f else 1f),
-            uso = UsoArte.TARJETA,
-            anchoPx = 320,
-            tituloDeRespaldo = false,
-        )
-    }
-    val textos: @Composable (Modifier) -> Unit = { m ->
-        Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(g.titulo, color = c.tx, style = V4Letra.Strong.copy(fontSize = 17.sp))
-            val menor = V4Letra.Body.copy(fontSize = 14.sp, lineHeight = 19.sp)
-            val cuando = V4InicioBoletoLogica.fechaYHoraEn(g.inicio, g.timezone)
-            if (cuando.isNotEmpty()) Text(cuando, color = c.tx3, style = menor)
-            (recintoCorto(g.recinto) ?: g.ciudad?.takeIf { it.isNotBlank() })?.let { Text(it, color = c.tx3, style = menor) }
-            if (chip != null) {
-                val (fondo, letra) = coloresDeChip(chip.tono)
-                V4Etiqueta(chip.texto, fondo, letra, Modifier.padding(top = 6.dp), radio = 12.dp)
-            }
+    V4CartelConPie(
+        titulo = g.titulo,
+        imagen = g.imagen,
+        arte = null,
+        fecha = diaYMes(g.inicio, g.timezone),
+        guardado = true,
+        apagado = apagado,
+        onClick = onAbrir,
+        onGuardar = onQuitar,
+        modifier = modifier,
+    ) {
+        (recintoCorto(g.recinto) ?: g.ciudad?.takeIf { it.isNotBlank() })?.let {
+            Text(it, color = c.tx2, style = V4Letra.Label.copy(fontWeight = FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-    }
-    val corazon: @Composable () -> Unit = {
-        Box(
-            Modifier
-                .size(V4Dim.Tap)
-                .clip(CircleShape)
-                .clickable(role = Role.Button, onClickLabel = "Quitar de guardados", onClick = onQuitar)
-                .semantics { contentDescription = "Quitar ${g.titulo} de guardados" },
-            contentAlignment = Alignment.Center,
-        ) { V4Icono(V4Gl.HeartFill, V4Modulos.Coral, tam = 26.dp) }
-    }
-
-    V4Tarjeta(Modifier.fillMaxWidth(), onClick = onAbrir, etiquetaDeToque = "Ver ${g.titulo}") {
-        if (apilada) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    cartel()
-                    Spacer(Modifier.weight(1f))
-                    corazon()
-                }
-                textos(Modifier.fillMaxWidth())
-            }
-        } else {
-            Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                cartel()
-                Spacer(Modifier.width(14.dp))
-                textos(Modifier.weight(1f))
-                Spacer(Modifier.width(4.dp))
-                corazon()
-            }
+        if (chip != null) {
+            val (fondo, letra) = coloresDeChip(chip.tono)
+            V4Etiqueta(chip.texto, fondo, letra, Modifier.padding(top = 6.dp), radio = 12.dp)
         }
     }
 }
@@ -291,12 +265,13 @@ private fun V4SinGuardados(onExplorar: () -> Unit) {
 
 @Composable
 private fun V4EsqueletoDeGuardados() {
+    val porRenglon = v4CartelesPorRenglon()
     Column(
-        Modifier.padding(horizontal = V4Dim.Pad, vertical = 8.dp).semantics { contentDescription = "Cargando tus guardados" },
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.padding(vertical = 8.dp).semantics { contentDescription = "Cargando tus guardados" },
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        repeat(3) {
-            V4Esqueleto(Modifier.fillMaxWidth().height(136.dp), radio = V4Dim.RLg)
+        repeat(2) {
+            V4RenglonDeCarteles(List(porRenglon) { it }, porRenglon) { _, m -> V4Esqueleto(m.height(280.dp), radio = 26.dp) }
         }
     }
 }

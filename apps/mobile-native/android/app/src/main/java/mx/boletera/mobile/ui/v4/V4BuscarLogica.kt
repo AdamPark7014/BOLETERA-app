@@ -16,14 +16,10 @@ object V4BuscarLogica {
     /** El marcador de letra grande: cabe completo en una línea. */
     const val PLACEHOLDER_CORTO = "Buscar eventos"
 
-    /** La pista de arriba, en dos renglones: enseña que se puede escribir como se habla. */
-    const val PISTA_TITULO = "Escribe como hablas:"
-    const val PISTA_EJEMPLO = "rock este fin en CDMX, menos de \$800"
-
     /** Búsquedas que se ofrecen con el buscador vacío (palabras que de verdad salen en título, recinto, ciudad o género). */
     val POPULARES: List<String> = listOf("Rock", "Pop", "Reggaetón", "Stand up", "Fútbol", "Teatro")
 
-    /** «Prueba buscando»: frases completas, como las diría una persona. */
+    /** Frases completas, como las diría una persona. */
     val EJEMPLOS: List<String> = listOf(
         "rock este sábado en CDMX por menos de 800",
         "para ir con niños el domingo",
