@@ -7,6 +7,8 @@ import {
   RefundStatus,
   TicketStatus,
 } from '@prisma/client';
+import { cuentaDeVenta } from '../../common/dinero-de-venta';
+import { claveDeCaja } from '../../common/venta-de-caja';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
   ReconciliationCheck,
@@ -43,6 +45,7 @@ export class ReconciliationService {
       this.checkCompletedRefundsOnOpenOrders(orderWhere),
       this.checkPaymentRefundedOrderOpen(orderWhere),
       this.checkRefundAmountMismatch(orderWhere),
+      this.checkClosedOrdersWithMoney(orderWhere),
     ]);
 
     const summary = {
@@ -509,6 +512,53 @@ export class ReconciliationService {
         orderStatus: r.status,
         paymentId: r.payment?.id ?? null,
         paymentStatus: r.payment?.status ?? null,
+      })),
+      'error'
+    );
+  }
+
+  /**
+   * Canceladas o fallidas con un cobro asentado que nadie ha devuelto entero. Hoy ningún camino las deja así: si aparece
+   * una, hay dinero de alguien sin boleto y sin aviso. Las de caja no entran: «por devolver» ya las cuenta.
+   */
+  private async checkClosedOrdersWithMoney(
+    orderWhere: Prisma.OrderWhereInput
+  ): Promise<ReconciliationCheck> {
+    const orders = await this.prisma.order.findMany({
+      where: {
+        ...orderWhere,
+        status: { in: [OrderStatus.CANCELLED, OrderStatus.FAILED] },
+        payment: { status: PaymentStatus.COMPLETED },
+      },
+      select: {
+        id: true,
+        publicId: true,
+        status: true,
+        channel: true,
+        clientSaleId: true,
+        posOps: true,
+        totalAmount: true,
+        payment: { select: { amount: true, status: true } },
+        refunds: { select: { amount: true, status: true, notes: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 500,
+    });
+    const owed = orders
+      .filter((o) => !claveDeCaja(o))
+      .map((o) => ({ o, debe: cuentaDeVenta({ orden: o }).porDevolver ?? 0 }))
+      .filter(({ debe }) => debe > 0);
+
+    return this.buildCheck(
+      'closed_order_with_money',
+      'Orden cerrada con dinero sin devolver',
+      'Órdenes canceladas o fallidas que tienen un cobro y no se ha devuelto completo.',
+      owed.length,
+      owed.slice(0, SAMPLE_LIMIT).map(({ o, debe }) => ({
+        orderId: o.id,
+        publicId: o.publicId,
+        orderStatus: o.status,
+        pendingAmount: (debe / 100).toFixed(2),
       })),
       'error'
     );

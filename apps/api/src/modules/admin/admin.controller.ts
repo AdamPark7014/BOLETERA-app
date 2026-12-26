@@ -113,6 +113,34 @@ export class AdminController {
     return this.admin.porDevolver(scopeOf(req));
   }
 
+  /** Reventa, abonos y membresías cobrados que no se pudieron entregar. */
+  @Get('cobros-por-devolver')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'FINANCE')
+  cobrosExternos(
+    @Request() req: { user: { organizationId?: string }; scopedOrganizationId?: string | null }
+  ) {
+    return this.admin.cobrosExternos(scopeOf(req));
+  }
+
+  /** Se marca cuando la persona ya devolvió el dinero en el portal del banco; aquí no se mueve dinero. */
+  @Post('cobros-por-devolver/:tipo/:id/devuelto')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'FINANCE')
+  @RequirePermissions(PermissionKey.ORDERS_REFUND)
+  cobroExternoDevuelto(
+    @Request() req: { user: { organizationId?: string; email?: string; sub?: string } },
+    @Param('tipo') tipo: string,
+    @Param('id') id: string,
+    @Body() body: { reference?: string }
+  ) {
+    return this.admin.cerrarCobroExterno(scopeOf(req), {
+      tipo,
+      id,
+      referencia: typeof body?.reference === 'string' ? body.reference : undefined,
+      por: req.user.email || req.user.sub || 'staff',
+      userId: req.user.sub,
+    });
+  }
+
   @Get('orders/:id')
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'FINANCE')
   async orderDetail(

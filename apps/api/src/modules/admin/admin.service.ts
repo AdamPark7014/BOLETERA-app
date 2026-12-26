@@ -35,10 +35,16 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
 import { paymentSplit } from '../../common/payment-parts';
-import { claveDeCaja, cuentaDe, leerVentas, marcarCobrosSinAsiento } from '../../common/venta-de-caja';
+import {
+  claveDeCaja,
+  cuentaDe,
+  leerVentas,
+  marcarCobrosSinAsiento,
+} from '../../common/venta-de-caja';
 import { cuentaDeVenta } from '../../common/dinero-de-venta';
 import { devolucionDe } from '../../common/devolucion';
 import { cobrosDuplicadosPendientes } from '../../common/cobros-duplicados';
+import { cerrarCobroExterno, cobrosExternosPorDevolver } from '../../common/cobros-externos';
 import { NotificationService } from '../notification/notification.service';
 import {
   PaymentService,
@@ -596,7 +602,8 @@ export class AdminService {
   /**
    * «Por devolver»: cobros sin boleto que siguen esperando que alguien devuelva el dinero. Cuánto se debe lo dice
    * `common/dinero-de-venta.ts`, igual que en la caja: órdenes por devolver (o deshechas con su cobro) y ventas de caja
-   * cerradas o sin orden. Las que no cobraron o ya se devolvieron enteras no cuentan.
+   * cerradas o sin orden. Las que no cobraron o ya se devolvieron enteras no cuentan. También reventa, abonos y
+   * membresías cobrados sin entregar (`common/cobros-externos.ts`).
    */
   async porDevolver(orgId: string) {
     const where = {
@@ -698,11 +705,27 @@ export class AdminService {
       if (filas.length < TANDA_POR_DEVOLVER) break;
       fila = filas[filas.length - 1].id;
     }
+    for (const c of await cobrosExternosPorDevolver(this.prisma, orgId)) {
+      anotar(c.moneda, Math.round(c.monto * 100), c.desde);
+    }
     return {
       count,
       amounts: [...centavos].map(([currency, c]) => ({ currency, amount: c / 100 })),
       since: (desde as Date | null)?.toISOString() ?? null,
     };
+  }
+
+  cobrosExternos(orgId: string) {
+    return cobrosExternosPorDevolver(this.prisma, orgId);
+  }
+
+  cerrarCobroExterno(
+    orgId: string,
+    data: { tipo: string; id: string; referencia?: string; por: string; userId?: string }
+  ) {
+    return this.prisma.$transaction((tx) =>
+      cerrarCobroExterno(tx, { ...data, organizationId: orgId })
+    );
   }
 
   async listOrders(orgId: string, params: AdminOrderListParams = {}) {

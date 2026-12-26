@@ -45,3 +45,61 @@ describe('ReconciliationService · las muestras no llevan el id de sesión del c
     expect(JSON.stringify(report)).not.toContain('sessionId');
   });
 });
+
+describe('ReconciliationService · orden cerrada con dinero sin devolver', () => {
+  const orden = (extra: Record<string, unknown>) => ({
+    id: 'o',
+    publicId: 'BT-1',
+    status: 'CANCELLED',
+    channel: 'WEB',
+    clientSaleId: null,
+    posOps: null,
+    totalAmount: '500',
+    payment: { amount: '500', status: 'COMPLETED' },
+    refunds: [],
+    ...extra,
+  });
+  const revisa = async (filas: unknown[]) => {
+    const vacia = { count: jest.fn(async () => 0), findMany: jest.fn(async () => []) };
+    const findMany = jest.fn(async ({ where }: { where: { status?: { in?: string[] } } }) =>
+      where.status?.in ? filas : []
+    );
+    const prisma = {
+      order: { count: jest.fn(async () => 0), findMany },
+      payment: vacia,
+      refund: vacia,
+      seatHold: vacia,
+      ticket: vacia,
+    };
+    const report = await new ReconciliationService(prisma as never).runHealthChecks({
+      organizationId: 'org1',
+    });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          organizationId: 'org1',
+          status: { in: ['CANCELLED', 'FAILED'] },
+          payment: { status: 'COMPLETED' },
+        },
+      })
+    );
+    return report.checks.find((c) => c.id === 'closed_order_with_money')!;
+  };
+
+  it('avisa de la cobrada sin devolver y de la devuelta a medias, con lo que falta', async () => {
+    const check = await revisa([
+      orden({ id: 'a' }),
+      orden({ id: 'b', status: 'FAILED', refunds: [{ amount: '200', status: 'COMPLETED' }] }),
+    ]);
+    expect(check).toMatchObject({ status: 'error', count: 2 });
+    expect(check.samples.map((s) => s.pendingAmount)).toEqual(['500.00', '300.00']);
+  });
+
+  it('la devuelta entera no avisa, y la de caja la cuenta «por devolver»', async () => {
+    const check = await revisa([
+      orden({ refunds: [{ amount: '500', status: 'COMPLETED' }] }),
+      orden({ channel: 'TAQUILLA', clientSaleId: 'venta-1' }),
+    ]);
+    expect(check).toMatchObject({ status: 'ok', count: 0 });
+  });
+});

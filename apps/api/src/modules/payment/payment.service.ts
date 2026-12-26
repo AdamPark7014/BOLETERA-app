@@ -39,6 +39,7 @@ import { AuditService } from '../../common/audit.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
 import { fueCambioDeBoletos, isMixedPayment, paymentSplit } from '../../common/payment-parts';
 import { claveDeCobro, cobrosDuplicadosPendientes } from '../../common/cobros-duplicados';
+import { COBRO_EXTERNO_SIN_ENTREGAR } from '../../common/cobros-externos';
 import {
   bloquearVenta,
   bloquearVentaDeOrden,
@@ -3339,7 +3340,7 @@ export class PaymentService {
     limit?: number;
   }) {
     const limit = Math.min(Math.max(params.limit ?? 50, 1), 200);
-    const KNOWN_ACTIONS = [
+    const KNOWN_ACTIONS: string[] = [
       'payment.settlement_mismatch',
       'payment.late_settlement',
       'payment.duplicate_settlement',
@@ -3347,6 +3348,8 @@ export class PaymentService {
       'order.settlement_failed',
       // El cobro lanzó un error y NO sabemos si se hizo: revisarlo en la pasarela antes de devolver o volver a cobrar.
       'order.capture_uncertain',
+      // Reventa, abono o membresía cobrados que no se pudieron entregar.
+      ...COBRO_EXTERNO_SIN_ENTREGAR,
     ];
     if (params.action && !KNOWN_ACTIONS.includes(params.action)) {
       throw new BadRequestException(`action debe ser una de: ${KNOWN_ACTIONS.join(', ')}`);

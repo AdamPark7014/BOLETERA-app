@@ -176,6 +176,9 @@ describe('«Por devolver» en el panel', () => {
       },
       paymentIntent: { findMany: jest.fn().mockResolvedValue([{ orderId: 'd' }]) },
       posVenta: { findMany: jest.fn().mockResolvedValue([]) },
+      resaleCheckout: { findMany: jest.fn().mockResolvedValue([]) },
+      seasonPassCheckout: { findMany: jest.fn().mockResolvedValue([]) },
+      membershipCheckout: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const r = await AdminService.prototype.porDevolver.call({ prisma } as never, 'org');
     expect(r).toEqual({
@@ -218,6 +221,9 @@ describe('«Por devolver» en el panel', () => {
       },
       paymentIntent: { findMany: jest.fn().mockResolvedValue([]) },
       posVenta: { findMany: jest.fn().mockResolvedValue([]) },
+      resaleCheckout: { findMany: jest.fn().mockResolvedValue([]) },
+      seasonPassCheckout: { findMany: jest.fn().mockResolvedValue([]) },
+      membershipCheckout: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const r = await AdminService.prototype.porDevolver.call({ prisma } as never, 'org');
     expect(r).toMatchObject({ count: 503, amounts: [{ currency: 'MXN', amount: 503 }] });
