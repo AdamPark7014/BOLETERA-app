@@ -861,34 +861,20 @@ struct V4PagoPlan: View {
 @MainActor
 struct V4PagoTotales: View {
     @Environment(\.piel) private var piel
-    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     @Environment(SessionStore.self) private var sesion
     let modelo: CheckoutModelo
+    /// En dos columnas el total va fijo junto a «Pagar» y aquí queda solo el desglose.
+    var conTotal: Bool = true
 
     var body: some View {
         let c: V4Colores = piel.v4
-        // Letra grande (maqueta 9b): «Total a pagar» arriba y la cifra debajo, sin comprimirla.
-        let grande: Bool = Adaptable.esLetraGrande(tamanoDeLetra)
-        let disposicion: AnyLayout = grande
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: V4Espacio.s1))
-            : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: V4Espacio.s3))
         V4Tarjeta {
             VStack(alignment: .leading, spacing: V4Espacio.s3) {
                 desglose
-                Rectangle().fill(c.line).frame(height: 1)
-                disposicion {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Total a pagar")
-                            .font(V4Rol.fuerte.font)
-                            .foregroundStyle(c.tx)
-                        Text("Incluye cargos e IVA")
-                            .font(V4Rol.meta.font)
-                            .foregroundStyle(c.tx2)
-                    }
-                    if !grande { Spacer(minLength: V4Espacio.s2) }
-                    cifra
+                if conTotal {
+                    Rectangle().fill(c.line).frame(height: 1)
+                    V4PagoTotal(modelo: modelo)
                 }
-                .accessibilityElement(children: .combine)
                 if let error = modelo.errorCotizacion {
                     V4PagoAviso(texto: error, tono: .error)
                     V4Boton(titulo: "Volver a calcular", glifo: "arrow-clockwise", estilo: .secundario, alto: 48) {
@@ -933,6 +919,36 @@ struct V4PagoTotales: View {
                 .foregroundStyle(c.tx2)
         }
     }
+}
+
+/// «Total a pagar» y su cifra.
+@MainActor
+struct V4PagoTotal: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
+    let modelo: CheckoutModelo
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        // Letra grande (maqueta 9b): «Total a pagar» arriba y la cifra debajo, sin comprimirla.
+        let grande: Bool = Adaptable.esLetraGrande(tamanoDeLetra)
+        let disposicion: AnyLayout = grande
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: V4Espacio.s1))
+            : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: V4Espacio.s3))
+        disposicion {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Total a pagar")
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(c.tx)
+                Text("Incluye cargos e IVA")
+                    .font(V4Rol.meta.font)
+                    .foregroundStyle(c.tx2)
+            }
+            if !grande { Spacer(minLength: V4Espacio.s2) }
+            cifra
+        }
+        .accessibilityElement(children: .combine)
+    }
 
     @ViewBuilder
     private var cifra: some View {
@@ -963,22 +979,63 @@ struct V4PagoFormulario: View {
     var body: some View {
         VStack(alignment: .leading, spacing: V4Espacio.s3) {
             V4PagoEvento(modelo: modelo)
-            if modelo.vencido {
-                V4PagoAviso(
-                    texto: "El apartado venció y los lugares se liberaron. Vuelve al evento para elegir otra vez.",
-                    tono: .aviso
-                )
-            }
-            if !modelo.opcionesTipo.isEmpty {
-                V4PagoTipos(modelo: modelo)
-            }
-            V4PagoComprador(modelo: modelo)
-            V4PagoMetodos(modelo: modelo)
-            CheckoutCodigo(modelo: modelo, v4: true)
+            V4PagoAvisoDeVencido(modelo: modelo)
+            V4PagoDatosYMetodo(modelo: modelo)
             V4PagoTotales(modelo: modelo)
-            if modelo.apartado.config.demo {
-                V4PagoAviso(texto: "Modo demostración: no se hace ningún cargo real.", tono: .info)
-            }
+            V4PagoAvisoDeDemostracion(modelo: modelo)
+        }
+    }
+}
+
+/// Columna izquierda del pago acostado: el evento y el desglose. El total y «Pagar» van fijos debajo.
+@MainActor
+struct V4PagoLoComprado: View {
+    let modelo: CheckoutModelo
+
+    var body: some View {
+        V4PagoEvento(modelo: modelo)
+        V4PagoAvisoDeVencido(modelo: modelo)
+        V4PagoTotales(modelo: modelo, conTotal: false)
+        V4PagoAvisoDeDemostracion(modelo: modelo)
+    }
+}
+
+/// Lo que se llena para pagar: tipos de boleto, comprador, método y código de descuento. En dos columnas es la derecha.
+@MainActor
+struct V4PagoDatosYMetodo: View {
+    @Bindable var modelo: CheckoutModelo
+
+    var body: some View {
+        if !modelo.opcionesTipo.isEmpty {
+            V4PagoTipos(modelo: modelo)
+        }
+        V4PagoComprador(modelo: modelo)
+        V4PagoMetodos(modelo: modelo)
+        CheckoutCodigo(modelo: modelo, v4: true)
+    }
+}
+
+@MainActor
+private struct V4PagoAvisoDeVencido: View {
+    let modelo: CheckoutModelo
+
+    var body: some View {
+        if modelo.vencido {
+            V4PagoAviso(
+                texto: "El apartado venció y los lugares se liberaron. Vuelve al evento para elegir otra vez.",
+                tono: .aviso
+            )
+        }
+    }
+}
+
+@MainActor
+private struct V4PagoAvisoDeDemostracion: View {
+    let modelo: CheckoutModelo
+
+    var body: some View {
+        if modelo.apartado.config.demo {
+            V4PagoAviso(texto: "Modo demostración: no se hace ningún cargo real.", tono: .info)
         }
     }
 }
@@ -991,6 +1048,8 @@ struct V4PagoFormulario: View {
 struct V4PagoBarraInferior: View {
     @Environment(\.piel) private var piel
     let modelo: CheckoutModelo
+    /// En dos columnas el total queda fijo arriba del botón y nada lo tapa.
+    var conTotal: Bool = false
     let alVencer: () -> Void
     /// Tras `HOLD_NOT_YOURS`: «Elegir otra vez» o «Volver al evento».
     var alElegirDeNuevo: () -> Void = {}
@@ -1032,6 +1091,7 @@ struct V4PagoBarraInferior: View {
             } else if modelo.vencido {
                 V4Boton(titulo: "Volver al evento", glifo: "arrow-u-up-left") { alVencer() }
             } else {
+                if conTotal { V4PagoTotal(modelo: modelo) }
                 if let error = modelo.errorPago {
                     V4PagoAviso(texto: error, tono: .error)
                         .accessibilityIdentifier("checkout.error-pago")

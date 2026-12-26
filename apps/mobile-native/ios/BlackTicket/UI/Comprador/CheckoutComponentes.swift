@@ -714,15 +714,11 @@ struct CheckoutPagado: View {
     @Environment(\.piel) private var piel
     // En una hoja (lista de espera) no llega `medidasComprador` y vale un iPhone vertical: el margen sale en 0.
     @Environment(\.medidasComprador) private var medidas
-    @Environment(\.verticalSizeClass) private var claseVertical
-    @Environment(\.dynamicTypeSize) private var tamano
     let modelo: CheckoutModelo
     let alTerminar: () -> Void
 
-    /// La compra terminada v4 (teléfono vertical): el boleto como protagonista; con letra grande la tarjeta pasa a una columna.
-    private var usaV4: Bool {
-        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact
-    }
+    /// La compra terminada v4, en cualquier posición: el boleto como protagonista; con letra grande la tarjeta pasa a una columna.
+    private var usaV4: Bool { piel.v2 }
 
     var body: some View {
         if usaV4 { v4 } else if piel.v2 { v2 } else { clasica }

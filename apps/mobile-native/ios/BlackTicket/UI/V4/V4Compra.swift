@@ -442,7 +442,7 @@ struct V4CompraContenido: View {
             titular: V4CompraLogica.titular(nombre: modelo.nombre, correo: modelo.correo),
             cantidad: CompraTextos.boletos(modelo.apartado.cantidad)
         )
-        let ancho: CGFloat = max(280, medidas.ancho - 2 * V4Espacio.margen)
+        let ancho: CGFloat = max(280, min(medidas.ancho, Adaptable.anchoForma) - 2 * V4Espacio.margen)
         VStack(spacing: V4Espacio.s5) {
             V4CompraEncabezado()
             V4CompraTarjeta(datos: datos, ancho: ancho)

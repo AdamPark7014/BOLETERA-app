@@ -7,7 +7,6 @@ struct CheckoutView: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
     @Environment(\.medidasComprador) private var medidas
-    @Environment(\.verticalSizeClass) private var claseVertical
     @Environment(\.dynamicTypeSize) private var tamano
     @Environment(\.dismiss) private var cerrar
     // Opcional: la hoja de la lista de espera no lleva `CompradorNavegacion`.
@@ -44,11 +43,17 @@ struct CheckoutView: View {
         self.alVencer = alVencer
     }
 
-    /// El pago v4 (teléfono vertical); en iPad o iPhone acostado sigue el de siempre. Con letra grande el pago se queda en v4 y solo
-    /// se reacomoda (maqueta 9b); la compra terminada, que aún no se reacomoda, vuelve a la de siempre.
+    /// El pago v4, en cualquier tamaño y posición. Con letra grande el pago se queda en v4 y solo se reacomoda (maqueta 9b); la compra
+    /// terminada, que aún no se reacomoda, vuelve a la de siempre.
     private var usaV4: Bool {
-        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact
-            && !(modelo.fase == .pagado && Adaptable.esLetraGrande(tamano))
+        piel.v2 && !(modelo.fase == .pagado && Adaptable.esLetraGrande(tamano))
+    }
+
+    /// iPhone acostado o iPad horizontal: lo comprado, el total y «Pagar» a la izquierda; los datos y la forma de pago a la derecha.
+    /// Con letra grande cada columna quedaría muy angosta: sigue en una.
+    private var enDosColumnas: Bool {
+        usaV4 && modelo.fase == .editando && !Adaptable.esLetraGrande(tamano)
+            && Adaptable.dosPaneles(ancho: medidas.ancho, alto: medidas.alto)
     }
 
     var body: some View {
@@ -88,15 +93,8 @@ struct CheckoutView: View {
 
     /// La pantalla con sus barras: la de siempre o la v4 (barra propia arriba, sin la del sistema).
     private var marco: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: usaV4 ? V4Espacio.s3 : Esp.m) {
-                if usaV4 { contenidoV4 } else { contenido }
-            }
-            // El pago es una columna centrada de 640 pt: en iPad y en iPhone acostado no se estira de lado a lado.
-            .compradorAnchoLegible(Adaptable.anchoForma)
-            .padding(usaV4 ? V4Espacio.margen : Esp.margen)
-            .padding(.top, usaV4 ? V4Espacio.s1 : 0)
-            .padding(.bottom, usaV4 ? V4Espacio.s6 : Esp.l)
+        Group {
+            if enDosColumnas { dosColumnas } else { unaColumna }
         }
         .scrollDismissesKeyboard(.interactively)
         .scrollIndicators(usaV4 ? .hidden : .automatic)
@@ -112,7 +110,44 @@ struct CheckoutView: View {
         .background { if usaV4 && modelo.fase != .pagado { HabilitarGestoDeVolver() } }
         .navigationBarBackButtonHidden(modelo.fase == .pagado)
         .safeAreaInset(edge: .top, spacing: 0) { barraSuperiorV4 }
-        .safeAreaInset(edge: .bottom, spacing: 0) { if usaV4 { barraPagoV4 } else { barraPago } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if usaV4 { if !enDosColumnas { barraPagoV4 } } else { barraPago } }
+    }
+
+    private var unaColumna: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: usaV4 ? V4Espacio.s3 : Esp.m) {
+                if usaV4 { contenidoV4 } else { contenido }
+            }
+            // El pago es una columna centrada de 640 pt: en iPad y en iPhone acostado no se estira de lado a lado.
+            .compradorAnchoLegible(Adaptable.anchoForma)
+            .padding(usaV4 ? V4Espacio.margen : Esp.margen)
+            .padding(.top, usaV4 ? V4Espacio.s1 : 0)
+            .padding(.bottom, usaV4 ? V4Espacio.s6 : Esp.l)
+        }
+    }
+
+    private var dosColumnas: some View {
+        HStack(alignment: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                columna { V4PagoLoComprado(modelo: modelo) }
+                barraPagoV4
+            }
+            // El teclado solo recorta la columna donde se escribe: aquí taparía el total.
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+            columna { V4PagoDatosYMetodo(modelo: modelo) }
+        }
+        .frame(maxWidth: Adaptable.anchoContenido)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func columna<Contenido: View>(@ViewBuilder _ contenido: () -> Contenido) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: V4Espacio.s3) { contenido() }
+                .padding(.horizontal, V4Espacio.margen)
+                .padding(.top, V4Espacio.s2)
+                .padding(.bottom, V4Espacio.s4)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: v4
@@ -151,6 +186,7 @@ struct CheckoutView: View {
         if modelo.fase == .editando {
             V4PagoBarraInferior(
                 modelo: modelo,
+                conTotal: enDosColumnas,
                 alVencer: alVencer,
                 alElegirDeNuevo: alElegirDeNuevo,
                 alPagar: { Task { await modelo.pagar(api: sesion.comprador) } },

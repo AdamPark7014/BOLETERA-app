@@ -61,8 +61,13 @@ extension CapturasUITests {
             }
         }
         func elegirAcostado(_ texto: String) -> Bool {
+            let opcion = app.buttons.matching(predicadoDeTexto(texto, exacto: false)).firstMatch
             for _ in 0..<8 {
-                if tocarTexto(texto, espera: 1.5) { return true }
+                // Toda la opción a la vista, sin asomar por el borde de abajo.
+                if opcion.exists, opcion.frame.minY > 70, opcion.frame.maxY < app.frame.height - 24, tocar(opcion) {
+                    pausa(0.9)
+                    return true
+                }
                 bajarAcostado(1)
             }
             return false
@@ -81,7 +86,11 @@ extension CapturasUITests {
             volcar("giro-falla-meses")
             XCTFail("Al acostar el teléfono en Pago se perdieron los 6 meses elegidos")
         }
-        // El total va escrito en el botón fijo: debe verse entero sin deslizar.
+        if app.navigationBars["Pago"].exists {
+            volcar("giro-falla-diseno")
+            XCTFail("Con el teléfono acostado salió el Pago anterior")
+        }
+        // El total va fijo, junto al botón: debe verse entero sin deslizar.
         if !(pagar.exists && pagar.isHittable && pagar.label.contains("$")) {
             volcar("giro-falla-total")
             XCTFail("Con el teléfono acostado no se ve «Pagar» con el total")
