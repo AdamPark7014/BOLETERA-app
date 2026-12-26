@@ -1,12 +1,5 @@
-import {
-  Archivo,
-  Geist,
-  Geist_Mono,
-  Inter,
-  Pinyon_Script,
-  Roboto,
-  Roboto_Mono,
-} from 'next/font/google';
+import { Inter, Roboto, Roboto_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 
 // Hiperpulida 19-12-2026 (Adam: «premium… limpio como tipo Apple»): el panel usa
 // Inter para texto, títulos y cifras; Roboto/Archivo quedan para lo que aún los lea.
@@ -26,42 +19,45 @@ const roboto = Roboto({
   display: 'swap',
 });
 
-const archivo = Archivo({
-  subsets: ['latin'],
-  axes: ['wdth'],
-  variable: '--font-archivo',
-  display: 'swap',
-  // Si la fuente tarda o no llega, el texto cae a una sans del sistema y nunca a la serif del navegador.
-  fallback: ['Arial Narrow', 'Arial', 'sans-serif'],
-});
-
-const script = Pinyon_Script({
-  subsets: ['latin'],
-  weight: '400',
-  variable: '--font-script',
-  display: 'swap',
-  fallback: ['cursive'],
-});
-
 const mono = Roboto_Mono({
   subsets: ['latin'],
   variable: '--font-roboto-mono',
   display: 'swap',
 });
 
-// Sistema v4/v5 (21-12-2026): Geist para texto y Geist Mono para folios y teclas; Archivo (arriba, con eje de ancho)
-// sirve a los títulos y cifras a font-stretch 112 %. Solo las leen las pantallas con alcance `[data-v4]`.
-const geist = Geist({
-  subsets: ['latin', 'latin-ext'],
-  variable: '--font-geist',
+// Letras del repo (archivos de @fontsource con su licencia en ./fuentes/LICENCIAS.txt): Archivo, Geist, Geist Mono y
+// Pinyon Script ya no se bajan de Google al compilar; esa descarga fallaba a ratos y tiraba la compilación.
+const archivo = localFont({
+  src: './fuentes/Archivo.woff2',
+  variable: '--font-archivo',
+  weight: '100 900',
   display: 'swap',
-  // Sin esto, una carga lenta o fallida dejaba la pila sin familia genérica y el navegador pintaba en serif.
+  // Sin el eje de ancho declarado, `font-stretch: 112%` no lo encuentra y los títulos salen angostos.
+  declarations: [{ prop: 'font-stretch', value: '62% 125%' }],
+  fallback: ['Arial Narrow', 'Arial', 'sans-serif'],
+});
+
+const script = localFont({
+  src: './fuentes/PinyonScript.woff2',
+  variable: '--font-script',
+  weight: '400',
+  display: 'swap',
+  fallback: ['cursive'],
+});
+
+const geist = localFont({
+  src: './fuentes/Geist.woff2',
+  variable: '--font-geist',
+  weight: '100 900',
+  display: 'swap',
+  // Sin familia genérica, una carga lenta o fallida pintaba en serif.
   fallback: ['system-ui', 'Segoe UI', 'Arial', 'sans-serif'],
 });
 
-const geistMono = Geist_Mono({
-  subsets: ['latin', 'latin-ext'],
+const geistMono = localFont({
+  src: './fuentes/GeistMono.woff2',
   variable: '--font-geist-mono',
+  weight: '100 900',
   display: 'swap',
   fallback: ['ui-monospace', 'Consolas', 'monospace'],
 });

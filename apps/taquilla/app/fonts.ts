@@ -1,4 +1,5 @@
-import { Archivo, Geist, Geist_Mono, Pinyon_Script, Roboto, Roboto_Mono } from 'next/font/google';
+import { Roboto, Roboto_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 
 // Tipografía Black Ticket (maqueta 14-11-2026): Roboto para texto, Archivo
 // condensado para titulares y cifras, Pinyon Script para el «Black» del logo.
@@ -10,38 +11,47 @@ const roboto = Roboto({
   display: 'swap',
 });
 
-const archivo = Archivo({
-  subsets: ['latin'],
-  axes: ['wdth'],
-  variable: '--font-archivo',
-  display: 'swap',
-});
-
-const script = Pinyon_Script({
-  subsets: ['latin'],
-  weight: '400',
-  variable: '--font-script',
-  display: 'swap',
-});
-
 const mono = Roboto_Mono({
   subsets: ['latin'],
   variable: '--font-roboto-mono',
   display: 'swap',
 });
 
-// Sistema v4/v5 (21-12-2026): Geist para texto y Geist Mono para folios y teclas. Archivo (arriba, con eje de ancho)
-// sirve a los títulos y cifras a font-stretch 112 %. Solo las lee la venta rediseñada (`V4Root`).
-const geist = Geist({
-  subsets: ['latin', 'latin-ext'],
-  variable: '--font-geist',
+// Letras del repo (archivos de @fontsource con su licencia en ./fuentes/LICENCIAS.txt): Archivo, Geist, Geist Mono y
+// Pinyon Script ya no se bajan de Google al compilar; esa descarga fallaba a ratos y tiraba la compilación.
+const archivo = localFont({
+  src: './fuentes/Archivo.woff2',
+  variable: '--font-archivo',
+  weight: '100 900',
   display: 'swap',
+  // Sin el eje de ancho declarado, `font-stretch: 112%` no lo encuentra y los títulos salen angostos.
+  declarations: [{ prop: 'font-stretch', value: '62% 125%' }],
+  fallback: ['Arial Narrow', 'Arial', 'sans-serif'],
 });
 
-const geistMono = Geist_Mono({
-  subsets: ['latin', 'latin-ext'],
-  variable: '--font-geist-mono',
+const script = localFont({
+  src: './fuentes/PinyonScript.woff2',
+  variable: '--font-script',
+  weight: '400',
   display: 'swap',
+  fallback: ['cursive'],
+});
+
+const geist = localFont({
+  src: './fuentes/Geist.woff2',
+  variable: '--font-geist',
+  weight: '100 900',
+  display: 'swap',
+  // Sin familia genérica, una carga lenta o fallida pintaba en serif.
+  fallback: ['system-ui', 'Segoe UI', 'Arial', 'sans-serif'],
+});
+
+const geistMono = localFont({
+  src: './fuentes/GeistMono.woff2',
+  variable: '--font-geist-mono',
+  weight: '100 900',
+  display: 'swap',
+  fallback: ['ui-monospace', 'Consolas', 'monospace'],
 });
 
 export const blackTicketFontVars = [roboto, archivo, script, mono, geist, geistMono]
