@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BlackTicketRoot, V4Root } from '@boletera/ui';
 import { Glifo, Marco } from '@boletera/ui/src/sistema';
 import '@boletera/ui/src/styles/v4.scss';
-import { atrasDe, pestanaDe } from '@/lib/sistema-atras';
+import { atrasDe, pestanaDe, pestanasPropias } from '@/lib/sistema-atras';
 import { useSession } from '@/lib/use-session';
 import { TemaContext, useTituloVisible } from '../../(platform)/_v5/MarcoV5';
 import v5 from '../../(platform)/_v5/MarcoV5.module.scss';
@@ -50,9 +50,23 @@ export default function MarcoUnico({
   const [buscando, setBuscando] = useState(false);
   const tituloVisible = useTituloVisible();
   const tira = useRef<HTMLElement | null>(null);
-  const bordes = useBordesDeTira(tira, `${ruta}-${hermanas.length}`);
+  const base = navegacionDe(modulos, pestanaDe(ruta), ruta);
+  const pestanas = pestanasPropias(
+    hermanas,
+    base.filter((b) => !b.soloLateral).map((b) => b.href),
+    ruta
+  );
+  const bordes = useBordesDeTira(tira, `${ruta}-${pestanas.length}`);
   // Dentro de un evento u otra ficha ya hay pestañas propias: las del módulo solo salen en sus listas.
-  const enLista = hermanas.some((h) => h.href.split('?')[0] === ruta);
+  const conPestanas = pestanas.length > 1 && pestanas.some((h) => h.href.split('?')[0] === ruta);
+  // El módulo de la barra al que pertenece esta pantalla: queda encendido también en sus otras pestañas, y sin flecha
+  // de regreso, porque ya se está en él.
+  const modulo =
+    base.find((b) => b.href === ruta) ??
+    (conPestanas
+      ? base.find((b) => b.soloLateral && pestanas.some((h) => h.href.split('?')[0] === b.href))
+      : undefined);
+  const barra = modulo ? base.map((b) => ({ ...b, activo: b === modulo })) : base;
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -77,7 +91,7 @@ export default function MarcoUnico({
     <TemaContext.Provider value={tema}>
       <Marco
         tema={tema === 'dark' ? 'oscuro' : 'claro'}
-        items={navegacionDe(modulos, pestanaDe(ruta), ruta)}
+        items={barra}
         persona={personaDe(sesion.user, sesion.role)}
         Link={Link}
         clase={`panel ${s.soloNav}`}
@@ -101,7 +115,11 @@ export default function MarcoUnico({
           data-marco-v5=""
           data-marco-unico=""
         >
-          <header className={s.barra}>
+          <header
+            className={s.barra}
+            data-raiz={modulo ? '' : undefined}
+            data-pestanas={conPestanas ? '' : undefined}
+          >
             <Link href={atrasDe(ruta, seccion)} className={s.circulo} aria-label="Atrás">
               <Glifo nombre="caret-left" peso="bold" tam={20} />
             </Link>
@@ -111,6 +129,26 @@ export default function MarcoUnico({
             >
               {titulo}
             </p>
+            {conPestanas ? (
+              <nav
+                ref={tira}
+                className={s.hermanas}
+                aria-label="Pantallas de este módulo"
+                data-scroll-x
+                data-izq={bordes.izq ? '' : undefined}
+                data-der={bordes.der ? '' : undefined}
+              >
+                {pestanas.map((h) => (
+                  <Link
+                    key={h.id}
+                    href={h.href}
+                    aria-current={h.id === actual ? 'page' : undefined}
+                  >
+                    {h.label}
+                  </Link>
+                ))}
+              </nav>
+            ) : null}
             <button
               type="button"
               className={s.circulo}
@@ -121,22 +159,6 @@ export default function MarcoUnico({
               <Glifo nombre="magnifying-glass" tam={20} />
             </button>
           </header>
-          {hermanas.length > 1 && enLista ? (
-            <nav
-              ref={tira}
-              className={s.hermanas}
-              aria-label="Pantallas de este módulo"
-              data-scroll-x
-              data-izq={bordes.izq ? '' : undefined}
-              data-der={bordes.der ? '' : undefined}
-            >
-              {hermanas.map((h) => (
-                <Link key={h.id} href={h.href} aria-current={h.id === actual ? 'page' : undefined}>
-                  {h.label}
-                </Link>
-              ))}
-            </nav>
-          ) : null}
           <div id="contenido-frame" className={s.pagina}>
             {nueva ? (
               children

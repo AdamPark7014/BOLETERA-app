@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
+import { usePanelNuevo } from '../../sistema/_panel/contexto';
 import {
   V4Button,
   V4Card,
@@ -107,6 +108,7 @@ export default function ReportsPage() {
 }
 
 function ReportesBody() {
+  const nuevo = usePanelNuevo();
   const session = useSession();
   // `?periodo=7d|30d|90d` lo manda el tablero («Hoy» cuenta como 7 días, el menor que tiene este reporte).
   const desdeUrl = useSearchParams().get('periodo');
@@ -304,9 +306,9 @@ function ReportesBody() {
           label="Periodo"
           value={periodo}
           options={[
-            { value: '7d', label: '7 d', ariaLabel: '7 días' },
-            { value: '30d', label: '30 d', ariaLabel: '30 días' },
-            { value: '90d', label: '90 d', ariaLabel: '90 días' },
+            { value: '7d', label: nuevo ? '7 días' : '7 d', ariaLabel: '7 días' },
+            { value: '30d', label: nuevo ? '30 días' : '30 d', ariaLabel: '30 días' },
+            { value: '90d', label: nuevo ? '90 días' : '90 d', ariaLabel: '90 días' },
           ]}
           onChange={(next) => setPeriodo(next as Periodo)}
         />

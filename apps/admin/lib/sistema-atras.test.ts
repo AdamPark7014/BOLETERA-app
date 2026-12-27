@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { atrasDe, MAS, pestanaDe } from './sistema-atras.ts';
+import { atrasDe, MAS, pestanaDe, pestanasPropias } from './sistema-atras.ts';
 
 test('atrás sube un nivel y las pantallas de un solo nivel vuelven a «Más»', () => {
   const casos: [string, string | null, string][] = [
@@ -26,4 +26,19 @@ test('la barra enciende el módulo de la pantalla', () => {
   assert.equal(pestanaDe('/events/abc/edit'), 'eventos');
   assert.equal(pestanaDe('/orders/refunds'), 'ventas');
   assert.equal(pestanaDe('/staff'), 'mas');
+});
+
+test('un módulo no repite como pestaña lo que ya es botón de la barra', () => {
+  const p = (href: string) => ({ href });
+  const otros = ['/dashboard', '/events', '/orders'];
+  assert.deepEqual(
+    pestanasPropias([p('/orders'), p('/crm'), p('/compradores')], otros, '/compradores').map(
+      (x) => x.href
+    ),
+    ['/crm', '/compradores']
+  );
+  assert.deepEqual(
+    pestanasPropias([p('/orders?estado=1'), p('/resale')], otros, '/orders').map((x) => x.href),
+    ['/orders?estado=1', '/resale']
+  );
 });

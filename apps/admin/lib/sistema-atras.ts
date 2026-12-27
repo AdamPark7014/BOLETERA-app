@@ -33,6 +33,21 @@ export function atrasDe(ruta: string, seccion: string | null = null): string {
   return MAS;
 }
 
+/**
+ * Las pestañas de un módulo sin las que son otro módulo de la barra (Órdenes es «Ventas», Tablero es «Hoy»): tocarlas
+ * cambiaba de lugar. `otros` son esos destinos; la pantalla en la que se está siempre se queda.
+ */
+export function pestanasPropias<T extends { href: string }>(
+  pestanas: readonly T[],
+  otros: readonly string[],
+  ruta: string
+): T[] {
+  return pestanas.filter((p) => {
+    const destino = p.href.split('?')[0]!;
+    return destino === ruta || !otros.includes(destino);
+  });
+}
+
 export function pestanaDe(ruta: string): 'eventos' | 'ventas' | 'mas' {
   const raiz = ruta.split('/').filter(Boolean)[0];
   return raiz === 'events' ? 'eventos' : raiz === 'orders' ? 'ventas' : 'mas';
