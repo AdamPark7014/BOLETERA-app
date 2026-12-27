@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 17:55 UTC · claude-code (hilo de tienda y panel) · Hallazgos de los revisores: panel y tienda nuevos (apagados)
+
+- **Tienda (`f50c47ba`):** portada más corta en teléfono y tableta, preventas compactas, buscador con texto que no se corta y cuatro eventos próximos bajo el carrito vacío. Panel: los planos de Recintos se piden uno por uno y ya se dibujan todos. CI y Táctil pasaron.
+- **Panel (`bb65e80f`):** Hoy avisa de los eventos que abren hoy sin haber vendido; el estado del evento se llama igual en Hoy, Eventos y Calendario; «Programar evento» va junto al título; Comisiones e IVA alinean sus controles a la derecha; Reembolsos explica sus dos pasos.
+- **Tienda (`0d25945c`, `fdda0dcd`):** «Últimos lugares» dice cuántos boletos quedan según el API, no cuántas zonas; Recintos se filtra por ciudad (`/venues?ciudad=`) y en teléfono va en renglones; el evento sin mapa lo dice; «Lo más comprado» con fotos del mismo tamaño.
+- **Notas a ojo antes de esto** (teléfono, tableta, laptop): panel 7, 6.8 y 6.5; tienda 7, 6.9 y 7.3. Falta volver a medir.
+- **Pruebas en la PC:** tipos limpios, web 280 y panel 241 sin fallas. No se revisó con los interruptores apagados.
+- **Paridad:** Web hecho; API no cambió; Android e iOS no aplica (diseño propio de la web).
+
 ## 27-12-2026 17:46 UTC · claude-code (hilo de caja y publicación) · Fichas de la caja nueva en 10 (apagado)
 
 - **Capataz: 10/10 automático** en teléfono, tableta y computadora para Entregar con compras, ficha de compra, entregado, ficha de venta, Corte y turno cerrado (`9c27b693`, corrida 52141572144, 15 de 15). Informes: `C:/dev/datos/capataz/black-ticket-caja-fichas-*`, 27-12 de 11:23 a 11:32.
