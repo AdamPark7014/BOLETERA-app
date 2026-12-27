@@ -529,8 +529,10 @@ class Pantalla:
     def bajar(self, fraccion: float = 0.45) -> None:
         """Muestra lo de abajo (el dedo sube)."""
         x = int(self.W * self.x_scroll) if self.x_scroll else self.W // 2
-        y1 = int(self.H * 0.74)
-        y2 = int(y1 - self.H * fraccion)
+        # Teléfono acostado con dos columnas: a 74 % del alto el dedo cae sobre la barra fija y la columna no se mueve.
+        acostado = self.x_scroll and os.environ.get("PANTALLA") == "telefono-h"
+        y1 = int(self.H * (0.60 if acostado else 0.74))
+        y2 = max(int(y1 - self.H * fraccion), int(self.H * 0.05))
         sh(f"input swipe {x} {y1} {x} {y2} 650")
         time.sleep(1.1)
 

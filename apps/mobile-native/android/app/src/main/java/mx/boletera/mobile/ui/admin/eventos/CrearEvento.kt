@@ -1010,8 +1010,10 @@ private fun PantallaEventoCreado(
     val arte = (arteCarga.estado as? EstadoCarga.Listo)?.dato
     val recinto = ev?.let { e -> recintos.firstOrNull { it.id == e.recintoId } }
     val botonesEnPie = !compacto
-    val botones: @Composable ColumnScope.() -> Unit = {
-        V4Boton("Publicar", alPublicar, icono = V4AdminGl.Difundir)
+    // Con letra grande las cuatro acciones de apoyo tapaban media pantalla: abajo queda «Publicar» y ellas van al final de la lista.
+    val apoyoEnLista = botonesEnPie && mx.boletera.mobile.ui.comprador.letraGrande()
+    val publicar: @Composable ColumnScope.() -> Unit = { V4Boton("Publicar", alPublicar, icono = V4AdminGl.Difundir) }
+    val apoyo: @Composable ColumnScope.() -> Unit = {
         // En tableta las cuatro acciones de apoyo caben en un renglón y se ve lo que quedó del evento. Las dos de texto largo llevan
         // más ancho: a partes iguales «Ver evento» se partía en dos renglones.
         if (ancho) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1023,11 +1025,15 @@ private fun PantallaEventoCreado(
             V4Boton("Arte", { hojaDeArte = true }, Modifier.weight(1f), estilo = V4EstiloBoton.Secundario, icono = V4Gl.SparkleFill)
             V4Boton("Editar", alEditar, Modifier.weight(1f), estilo = V4EstiloBoton.Secundario, icono = V4AdminGl.Ajustes)
         }
-        if (!ancho) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!ancho && apoyoEnLista) {
+            V4Boton("Ver evento", alVer, estilo = V4EstiloBoton.Texto)
+            V4Boton("Crear otro", alOtro, estilo = V4EstiloBoton.Texto)
+        } else if (!ancho) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             V4Boton("Ver evento", alVer, Modifier.weight(1f), estilo = V4EstiloBoton.Texto)
             V4Boton("Crear otro", alOtro, Modifier.weight(1f), estilo = V4EstiloBoton.Texto)
         }
     }
+    val botones: @Composable ColumnScope.() -> Unit = { publicar(); apoyo() }
     PantallaConPie(
         titulo = "Evento creado",
         subtitulo = "Quedó como borrador",
@@ -1038,7 +1044,7 @@ private fun PantallaEventoCreado(
         enFila = false,
         anchoMaximo = V4Dim.AnchoLectura,
         cerrar = true,
-        pie = if (botonesEnPie) botones else null,
+        pie = if (apoyoEnLista) publicar else if (botonesEnPie) botones else null,
     ) {
         when (val e = evento.estado) {
             is EstadoCarga.Fallo -> {
@@ -1091,6 +1097,7 @@ private fun PantallaEventoCreado(
         }
         Text("Nadie lo ve hasta que lo publiques.", color = c.tx2, style = V4Letra.Body, modifier = Modifier.padding(horizontal = 4.dp))
         if (!botonesEnPie) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), content = botones)
+        else if (apoyoEnLista) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), content = apoyo)
     }
     if (hojaDeArte) {
         HojaDePoster(

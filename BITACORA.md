@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 19:32 UTC · claude-code (hilo de la app móvil) · Android con letra grande, segunda vuelta
+
+- **Revisado a ojo:** las 72 capturas que cambiaron en Android (letra al doble y teléfono acostado) después de afed404c.
+- **Corregido con letra grande:** en «Evento creado» solo «Publicar» queda fijo abajo; las cuatro acciones de apoyo tapaban media pantalla y ahora cierran la lista. En Buscar de la puerta y en «Ocupación por evento» de Reportes el estado baja a su renglón, porque partía el correo y la cifra.
+- **Robot de capturas:** con el teléfono acostado empezaba a deslizar sobre la barra fija y la compra se quedaba en la ficha; ahora empieza más arriba.
+- **Verificación:** compila y pasa las pruebas (52159715882). Las capturas de compra en horizontal se repiten con este commit.
+- **Paridad:** Web no aplica · API no aplica · Android hecho · iOS por revisar con las capturas de letra máxima que están en fila.
+
 ## 27-12-2026 19:18 UTC · claude-code (hilo de la app móvil) · Duodécima tanda: iPhone y iPad con letra muy grande y acostados
 
 - **Revisado a ojo:** iPhone con letra grande (73), iPad de pie (149) e iPhone acostado (92).

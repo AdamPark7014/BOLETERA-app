@@ -508,6 +508,9 @@ private fun FilaDeOcupacion(ev: RitmoEvento, onClick: () -> Unit) {
     val c = LocalV4.current
     val dice = ritmoSeDice(ev.ritmoEsperado, ev.terminado, ev.vendidos, ev.capacidad)
     val esperado = ev.ritmoEsperado.toFloat().takeIf { dice && it > 0f && it < 1f }
+    // La misma palabra que la lista de Eventos y que Hoy. Con letra grande va en su renglón, para no partir la cifra.
+    val etiqueta = etiquetaDeEvento(eventosDeRitmo(listOf(ev), emptyList()).first())
+    val letraGrande = mx.boletera.mobile.ui.comprador.letraGrande()
     V4Tarjeta(onClick = onClick, etiquetaDeToque = "Ver las ventas de ${ev.titulo}", relleno = PaddingValues(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Text(ev.titulo, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -525,12 +528,12 @@ private fun FilaDeOcupacion(ev: RitmoEvento, onClick: () -> Unit) {
                 maxLines = 2,
                 modifier = Modifier.weight(1f),
             )
-            // La misma palabra que la lista de Eventos y que Hoy.
-            etiquetaDeEvento(eventosDeRitmo(listOf(ev), emptyList()).first())?.let { etiqueta ->
+            if (!letraGrande) etiqueta?.let {
                 Spacer(Modifier.width(8.dp))
-                V4Insignia(etiqueta.texto, v4TonoDeEtiqueta(etiqueta))
+                V4Insignia(it.texto, v4TonoDeEtiqueta(it))
             }
         }
+        if (letraGrande) etiqueta?.let { V4Insignia(it.texto, v4TonoDeEtiqueta(it), Modifier.padding(top = 8.dp)) }
     }
 }
 

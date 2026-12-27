@@ -721,6 +721,7 @@ private fun TarjetaDeBoleto(
     val c = LocalV4.current
     val colorEstado = colorDeBoletoBuscado(b.estado)
     val puede = b.puedePasar(modo)
+    val letraGrande = LocalDensity.current.fontScale >= 1.3f
     V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             InicialesDePuerta(b.titular)
@@ -728,9 +729,13 @@ private fun TarjetaDeBoleto(
                 Text(b.titular ?: "Sin nombre", color = c.tx, style = V4Letra.Section.copy(fontSize = 20.sp, lineHeight = 26.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 b.correo?.let { Text(it, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
-            Spacer(Modifier.width(8.dp))
-            V4Insignia(b.estadoLegible, tonoDeBoletoBuscado(b.estado))
+            if (!letraGrande) {
+                Spacer(Modifier.width(8.dp))
+                V4Insignia(b.estadoLegible, tonoDeBoletoBuscado(b.estado))
+            }
         }
+        // Con letra grande el estado baja a su renglón: al lado partía el correo («…example / .com»).
+        if (letraGrande) V4Insignia(b.estadoLegible, tonoDeBoletoBuscado(b.estado), Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(6.dp))
         Text(b.descripcion, color = c.tx2, style = V4Letra.Body.copy(fontSize = 15.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
         b.movimientoEn(zona)?.let { Text(it, color = colorEstado, style = V4Letra.Strong.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)) }
