@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 12:28 UTC (caja):** caja nueva (apagada): tableta 9.4, computadora 9.2, teléfono 7.1 en Vender y Cobrar; sigue calificar Entregar, Buscar, Puerta y Corte. Detalle en BITACORA.md.
 > **27-12 12:04 UTC (caja):** caja nueva (apagada) con letra de 18 y menú con color, decisión del coordinador que Adam puede cambiar; cómo volver atrás está en BITACORA.md. Falta medir la cuarta ronda.
 > **27-12 11:45 UTC (caja):** taquilla del iPhone, «Elegir asientos» ya no queda bajo la barra; pruebas en verde, faltan capturas. Detalle en BITACORA.md.
 > **27-12 11:36 UTC (caja):** segunda ronda de calificación de la caja nueva (apagada): tableta 7.4, computadora 7.2; corregido lo del teléfono y falta medir la tercera. Lo que choca con el diseño acordado lo decide Adam. Detalle en BITACORA.md.

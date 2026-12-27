@@ -3,6 +3,11 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 12:28 UTC · claude-code (hilo de caja y publicación) · caja nueva, cuarta ronda, y se suman Entregar, Buscar, Puerta y Corte
+
+- **Cuarta ronda** (52105752067, 15 de 15): tableta 9.4, computadora 9.2, teléfono 7.1. En Vender y Cobrar solo quedan las tres excepciones que decide Adam.
+- **Prueba nueva:** la del sistema único también recorre Entregar, Buscar, Puerta y Corte, en claro y oscuro, y deja su página fija para calificarlas.
+
 ## 27-12-2026 12:04 UTC · claude-code (hilo de caja y publicación) · caja nueva: letra de 18 y menú con color (apagada)
 
 - **Tercera ronda** (52102644849, 15 de 15): sin bloqueos; computadora 7.7, tableta 7.9, teléfono 6.5. Lo que quedaba era de diseño.

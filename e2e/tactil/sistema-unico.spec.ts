@@ -196,6 +196,28 @@ for (const tema of ['claro', 'oscuro'] as const) {
   });
 }
 
+for (const tema of ['claro', 'oscuro'] as const) {
+  test(`Entregar, Buscar, Puerta y Corte (${tema}): sin desborde ni botones tapados`, async ({
+    page,
+  }, info) => {
+    await page.addInitScript((t) => window.localStorage.setItem('bt.sistema.tema', t), tema);
+    const carpeta = (nombre: string) => info.outputPath(`${tema}-${nombre}`);
+    await entrar(page);
+    for (const [ruta, paso] of [
+      ['/willcall', '5-entregar'],
+      ['/buscar', '6-buscar'],
+      ['/acceso', '7-puerta'],
+      ['/corte', '8-corte'],
+    ] as const) {
+      await page.goto(`${URL_CAJA}${ruta}`);
+      await expect(page.locator('.bts.caja')).toBeVisible({ timeout: 90_000 });
+      await expect(page.locator('.bts.caja h1').first()).toBeVisible();
+      await page.waitForLoadState('networkidle').catch(() => undefined);
+      await revisar(page, paso, carpeta);
+    }
+  });
+}
+
 test('Mixto: parte en efectivo y parte en la terminal, con su cambio, en una sola venta', async ({
   page,
 }, info) => {
