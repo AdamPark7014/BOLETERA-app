@@ -1575,3 +1575,25 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     }
   }
 }
+
+// Riel de tableta: lo de cada semana sale solo si la pantalla es alta; acostada, se llega por «Más».
+@media (min-width: 600px) and (max-width: 1199px) {
+  .bts.panel .riel {
+    width: 88px;
+    padding: 16px 4px;
+    scrollbar-width: none;
+    overflow-x: clip;
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+}
+.bts.panel .riel a.it {
+  width: 100%;
+  letter-spacing: -0.02em;
+}
+@media (max-height: 899px) {
+  .bts.panel .riel a.it.extra:not([aria-current='page']) {
+    display: none;
+  }
+}

@@ -11,7 +11,7 @@ export type ItemNav = {
   texto: string;
   glifo: NombreGlifo;
   activo?: boolean;
-  /** Solo en la barra lateral de escritorio: ahí hay lugar; en teléfono y tableta se llega por «Más». */
+  /** Barra lateral y riel alto (tableta de pie): ahí hay lugar; en el teléfono se llega por «Más». */
   soloLateral?: boolean;
 };
 
@@ -44,7 +44,7 @@ function enlaces(items: readonly ItemNav[], Link: Enlace, clase?: string) {
     <Link
       key={item.href}
       href={item.href}
-      className={clase}
+      className={item.soloLateral && clase ? `${clase} extra` : clase}
       aria-current={item.activo ? 'page' : undefined}
     >
       <Glifo nombre={item.glifo} peso={item.activo ? 'fill' : 'regular'} />
@@ -84,6 +84,11 @@ export function Marco({
   children: ReactNode;
 }) {
   const cortos = items.filter((item) => !item.soloLateral);
+  // Con la sección propia a la vista, «Más» ya no se marca: una sola encendida.
+  const enLateral = items.some((item) => item.soloLateral && item.activo);
+  const largos = enLateral
+    ? items.map((item) => (item.soloLateral ? item : { ...item, activo: false }))
+    : items;
   const estilo = matiz == null ? undefined : ({ '--ev-h': String(matiz) } as CSSProperties);
   const yo = (
     <>
@@ -105,7 +110,7 @@ export function Marco({
       <nav className="riel marco-nav" aria-label="Navegación">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={PLACA_BT} alt="Black Ticket" width={56} height={40} />
-        {enlaces(cortos, Link, 'it')}
+        {enlaces(largos, Link, 'it')}
         <div className="pie-nav">
           {extraNav}
           {persona.alTocar ? (
@@ -130,7 +135,7 @@ export function Marco({
           <img src={PLACA_BT} alt="" width={48} height={32} />
           <b>Black Ticket</b>
         </div>
-        {enlaces(items, Link, 'it')}
+        {enlaces(largos, Link, 'it')}
         <div className="pie-nav">
           {extraNav}
           {persona.href ? (

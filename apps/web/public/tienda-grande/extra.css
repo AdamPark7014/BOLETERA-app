@@ -1330,10 +1330,7 @@ html:has(.btg) body {
 }
 
 @media (max-width: 699px) {
-  /* La gira cabe en una pantalla: foto baja y fechas compactas. */
-  .btg .gira-foto {
-    min-height: 190px;
-  }
+  /* La gira cabe en una pantalla: fechas compactas. */
   .btg .gira .fechas li {
     min-height: 64px;
   }
@@ -2193,9 +2190,6 @@ html:has(.btg) body {
 
 /* Teléfono angosto: «Artista, evento o recinto» y la cuenta de eventos caben enteros. */
 @media (max-width: 389px) {
-  .btg .gira-foto {
-    min-height: 136px;
-  }
   .btg .l-busq .l-campo {
     gap: 0.5rem;
     padding-left: 0.75rem;
@@ -2219,5 +2213,46 @@ html:has(.btg) body {
 @media (max-width: 699px) {
   .btg .cal-rej [data-ida] {
     display: none;
+  }
+}
+
+/* Teléfono: la gira lleva la foto en miniatura junto al nombre, no debajo del texto. */
+@media (max-width: 699px) {
+  .btg .gira .fechas li {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+  }
+  .btg .gira .fechas li > :last-child {
+    padding-inline: 1rem;
+  }
+  .btg .gira-foto {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: 1rem;
+    min-height: 0;
+    padding: 1rem;
+  }
+  .btg .gira-foto > .foto {
+    position: relative;
+    inset: auto;
+    z-index: 0;
+    grid-row: 1 / -1;
+    height: 96px;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .btg .gira-foto::after {
+    content: none;
+  }
+  .btg .gira-foto h3 {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 1.375rem;
+    overflow-wrap: anywhere;
+  }
+  .btg .gira-foto p {
+    grid-column: 2;
+    grid-row: 3;
   }
 }
