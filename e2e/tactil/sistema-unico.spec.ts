@@ -122,6 +122,8 @@ async function revisar(page: Page, paso: string, carpeta: (nombre: string) => st
       if (getComputedStyle(b).visibility === 'hidden' || !b.getClientRects().length) continue;
       b.scrollIntoView({ block: 'center', inline: 'center' });
       const r = b.getBoundingClientRect();
+      // Escondido a la vista (1×1): solo para el teclado y el lector de pantalla.
+      if (r.width <= 1 && r.height <= 1) continue;
       const nombre = (b.getAttribute('aria-label') || b.textContent || '').trim().slice(0, 32);
       // Lo que el dedo alcanza: un botón puede verse más chico si su zona de toque llega a 40 px.
       const toca = (dy: number) => {
@@ -193,16 +195,8 @@ for (const tema of ['claro', 'oscuro'] as const) {
         .filter({ visible: true })
         .first()
     ).toBeInViewport({ ratio: 0.99 });
-  });
-}
 
-for (const tema of ['claro', 'oscuro'] as const) {
-  test(`Entregar, Buscar, Puerta y Corte (${tema}): sin desborde ni botones tapados`, async ({
-    page,
-  }, info) => {
-    await page.addInitScript((t) => window.localStorage.setItem('bt.sistema.tema', t), tema);
-    const carpeta = (nombre: string) => info.outputPath(`${tema}-${nombre}`);
-    await entrar(page);
+    // Las otras pantallas de la caja, con la misma sesión (cada entrada extra acerca al tope de intentos por minuto).
     for (const [ruta, paso] of [
       ['/willcall', '5-entregar'],
       ['/buscar', '6-buscar'],
@@ -210,8 +204,7 @@ for (const tema of ['claro', 'oscuro'] as const) {
       ['/corte', '8-corte'],
     ] as const) {
       await page.goto(`${URL_CAJA}${ruta}`);
-      await expect(page.locator('.bts.caja')).toBeVisible({ timeout: 90_000 });
-      await expect(page.locator('.bts.caja h1').first()).toBeVisible();
+      await expect(page.locator('.bts.caja h1').first()).toBeVisible({ timeout: 90_000 });
       await page.waitForLoadState('networkidle').catch(() => undefined);
       await revisar(page, paso, carpeta);
     }

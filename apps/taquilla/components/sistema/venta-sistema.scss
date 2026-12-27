@@ -1882,6 +1882,12 @@
     min-height: var(--ctl);
   }
 
+  // Con la letra a 16, «Entregar» necesita los 5 lugares sin huecos entre ellos.
+  .tabbar {
+    gap: 0;
+    padding: 8px 4px;
+  }
+
   .tabbar a,
   .riel a.it {
     font-size: 16px;

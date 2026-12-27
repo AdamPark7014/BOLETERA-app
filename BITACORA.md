@@ -3,6 +3,11 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 12:57 UTC · claude-code (hilo de caja y publicación) · caja nueva: menú del teléfono y prueba de las otras cuatro pantallas
+
+- **Corregido:** en el teléfono, «Entregar» se salía de su pastilla en el menú de abajo.
+- **La prueba** contaba como botón chico uno escondido para el teclado, y con entradas de más llegaba al tope de intentos por minuto. Ahora las cuatro pantallas se recorren con la misma sesión de la venta.
+
 ## 27-12-2026 12:45 UTC · claude-code (hilo tienda y panel) · Tienda y panel nuevos: revisión a ojo y correcciones
 
 - Todo sigue apagado (`TIENDA_GRANDE`, `SISTEMA_UNICO`) y no se desplegó nada. Commits `b8c1ed9f` (tanda anterior) y `fa0ded8a`.
