@@ -11,7 +11,7 @@
 
 .heading {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--letra, 16px);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -108,7 +108,7 @@
   margin: 0;
   padding: 10px 14px;
   border-radius: 12px;
-  font-size: 16px;
+  font-size: var(--letra, 16px);
   font-weight: 600;
 }
 

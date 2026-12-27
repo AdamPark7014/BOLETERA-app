@@ -20,14 +20,14 @@
 .meta,
 .event,
 .line {
-  font-size: 16px;
+  font-size: var(--letra, 16px);
   color: var(--text-secondary, #a8a29a);
 }
 
 .event {
   color: var(--text, #fff);
   font-weight: 600;
-  font-size: 16px;
+  font-size: var(--letra, 16px);
 }
 
 .line {
@@ -50,7 +50,7 @@
   text-align: center;
 
   span {
-    font-size: 16px;
+    font-size: var(--letra, 16px);
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -64,7 +64,7 @@
   }
 
   small {
-    font-size: 16px;
+    font-size: var(--letra, 16px);
     color: var(--text-secondary, #a8a29a);
   }
 }
@@ -76,7 +76,7 @@
   gap: 12px;
   padding-top: 8px;
   border-top: 1px solid var(--line-strong, #34343a);
-  font-size: 16px;
+  font-size: var(--letra, 16px);
 
   strong {
     font-size: 28px;
@@ -93,7 +93,7 @@
   flex-direction: column;
   gap: 4px;
   font-family: ui-monospace, monospace;
-  font-size: 16px;
+  font-size: var(--letra, 16px);
   color: var(--text-secondary, #a8a29a);
 }
 

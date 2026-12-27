@@ -28,7 +28,7 @@
     border: 0;
     background: transparent;
     color: var(--tx);
-    font: 400 16px/20px var(--f-text);
+    font: 400 var(--letra) / var(--renglon) var(--f-text);
     outline: none;
   }
 
@@ -860,8 +860,8 @@
       flex-direction: column;
       align-items: flex-end;
       gap: 0;
-      font-size: 16px;
-      line-height: 20px;
+      font-size: var(--letra);
+      line-height: var(--renglon);
     }
 
     .m-3d {
@@ -1083,7 +1083,7 @@
     background: var(--card);
     box-shadow: inset 0 0 0 1px var(--line-2);
     font-weight: 600;
-    font-size: 16px;
+    font-size: var(--letra);
     white-space: nowrap;
   }
 
@@ -1686,7 +1686,7 @@
     }
 
     &.p-cobrar .cobro > .cambio {
-      padding: 8px;
+      padding: 0 8px;
     }
 
     // Listo: el cambio y los botones a la izquierda, el recibo a la derecha.
@@ -1812,8 +1812,50 @@
 }
 
 .bts.caja {
-  font-size: 16px;
-  line-height: 22px;
+  // La letra de lectura de toda la caja: se lee de pie y de lejos. Para volver a 16 basta cambiar estas dos.
+  --letra: 18px;
+  --renglon: 22px;
+
+  font-size: var(--letra);
+  line-height: 24px;
+
+  .tt {
+    font: 600 var(--letra) / var(--renglon) var(--f-text);
+  }
+
+  .btn,
+  .hold b,
+  .fila .q b {
+    font-size: var(--letra);
+  }
+
+  // Cada destino del menú con su color; el que está abierto conserva el dorado de la marca.
+  .marco-nav a.it:not([aria-current='page']) svg,
+  .tabbar a:not([aria-current='page']) svg {
+    color: var(--destino);
+  }
+
+  :is(.marco-nav, .tabbar) a {
+    &[href$='/venta'] {
+      --destino: light-dark(#8a5a12, #e3bd7a);
+    }
+
+    &[href$='/willcall'] {
+      --destino: light-dark(#1657c4, #7db0ff);
+    }
+
+    &[href$='/buscar'] {
+      --destino: light-dark(#6d35c9, #b99bff);
+    }
+
+    &[href$='/acceso'] {
+      --destino: light-dark(#0b7a46, #5fd39a);
+    }
+
+    &[href$='/corte'] {
+      --destino: light-dark(#b0420c, #ff9d66);
+    }
+  }
 
   .seg > * {
     height: var(--ctl);
@@ -1878,7 +1920,11 @@
   .ops .fila .tx > span,
   .desc .tipo .tx span,
   .lateral .yo span,
-  .zl .pr small,
+  .zl .pr small {
+    font-size: var(--letra);
+    line-height: var(--renglon);
+  }
+
   .tecla,
   .esc-t {
     font-size: 16px;
@@ -1912,6 +1958,19 @@
     line-height: 20px;
   }
 
+  // De dónde sale el boleto: un renglón, sin empujar el botón de cobrar.
+  .imp {
+    font-size: 16px;
+    line-height: 20px;
+  }
+
+  // Teléfono angosto: «Cortesía» no toca la orilla de su botón.
+  @media (max-width: 374px) {
+    .metodos button {
+      font-size: 16px;
+    }
+  }
+
   .bol {
     padding: 8px 0;
   }
@@ -1922,7 +1981,7 @@
     flex-direction: column;
 
     small {
-      font: 400 16px/20px var(--f-text);
+      font: 400 var(--letra) / var(--renglon) var(--f-text);
       color: var(--tx-2);
     }
   }

@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 12:04 UTC · claude-code (hilo de caja y publicación) · caja nueva: letra de 18 y menú con color (apagada)
+
+- **Tercera ronda** (52102644849, 15 de 15): sin bloqueos; computadora 7.7, tableta 7.9, teléfono 6.5. Lo que quedaba era de diseño.
+- **Decidió el coordinador, no Adam** (Adam puede cambiarlo): letra de lectura de 16 a 18 e íconos del menú con un color por destino.
+- **Para volver atrás:** en `.bts.caja` de `venta-sistema.scss`, `--letra: 16px` y `--renglon: 20px`; los colores están juntos en `--destino`.
+- **Quedan como están, por ahora:** sin menú de abajo durante la venta, cuatro formas de pago en un renglón y butacas de color.
+
 ## 27-12-2026 11:45 UTC · claude-code (hilo de caja y publicación) · taquilla del iPhone: «Elegir asientos» a la vista
 
 - **Defecto:** al elegir lugar exacto, el botón de la tarjeta de la zona quedaba tapado por la barra de abajo. Ahora el plano cede alto y el botón se ve sin desplazar.
