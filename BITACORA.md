@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 08:23 UTC · claude-code (hilo de caja y publicación) · Caja web nueva: pago mixto, apartado vencido y precio por forma de pago
+
+- **Qué cambia (interruptor apagado, sin publicar):** «Mixto» ya se puede usar en la pantalla Cobrar nueva; antes decía «Pronto». Se elige o escribe la parte en efectivo y con cuánto paga; junto al total sale cuánto va en efectivo y cuánto en la terminal, y el cambio es solo de la parte en efectivo. El reparto, el ensayo y el registro ya existían.
+- **Detalle:** el teclado de la pantalla y los números sueltos escriben en la cifra marcada; al entrar o salir de Mixto las cifras empiezan en blanco; si algo falta, se dice qué.
+- **Apartado vencido:** al acabarse el reloj el aviso se queda en pantalla (antes solo pasaba uno flotante) y dice que al confirmar se apartan otra vez.
+- **Precio por boleto en Cobrar:** es el de la forma de pago elegida (subtotal del servidor entre boletos). Con tipos de comprador se queda el de la zona.
+- **Verificación:** 171 de 171 pruebas de taquilla y tipos en verde. La pantalla se vio con datos de muestra en 360, 390, 820, 844×390, 1366 y 1920 (claro y oscuro), sin nada cortado a lo ancho. Falta una venta mixta completa contra la API.
+- **Falta antes de encender la caja:** venta sin red, corte a ciegas v2 y calificar.
+- **Paridad:** Web hecho (apagado) · API no aplica · Android y iOS ya cobran mixto.
+
 ## 27-12-2026 08:09 UTC · claude-code (hilo de la app móvil) · Octava tanda, Android: tableta y letra 2.0
 
 - **Todas:** en la vista 3D «Plano | 3D» ya sale una sola vez; el campo de contraseña mide lo mismo que el de correo; en el editor del mapa los botones quedan fijos abajo; la ficha del evento y la del recinto se funden abajo; «Elige un evento» del promotor usa la hoja común.

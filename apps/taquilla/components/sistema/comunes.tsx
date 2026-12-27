@@ -42,8 +42,10 @@ export function Avisos({ m }: { m: ModeloVenta }) {
       {m.lugarPerdido ? (
         <p className="aviso mal" role="alert" data-aviso-perdido="">
           <span>
-            <b>Se perdió el lugar</b>
-            <span>El apartado venció. Elige los lugares de nuevo.</span>
+            <b>El apartado venció</b>
+            <span>
+              Los lugares ya no están apartados. Revísalos: al confirmar se apartan otra vez.
+            </span>
           </span>
         </p>
       ) : null}

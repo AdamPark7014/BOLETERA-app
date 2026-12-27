@@ -1063,13 +1063,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .metodos .pronto {
-    font-size: 14px;
-    line-height: 16px;
-    color: var(--warn);
-    white-space: nowrap;
-  }
-
   .metodos .lk {
     position: absolute;
     top: 8px;
@@ -1102,6 +1095,42 @@
 
   .campo.otro {
     border-radius: 12px;
+  }
+
+  // Cuánto va en cada forma, junto al total: lo que se teclea en la terminal nunca queda fuera de la vista.
+  .total .reparto {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    color: var(--tx-2);
+  }
+
+  .total .reparto b {
+    font: 700 18px/24px var(--f-display);
+    color: var(--tx);
+  }
+
+  // Mixto: lo que va en efectivo y con cuánto lo paga; el marco dice en cuál escribe el teclado.
+  .mixto-v {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .mixto-v .campo.on {
+    outline: 2px solid var(--tx);
+    outline-offset: 0;
+  }
+
+  .mixto-v input {
+    font-weight: 700;
+    text-align: right;
+  }
+
+  @media (max-width: 439px) {
+    .mixto-v {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   .recibido,
@@ -1803,8 +1832,7 @@
     padding: 12px 4px 8px;
   }
 
-  .metodos .precio,
-  .metodos .pronto {
+  .metodos .precio {
     font-size: 16px;
     line-height: 20px;
   }

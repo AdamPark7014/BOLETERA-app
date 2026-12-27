@@ -24,6 +24,9 @@ const MOTIVOS = [
   { value: 'ops', label: 'Operación' },
 ];
 
+/** Solo cifras y un punto, como el campo de lo recibido. */
+const soloMonto = (v: string) => v.replace(/[^\d.]/g, '').slice(0, 9);
+
 /** Paso 3: cómo paga y cuánto. El total es el del servidor; aquí no se calcula ningún cargo. */
 export function Cobrar({ m, caja }: { m: ModeloVenta; caja: Caja }) {
   const [otro, setOtro] = useState(false);
@@ -47,6 +50,11 @@ export function Cobrar({ m, caja }: { m: ModeloVenta; caja: Caja }) {
     .join(' · ');
 
   const esEfectivo = m.metodo === 'CASH';
+  const esMixto = m.metodo === 'MIXED';
+  // El mixto da cambio solo sobre su parte en efectivo; sin escribirla todavía no hay nada que decir.
+  const mixtoListo = esMixto && Number(m.mixto.parte) > 0 && !m.mixto.error;
+  const efectivo = esMixto ? m.mixto.efectivo : m.efectivo;
+  const partes = [100, 200, 500, 1000].filter((b) => b < m.total - 0.009).slice(-4);
   const total =
     m.metodo === 'COMP'
       ? formatTicketAmount(0)
@@ -171,12 +179,21 @@ export function Cobrar({ m, caja }: { m: ModeloVenta; caja: Caja }) {
         <p className="total">
           <span>Total a cobrar</span>
           <b aria-live="polite">{total}</b>
+          {mixtoListo && !m.cotizando && m.mixto.tarjeta > 0 ? (
+            <span className="reparto" aria-live="polite">
+              <span>
+                Efectivo <b>{formatTicketAmount(Number(m.mixto.parte))}</b>
+              </span>
+              <span>
+                Tarjeta <b>{formatTicketAmount(m.mixto.tarjeta)}</b>
+              </span>
+            </span>
+          ) : null}
         </p>
         <section className="izq">
           <h2 className="como">¿Cómo paga?</h2>
           <div className="metodos" role="radiogroup" aria-label="Forma de pago">
             {METODOS.map((x) => {
-              const pronto = x.id === 'MIXED' && m.metodo !== 'MIXED';
               const precio =
                 x.id === 'CASH' || x.id === 'CARD' ? m.totalesPorMetodo?.[x.id] : undefined;
               return (
@@ -186,13 +203,12 @@ export function Cobrar({ m, caja }: { m: ModeloVenta; caja: Caja }) {
                   role="radio"
                   aria-checked={m.metodo === x.id}
                   className={m.metodo === x.id ? 'on' : undefined}
-                  disabled={pronto || quieta}
-                  title={pronto ? 'Pago mixto: pronto' : `${x.texto} (${x.tecla})`}
+                  disabled={quieta}
+                  title={`${x.texto} (${x.tecla})`}
                   onClick={() => m.onMetodo(x.id)}
                 >
                   <Icono3D id={x.icono} tam={40} />
                   <span>{x.texto}</span>
-                  {pronto ? <small className="pronto">Pronto</small> : null}
                   {precio ? (
                     <small className="precio">{formatTicketAmount(Number(precio))}</small>
                   ) : null}
@@ -257,9 +273,7 @@ export function Cobrar({ m, caja }: { m: ModeloVenta; caja: Caja }) {
                     inputMode="decimal"
                     value={m.recibido}
                     aria-label="Efectivo recibido"
-                    onChange={(e) =>
-                      m.onRecibido(e.target.value.replace(/[^\d.]/g, '').slice(0, 9))
-                    }
+                    onChange={(e) => m.onRecibido(soloMonto(e.target.value))}
                   />
                 </label>
               ) : null}
@@ -267,32 +281,69 @@ export function Cobrar({ m, caja }: { m: ModeloVenta; caja: Caja }) {
                 <span>Recibido</span>
                 <b>{formatTicketAmount(m.efectivo.received)}</b>
               </p>
-              <div className="teclado" role="group" aria-label="Teclado del efectivo">
-                {['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0'].map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => {
-                      if (t === '00') {
-                        m.onTecla('0');
-                        m.onTecla('0');
-                      } else m.onTecla(t);
-                    }}
-                  >
-                    {t}
-                  </button>
-                ))}
-                <button type="button" aria-label="Borrar" onClick={() => m.onTecla('⌫')}>
-                  <Glifo nombre="backspace" peso="bold" />
-                </button>
+              <Teclado onTecla={m.onTecla} />
+            </>
+          ) : null}
+
+          {esMixto ? (
+            <>
+              <h2>¿Cuánto paga en efectivo?</h2>
+              {partes.length ? (
+                <div className="billetes">
+                  {partes.map((b) => (
+                    <button
+                      key={b}
+                      type="button"
+                      className={Number(m.mixto.parte) === b ? 'on' : undefined}
+                      aria-pressed={Number(m.mixto.parte) === b}
+                      disabled={quieta || m.cotizando}
+                      onClick={() => {
+                        m.mixto.onParte(String(b));
+                        m.onRecibido('');
+                      }}
+                    >
+                      ${b.toLocaleString('es-MX')}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              <div className="mixto-v">
+                <label className={m.mixto.en === 'parte' ? 'campo otro on' : 'campo otro'}>
+                  <span>En efectivo</span>
+                  <input
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="$0"
+                    value={m.mixto.parte}
+                    disabled={quieta}
+                    aria-label="Parte que paga en efectivo"
+                    aria-invalid={Boolean(m.mixto.error)}
+                    onFocus={() => m.mixto.onEn('parte')}
+                    onChange={(e) => m.mixto.onParte(soloMonto(e.target.value))}
+                  />
+                </label>
+                <label className={m.mixto.en === 'recibido' ? 'campo otro on' : 'campo otro'}>
+                  <span>Recibido</span>
+                  <input
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder={mixtoListo ? 'Exacto' : '$0'}
+                    value={m.recibido}
+                    disabled={quieta}
+                    aria-label="Efectivo recibido"
+                    onFocus={() => m.mixto.onEn('recibido')}
+                    onChange={(e) => m.onRecibido(soloMonto(e.target.value))}
+                  />
+                </label>
               </div>
+              <Teclado onTecla={m.onTecla} />
             </>
           ) : null}
 
           {conTerminal ? (
             <div className="estado-pago" role="status">
               <b className="tt">
-                {m.metodo === 'MIXED' ? 'Cobro mixto con terminal' : 'Cobro con terminal bancaria'}
+                {esMixto ? 'Lo demás, en la terminal' : 'Cobro con terminal bancaria'}
               </b>
               <span>
                 {m.tarjetaSinRed
@@ -328,18 +379,16 @@ export function Cobrar({ m, caja }: { m: ModeloVenta; caja: Caja }) {
           ) : null}
         </section>
 
-        {esEfectivo ? (
+        {esEfectivo || mixtoListo ? (
           <p
             className={
-              m.efectivo.sufficient ? 'cambio' : m.recibido ? 'cambio falta' : 'cambio vacio'
+              efectivo.sufficient ? 'cambio' : m.recibido ? 'cambio falta' : 'cambio vacio'
             }
             aria-live="polite"
           >
-            <span>{m.efectivo.sufficient ? 'Cambio' : 'Faltan'}</span>
-            <b>
-              {formatTicketAmount(m.efectivo.sufficient ? m.efectivo.change : m.efectivo.missing)}
-            </b>
-            <em>Recibido {formatTicketAmount(m.efectivo.received)}</em>
+            <span>{efectivo.sufficient ? 'Cambio' : 'Faltan'}</span>
+            <b>{formatTicketAmount(efectivo.sufficient ? efectivo.change : efectivo.missing)}</b>
+            <em>Recibido {formatTicketAmount(efectivo.received)}</em>
           </p>
         ) : null}
 
@@ -424,5 +473,30 @@ export function Cobrar({ m, caja }: { m: ModeloVenta; caja: Caja }) {
         </div>
       </div>
     </>
+  );
+}
+
+/** El teclado de la pantalla (cajas táctiles); la venta decide en qué cifra escribe. */
+function Teclado({ onTecla }: { onTecla: (k: string) => void }) {
+  return (
+    <div className="teclado" role="group" aria-label="Teclado del efectivo">
+      {['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0'].map((t) => (
+        <button
+          key={t}
+          type="button"
+          onClick={() => {
+            if (t === '00') {
+              onTecla('0');
+              onTecla('0');
+            } else onTecla(t);
+          }}
+        >
+          {t}
+        </button>
+      ))}
+      <button type="button" aria-label="Borrar" onClick={() => onTecla('⌫')}>
+        <Glifo nombre="backspace" peso="bold" />
+      </button>
+    </div>
   );
 }

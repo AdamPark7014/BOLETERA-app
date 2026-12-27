@@ -322,8 +322,9 @@ test('los tres ensayos mandan las butacas y confirmar deja la venta fija', () =>
     /const changeEvent = \(\) => \{\s+if \(ocupada\(\)\) return;/,
     /const cambiarCantidad = useCallback\([^\n]*\{\s+if \(ocupada\(\)\) return;/,
     /const back = useCallback\(\(\) => \{\s+if \(ocupada\(\)\) return;/,
-    /run: \(\) => !ocupada\(\) && setMethod\('CASH'\),/,
-    /run: \(\) => !ocupada\(\) && setMethod\('CARD'\),/,
+    /run: \(\) => !ocupada\(\) && cambiarForma\('CASH'\),/,
+    /run: \(\) => !ocupada\(\) && cambiarForma\('CARD'\),/,
+    /SISTEMA \? !ocupada\(\) && cambiarForma\('MIXED'\) : setMethod\('MIXED'\)/,
     /if \(SISTEMA && congelada\) return \[\];/,
   ]) {
     assert.match(caja, manejador);

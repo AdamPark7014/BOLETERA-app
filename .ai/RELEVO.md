@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 08:23 UTC (caja):** caja web nueva (apagada): pago mixto, aviso de apartado vencido y precio por forma de pago; falta una venta mixta contra la API. En prueba, arreglos de iPhone (plano con la zona ya elegida). Detalle en BITACORA.md.
 > **27-12 08:09 UTC (app móvil):** octava tanda en Android (3D con un solo selector, tableta, letra 2.0, robot acostado). Compila y pasa pruebas; sin capturas nuevas. Sigue: repetir capturas de Android, revisar iPhone y calificar. Detalle en BITACORA.md.
 > **27-12 07:13 UTC (app móvil):** séptima tanda (acostado, letra 2.0, tableta, íconos 3D). Compila y pasa pruebas; sin capturas nuevas. Sigue: repetir capturas de Android, revisar iPhone y calificar. Detalle en BITACORA.md.
 > **27-12 07:05 UTC (caja):** taquilla de Android con letra 1.3 recorrida completa (40 de 40), con elección de asiento. Falta iPhone: corte, cierre y asientos (52069708381, en cola).

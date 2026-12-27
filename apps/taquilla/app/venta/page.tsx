@@ -325,6 +325,8 @@ function VentaFlow() {
   const [cashReceived, setCashReceived] = useState('');
   /** Parte del total cobrada en efectivo cuando method === MIXED. */
   const [cashPart, setCashPart] = useState('');
+  /** Mixto en el sistema único: a cuál de sus dos cifras van el teclado de la pantalla y los números sueltos. */
+  const [mixtoEn, setMixtoEn] = useState<'parte' | 'recibido'>('parte');
   const [mapData, setMapData] = useState<PosMapData | null>(null);
   const [pickSeats, setPickSeats] = useState(false);
   // Butacas que apartó «Mejor disponible»: se ven marcadas en el plano y se dice fila y asiento.
@@ -668,6 +670,8 @@ function VentaFlow() {
         setHoldIds([]);
         setHoldExpiresAt(null);
         showToast('La reserva expiró — vuelve a apartar los lugares');
+        // El aviso flotante se va solo: el de la pantalla se queda hasta volver a apartar.
+        if (SISTEMA) setLugarPerdido(true);
       }
     };
     tick();
@@ -1025,15 +1029,7 @@ function VentaFlow() {
     setOfferId(draft.offerId);
     setQty(draft.qty);
     setSelectedSeats(draft.seatIds ?? []);
-    // Sistema único: «Mixto» aún no está; solo se conserva si hay un cobro mixto sin cerrar que repetir.
-    const aRepetir = intentoRef.current;
-    setMethod(
-      SISTEMA &&
-        draft.method === 'MIXED' &&
-        !(intentoComprometido(aRepetir) && (aRepetir?.enviado?.sale.tender ?? 'MIXED') === 'MIXED')
-        ? 'CASH'
-        : draft.method
-    );
+    setMethod(draft.method);
     setCashReceived(draft.cashReceived ?? '');
     setCashPart(draft.cashPart ?? '');
     setStage(draft.stage === 'DONE' ? 'TICKETS' : (draft.stage as Stage));
@@ -2080,9 +2076,26 @@ function VentaFlow() {
     [cambiarCantidad]
   );
 
-  const pushCashDigit = useCallback((digit: number) => {
-    setCashReceived((v) => (v === '0' ? String(digit) : `${v}${digit}`).slice(0, 9));
-  }, []);
+  /** La cifra que se está escribiendo: lo recibido o, en el mixto del sistema único, la que esté elegida. */
+  const setCifra =
+    SISTEMA && method === 'MIXED' && mixtoEn === 'parte' ? setCashPart : setCashReceived;
+  const pushCashDigit = useCallback(
+    (digit: number) => {
+      setCifra((v) => (v === '0' ? String(digit) : `${v}${digit}`).slice(0, 9));
+    },
+    [setCifra]
+  );
+  /** Al entrar o salir del mixto se empieza en blanco: lo recibido por el total no sirve para una parte (daría otro cambio). */
+  const cambiarForma = useCallback(
+    (m: PayMethod) => {
+      setMethod(m);
+      if (!SISTEMA || (m === 'MIXED') === (method === 'MIXED')) return;
+      setCashReceived('');
+      setCashPart('');
+      setMixtoEn('parte');
+    },
+    [method]
+  );
 
   const releaseLast = useCallback(async () => {
     const ids = holdRef.current;
@@ -2261,13 +2274,13 @@ function VentaFlow() {
           keys: 'E',
           label: 'Efectivo',
           match: (e) => e.key.toLowerCase() === 'e',
-          run: () => !ocupada() && setMethod('CASH'),
+          run: () => !ocupada() && cambiarForma('CASH'),
         },
         {
           keys: 'T',
           label: 'Terminal',
           match: (e) => e.key.toLowerCase() === 't',
-          run: () => !ocupada() && setMethod('CARD'),
+          run: () => !ocupada() && cambiarForma('CARD'),
         },
         {
           keys: 'C',
@@ -2275,7 +2288,7 @@ function VentaFlow() {
           match: (e) => e.key.toLowerCase() === 'c',
           run: () => {
             if (ocupada()) return;
-            setMethod('COMP');
+            cambiarForma('COMP');
             setPendingAuth('COMP');
           },
         },
@@ -2283,7 +2296,7 @@ function VentaFlow() {
           keys: 'X',
           label: 'Mixto',
           match: (e) => e.key.toLowerCase() === 'x',
-          run: () => (SISTEMA ? showToast('Mixto: pronto') : setMethod('MIXED')),
+          run: () => (SISTEMA ? !ocupada() && cambiarForma('MIXED') : setMethod('MIXED')),
         },
         {
           keys: 'F1-F6',
@@ -2315,7 +2328,7 @@ function VentaFlow() {
           label: 'Borrar',
           hidden: true,
           match: (e) => (method === 'CASH' || method === 'MIXED') && e.key === 'Backspace',
-          run: () => !ocupada() && setCashReceived((v) => v.slice(0, -1)),
+          run: () => !ocupada() && setCifra((v) => v.slice(0, -1)),
         },
         {
           keys: 'Enter',
@@ -2398,6 +2411,8 @@ function VentaFlow() {
     selectOffer,
     pushQtyDigit,
     pushCashDigit,
+    setCifra,
+    cambiarForma,
     alQuitar,
     sell,
     back,
@@ -2530,6 +2545,7 @@ function VentaFlow() {
     setMejorActivo(false);
     setSugeridas([]);
     setAvisoLugares(null);
+    setLugarPerdido(false);
     qtyBase.current = null;
   }, [eventId]);
   useEffect(() => {
@@ -2862,7 +2878,12 @@ function VentaFlow() {
                   ? `Faltan ${formatTicketAmount(cash.missing)} de efectivo`
                   : 'Escribe el efectivo recibido'
                 : method === 'MIXED' && !canChargeMixed(due, cashPart, cashReceived)
-                  ? 'Completa el pago mixto'
+                  ? !SISTEMA
+                    ? 'Completa el pago mixto'
+                    : !cashPart.trim()
+                      ? 'Escribe cuánto paga en efectivo'
+                      : (mixed.error ??
+                        `Faltan ${formatTicketAmount(mixedCash.missing)} de efectivo`)
                   : method === 'COMP' && !managerPin
                     ? 'Falta el PIN de gerente'
                     : null;
@@ -3401,8 +3422,8 @@ function VentaFlow() {
   const pressPad = (key: string) => {
     if (!inSale || (method !== 'CASH' && method !== 'MIXED')) return;
     if (stage === 'TICKETS') setStage('TENDER');
-    if (key === '⌫') setCashReceived((v) => v.slice(0, -1));
-    else if (key === 'C') setCashReceived('');
+    if (key === '⌫') setCifra((v) => v.slice(0, -1));
+    else if (key === 'C') setCifra('');
     else pushCashDigit(Number(key));
   };
 
@@ -3588,7 +3609,7 @@ function VentaFlow() {
   const onMetodo = (m: PayMethod) => {
     if (ocupada()) return;
     setNoPaso(false);
-    setMethod(m);
+    cambiarForma(m);
     if (hasMap && !pickSeats && sugeridas.length && !holdRef.current.length)
       void apartarSugeridas();
     if (m === 'COMP' && !managerPin) setPendingAuth('COMP');
@@ -3642,7 +3663,12 @@ function VentaFlow() {
     onCantidad: (n) => {
       if (!ocupada()) setQty(n);
     },
-    precio: unitPrice,
+    // Al cobrar, el precio de cada boleto es el de la forma de pago elegida (el subtotal del servidor); con tipos de
+    // comprador no hay un solo precio y se queda el de la zona.
+    precio:
+      stage === 'TENDER' && quote && method !== 'COMP' && !buyerTypeLines.length && ticketCount > 0
+        ? round2(quote.subtotal / ticketCount)
+        : unitPrice,
     asignan: asignanTxt,
     sugerido: !holdIds.length,
     avisoLugares,
@@ -3684,6 +3710,18 @@ function VentaFlow() {
     efectivo: cash,
     billetes: quickCash,
     onTecla: pressPad,
+    mixto: {
+      parte: cashPart,
+      onParte: (v) => {
+        setCashPart(v);
+        setMixtoEn('parte');
+      },
+      tarjeta: mixed.cardPart,
+      error: mixed.valid ? null : (mixed.error ?? null),
+      efectivo: mixedCash,
+      en: mixtoEn,
+      onEn: setMixtoEn,
+    },
     autorizada: Boolean(managerPin),
     motivo: compReason,
     onMotivo: setCompReason,

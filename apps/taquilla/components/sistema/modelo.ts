@@ -120,6 +120,18 @@ export type ModeloVenta = {
   efectivo: CashState;
   billetes: readonly number[];
   onTecla: (k: string) => void;
+  /** Pago mixto: cuánto va en efectivo; el resto, a la terminal. El reparto y el cambio los calcula la venta. */
+  mixto: {
+    parte: string;
+    onParte: (v: string) => void;
+    tarjeta: number;
+    error: string | null;
+    /** Lo recibido y el cambio de la parte en efectivo. */
+    efectivo: CashState;
+    /** La cifra a la que va el teclado de la pantalla. */
+    en: 'parte' | 'recibido';
+    onEn: (en: 'parte' | 'recibido') => void;
+  };
   autorizada: boolean;
   motivo: string;
   onMotivo: (v: string) => void;
