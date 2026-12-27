@@ -2275,3 +2275,30 @@ main[data-vacio] ~ .bgc-sigue {
 main[data-vacio]:has(~ .bgc-sigue) {
   padding-bottom: 8px;
 }
+
+/* Recintos en teléfono: renglones con foto chica, para ver cinco de un vistazo y no uno. */
+@media (max-width: 699px) {
+  .btg .l-indice-rec .l-recintos {
+    gap: 12px;
+  }
+  .btg .l-indice-rec .l-rc {
+    flex-direction: row;
+    min-height: 112px;
+  }
+  .btg .l-indice-rec .l-rc .l-plano {
+    flex: 0 0 120px;
+    height: auto;
+  }
+  .btg .l-indice-rec .l-rc .l-plano img {
+    height: 100%;
+    min-height: 112px;
+  }
+  .btg .l-indice-rec .l-cuerpo {
+    min-width: 0;
+    padding: 12px 16px;
+  }
+  .btg .l-indice-rec .l-cuerpo :is(h2, h3) {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+}

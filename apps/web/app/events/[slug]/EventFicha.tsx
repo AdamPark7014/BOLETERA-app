@@ -958,7 +958,7 @@ export function EventFicha(p: EventFichaProps) {
                       disabled={!elegida}
                       onClick={seguir}
                     >
-                      {elegida ? 'Continuar' : 'Elige una zona'}
+                      {elegida ? 'Continuar' : 'Primero elige una zona'}
                       {elegida ? <Flecha /> : null}
                     </button>
                   </div>
@@ -976,7 +976,9 @@ export function EventFicha(p: EventFichaProps) {
                   <p className={f.fino}>
                     {conMapa
                       ? 'Precios finales, con cargo por servicio e IVA. Tu lugar lo eliges en el siguiente paso.'
-                      : 'Precios finales, con cargo por servicio e IVA. Te asignamos los mejores lugares disponibles.'}
+                      : grande
+                        ? 'Precios finales, con cargo por servicio e IVA. Este evento no tiene mapa: te damos los mejores lugares libres de la zona que elijas.'
+                        : 'Precios finales, con cargo por servicio e IVA. Te asignamos los mejores lugares disponibles.'}
                   </p>
                 ) : null}
               </div>
@@ -1034,7 +1036,7 @@ export function EventFicha(p: EventFichaProps) {
                 <dl className={f.recintoDatos}>
                   {totales?.total ? (
                     <div>
-                      <dt>Aforo</dt>
+                      <dt>{grande ? 'Boletos del evento' : 'Aforo'}</dt>
                       <dd>{totales.total.toLocaleString('es-MX')}</dd>
                     </div>
                   ) : null}

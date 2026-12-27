@@ -522,11 +522,7 @@ export function Familia({ lista }: { lista: Tarjeta[] }) {
 
 export function Ultimos({ lista }: { lista: Ultimo[] }) {
   return (
-    <Seccion
-      id="ultimos"
-      titulo="Últimos lugares"
-      sub="Quedan pocas zonas abiertas en estos eventos."
-    >
+    <Seccion id="ultimos" titulo="Últimos lugares" sub="Eventos con muy pocos boletos libres.">
       <ul className="ult">
         {lista.slice(0, 12).map((e) => (
           <li key={e.id}>
@@ -541,7 +537,7 @@ export function Ultimos({ lista }: { lista: Ultimo[] }) {
                   {e.zonas.map((z) => (
                     <span key={z}>{z}</span>
                   ))}
-                  <em>{e.quedan === 1 ? 'Queda 1 zona' : `Quedan ${e.quedan} zonas`}</em>
+                  <em>{e.quedan === 1 ? 'Queda 1 boleto' : `Quedan ${e.quedan} boletos`}</em>
                 </div>
               </div>
             </Link>

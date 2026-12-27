@@ -41,6 +41,7 @@ export const clasesFicha = {
   fechaNota: 'bgf-fechaNota',
   fechas: 'bgf-fechas',
   hechoIco: 'bgf-hechoIco',
+  politicaIco: 'bgf-politicaIco',
   hechos: 'bgf-hechos',
   inicial: 'bgf-inicial',
   momentos: 'bgf-momentos',

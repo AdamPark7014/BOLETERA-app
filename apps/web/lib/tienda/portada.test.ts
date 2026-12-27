@@ -75,7 +75,7 @@ test('últimos lugares solo con el dato del API, con sus zonas libres', () => {
     }),
     AHORA
   )!;
-  assert.deepEqual([u.zonas, u.quedan], [['Luneta', 'Balcón'], 2]);
+  assert.deepEqual([u.zonas, u.quedan], [['Luneta', 'Balcón'], 9]);
 });
 
 test('los días de la semana: hoy, mañana y fin de semana', () => {

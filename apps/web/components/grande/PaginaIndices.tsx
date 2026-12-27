@@ -157,20 +157,65 @@ export async function IndiceArtistas({ genero }: { genero?: string }) {
   );
 }
 
-export async function IndiceRecintos() {
+export async function IndiceRecintos({ ciudad }: { ciudad?: string } = {}) {
   const [lista, facetas] = await Promise.all([
     leer<RecintoApi[]>('/discovery/venues?limit=100'),
     facetasDeBusqueda(),
   ]);
-  const todos = recintosContados(lista, facetas).sort(
+  const completos = recintosContados(lista, facetas).sort(
     (a, b) => (b.eventCount ?? 0) - (a.eventCount ?? 0) || a.name.localeCompare(b.name, 'es')
   );
+  const cuenta = new Map<string, number>();
+  for (const r of completos)
+    if (r.city) {
+      const c = ciudadCorta(r.city);
+      cuenta.set(c, (cuenta.get(c) ?? 0) + 1);
+    }
+  const ciudades = [...cuenta].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'));
+  const puesta = ciudades.find(([c]) => ciudad && plegar(c) === plegar(ciudad))?.[0];
+  const todos = puesta
+    ? completos.filter((r) => r.city && ciudadCorta(r.city) === puesta)
+    : completos;
   const conImagen = conImagenDeRecinto(todos);
   const vistos = new Set(conImagen.map((r) => r.slug));
   const otros = todos.filter((r) => !vistos.has(r.slug));
   return (
     <PaginaGrande>
-      <Cabeza titulo="Recintos" bajada="Mira el lugar por dentro antes de elegir tus boletos." />
+      <Cabeza
+        titulo="Recintos"
+        bajada={
+          puesta
+            ? `${cuantos(todos.length, 'recinto', 'recintos')} en ${puesta}.`
+            : 'Mira el lugar por dentro antes de elegir tus boletos.'
+        }
+      >
+        {ciudades.length > 1 ? (
+          <nav className="l-chips" aria-label="Ciudad" data-scroll-x>
+            <Link
+              className="l-chip"
+              href="/venues"
+              aria-current={puesta ? undefined : 'page'}
+              scroll={false}
+            >
+              Todas
+              <small>{completos.length}</small>
+            </Link>
+            {ciudades.map(([c, n]) => (
+              <Link
+                key={c}
+                className="l-chip"
+                href={`/venues?${new URLSearchParams({ ciudad: c })}`}
+                aria-current={c === puesta ? 'page' : undefined}
+                prefetch={false}
+                scroll={false}
+              >
+                {c}
+                <small>{n}</small>
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+      </Cabeza>
       {conImagen.length ? (
         <div className="l-indice-rec w">
           <TarjetasRecinto lista={conImagen} nivel="h2" />

@@ -667,11 +667,15 @@ section.bgf-suelto > button {
 }
 .bgf-politicas li {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-columns: 28px minmax(0, 1fr);
   gap: 16px;
   align-items: center;
   color: var(--tv-t1);
   font: 400 1rem/1.45 var(--tv-f-u);
+}
+.bgf-politicas .bgf-politicaIco {
+  width: 28px;
+  height: 28px;
 }
 .bgf-politicas a {
   display: inline-block;
@@ -964,8 +968,14 @@ section.bgf-suelto > button {
   flex: 1 1 200px;
   justify-content: center;
 }
-.bgf-eleccion > button:disabled {
-  opacity: 0.6;
+/* Sin zona elegida: contorno, no un botón dorado apagado que parece listo. */
+.bgf-eleccion.bgf-eleccion > button:disabled {
+  border: 1px solid rgb(255 255 255 / 28%);
+  background: transparent;
+  box-shadow: none;
+  color: #cfccd4;
+  opacity: 1;
+  cursor: default;
 }
 .bgf-contador {
   display: inline-flex;

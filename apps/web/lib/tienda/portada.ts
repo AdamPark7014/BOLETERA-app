@@ -68,6 +68,7 @@ export type Preventa = Tarjeta & {
   abre: boolean;
 };
 
+/** `quedan`: boletos libres de la función, contados por el API. */
 export type Ultimo = Tarjeta & { zonas: string[]; quedan: number };
 
 export type FilaCalendario = {
@@ -343,7 +344,7 @@ export function ultimoDe(e: EventoApi, ahora: Date, series?: Map<string, string[
   return {
     ...tarjetaDe(e, ahora, series),
     zonas: [...new Set(zonas)].slice(0, Math.min(2, e.lowStock.zonas)),
-    quedan: e.lowStock.zonas,
+    quedan: e.lowStock.disponibles,
   };
 }
 

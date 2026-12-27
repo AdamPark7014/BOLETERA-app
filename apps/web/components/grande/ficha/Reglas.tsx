@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { IconoModulo } from '@/components/tienda/IconoModulo';
+import { Ico } from '../iconos';
 import { Bloque } from './Bloque';
 import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 
@@ -32,7 +32,7 @@ export function Reglas({
         ) : null}
         <ul className={g.politicas}>
           <li>
-            <IconoModulo id="compras" tam={48} />
+            <Ico id="escudo" clase={g.politicaIco} />
             <span>
               {condicionesReembolso ? (
                 <span style={{ display: 'block', whiteSpace: 'pre-line' }}>
@@ -47,7 +47,7 @@ export function Reglas({
             </span>
           </li>
           <li>
-            <IconoModulo id="transferencias" tam={48} />
+            <Ico id="persona" clase={g.politicaIco} />
             <span>
               {transferible
                 ? 'Puedes transferir el boleto a otra persona desde tu cuenta.'
@@ -55,7 +55,7 @@ export function Reglas({
             </span>
           </li>
           <li>
-            <IconoModulo id="reventa" tam={48} />
+            <Ico id="boleto" clase={g.politicaIco} />
             <span>
               {reventa
                 ? 'Reventa oficial disponible con QR nuevo para el comprador.'

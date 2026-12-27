@@ -47,8 +47,15 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-export default async function VenuesPage() {
-  if (await tiendaGrande()) return <IndiceRecintos />;
+export default async function VenuesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ciudad?: string | string[] }>;
+}) {
+  if (await tiendaGrande()) {
+    const { ciudad } = await searchParams;
+    return <IndiceRecintos ciudad={typeof ciudad === 'string' ? ciudad : undefined} />;
+  }
   let venues: VenueHit[] = [];
   let failed = false;
   const fotos = fotosDeCartelera();
