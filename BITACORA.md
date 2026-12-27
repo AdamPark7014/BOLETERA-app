@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 04:17 UTC · claude-code (hilo de caja y publicación) · Caja de iPhone: «Cobrar» completo y nada debajo del reloj
+
+- **Visto en 52044454996:** el desvanecido de la barra de abajo tapaba el tercio inferior de «Cobrar» y del total, y en la terminal el contenido quedaba debajo del reloj al escribir la referencia. Los dos, corregidos.
+- **`V4MarcoEquipo` tiene `pieFijo`:** la pantalla que lleva su propio pie pegado a la barra lo activa para que no se desvanezca. Promotor y Puerta quedan igual.
+- **Recorrido:** ahora cierra el plano 3D de la taquilla (se quedaba abierto y cortaba el recorrido antes del Corte) y espera «Confirmar total» en lugar de un texto que ya no existe.
+- **Verificación:** compilación, pruebas de interfaz compiladas y pruebas unitarias en verde (52051239014). **Falta verlo en capturas, con el Corte y el cierre.**
+- **Paridad:** Web no aplica · API no aplica · Android no aplica (no tenía el defecto) · iOS hecho, sin capturas.
+
 ## 27-12-2026 04:06 UTC · claude-code (hilo de caja y publicación) · Caja de Android con letra grande y en tableta; el teclado del cierre ya no se mueve
 
 - **Visto en capturas:** con letra 1.3 (52050140068) y tableta vertical (52050183130), las ventas simuladas en efectivo, con tarjeta y mixta llegan a «COBRADO»; el cobro ya no se corta en seco y el ícono del botón tiene su margen (`514b6e06`). En tableta el turno cierra.

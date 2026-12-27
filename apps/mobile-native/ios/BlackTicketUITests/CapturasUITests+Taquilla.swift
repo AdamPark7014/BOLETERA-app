@@ -324,8 +324,13 @@ extension CapturasUITests {
         pausa(5)
         let nota = esperarLienzoDibujado(visor, nombre: "asientos-plano-3d")
         capturar("asientos-plano-3d", nota: "«Ver el lugar en 3D» desde la taquilla; \(nota)")
-        volver()
+        // El 3D abre a pantalla completa con su propia equis; con `volver()` se quedaba encima y tapaba el resto del recorrido.
+        if porId("mapa.completo.cerrar").exists { salirDelMapaCompleto() } else { volver() }
         pausa(1.5)
+        if porId("mapa.completo.cerrar").exists {
+            omitir("asientos-plano-3d: el 3D a pantalla completa no se cerró")
+            volcar("3d-taquilla-abierto")
+        }
         if !porId("taquilla.asientos.titulo").exists {
             omitir("asientos-plano-3d: al volver del 3D la hoja «Elegir asientos» ya no estaba abierta")
         }

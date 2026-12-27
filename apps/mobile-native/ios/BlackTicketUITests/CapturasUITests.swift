@@ -1939,10 +1939,15 @@ final class CapturasUITests: XCTestCase {
         // TQ5-01: con tarjeta o mixto la hoja confirma el total con el servidor antes de enseñar la cifra de la terminal; la
         // captura se toma ya confirmada (si no llega, se anota y se deja el árbol para ver qué dijo la hoja).
         if abierta, metodo == "Tarjeta" || metodo == "Mixto" {
-            if buscar([porEtiqueta("Total confirmado por el servidor")], timeout: 15) != nil {
+            // La hoja ya no escribe «Total confirmado por el servidor»: está lista cuando «Confirmar total» se enciende.
+            let confirmarTotal = porId("taquilla.cobro.confirmar")
+            let limiteDelTotal = Date().addingTimeInterval(15)
+            // En mixto el botón sigue apagado hasta teclear el efectivo: basta con que la hoja ya no esté calculando.
+            while !(confirmarTotal.exists && (confirmarTotal.isEnabled || metodo == "Mixto")) && Date() < limiteDelTotal { pausa(0.4) }
+            if confirmarTotal.exists && (confirmarTotal.isEnabled || metodo == "Mixto") {
                 pausa(0.6)
             } else {
-                omitir("hoja de cobro (\(metodo ?? "")): no mostró «Total confirmado por el servidor» en 15 s (TQ5-01)")
+                omitir("hoja de cobro (\(metodo ?? "")): «Confirmar total» no se encendió en 15 s (TQ5-01)")
                 volcar("sin-total-confirmado")
             }
         }

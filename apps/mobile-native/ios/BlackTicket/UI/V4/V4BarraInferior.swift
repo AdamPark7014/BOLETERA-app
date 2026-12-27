@@ -25,6 +25,8 @@ struct V4BarraInferior: View {
     /// El color de la franja que rodea la píldora; por omisión el fondo de pantalla v4. Con pantallas en pausa que pintan el fondo de
     /// la piel anterior, quien monta la barra pasa ese color para que no haya costura.
     var fondo: Color? = nil
+    /// `false` cuando la pantalla trae su propio pie fijo pegado a la barra (el total y «Cobrar»): el desvanecido le taparía el botón.
+    var desvanecer: Bool = true
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -51,6 +53,7 @@ struct V4BarraInferior: View {
             LinearGradient(colors: [(fondo ?? c.bg).opacity(0), fondo ?? c.bg], startPoint: .top, endPoint: .bottom)
                 .frame(height: 28)
                 .offset(y: -28)
+                .opacity(desvanecer ? 1 : 0)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }

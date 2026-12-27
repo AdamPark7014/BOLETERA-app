@@ -58,8 +58,13 @@ struct TaquillaContenedorView: View {
         Self.destinos.filter { (d: V4DestinoEquipo) -> Bool in d.id != "entregar" || puedeEntregar }
     }
 
+    /// Vender con una venta armada: el total y «Cobrar» van fijos justo encima de la barra.
+    private var conPieDeCobro: Bool {
+        return seleccion == "vender" && caja.abierta && vender.venta != nil && vender.cobrado == nil
+    }
+
     var body: some View {
-        V4MarcoEquipo(destinos: destinosDelPerfil, seleccion: $seleccion) {
+        V4MarcoEquipo(destinos: destinosDelPerfil, seleccion: $seleccion, pieFijo: conPieDeCobro) {
             contenido
         }
         // TQ5-11: en iPad la letra de toda la taquilla nunca baja de «xxLarge»; en teléfono, de «large».

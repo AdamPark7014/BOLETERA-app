@@ -105,6 +105,8 @@ struct V4MarcoEquipo<Contenido: View>: View {
     @Environment(\.piel) private var piel
     let destinos: [V4DestinoEquipo]
     @Binding var seleccion: String
+    /// La pantalla abierta trae su propio pie fijo sobre la barra: la barra no lo desvanece.
+    var pieFijo: Bool = false
     @ViewBuilder var contenido: () -> Contenido
     /// Hasta que se mide, se supone un teléfono de pie: el primer cuadro nunca queda vacío.
     @State private var ventana = CGSize(width: 390, height: 844)
@@ -122,7 +124,7 @@ struct V4MarcoEquipo<Contenido: View>: View {
                 V4RielEquipo(items: items, seleccion: $seleccion)
             }
             ContenidoConBarraInferior(conRiel: conRiel) {
-                V4BarraInferior(items: items, seleccion: $seleccion, fondo: piel.fondo)
+                V4BarraInferior(items: items, seleccion: $seleccion, fondo: piel.fondo, desvanecer: !pieFijo)
             } contenido: {
                 contenido()
             }

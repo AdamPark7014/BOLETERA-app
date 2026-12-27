@@ -370,6 +370,8 @@ struct TaquillaPaginaDeTerminal<Contenido: View, Pie: View>: View {
             TaquillaBarraInferior(enFilaApaisado: true) { pie() }
                 .letraAcotada()
         }
+        // Al escribir la referencia la hoja se desplaza sola: lo de arriba no debe quedar debajo del reloj.
+        .scrimBarraEstado()
     }
 
     private var barra: some View {
