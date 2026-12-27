@@ -53,6 +53,7 @@ export function Cabecera({
   bajada,
   lado,
   claseLado = 'l-hero-foto',
+  baja = false,
   children,
 }: {
   ruta: { texto: string; href?: string }[];
@@ -62,10 +63,12 @@ export function Cabecera({
   /** La foto o el plano de la derecha; sin imagen propia, la cabecera va sola. */
   lado: ReactNode;
   claseLado?: string;
+  /** Categoría y ciudad: foto baja, para que los eventos se vean desde la primera pantalla. */
+  baja?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section className="l-hero">
+    <section className={baja ? 'l-hero l-baja' : 'l-hero'}>
       <div className="l-hero-in w">
         <div className="l-hero-txt">
           <Migas partes={ruta} />
@@ -266,6 +269,7 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
         titulo={d.nombre}
         bajada={`${cuantos(todo.total)}${ciudades.length > 1 ? ` en ${ciudades.length} ciudades` : ''}.`}
         lado={fija(FOTO_CATEGORIA[clave])}
+        baja
       >
         {generos.length ? (
           <div className="l-chips" data-scroll-x>
@@ -282,7 +286,8 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
             ))}
           </div>
         ) : null}
-        {todo.total ? (
+        {/* Sin destacados, «Lo que viene» ya trae su «Ver todos». */}
+        {todo.total && destacados.length === 3 ? (
           <div className="l-acciones">
             <Link className="btn btn-oro btn-gr" href={hrefTodo}>
               Ver los {numero(todo.total)} eventos <Ico id="flecha" />
@@ -535,6 +540,7 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
         }
         titulo={ciudad}
         bajada={`${cuantos(todo.total)}${recintos?.length && recintos.length < 24 ? ` en ${recintos.length} ${recintos.length === 1 ? 'recinto' : 'recintos'}` : ''}.`}
+        baja
         lado={fija(FOTO_CIUDAD[claveCiudad(ciudad)])}
       >
         <div className="l-chips" data-scroll-x>

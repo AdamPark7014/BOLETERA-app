@@ -161,7 +161,10 @@ describe('«Cuándo» del buscador', () => {
   const NOW = new Date('2026-12-25T18:00:00Z');
 
   it('da las mismas fechas que ofrece la tienda, en días de México', () => {
-    expect(whenOptions(NOW)).toEqual([
+    const opciones = whenOptions(NOW);
+    expect(opciones).toHaveLength(15);
+    expect(opciones[14]).toEqual({ key: '2027-11', from: '2027-11-01', to: '2027-11-30' });
+    expect(opciones.slice(0, 7)).toEqual([
       { key: 'hoy', from: '2026-12-25', to: '2026-12-25' },
       { key: 'finde', from: '2026-12-26', to: '2026-12-27' },
       { key: 'semana', from: '2026-12-25', to: '2026-12-31' },

@@ -147,7 +147,8 @@ export function whenOptions(now: Date): { key: string; from: string; to: string 
     { key: 'finde', from: day(Math.max(0, saturday)), to: day(saturday + 1) },
     { key: 'semana', from: today, to: day(6) },
     { key: 'mes', from: today, to: iso(month + 1, 0) },
-    ...[1, 2, 3].map((k) => {
+    // Un año completo: la tienda solo enseña los meses con funciones.
+    ...Array.from({ length: 11 }, (_, i) => i + 1).map((k) => {
       const from = iso(month + k, 1);
       return { key: from.slice(0, 7), from, to: iso(month + k + 1, 0) };
     }),

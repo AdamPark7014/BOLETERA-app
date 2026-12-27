@@ -2514,3 +2514,32 @@ main[data-vacio]:has(~ .bgc-sigue) {
     transition: none;
   }
 }
+
+/* Categoría y ciudad: encabezado bajo; los eventos asoman en la primera pantalla. */
+@media (min-height: 501px) {
+  .btg .l-baja .l-hero-foto .foto {
+    height: 132px;
+    min-height: 0;
+  }
+  .btg .l-baja .l-hero-in {
+    padding-block: 0 1.25rem;
+  }
+  .btg .l-baja + * {
+    padding-top: 1.75rem;
+  }
+  @media (min-width: 700px) {
+    .btg .l-baja .l-hero-foto .foto {
+      height: 200px;
+    }
+  }
+  @media (min-width: 1100px) {
+    .btg .l-baja .l-hero-in {
+      padding-block: 1.25rem;
+    }
+    .btg .l-baja .l-hero-foto .foto {
+      height: 100%;
+      min-height: 232px;
+      max-height: 300px;
+    }
+  }
+}
