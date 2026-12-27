@@ -260,6 +260,10 @@
   box-shadow: inset 2px 0 0 var(--text);
 }
 
+.segmentOn:hover {
+  background: color-mix(in srgb, var(--text) 9%, var(--elevated));
+}
+
 .segment:focus-visible,
 .miniRow:focus-visible {
   outline: 2px solid var(--focus, var(--gold));
