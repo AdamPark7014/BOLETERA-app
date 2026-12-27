@@ -180,8 +180,8 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
                     venta.metodo == MetodoPago.MIXTO -> {
                         val tarjeta = vm.parteEnTarjeta(total)
                         val izquierda: @Composable ColumnScope.() -> Unit = {
+                            // Sin otro espacio: el encabezado ya deja 14 y así las fichas no terminan pegadas a la raya del pie.
                             EncabezadoDelTotal(vm, cot, mostrarTotal = confirmado)
-                            Spacer(Modifier.height(12.dp))
                             Texto("¿Cuánto paga en efectivo? El resto va a la tarjeta.", color = piel.tintaSuave)
                             Spacer(Modifier.height(6.dp))
                             FilaMonto("Efectivo", montoTecleado(vm.efectivoMixtoTexto), grande = true)

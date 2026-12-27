@@ -234,6 +234,36 @@ def salir_de_pagina_completa(p: Pantalla) -> None:
         time.sleep(1.2)
 
 
+def vender_con_terminal(p: Pantalla, metodo: str, nombre: str) -> None:
+    """Una venta con tarjeta o mixta hasta «COBRADO», en dos pasos: «Confirmar total» (todavía sin terminal) y «Ya cobré».
+
+    Si algo no aparece es falla, no se salta en silencio."""
+    p.esperar_que_no("Conectando con la caja", t=30)
+    p.volcar()
+    zona = p.buscar(["Quedan", "Disponible"], ymin=0.25, ymax=0.8)
+    if not zona:
+        raise RuntimeError(f"no vi ninguna zona vendible para la venta con {metodo}")
+    p.tocar_nodo(zona[0])
+    if not p.tocar("Cobrar", t=10, exacto=True, ymin=0.78):
+        raise RuntimeError("no vi el botón «Cobrar» de la barra de Vender")
+    if not p.tocar(metodo, t=15, exacto=True, ymax=0.7):
+        raise RuntimeError(f"no vi «{metodo}» en Cobrar")
+    if metodo == "Mixto":
+        if not p.tocar(["$100", "$200"], t=15, exacto=True, ymin=0.5):
+            raise RuntimeError("no vi los billetes del pago mixto")
+        p.captura("cobro-mixto-con-efectivo", ["Tarjeta (el resto)"], t=15, extra_espera=1.5)
+    if not p.tocar(re.compile(r"^Confirmar total"), t=30, habilitado=True):
+        raise RuntimeError(f"no vi «Confirmar total» con {metodo}")
+    p.captura(f"cobro-{nombre}-lista", ["Ya cobré"], t=40, extra_espera=1)
+    if not p.tocar("Ya cobré", t=10, exacto=True):
+        raise RuntimeError(f"no vi «Ya cobré» con {metodo}")
+    if p.esperar("COBRADO", t=60, exacto=True) is None:
+        raise RuntimeError(f"la venta con {metodo} no terminó en «COBRADO»")
+    p.captura(f"taquilla-exito-{nombre}", ["COBRADO"], t=10, extra_espera=1)
+    p.tocar("Nueva venta", t=10)
+    time.sleep(2)
+
+
 def _cerrar_turno(p: Pantalla) -> list:
     """Los «Cerrar turno» a la vista, de arriba abajo: en la hoja de cierre el título va primero y el botón al final. El botón es un
     contenedor tocable con un texto hijo que NO sale como tocable en uiautomator, así que se toca el texto (cae dentro del botón)."""
@@ -2124,23 +2154,12 @@ def taquilla(p: Pantalla) -> None:
         p.tocar_si_hay("Nueva venta")
         time.sleep(2)
 
+    # Una venta completa con tarjeta y otra mixta. La terminal es aparte y aquí no hay ninguna: «Ya cobré» solo lo afirma el cajero.
     with Paso(p, "cobro-tarjeta-venta", rec):
-        p.esperar_que_no("Conectando con la caja", t=30)
-        p.volcar()
-        zona = p.buscar(["Quedan", "Disponible"], ymin=0.25, ymax=0.8)
-        if zona:
-            p.tocar_nodo(zona[0])
-            time.sleep(1)
-        if p.tocar("Cobrar", t=10, exacto=True, ymin=0.78):
-            time.sleep(1.5)
-            if p.tocar_si_hay("Tarjeta", exacto=True, ymax=0.7):
-                # Dos pasos: «Confirmar total» (todavía sin terminal) y, con la cifra fija, «Ya cobré».
-                p.tocar("Confirmar total", t=30, exacto=True)
-                p.captura("cobro-tarjeta-lista", ["Cobra en la terminal", "Ya cobré"], t=30)
-                if p.tocar_si_hay("Ya cobré", exacto=True):
-                    p.captura("taquilla-exito-tarjeta", ["COBRADO", "Nueva venta", "Cobrado", "Folio"], t=60, extra_espera=1)
-                    p.tocar_si_hay("Nueva venta")
-                    time.sleep(2)
+        vender_con_terminal(p, "Tarjeta", "tarjeta")
+    salir_de_pagina_completa(p)
+    with Paso(p, "cobro-mixto-venta", rec):
+        vender_con_terminal(p, "Mixto", "mixto")
 
     salir_de_pagina_completa(p)
     with Paso(p, "entregar", rec):
