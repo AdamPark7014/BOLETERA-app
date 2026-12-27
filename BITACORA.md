@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 22:20 UTC · claude-code (hilo de la tienda y el panel) · Buscar con accesos directos, menú del panel en tableta y portal del promotor
+
+- **Tienda nueva (apagada), `6b6ce142`, `c623ab55`:** en Buscar, el artista, la ciudad o el recinto que coincide sale arriba con enlace a su página; un solo buscador en pantallas anchas; el dorado queda para la acción. En el inicio, los recintos van en una sola fila con «Ver recintos».
+- **Panel nuevo (apagado), `002c6f4f`, `87b9bd77`:** en tableta los botones del menú lateral dejan 8 px y las pestañas de Reportes caben sin deslizar; en teléfono acostado el menú ya no se pega al contenido.
+- **Panel actual, `e874a5fe`:** en la entrada, «Mostrar» mide 44 px y el enlace de ayuda va subrayado.
+- **API y portal del promotor, `7b5b2bea`:** la lista de eventos trae primero los próximos y llena con los pasados más recientes (tope 200); el portal abre en el siguiente evento. Sin cambios de forma en la respuesta ni migración.
+- **Pruebas locales:** tienda 283, panel 249, portal del promotor 42, tipos limpios en las tres. Apps: Android e iOS leen la misma lista, en el mismo orden; no necesitan cambio.
+- **Pendiente:** volver a medir la tableta, revisión nueva a ojo. No se publicó ni se encendió nada.
+
 ## 27-12-2026 21:38 UTC · claude-code (hilo de la app móvil) · Android con más de 200 eventos y carteles que faltaban
 
 - **Falla encontrada con los 240 pasados de prueba:** el administrador de Android leía `promoter/events`, que manda los 200 más viejos; con historia no salían los próximos ni los carteles de Hoy y Ventas. Ahora lee `admin/events`, como iPhone y la web; el aforo a la venta sale del ritmo.
