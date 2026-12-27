@@ -476,6 +476,12 @@
     font-weight: 600;
   }
 
+  /* Vacío va seguido de la cartelera: el título cae en la misma línea que ella y que el encabezado. */
+  .page[data-vacio] {
+    max-width: 2360px;
+    padding-inline: clamp(16px, 3.6vw, 96px);
+  }
+
   /* Sin boletos no hay pasos que contar. */
   .page[data-vacio] .steps {
     display: none;
