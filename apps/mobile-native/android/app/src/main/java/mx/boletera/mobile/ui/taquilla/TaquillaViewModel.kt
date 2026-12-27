@@ -239,6 +239,9 @@ class TaquillaViewModel(
     private var relojMs by mutableLongStateOf(System.currentTimeMillis())
     private var mantenerJob: Job? = null
     private var verificarJob: Job? = null
+
+    /** Cada confirmación lleva su número: una cancelada que termina tarde no apaga el «Calculando…» de la que sigue. */
+    private var serieVerificar = 0
     var errorCobro by mutableStateOf<String?>(null)
         private set
     var exito by mutableStateOf<ExitoVenta?>(null)
@@ -753,6 +756,9 @@ class TaquillaViewModel(
         errorCobro = null
         // La forma de pago es parte de la cotización: efectivo, mixto y tarjeta pueden costar distinto.
         if (hojaCobro) {
+            // Lo que se estaba confirmando era de la otra forma de pago: no se espera (son hasta 15 s) ni cuenta.
+            verificarJob?.cancel()
+            verificando = false
             if (exigeTotalConfirmado(m, cortesia != null) || familiaDeCotizacion(m) != familiaCotizada) verificarTotal()
         } else if (familiaDeCotizacion(m) != familiaCotizada) {
             cotizar()
@@ -2022,6 +2028,8 @@ class TaquillaViewModel(
         // En efectivo nunca: si el ensayo tarda o falla se cobra lo que se ve, con `expectedTotal`.
         verificando = !renovar && conTerminal
         if (!renovar) errorVerificacion = null
+        val serie = ++serieVerificar
+        val familia = familiaDeCotizacion(venta.metodo)
         verificarJob = viewModelScope.launch {
             try {
                 var ensayo: EnsayoDelServidor? = null
@@ -2030,7 +2038,15 @@ class TaquillaViewModel(
                 if (lugares.isNotEmpty() && t != null && s != null) {
                     // Antes de enseñar la cifra de la terminal el servidor confirma (y alarga) el apartado.
                     if (conTerminal && !confirmarApartadoParaCobrar(s.sessionId, lugares, renovar)) return@launch
-                    ensayo = api.ensayar(t.id, s.sessionId, userId, venta, lugares, anterior)
+                    ensayo = try {
+                        api.ensayar(t.id, s.sessionId, userId, venta, lugares, anterior)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        // En efectivo, si la cifra a la vista es de otra forma de pago, se pide la cotización del carrito.
+                        if (conTerminal || familiaCotizada == familia) throw e
+                        null
+                    }
                 }
                 val ensayada = ensayo?.cuenta
                 // Con tarjeta o mixto no vale la cuenta del carrito: sin ensayo no hay terminal.
@@ -2066,19 +2082,32 @@ class TaquillaViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
+                // Cancelada (se cambió la forma de pago o se cerró la hoja): su error no es de esta venta.
+                if (!currentCoroutineContext().isActive) return@launch
                 // Una renovación que falla no borra la cifra: sigue vigente hasta que se cumplan sus 120 s.
                 val err = avisoDe(e, TotalConfirmado.NO_SE_PUDO)
+                // Sin señal y ya en efectivo: el mismo total estimado de `cotizar()` (T5), no el de la otra forma de pago.
+                if (!conTerminal && familiaCotizada != familia && err.sinSenal && claveActual() == clave) {
+                    val estimada = totalSinSenal(z, venta.cantidad)
+                    if (estimada != null) {
+                        cotizacion = estimada
+                        familiaCotizada = familia
+                        errorVerificacion = null
+                        return@launch
+                    }
+                }
                 if (!renovar || !confirmacionVigente(momentoVerificadoMs, System.currentTimeMillis())) {
                     errorVerificacion = when {
                         lugares.isEmpty() ->
                             if (err.sinSenal) "Sin señal. ${TotalConfirmado.NO_SE_PUDO}" else err.mensaje.ifBlank { TotalConfirmado.NO_SE_PUDO }
-                        // En efectivo se sigue con `expectedTotal`: el servidor no cobra de más.
-                        !conTerminal -> null
+                        // En efectivo se sigue con `expectedTotal`: el servidor no cobra de más. Con la cifra de otra forma
+                        // de pago no se puede: se dice por qué y queda «Reintentar».
+                        !conTerminal -> if (familiaCotizada == familia) null else err.mensaje.ifBlank { TotalConfirmado.NO_SE_PUDO }
                         else -> EnsayoDeCobro.mensaje(e)
                     }
                 }
             } finally {
-                verificando = false
+                if (serie == serieVerificar) verificando = false
             }
         }
     }
@@ -2098,7 +2127,7 @@ class TaquillaViewModel(
             // Un tropiezo de red al renovar no borra una cifra que sigue vigente.
             if (renovando && codigo == null && confirmacionVigente(momentoVerificadoMs, System.currentTimeMillis())) return false
             claveVerificada = null
-            errorVerificacion = motivo
+            if (currentCoroutineContext().isActive) errorVerificacion = motivo
             // Venció o ya no es de esta caja: se piden de nuevo (con un cobro de terminal abierto, nunca).
             if (cobroAbierto == null && (codigo == "HOLD_EXPIRED" || codigo == "HOLD_NOT_YOURS")) {
                 olvidarApartado()

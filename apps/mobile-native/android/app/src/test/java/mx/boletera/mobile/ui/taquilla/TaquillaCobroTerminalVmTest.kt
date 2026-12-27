@@ -8,6 +8,8 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import mx.boletera.mobile.data.AlmacenPrefsDeCobros
 import mx.boletera.mobile.data.AlmacenPrefsDeCola
@@ -128,6 +130,14 @@ class TaquillaCobroTerminalVmTest {
     @Volatile
     private var sinRed = false
 
+    /** El ensayo de cada forma de pago (`mixto` sí o no); null = el de siempre. */
+    @Volatile
+    private var ensayoDe: ((Boolean) -> Pair<Int, String>)? = null
+
+    /** Con esto falla la cotización del carrito. */
+    @Volatile
+    private var carrito: Pair<Int, String>? = null
+
     /** Admisión general: el apartado contesta sin butacas. */
     @Volatile
     private var general = false
@@ -164,13 +174,15 @@ class TaquillaCobroTerminalVmTest {
         return when {
             p.ruta == "taquilla/events" -> 200 to """[{"id":"e1","title":"Noche de Boleros","startsAt":"2027-02-27T21:00:00-06:00",
                 "offers":[{"id":"z1","name":"Platea baja","basePrice":1500,"remainingQuantity":50,"totalQuantity":100}]}]"""
-            p.ruta == "pricing/calculate-cart" -> cantidadDe(p.cuerpo).let { n -> 200 to """{"subtotal":${1500 * n},"total":${1500 * n}}""" }
+            p.ruta == "pricing/calculate-cart" -> carrito ?: cantidadDe(p.cuerpo).let { n -> 200 to """{"subtotal":${1500 * n},"total":${1500 * n}}""" }
             p.ruta == "taquilla/holds" -> {
                 apartados = (1..cantidadDe(p.cuerpo)).map { "h$it" }
                 val butacas = if (general) "" else apartados.joinToString(",") { "\"A-$it\"" }
                 200 to """{"holdIds":[${apartados.joinToString(",") { "\"$it\"" }}],"seatIds":[$butacas],"ttlSeconds":600}"""
             }
             p.ruta == "inventory/staff/holds/renew" -> 200 to """{"holdIds":[${apartados.joinToString(",") { "\"$it\"" }}],"ttlSeconds":600}"""
+            p.ruta == "taquilla/checkout/ensayo" && ensayoDe != null ->
+                ensayoDe!!(JSONObject(p.cuerpo).getJSONObject("checkoutData").optBoolean("mixed"))
             p.ruta == "taquilla/checkout/ensayo" -> {
                 val n = apartados.size
                 val efectivo = JSONObject(p.cuerpo).getJSONObject("checkoutData").let { v ->
@@ -218,8 +230,8 @@ class TaquillaCobroTerminalVmTest {
     }
 
     /** Avanza el reloj de la app hasta que se cumpla; si no, falla diciendo qué se esperaba. */
-    private fun esperar(que: String, cumple: () -> Boolean) {
-        val limite = System.nanoTime() + Duration.ofSeconds(20).toNanos()
+    private fun esperar(que: String, segundos: Long = 20, cumple: () -> Boolean) {
+        val limite = System.nanoTime() + Duration.ofSeconds(segundos).toNanos()
         while (System.nanoTime() < limite) {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
             if (cumple()) return
@@ -287,6 +299,83 @@ class TaquillaCobroTerminalVmTest {
         assertTrue("el mixto se ensaya como mixto", venta.optBoolean("mixed"))
         assertEquals(2, venta.getJSONArray("holdIds").length())
         assertEquals(emptyList<Pedido>(), cobros())
+    }
+
+    private fun total(cifra: Int) = 200 to """{"subtotal":$cifra,"total":$cifra,"cashDue":null,"partsMatch":true}"""
+
+    private fun enMixtoConfirmado(vm: TaquillaViewModel) {
+        esperar("la cotización") { lista(vm, 1500.0) }
+        vm.abrirCobroCon(MetodoPago.MIXTO)
+        vm.cambiarEfectivoMixto("500")
+        esperar("el total del mixto") { vm.totalConfirmado && lista(vm, 1600.0) }
+    }
+
+    @Test
+    fun deMixtoAEfectivoNoEsperaLaPeticionDelMixtoNiCobraSuTotal() {
+        val suelta = CountDownLatch(1)
+        val llego = CountDownLatch(1)
+        ensayoDe = { mixto ->
+            if (mixto) {
+                llego.countDown()
+                suelta.await(60, TimeUnit.SECONDS)
+                total(1600)
+            } else {
+                total(1500)
+            }
+        }
+        try {
+            val vm = vista()
+            esperar("la cotización") { lista(vm, 1500.0) }
+            vm.abrirCobroCon(MetodoPago.MIXTO)
+            vm.cambiarEfectivoMixto("500")
+            esperar("el ensayo del mixto en camino") { llego.count == 0L }
+            assertFalse(vm.totalConfirmado)
+            vm.elegirMetodo(MetodoPago.EFECTIVO)
+            esperar("el total en efectivo sin esperar al mixto", segundos = 8) { vm.totalConfirmado }
+            assertTrue(lista(vm, 1500.0))
+            // La respuesta tardía del mixto no pisa la cifra del efectivo.
+            suelta.countDown()
+            repeat(20) {
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+                Thread.sleep(15)
+            }
+            assertTrue(vm.totalConfirmado)
+            assertTrue(lista(vm, 1500.0))
+            assertNull(vm.errorVerificacion)
+        } finally {
+            suelta.countDown()
+        }
+    }
+
+    @Test
+    fun deMixtoAEfectivoSiElEnsayoFallaSeCotizaEnEfectivo() {
+        ensayoDe = { mixto -> if (mixto) total(1600) else 500 to "{}" }
+        val vm = vista()
+        enMixtoConfirmado(vm)
+        vm.elegirMetodo(MetodoPago.EFECTIVO)
+        assertFalse("la cifra del mixto no sirve para cobrar en efectivo", vm.totalConfirmado)
+        esperar("la cotización en efectivo") { vm.totalConfirmado }
+        assertTrue(lista(vm, 1500.0))
+        vm.confirmarCobro("")
+        esperar("el cobro") { cobros().isNotEmpty() }
+        assertFalse(JSONObject(cobros().first().cuerpo).getJSONObject("checkoutData").optBoolean("mixed"))
+    }
+
+    @Test
+    fun deMixtoAEfectivoSinTotalDelServidorNoCobraYDicePorQueHastaQueVuelve() {
+        ensayoDe = { mixto -> if (mixto) total(1600) else 500 to "{}" }
+        val vm = vista()
+        enMixtoConfirmado(vm)
+        carrito = 500 to "{}"
+        vm.elegirMetodo(MetodoPago.EFECTIVO)
+        esperar("el aviso") { vm.errorVerificacion != null }
+        assertFalse(vm.totalConfirmado)
+        vm.confirmarCobro("")
+        assertEquals(emptyList<Pedido>(), cobros())
+        carrito = null
+        esperar("la cotización en efectivo al volver") { vm.totalConfirmado }
+        assertTrue(lista(vm, 1500.0))
+        assertNull(vm.errorVerificacion)
     }
 
     @Test
