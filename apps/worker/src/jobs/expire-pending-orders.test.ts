@@ -39,14 +39,13 @@ function memoryDb(seed: { orders: OrderRow[]; intents?: IntentRow[]; holds?: Hol
   const holds = (seed.holds ?? []).map((h) => ({ ...h }));
   const audits: Array<Record<string, unknown>> = [];
   const ticketReleases: Array<{ eventId: string; seatId: string }> = [];
-  const gaReleases: Array<{ values: unknown[] }> = [];
+  const gaReleases: Array<{ values: unknown[]; sql: string }> = [];
   const txCalls: string[] = [];
   let failOrderId: string | null = null;
 
   const tx: ExpireOrderTx = {
     $executeRaw: (async (strings: TemplateStringsArray, ...values: unknown[]) => {
-      void strings;
-      gaReleases.push({ values });
+      gaReleases.push({ values, sql: strings.join('?') });
       return 1;
     }) as ExpireOrderTx['$executeRaw'],
     order: {
@@ -262,6 +261,11 @@ describe('expirePendingOrders', () => {
     assert.deepEqual(mem.ticketReleases, [{ eventId: 'e1', seatId: 's1' }]);
     assert.equal(mem.gaReleases.length, 1);
     assert.ok(mem.gaReleases[0].values.includes(3), 'suelta tantos boletos como cantidad apartada');
+    assert.match(
+      mem.gaReleases[0].sql,
+      /"seatId" IS NULL/,
+      'en una zona mixta solo se sueltan boletos SIN asiento: el HELD con asiento es de otro comprador'
+    );
     assert.equal(mem.holds.find((h) => h.id === 'h-ya-liberado')?.status, 'EXPIRED');
     assert.equal(
       mem.holds.find((h) => h.id === 'h-asiento')?.status,

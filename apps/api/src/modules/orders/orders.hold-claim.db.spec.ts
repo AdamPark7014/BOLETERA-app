@@ -26,6 +26,16 @@ const suite = url && /_test(\?|$)/.test(url) ? describe : describe.skip;
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'x'.repeat(64);
 
+/**
+ * Los barridos del worker son otro paquete (`apps/worker`): se cargan por ruta, sin `import`, para que `tsc` de la API no
+ * los meta en su programa (`rootDir`). Es el SQL real del worker contra Postgres, no una copia.
+ */
+const workerJobs = (name: string) => jest.requireActual(`../../../../worker/src/jobs/${name}`);
+const sweepBatch = (db: unknown, size: number): Promise<number> =>
+  workerJobs('expire-holds').sweepBatch(db, size);
+const cancelExpiredOrder = (tx: unknown, order: unknown, now: Date): Promise<unknown> =>
+  workerJobs('expire-pending-orders').cancelExpiredOrder(tx, order, now);
+
 const TAG = 'hcl';
 /** Las llaves de idempotencia son únicas en toda la base: cada corrida usa las suyas. */
 const RUN = Date.now().toString(36);
@@ -1961,8 +1971,8 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
           getJson: async () => null,
           setJson: async () => undefined,
           acquireLock: async (k: string) => (locks.has(k) ? 'TAKEN' : (locks.add(k), 'ACQUIRED')),
-          releaseLock: async () => 0,
-          existingKeys: async () => new Set<string>(),
+          releaseLock: async (k: string) => (locks.delete(k) ? 1 : 0),
+          existingKeys: async (keys: string[]) => new Set(keys.filter((k) => locks.has(k))),
           incrementWithTtl: async () => 0,
           decrement: async () => 0,
           del: async () => 0,
@@ -2028,6 +2038,57 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       }
       return out;
     }
+
+    /** Cuadrícula de asientos numerados LIBRES (filas A, B, C…; asiento 1, 2, 3…) en una sola sección de la oferta. */
+    async function addSeatGrid(s: Awaited<ReturnType<typeof seed>>, rows: number, cols: number) {
+      const layout = await prisma.venueLayout.create({
+        data: { venueId: s.event.venueId, name: `G-${s.event.slug}`, mapData: {} },
+      });
+      const section = await prisma.section.create({
+        data: { layoutId: layout.id, name: 'Platea', slug: 'platea' },
+      });
+      for (let r = 0; r < rows; r += 1) {
+        const row = String.fromCharCode(65 + r);
+        for (let c = 1; c <= cols; c += 1) {
+          const seat = await prisma.seat.create({
+            data: { sectionId: section.id, label: `${row}${c}`, x: c, y: r },
+          });
+          await prisma.ticket.create({
+            data: {
+              code: `${s.event.slug}-${row}${c}`,
+              eventId: s.event.id,
+              offerId: s.offer.id,
+              seatId: seat.id,
+              section: 'Platea',
+              row,
+              seatNumber: String(c),
+              status: 'AVAILABLE',
+            },
+          });
+        }
+      }
+    }
+
+    it('30 compradores a la vez por CANTIDAD en la misma zona numerada: todos reciben lugar mientras haya, sin repetir asiento', async () => {
+      const s = await seed(0);
+      await addSeatGrid(s, 8, 10); // 80 asientos libres; 30 compradores × 2 = 60
+      const inv = realInventory();
+
+      const results = await Promise.allSettled(
+        Array.from({ length: 30 }, (_, i) => quantityHold(inv, s, 2, `comprador-${i}`, 'WEB'))
+      );
+      const failed = results.filter((r) => r.status === 'rejected') as PromiseRejectedResult[];
+      expect(failed.map((f) => String(f.reason?.message ?? f.reason))).toEqual([]);
+
+      const seatIds = results.flatMap((r) =>
+        r.status === 'fulfilled' ? r.value.holds.map((h) => h.seatId) : []
+      );
+      expect(seatIds).toHaveLength(60);
+      expect(new Set(seatIds).size).toBe(60); // ningún asiento se vendió dos veces
+      expect(await prisma.ticket.count({ where: { eventId: s.event.id, status: 'HELD' } })).toBe(
+        60
+      );
+    });
 
     const quantityHold = (
       inv: InventoryService,
@@ -2116,6 +2177,67 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
 
       const second = await quantityHold(realInventory(), s, 2, 'caja-5');
       expect(second.holds.map((h) => h.seatId).sort()).toEqual(seats.map((x) => x.seatId).sort());
+    });
+
+    /** Zona mixta: el asiento HELD de otro comprador, MÁS ANTIGUO que el boleto sin asiento que se va a soltar. */
+    async function mixedZoneWithOlderSeatedHold(s: Awaited<ReturnType<typeof seed>>) {
+      const [seat] = await addSeated(s, ['W1'], 'HELD');
+      await prisma.$executeRaw`UPDATE "Ticket" SET "updatedAt" = now() - interval '1 hour' WHERE id = ${seat.ticketId}`;
+      return seat;
+    }
+
+    it('worker, barrido de apartados vencidos: en una zona mixta suelta el boleto sin asiento y NO el asiento de otro comprador', async () => {
+      const s = await seed(1); // un boleto sin asiento HELD con su apartado ACTIVE
+      const seat = await mixedZoneWithOlderSeatedHold(s);
+      await prisma.seatHold.update({
+        where: { id: s.holdIds[0] },
+        // Un día atrás: el barrido compara con `now()` de la sesión de Postgres, y la zona de la base local no es UTC.
+        data: { expiresAt: new Date(Date.now() - 24 * 3_600_000) },
+      });
+
+      expect(await sweepBatch(prisma, 1000)).toBeGreaterThan(0);
+
+      expect(
+        (await prisma.seatHold.findUniqueOrThrow({ where: { id: s.holdIds[0] } })).status
+      ).toBe('EXPIRED');
+      expect(
+        (await prisma.ticket.findMany({ where: { eventId: s.event.id, seatId: null } })).map(
+          (t) => t.status
+        )
+      ).toEqual(['AVAILABLE']);
+      expect((await prisma.ticket.findUniqueOrThrow({ where: { id: seat.ticketId } })).status).toBe(
+        'HELD'
+      );
+    });
+
+    it('worker, orden PENDING abandonada: en una zona mixta suelta el boleto sin asiento y NO el asiento de otro comprador', async () => {
+      const s = await seed(1);
+      const { service } = makeService();
+      const order = await create(service, online(s, key('k-sweep-mixed'), {}));
+      const seat = await mixedZoneWithOlderSeatedHold(s);
+
+      const res = await prisma.$transaction((tx) =>
+        cancelExpiredOrder(
+          tx,
+          {
+            id: order.id,
+            publicId: order.publicId,
+            organizationId: s.org.id,
+            expiresAt: new Date(Date.now() - 48 * 3_600_000),
+          },
+          new Date()
+        )
+      );
+
+      expect(res).toMatchObject({ cancelled: true, releasedHolds: 1 });
+      expect(
+        (await prisma.ticket.findMany({ where: { eventId: s.event.id, seatId: null } })).map(
+          (t) => t.status
+        )
+      ).toEqual(['AVAILABLE']);
+      expect((await prisma.ticket.findUniqueOrThrow({ where: { id: seat.ticketId } })).status).toBe(
+        'HELD'
+      );
     });
 
     it('la admisión general NUNCA toma el boleto de un asiento numerado que otro comprador eligió (taquilla)', async () => {

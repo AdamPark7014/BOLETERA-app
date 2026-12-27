@@ -7,6 +7,7 @@ import {
   gaKey,
   groupExpiredHolds,
   parseGaKey,
+  sweepBatch,
   sweepExpiredHolds,
 } from './expire-holds.ts';
 import type { ExpiredHold, HoldsDb, Logger } from '../ports.ts';
@@ -100,6 +101,33 @@ describe('groupExpiredHolds', () => {
 
   it('gaKey y parseGaKey son inversas', () => {
     assert.deepEqual(parseGaKey(gaKey('evt', 'off')), { eventId: 'evt', offerId: 'off' });
+  });
+});
+
+describe('sweepBatch — suelta por conteo de admisión general', () => {
+  it('solo suelta boletos SIN asiento (en una zona mixta el HELD con asiento es de otro comprador)', async () => {
+    const sqls: string[] = [];
+    const queries: string[] = [];
+    const tx = {
+      $queryRaw: async (strings: TemplateStringsArray) => {
+        queries.push(strings.join('?'));
+        // 1.ª consulta: el candado del barrido; 2.ª: los holds vencidos.
+        return queries.length === 1
+          ? [{ locked: true }]
+          : [hold({ id: 'h-ga', eventId: 'e1', offerId: 'o1', quantity: 2 })];
+      },
+      $executeRaw: async (strings: TemplateStringsArray) => {
+        sqls.push(strings.join('?'));
+        return 1;
+      },
+      ticket: { updateMany: async () => ({ count: 0 }) },
+    };
+    const db = { $transaction: async (fn: (t: typeof tx) => unknown) => fn(tx) } as never;
+
+    assert.equal(await sweepBatch(db, 10), 1);
+    assert.equal(sqls.length, 1);
+    assert.match(sqls[0], /"seatId" IS NULL/);
+    assert.match(sqls[0], /status = 'HELD'/);
   });
 });
 
