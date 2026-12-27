@@ -1664,8 +1664,9 @@
         'izq tot'
         'izq cam'
         'izq fin'
-        'des fin';
-      grid-template-rows: auto auto auto 1fr;
+        'des des';
+      // Lo que sobra de alto va al renglón del botón: así «Confirmar» no baja de la pantalla.
+      grid-template-rows: auto auto 1fr auto;
       align-items: start;
       gap: 8px 16px;
     }
@@ -1679,8 +1680,8 @@
       grid-template-areas:
         'izq tot'
         'izq fin'
-        'des fin';
-      grid-template-rows: auto auto 1fr;
+        'des des';
+      grid-template-rows: auto 1fr auto;
     }
 
     &.p-cobrar .izq,
