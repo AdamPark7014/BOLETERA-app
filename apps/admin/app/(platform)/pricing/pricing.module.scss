@@ -136,7 +136,7 @@
 
 // Teléfono: cada precio dice cuál es, en su renglón.
 @media (max-width: 760px) {
-  :global([data-marco-unico]) td[data-etiqueta] {
+  .lista td[data-etiqueta] {
     display: flex;
     justify-content: space-between;
     gap: 12px;
@@ -145,7 +145,7 @@
 
     &::before {
       content: attr(data-etiqueta);
-      color: var(--v4-tx-3);
+      color: var(--v4-tx-3, currentcolor);
       font-weight: 400;
     }
   }

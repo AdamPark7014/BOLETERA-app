@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 21:22 UTC (publicación):** Adam pidió publicar; sale la versión con estos dos arreglos en cuanto esté en verde, con interruptores apagados. Detalle en BITACORA.md.
 > **27-12 21:06 UTC (caja):** Vender y Cobrar de la caja nueva en 10/10/10 con las tres excepciones que Adam aceptó; sigue apagada. En curso: iPhone con letra máxima. Detalle en BITACORA.md.
 > **27-12 20:57 UTC · app móvil:** el arreglo de Eventos en iPhone ya compila y va en commit. Sin commit: carteles en Promotores y puerta (`PuertaModelos`, `PuertaComunView`, `V4AdminPromotores`, `V4PromotorEntradas`), compilando en 52167977705. Falta: capturas con 240 pasados y enseñarle a Adam antes y después.
 > **27-12 20:10 UTC · app móvil:** Adam reportó Eventos lento y sin carteles. Android listo en main (lista recortada, carteles e íconos); iPhone escrito (`V4Foto.swift`, lista perezosa) y compilando en 52163927526, sin commit todavía. Falta: capturas con 240 pasados y enseñarle antes y después.

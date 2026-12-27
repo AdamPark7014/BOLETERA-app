@@ -1784,11 +1784,14 @@
     }
   }
 
+  // En un teléfono angosto «Elegir en el plano» no cabía junto a «Ver en 3D» y salía cortado: baja a su renglón.
   .vistaAcc {
+    flex-wrap: wrap;
     width: 100%;
 
-    > button:last-child {
-      flex: 1;
+    > button {
+      flex: 1 1 auto;
+      justify-content: center;
     }
   }
 }

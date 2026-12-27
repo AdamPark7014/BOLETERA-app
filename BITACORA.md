@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 21:22 UTC · claude-code (hilo de caja y publicación) · Dos arreglos de las pantallas de hoy antes de publicar
+
+- **Permiso de Adam (27-12):** «Si sube todo y publica y continúa mejorando todo visualmente y en funciones». Se publica con los interruptores apagados y sin cobro real.
+- **`28852d93` en verde:** CI, Táctil y 63 de 63 pruebas de las pantallas de hoy (corrida 52171554812), con «Pedir aprobación» en varias zonas.
+- **Página del evento en teléfono:** «Elegir en el plano» salía cortado junto a «Ver en 3D»; ahora baja a su renglón. Ya pasaba en vivo.
+- **Precios en teléfono:** cada tarjeta mostraba dos precios sin decir cuál era cuál; ahora dicen «Vigente» y «Sugerido».
+
 ## 27-12-2026 21:06 UTC · claude-code (hilo de caja y publicación) · Vender y Cobrar en 10 (apagado)
 
 - **Decisión de Adam (27-12, «Si continúa»):** la caja nueva se queda como está: sin barra inferior durante la venta en teléfono, cuatro formas de pago en un renglón y asientos de color. No autoriza encenderla ni publicarla.
