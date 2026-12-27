@@ -3,6 +3,10 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 15:50 UTC · claude-code (hilo de caja y publicación) · Prueba del cierre en el Corte nuevo
+
+- La prueba táctil de la venta mixta ahora sigue hasta el corte: escribe lo que debe haber, revisa «Cuadra», cierra y comprueba un solo cierre aceptado por la API y «Turno cerrado». Se corre en los cinco tamaños, contra la base de prueba.
+
 ## 27-12-2026 15:37 UTC · claude-code (hilo tienda y panel) · Cambios de estructura (apagado)
 
 - Commit `b86cf498`. Todo sigue apagado (`TIENDA_GRANDE`, `SISTEMA_UNICO`); no se desplegó nada.

@@ -219,7 +219,7 @@ for (const tema of ['claro', 'oscuro'] as const) {
   });
 }
 
-test('Mixto: parte en efectivo y parte en la terminal, con su cambio, en una sola venta', async ({
+test('Mixto: parte en efectivo y parte en la terminal, con su cambio, en una sola venta; y el corte cuadra', async ({
   page,
 }, info) => {
   const enviados: Array<Record<string, unknown>> = [];
@@ -276,4 +276,29 @@ test('Mixto: parte en efectivo y parte en la terminal, con su cambio, en una sol
   const cabecera = (await page.locator('.cab .tx p').first().boundingBox())!;
   expect(cabecera.height, 'el folio no se parte palabra por palabra').toBeLessThanOrEqual(44);
   await revisar(page, '3-listo', carpeta);
+
+  // Cierre del turno: se cuenta justo lo que debe haber, cuadra y queda guardado una sola vez. Va al final porque la
+  // siguiente entrada abre un turno nuevo.
+  const cierres: number[] = [];
+  page.on('response', (r) => {
+    if (r.request().method() === 'POST' && /\/taquilla\/session\/end$/.test(r.url())) {
+      cierres.push(r.status());
+    }
+  });
+  await page.goto(`${URL_CAJA}/corte`);
+  const debe = page.locator('.conteo .fig.grande b').first();
+  await expect(debe).toContainText('$', { timeout: 90_000 });
+  const esperado = (await debe.innerText()).replace(/[^0-9.]/g, '');
+  expect(Number(esperado), 'fondo y efectivo del turno').toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Escribir total' }).tap();
+  await page.getByLabel('Efectivo contado (MXN)').fill(esperado);
+  await expect(page.getByText('Cuadra', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar corte' }).tap();
+  await expect(page.getByRole('heading', { name: 'Turno cerrado' })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(page.getByRole('button', { name: 'Imprimir corte' })).toBeVisible();
+  expect(cierres, 'un solo cierre, aceptado').toHaveLength(1);
+  expect(cierres[0]).toBeLessThan(300);
+  await revisar(page, '4-cerrado', carpeta);
 });
