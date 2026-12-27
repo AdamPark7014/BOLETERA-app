@@ -86,6 +86,23 @@ export function leerFiltros(sp: Record<string, string | string[] | undefined>): 
   return f;
 }
 
+/** Buscar solo por texto, en la primera página: ahí caben los accesos directos al artista o al recinto. */
+export const soloTexto = (f: Filtros): boolean =>
+  Boolean(f.q) && CLAVES.every((k) => ['q', 'sort', 'vista'].includes(k) || !f[k]);
+
+/** Los artistas que coinciden con lo escrito, en su orden, con la foto y las fechas del catálogo. */
+export function artistasHallados<T extends { slug: string; upcomingCount?: number }>(
+  sugeridos: { slug: string }[] | undefined,
+  catalogo: T[] | null | undefined,
+  max = 3
+): T[] {
+  const por = new Map((catalogo ?? []).map((a) => [a.slug, a]));
+  return (sugeridos ?? [])
+    .map((s) => por.get(s.slug))
+    .filter((a): a is T => Boolean(a?.upcomingCount))
+    .slice(0, max);
+}
+
 export function consulta(f: Filtros, extra: Record<string, string> = {}): string {
   const q = new URLSearchParams();
   for (const k of CLAVES) {

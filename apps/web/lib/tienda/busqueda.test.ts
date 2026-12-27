@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { consulta, hrefCon, leerFiltros, paginas } from './busqueda.ts';
+import {
+  artistasHallados,
+  consulta,
+  hrefCon,
+  leerFiltros,
+  paginas,
+  soloTexto,
+} from './busqueda.ts';
 
 test('solo pasan los parámetros conocidos y con forma válida', () => {
   assert.deepEqual(
@@ -50,4 +57,27 @@ test('una fecha que no existe se ignora', () => {
   assert.equal(leerFiltros({ from: '2026-02-31' }).from, undefined);
   assert.equal(leerFiltros({ to: '2027-13-01' }).to, undefined);
   assert.equal(leerFiltros({ from: '2027-02-28' }).from, '2027-02-28');
+});
+
+test('los accesos directos salen solo al buscar por texto en la primera página', () => {
+  assert.equal(soloTexto({ q: 'rock' }), true);
+  assert.equal(soloTexto({ q: 'rock', sort: 'price', vista: 'lista' }), true);
+  assert.equal(soloTexto({ q: 'rock', city: 'Puebla' }), false);
+  assert.equal(soloTexto({ q: 'rock', page: '2' }), false);
+  assert.equal(soloTexto({ category: 'MUSIC' }), false);
+});
+
+test('de los artistas sugeridos salen los del catálogo con fechas, en su orden', () => {
+  const catalogo = [
+    { slug: 'a', upcomingCount: 2 },
+    { slug: 'b', upcomingCount: 5 },
+    { slug: 'c', upcomingCount: 0 },
+  ];
+  const pedir = (...slugs: string[]) =>
+    artistasHallados(
+      slugs.map((slug) => ({ slug })),
+      catalogo
+    ).map((a) => a.slug);
+  assert.deepEqual(pedir('b', 'x', 'c', 'a'), ['b', 'a']);
+  assert.deepEqual(artistasHallados(undefined, null), []);
 });

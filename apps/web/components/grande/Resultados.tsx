@@ -5,21 +5,25 @@ import { headers } from 'next/headers';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import {
+  artistasHallados,
   CLAVES,
   consulta,
   hrefCon,
+  soloTexto,
   VENTA,
   type Filtros,
   type RespuestaBusqueda,
 } from '@/lib/tienda/busqueda';
 import { claveDia, partesFecha } from '@/lib/inicio/fechas';
-import { leer } from '@/lib/tienda/grande-cargar';
-import { tarjetaDe } from '@/lib/tienda/portada';
+import { intentar, leer } from '@/lib/tienda/grande-cargar';
+import type { Nombrados } from '@/lib/tienda/sugerencias';
+import { fotoDeArtista, hrefCiudad, tarjetaDe } from '@/lib/tienda/portada';
 import { PaginaGrande } from './CabezaGrande';
 import { opcionesContadas, type OpcionCuando } from '@/lib/tienda/cuando';
 import { opcionesDeFecha } from './fechas-opciones';
 import { Ico } from './iconos';
-import { Filas, Migas, Paginas, Rejilla } from './ListaEventos';
+import { Foto } from './Foto';
+import { Filas, Migas, Paginas, Rejilla, type ArtistaDeLista } from './ListaEventos';
 import { MapaMexico } from './MapaMexico';
 import { categoriaDe, enOrdenDeMenu } from './nombres';
 import { Orden } from './Orden';
@@ -300,6 +304,70 @@ function Mapa({ f, r }: { f: Filtros; r: RespuestaBusqueda }) {
   );
 }
 
+/** Lo que se buscó es un artista o un recinto: su página, con todas sus fechas, queda a un toque. */
+async function Directos({ q }: { q: string }) {
+  const [s, catalogo] = await Promise.all([
+    intentar<Nombrados & { cities?: { title: string }[] }>(
+      `/smart-search/suggest?${new URLSearchParams({ q, limit: '6' })}`
+    ),
+    intentar<ArtistaDeLista[]>('/discovery/artists?limit=200'),
+  ]);
+  const artistas = artistasHallados(s?.artists, catalogo);
+  const ciudades = (s?.cities ?? []).slice(0, Math.min(1, 3 - artistas.length));
+  const recintos = (s?.venues ?? []).slice(0, 3 - artistas.length - ciudades.length);
+  if (!artistas.length && !ciudades.length && !recintos.length) return null;
+  return (
+    <nav
+      className="l-directos"
+      aria-label="Artistas, ciudades y recintos que coinciden"
+      data-scroll-x
+    >
+      {artistas.map((a) => (
+        <Link key={a.slug} href={`/artistas/${a.slug}`} prefetch={false}>
+          {fotoDeArtista(a).tipo === 'ninguna' ? (
+            <span className="l-pin">
+              <Ico id="nota" />
+            </span>
+          ) : (
+            <Foto foto={fotoDeArtista(a)} titulo={a.name} sizes="64px" ancho={160} />
+          )}
+          <span>
+            <b>{a.name}</b>
+            <small>
+              {a.upcomingCount === 1 ? 'Ver su fecha' : `Ver sus ${a.upcomingCount} fechas`}
+            </small>
+          </span>
+          <Ico id="flecha" />
+        </Link>
+      ))}
+      {ciudades.map((c) => (
+        <Link key={c.title} href={hrefCiudad(c.title)} prefetch={false}>
+          <span className="l-pin">
+            <Ico id="pin" />
+          </span>
+          <span>
+            <b>Todo en {c.title}</b>
+            <small>Cartelera de la ciudad</small>
+          </span>
+          <Ico id="flecha" />
+        </Link>
+      ))}
+      {recintos.map((v) => (
+        <Link key={v.slug} href={`/venues/${v.slug}`} prefetch={false}>
+          <span className="l-pin">
+            <Ico id="pin" />
+          </span>
+          <span>
+            <b>{v.title}</b>
+            <small>{v.subtitle ? `Recinto · ${v.subtitle}` : 'Recinto'}</small>
+          </span>
+          <Ico id="flecha" />
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export async function Resultados({ filtros: f }: { filtros: Filtros }) {
   const r = await leer<RespuestaBusqueda>(
     `/discovery/search?${consulta({ ...f, vista: undefined }, { limit: POR_PAGINA })}`
@@ -317,6 +385,7 @@ export async function Resultados({ filtros: f }: { filtros: Filtros }) {
         <Migas partes={[{ texto: 'Resultados' }]} />
         <h1>{titulo(f)}</h1>
         <form
+          id="buscador"
           className="l-campo"
           role="search"
           aria-label="Buscar en los resultados"
@@ -339,6 +408,7 @@ export async function Resultados({ filtros: f }: { filtros: Filtros }) {
             Buscar
           </button>
         </form>
+        {soloTexto(f) ? <Directos q={f.q!} /> : null}
       </section>
       <PanelFiltros
         filtros={<ListaFiltros f={f} r={r} ahora={ahora} />}
