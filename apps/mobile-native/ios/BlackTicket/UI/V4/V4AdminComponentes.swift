@@ -382,12 +382,33 @@ struct V4AdminMensaje: View {
     let titulo: String
     var detalle: String? = nil
     var tono: V4TonoChip = .neutro
-    /// Clave del ícono 3D de la sección; sin ella, el glifo en su círculo.
+    /// Clave del ícono 3D de la sección; sin ella se toma la del glifo y, si no hay, el glifo en su círculo.
     var modulo: String? = nil
     var accionTitulo: String? = nil
     var accion: (() -> Void)? = nil
 
+    /// Un vacío se dibuja con el ícono 3D de lo que falta. Los errores y avisos conservan su glifo de color.
+    static func moduloDelGlifo(_ glifo: String, tono: V4TonoChip) -> String? {
+        guard tono == .neutro else { return nil }
+        switch glifo {
+        case "calendar-blank", "calendar-star": return "calendario"
+        case "calendar-plus": return "agregar_calendario"
+        case "buildings", "map-trifold": return "recintos"
+        case "receipt": return "ordenes"
+        case "megaphone": return "promotor"
+        case "microphone-stage": return "musica"
+        case "identification-card": return "abonos"
+        case "storefront": return "taquilla"
+        case "tag": return "cupones"
+        case "ticket": return "boletos"
+        case "magnifying-glass": return "buscar"
+        case "lock": return "seguridad"
+        default: return nil
+        }
+    }
+
     var body: some View {
+        let modulo: String? = self.modulo ?? Self.moduloDelGlifo(glifo, tono: tono)
         let c: V4Colores = piel.v4
         let fondo: Color = tono == .malo ? c.badBg : (tono == .aviso ? c.warnBg : c.bg2)
         let letra: Color = tono == .malo ? c.bad : (tono == .aviso ? c.warn : c.tx2)

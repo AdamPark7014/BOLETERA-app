@@ -752,7 +752,7 @@ struct V4PromotorDiasTarjeta: View {
     @Binding var metrica: PromotorMetrica
 
     private var puntos: [PromotorPuntoDia] {
-        PromotorGrafica.puntos(dias: dias, metrica: metrica, limite: 30)
+        PromotorGrafica.calendarioSeguido(PromotorGrafica.puntos(dias: dias, metrica: metrica, limite: 30), hoy: Date())
     }
 
     private var indice: Binding<Int> {
@@ -783,6 +783,8 @@ struct V4PromotorDiasTarjeta: View {
 
     private var grafica: some View {
         let c: V4Colores = piel.v4
+        let puntos: [PromotorPuntoDia] = self.puntos
+        let conVenta: Int = puntos.filter { (p: PromotorPuntoDia) -> Bool in p.valor > 0 }.count
         let conEtiquetas: Bool = PromotorEtiquetasGrafica.mostrar(puntos: puntos.count, metrica: metrica)
         // Con uno a tres días la barra tiene ancho fijo; con el automático, un solo día era un bloque de dos tercios del ancho.
         let anchoBarra: MarkDimension = PromotorEtiquetasGrafica.anchoDeBarra(puntos: puntos.count)
@@ -797,7 +799,7 @@ struct V4PromotorDiasTarjeta: View {
             .foregroundStyle(tinte.ev)
             .cornerRadius(4)
             .annotation(position: .top, alignment: .center, spacing: 2) {
-                if conEtiquetas {
+                if punto.valor > 0 && (conEtiquetas || conVenta <= PromotorEtiquetasGrafica.maximoIngreso) {
                     Text(PromotorEtiquetasGrafica.texto(punto.valor, metrica: metrica))
                         .font(V4Rol.meta.font)
                         .foregroundStyle(c.tx3)
@@ -815,7 +817,7 @@ struct V4PromotorDiasTarjeta: View {
         .chartYAxis(.hidden)
         .environment(\.locale, Locale(identifier: "es_MX"))
         .frame(height: 170)
-        .accessibilityLabel("Gráfica de \(metrica.titulo.lowercased()) por día, últimos \(puntos.count) días con ventas")
+        .accessibilityLabel("Gráfica de \(metrica.titulo.lowercased()) por día, últimos \(puntos.count) días")
     }
 
     /// Los últimos 7 días en renglones: la gráfica no se lee con VoiceOver y los números exactos ayudan a todos.

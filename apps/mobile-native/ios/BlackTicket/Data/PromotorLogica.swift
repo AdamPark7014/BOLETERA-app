@@ -176,6 +176,31 @@ enum PromotorGrafica {
         salida.sort { (a: PromotorPuntoDia, b: PromotorPuntoDia) -> Bool in a.fecha < b.fecha }
         return Array(salida.suffix(max(0, limite)))
     }
+
+    /// Los días de calendario seguidos, con cero donde no hubo venta: al menos siete y a lo más `limite`. Terminan hoy; si la última
+    /// venta fue hace más de una semana (un evento pasado), terminan ese día. Sin ninguna venta, nada.
+    static func calendarioSeguido(
+        _ puntos: [PromotorPuntoDia],
+        hoy: Date,
+        limite: Int = 30,
+        calendario: Calendar = .current
+    ) -> [PromotorPuntoDia] {
+        guard let primero = puntos.first, let ultimo = puntos.last,
+              let hoyAlMediodia = calendario.date(bySettingHour: 12, minute: 0, second: 0, of: hoy) else { return puntos }
+        let desdeLaUltima: Int = calendario.dateComponents([.day], from: ultimo.fecha, to: hoyAlMediodia).day ?? 0
+        let fin: Date = (0...6).contains(desdeLaUltima) ? hoyAlMediodia : ultimo.fecha
+        let cubiertos: Int = (calendario.dateComponents([.day], from: primero.fecha, to: fin).day ?? 0) + 1
+        let cuantos: Int = min(max(7, cubiertos), max(7, limite))
+        var porDia: [Date: PromotorPuntoDia] = [:]
+        for punto in puntos { porDia[calendario.startOfDay(for: punto.fecha)] = punto }
+        var salida: [PromotorPuntoDia] = []
+        for atras in stride(from: cuantos - 1, through: 0, by: -1) {
+            guard let dia = calendario.date(byAdding: .day, value: -atras, to: fin) else { continue }
+            let inicio: Date = calendario.startOfDay(for: dia)
+            salida.append(porDia[inicio] ?? PromotorPuntoDia(id: "vacio-\(Int(inicio.timeIntervalSince1970))", fecha: dia, valor: 0))
+        }
+        return salida
+    }
 }
 
 // MARK: Selección de evento

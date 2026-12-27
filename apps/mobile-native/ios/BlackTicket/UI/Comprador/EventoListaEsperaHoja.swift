@@ -64,6 +64,14 @@ struct EventoListaEsperaHoja: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    HStack(alignment: .center, spacing: V4Espacio.s3) {
+                        Text("Lista de espera")
+                            .v4(.titulo)
+                            .foregroundStyle(piel.v4.tx)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isHeader)
+                        V4BotonRedondo(glifo: "x", etiqueta: "Cerrar", peso: .negrita, lado: 44) { cerrar() }
+                    }
                     encabezado
                     if modelo.listo {
                         BannerAviso(
@@ -82,15 +90,7 @@ struct EventoListaEsperaHoja: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(piel.fondo.ignoresSafeArea())
-            .navigationTitle("Lista de espera")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(piel.fondo, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Cerrar") { cerrar() }
-                        .foregroundStyle(piel.acento)
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)

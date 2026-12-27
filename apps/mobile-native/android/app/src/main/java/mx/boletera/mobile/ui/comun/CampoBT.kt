@@ -55,13 +55,15 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4Letra
 
 /**
  * Campo de texto único de la app: 56 dp de alto y esquina de 14 dp.
  *
  *  - `relleno = true` (por omisión): etiqueta flotante DENTRO del campo (la etiqueta sube y se achica,
  *    nunca corta el borde, así no queda el parche del color del fondo que dejaba el campo de contorno).
- *  - `relleno = false`: etiqueta fija ARRIBA del campo, para formularios largos de la gerencia.
+ *  - `relleno = false`: etiqueta fija ARRIBA del campo, para formularios largos de la gerencia (misma forma que `V4Campo`).
  *
  * El borde es de la piel: tenue en reposo, de acento con el foco y rojo con error. Ayuda y error van
  * debajo, en 14 sp, y cuentan como parte del campo: al enfocar, el campo y su texto suben sobre el
@@ -223,9 +225,9 @@ fun CampoBT(
         } else {
             Text(
                 etiqueta,
-                style = Tipo.Secundario,
+                style = V4Letra.LabelStrong,
                 color = if (error != null) piel.peligro else piel.tintaSuave,
-                modifier = Modifier.padding(bottom = Esp.Mini),
+                modifier = Modifier.padding(bottom = 8.dp),
             )
             OutlinedTextField(
                 value = valor,
@@ -234,10 +236,13 @@ fun CampoBT(
                 singleLine = true,
                 isError = error != null,
                 visualTransformation = visual,
+                leadingIcon = if (iconoInicial != null) {
+                    { Icon(iconoInicial, contentDescription = null, tint = piel.tintaSuave, modifier = Modifier.size(20.dp)) }
+                } else null,
                 trailingIcon = iconoClave,
                 keyboardOptions = teclado,
                 keyboardActions = acciones,
-                shape = forma,
+                shape = RoundedCornerShape(V4Dim.RMd),
                 textStyle = Tipo.Cuerpo,
                 interactionSource = interaccion,
                 colors = OutlinedTextFieldDefaults.colors(
@@ -245,7 +250,7 @@ fun CampoBT(
                     unfocusedContainerColor = piel.superficie,
                     errorContainerColor = piel.superficie,
                     focusedBorderColor = piel.acento,
-                    unfocusedBorderColor = piel.tintaSuave.copy(alpha = 0.4f),
+                    unfocusedBorderColor = piel.tintaSuave.copy(alpha = 0.3f),
                     errorBorderColor = piel.peligro,
                     focusedTextColor = piel.tinta,
                     unfocusedTextColor = piel.tinta,

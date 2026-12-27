@@ -197,7 +197,7 @@ struct PerfilEquipoView<Extra: View>: View {
 
         if sesion.perfilesAlcanzables.count > 1 && estiloV4 {
             bloque {
-                V4PerfilGrupo(titulo: "Cambiar de modo", filas: sesion.perfilesAlcanzables.map { (p: Perfil) -> V4PerfilFila in
+                V4PerfilGrupo(titulo: "Cambiar de perfil", filas: sesion.perfilesAlcanzables.map { (p: Perfil) -> V4PerfilFila in
                     let esActivo: Bool = p == activo
                     return V4PerfilFila(
                         titulo: p.etiqueta, subtitulo: p.descripcion,
@@ -212,7 +212,7 @@ struct PerfilEquipoView<Extra: View>: View {
             }
         } else if sesion.perfilesAlcanzables.count > 1 {
             bloque {
-                GrupoBT(titulo: "Cambiar de modo", filas: sesion.perfilesAlcanzables.map { p in
+                GrupoBT(titulo: "Cambiar de perfil", filas: sesion.perfilesAlcanzables.map { p in
                     let esActivo = p == activo
                     return DatosFila(
                         titulo: p.etiqueta, icono: p.icono, subtitulo: p.descripcion, chevron: !esActivo,
@@ -357,7 +357,7 @@ struct PerfilEquipoView<Extra: View>: View {
             filas.append(DatosFila(
                 titulo: "Apariencia", icono: "circle.lefthalf.filled", valor: Apariencia.compartida.modoEfectivo(para: sesion.perfilActivo).etiqueta, chevron: true,
                 colorIcono: ColoresDelPerfil.miCuenta,
-                accion: { eligiendoApariencia = true }
+                accion: { eligiendoApariencia = true }, modulo: "apariencia"
             ))
         }
         return filas
@@ -374,7 +374,7 @@ struct PerfilEquipoView<Extra: View>: View {
                     if let url = Soporte.urlWhatsApp(digitos: Soporte.whatsapp, mensaje: "Hola, necesito ayuda con mi cuenta de Black Ticket\(sufijo).") {
                         abrirURL(url)
                     }
-                }
+                }, modulo: "ayuda"
             ))
         }
         filas.append(DatosFila(
@@ -384,7 +384,7 @@ struct PerfilEquipoView<Extra: View>: View {
                 if let url = Soporte.urlCorreo(para: Soporte.email, asunto: "Ayuda con Black Ticket", cuerpo: "Hola, necesito ayuda con mi cuenta\(sufijo).\n\n") {
                     abrirURL(url)
                 }
-            }
+            }, modulo: "soporte"
         ))
         return filas
     }

@@ -48,10 +48,11 @@ struct V4AdminFacturacionView: View {
             let dosColumnas: Bool = g.size.width >= Adaptable.corteExpandida && !Adaptable.esLetraGrande(tamanoLetra)
             VStack(spacing: 0) {
                 V4AdminBarraEdicion(titulo: "Facturación", alAtras: alAtras)
-                    .overlay(alignment: .trailing) {
+                    .overlay(alignment: .topTrailing) {
                         if dosColumnas && leida?.perfil != nil && !soloLectura {
                             V4Boton(titulo: "Facturar una orden", glifo: "plus", alto: 48, ancho: false) { abrir(.facturar) }
                                 .accessibilityIdentifier("facturacion.facturar")
+                                .padding(.top, V4Espacio.s2)
                                 .padding(.trailing, V4Espacio.margen)
                         }
                     }

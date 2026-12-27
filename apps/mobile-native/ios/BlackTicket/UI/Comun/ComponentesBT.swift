@@ -212,6 +212,8 @@ struct DatosFila {
     /// El subtítulo se escribe completo, sin cortarlo con «…» (PR6-03: «Baja de esta cuenta» con letra grande). Por omisión
     /// sigue el tope de 3 renglones de siempre.
     var subtituloCompleto = false
+    /// Clave del ícono 3D del módulo; si el catálogo la trae, va en lugar del ícono en su círculo.
+    var modulo: String? = nil
 }
 
 /// Fila de lista de 56 pt (o más si lleva subtítulo): ícono en círculo, título, valor a la derecha, chevron y
@@ -243,7 +245,10 @@ struct FilaBT: View {
 
     private var contenido: some View {
         HStack(alignment: .center, spacing: Esp.m) {
-            if let icono = datos.icono {
+            if let modulo = datos.modulo, V4IconoModulo.tieneImagen(modulo) {
+                V4IconoModulo(modulo, lado: 40)
+                    .frame(width: 36, height: 36)
+            } else if let icono = datos.icono {
                 if piel.v2 {
                     // v2: sin mosaicos de color. Círculo de superficie 3 y el glifo en oro (en rojo si es peligro).
                     IconoBT(icono, tam: 20)

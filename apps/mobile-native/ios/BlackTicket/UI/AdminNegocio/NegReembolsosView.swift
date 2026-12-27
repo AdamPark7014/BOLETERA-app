@@ -147,7 +147,7 @@ struct NegReembolsosView: View {
                     titulo: filtro == .porCerrar ? "Nada por cerrar" : "Sin reembolsos",
                     detalle: filtro == .porCerrar
                         ? "Todos los reembolsos pedidos ya están cerrados." : "Cuando se pida un reembolso aparecerá aquí.",
-                    color: piel.exito)
+                    color: piel.exito, modulo: "reembolsos")
             }
             ForEach(filas) { (r: NegReembolso) in
                 Button { abierto = r } label: { fila(r) }

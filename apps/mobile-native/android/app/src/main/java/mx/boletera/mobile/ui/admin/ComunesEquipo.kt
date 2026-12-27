@@ -67,6 +67,7 @@ import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.v4.V4ChipFiltro
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.v4.V4Fuentes
+import mx.boletera.mobile.ui.v4.V4IconoModulo
 import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.v4Sombra
 
@@ -645,6 +646,8 @@ internal fun EstadoVacio(
     frase: String,
     modifier: Modifier = Modifier,
     color: Color = LocalPiel.current.acento,
+    /** Clave del ícono 3D del módulo; sin ella, el glifo en su cuadro de color (avisos y sesión vencida). */
+    modulo: String? = null,
     acciones: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val piel = LocalPiel.current
@@ -653,7 +656,8 @@ internal fun EstadoVacio(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp),
     ) {
-        Box(
+        if (modulo != null) V4IconoModulo(modulo, tam = 72.dp)
+        else Box(
             Modifier.size(64.dp).background(color.copy(alpha = 0.12f), RoundedCornerShape(Radio.Tarjeta)),
             contentAlignment = Alignment.Center,
         ) { Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(32.dp)) }

@@ -203,7 +203,7 @@ private fun ContenidoDelMes(c: CalendarioDelMes, dia: String?, onQuitarDia: () -
             icono = Icons.Outlined.EventBusy,
             titulo = "Sin eventos en ${nombreDeMes(c.mes)}",
             frase = "Cuando programes un evento este mes aparecerá aquí.",
-            color = piel.tintaSuave,
+            modulo = "calendario",
         )
         return
     }

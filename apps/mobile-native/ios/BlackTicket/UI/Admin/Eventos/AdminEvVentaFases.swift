@@ -57,7 +57,7 @@ struct AdminEvFasesHoja: View {
         if datos.fases.isEmpty {
             EstadoVacioView(
                 icono: "ph_timer", titulo: "Sin fases", detalle: "Todo el evento se vende con las mismas reglas.",
-                color: piel.bt.text2)
+                color: piel.bt.text2, modulo: "calendario")
         } else {
             GrupoBT(filas: datos.fases.map { (f: AdminEvFase) -> DatosFila in fila(f) })
         }

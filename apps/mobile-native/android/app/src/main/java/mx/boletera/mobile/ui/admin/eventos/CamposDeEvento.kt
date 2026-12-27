@@ -100,7 +100,7 @@ internal fun CampoDeTextoLargo(
 ) {
     val piel = LocalPiel.current
     Column(modifier.fillMaxWidth()) {
-        Texto(etiqueta, tam = 14.sp, color = if (error != null) piel.peligro else piel.tintaSuave, modifier = Modifier.padding(bottom = Esp.Mini))
+        Texto(etiqueta, tam = 14.sp, peso = FontWeight.SemiBold, color = if (error != null) piel.peligro else piel.tintaSuave, modifier = Modifier.padding(bottom = 8.dp))
         OutlinedTextField(
             value = valor,
             onValueChange = { nuevo -> onCambio(if (maximoDeLetras != null) nuevo.take(maximoDeLetras) else nuevo) },
@@ -108,14 +108,14 @@ internal fun CampoDeTextoLargo(
             maxLines = lineasMaximas,
             isError = error != null,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            shape = RoundedCornerShape(Radio.Campo),
+            shape = RoundedCornerShape(V4Dim.RMd),
             textStyle = Tipo.Cuerpo,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = piel.superficie,
                 unfocusedContainerColor = piel.superficie,
                 errorContainerColor = piel.superficie,
                 focusedBorderColor = piel.acento,
-                unfocusedBorderColor = piel.tintaSuave.copy(alpha = 0.4f),
+                unfocusedBorderColor = piel.tintaSuave.copy(alpha = 0.3f),
                 errorBorderColor = piel.peligro,
                 focusedTextColor = piel.tinta,
                 unfocusedTextColor = piel.tinta,
@@ -145,15 +145,15 @@ private fun CampoQueSeToca(
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     val piel = LocalPiel.current
-    val forma = RoundedCornerShape(Radio.Campo)
+    val forma = RoundedCornerShape(V4Dim.RMd)
     Column(modifier.fillMaxWidth()) {
-        Texto(etiqueta, tam = 14.sp, color = if (error != null) piel.peligro else piel.tintaSuave, modifier = Modifier.padding(bottom = Esp.Mini))
+        Texto(etiqueta, tam = 14.sp, peso = FontWeight.SemiBold, color = if (error != null) piel.peligro else piel.tintaSuave, modifier = Modifier.padding(bottom = 8.dp))
         Row(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = Alto.Campo)
                 .background(piel.superficie, forma)
-                .border(if (error != null) 2.dp else 1.dp, if (error != null) piel.peligro else piel.tintaSuave.copy(alpha = 0.4f), forma)
+                .border(if (error != null) 2.dp else 1.dp, if (error != null) piel.peligro else piel.tintaSuave.copy(alpha = 0.3f), forma)
                 .clickable(enabled = habilitado, role = Role.Button, onClick = alToque)
                 .padding(horizontal = Esp.M, vertical = Esp.S),
             verticalAlignment = Alignment.CenterVertically,
@@ -375,7 +375,7 @@ internal fun CampoDeRecinto(
     var abierto by remember { mutableStateOf(false) }
     val alcance = rememberCoroutineScope()
     when (val e = recintos.estado) {
-        EstadoCarga.Cargando -> Esqueleto(modifier.fillMaxWidth().height(Alto.Campo), RoundedCornerShape(Radio.Campo))
+        EstadoCarga.Cargando -> Esqueleto(modifier.fillMaxWidth().height(Alto.Campo), RoundedCornerShape(V4Dim.RMd))
         is EstadoCarga.Fallo -> Column(modifier, verticalArrangement = Arrangement.spacedBy(Esp.S)) {
             AvisoAmbar("No se pudieron cargar los recintos. ${e.error.mensaje}")
             // Sin esto una falla de red dejaba el evento sin recinto y sin forma de volver a pedirlo (no se podía crear ni editar).

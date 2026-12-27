@@ -55,7 +55,7 @@ struct AdminEvTiposHoja: View {
             EstadoVacioView(
                 icono: "ph_identification_card", titulo: "Sin tipos",
                 detalle: "Todos pagan el precio de la zona. Un tipo da un descuento a quien lo elige y lo muestra en la puerta.",
-                color: piel.bt.text2)
+                color: piel.bt.text2, modulo: "compradores")
         } else {
             GrupoBT(filas: lista.map { (t: AdminEvTipoDeComprador) -> DatosFila in fila(t) })
         }

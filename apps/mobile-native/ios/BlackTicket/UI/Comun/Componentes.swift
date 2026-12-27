@@ -279,10 +279,14 @@ struct EstadoVacioView: View {
     var color: Color? = nil
     var accionTitulo: String? = nil
     var accion: (() -> Void)? = nil
+    /// Clave del ícono 3D; sin ella, el ícono plano.
+    var modulo: String? = nil
 
     var body: some View {
         VStack(spacing: 12) {
-            if piel.v2 {
+            if let modulo, V4IconoModulo.tieneImagen(modulo) {
+                V4IconoModulo(modulo, lado: 72)
+            } else if piel.v2 {
                 IconoBT(icono, tam: BtTamano.iconoVacio)
                     .foregroundStyle(color ?? piel.acento)
             } else {

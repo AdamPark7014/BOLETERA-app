@@ -78,6 +78,29 @@ enum V4AdminEdicionLogica {
 
 // MARK: Barra de arriba
 
+/// El encabezado fijo de una pantalla o una hoja: lo que se desliza por debajo se funde con el fondo en vez de cortarse a secas.
+private struct V4CabeceraFundida: ViewModifier {
+    @Environment(\.piel) private var piel
+
+    func body(content: Content) -> some View {
+        let c: V4Colores = piel.v4
+        content
+            .background(c.bg)
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [c.bg, c.bg.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: V4Espacio.s3)
+                    .offset(y: V4Espacio.s3)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .zIndex(1)
+    }
+}
+
+extension View {
+    func v4CabeceraFundida() -> some View { modifier(V4CabeceraFundida()) }
+}
+
 /// El botón de atrás en vidrio a la izquierda y el título al centro (la pantalla de edición no lleva barra del sistema).
 struct V4AdminBarraEdicion: View {
     @Environment(\.piel) private var piel
@@ -86,23 +109,19 @@ struct V4AdminBarraEdicion: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
-        ZStack {
+        VStack(alignment: .leading, spacing: V4Espacio.s3) {
+            V4BotonRedondo(glifo: "caret-left", etiqueta: "Atrás", peso: .negrita, lado: 44, accion: alAtras)
             Text(titulo)
-                .v4(.seccion)
+                .v4(.titulo)
                 .foregroundStyle(c.tx)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, 56)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
                 .accessibilityAddTraits(.isHeader)
-            HStack {
-                V4BotonRedondo(glifo: "caret-left", etiqueta: "Atrás", peso: .negrita, lado: 44, accion: alAtras)
-                Spacer(minLength: 0)
-            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, V4Espacio.margen)
         .padding(.vertical, V4Espacio.s2)
-        .frame(maxWidth: Adaptable.anchoPanel)
-        .frame(maxWidth: .infinity)
+        .v4CabeceraFundida()
     }
 }
 
@@ -378,6 +397,7 @@ struct V4AdminHoja<Contenido: View>: View {
             .padding(.bottom, V4Espacio.s2)
             .frame(maxWidth: Adaptable.anchoPanel)
             .frame(maxWidth: .infinity)
+            .v4CabeceraFundida()
             ScrollView {
                 VStack(alignment: .leading, spacing: V4Espacio.s4) {
                     contenido()

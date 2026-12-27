@@ -102,7 +102,7 @@ private fun LiquidacionesContenido(l: Liquidaciones, periodo: PeriodoReporte, or
             icono = Icons.Outlined.AccountBalanceWallet,
             titulo = "Sin liquidaciones en este periodo",
             frase = "Cuando haya ventas aparecerá aquí lo que le toca a la organización. Prueba con 30 días.",
-            color = piel.tintaSuave,
+            modulo = "liquidaciones",
         )
     }
     if (l.porEvento.isNotEmpty()) {
@@ -229,7 +229,7 @@ private fun ConciliacionContenido(c: Conciliacion, periodo: PeriodoReporte, orgN
             icono = Icons.Outlined.AccountBalanceWallet,
             titulo = "Sin movimientos en este periodo",
             frase = "No hay órdenes que conciliar. Prueba con 30 días.",
-            color = piel.tintaSuave,
+            modulo = "liquidaciones",
         )
     }
     if (c.descuadres.isNotEmpty()) {

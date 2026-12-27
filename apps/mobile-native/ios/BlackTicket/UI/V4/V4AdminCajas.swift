@@ -49,8 +49,9 @@ struct V4AdminCajasView: View {
             let dosColumnas: Bool = g.size.width >= Adaptable.corteExpandida && !Adaptable.esLetraGrande(tamanoLetra)
             VStack(spacing: 0) {
                 V4AdminBarraEdicion(titulo: "Cajas", alAtras: alAtras)
-                    .overlay(alignment: .trailing) {
+                    .overlay(alignment: .topTrailing) {
                         V4BotonRedondo(glifo: "arrow-clockwise", etiqueta: "Actualizar") { Task { await cargar() } }
+                            .padding(.top, V4Espacio.s2)
                             .padding(.trailing, V4Espacio.margen)
                     }
                 contenido(dosColumnas: dosColumnas)

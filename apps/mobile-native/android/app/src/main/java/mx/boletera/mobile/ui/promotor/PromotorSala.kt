@@ -2,10 +2,16 @@ package mx.boletera.mobile.ui.promotor
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,6 +45,7 @@ import mx.boletera.mobile.ui.admin.EstadoVacio
 import mx.boletera.mobile.ui.admin.FilaDeChips
 import mx.boletera.mobile.ui.admin.HojaDeGestion
 import mx.boletera.mobile.ui.admin.MensajesDeAccion
+import mx.boletera.mobile.ui.admin.PosterDeEvento
 import mx.boletera.mobile.ui.admin.Texto
 import mx.boletera.mobile.ui.admin.eventos.CampoDeTextoLargo
 import mx.boletera.mobile.ui.admin.rememberAccionEnHoja
@@ -51,6 +59,7 @@ import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.GrupoBT
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.v4.V4Tarjeta
 
 /*
  * «Sala» y «Accesos» del promotor en el teléfono: vista mínima con los tokens de hoy y la lógica fuera (`data/PromotorSala.kt`).
@@ -80,7 +89,7 @@ internal fun HojaSala(
     var vista by remember(eventoId) { mutableStateOf<VistaDeSala>(VistaDeSala.Lista) }
     var textoNuevo by remember(eventoId) { mutableStateOf("") }
     HojaDeGestion(
-        titulo = "Sala con Black Ticket",
+        titulo = "Sala",
         subtitulo = evento?.titulo,
         onCerrar = onCerrar,
         conCambios = vista is VistaDeSala.Nuevo && textoNuevo.isNotBlank(),
@@ -110,16 +119,25 @@ private fun ElegirEventoDeSala(eventos: List<EventoLista>, alElegir: (String) ->
         return
     }
     Texto("¿De qué evento es la conversación?", tam = 14.sp, color = piel.tintaSuave)
-    GrupoBT(
-        filas = eventos.map { e ->
-            DatosFila(
-                titulo = e.titulo,
-                icono = Ph.ChatCircle,
-                subtitulo = listOfNotNull(FormatoEquipo.fechaEvento24ConZona(e.empieza, e.zona).takeIf { it.isNotBlank() }, e.sede).joinToString(" · ").ifBlank { null },
-                onClick = { alElegir(e.id) },
-            )
-        },
-    )
+    // Con su arte, igual que «Elige un evento» de Ventas: se reconoce de un vistazo.
+    eventos.forEach { e ->
+        val detalle = listOfNotNull(FormatoEquipo.fechaEvento24ConZona(e.empieza, e.zona).takeIf { it.isNotBlank() }, e.sede).joinToString(" · ")
+        V4Tarjeta(
+            Modifier.fillMaxWidth(),
+            onClick = { alElegir(e.id) },
+            etiquetaDeToque = "Abrir la sala de este evento",
+            relleno = PaddingValues(12.dp),
+        ) {
+            Row(Modifier.heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                PosterDeEvento(e.imagen, e.titulo, e.empieza, ancho = 48.dp, conFecha = false, zona = e.zona)
+                Spacer(Modifier.width(Esp.M))
+                Column(Modifier.weight(1f)) {
+                    Texto(e.titulo, peso = FontWeight.SemiBold, maxLineas = 2)
+                    if (detalle.isNotBlank()) Texto(detalle, tam = 14.sp, color = piel.tintaSuave, maxLineas = 2)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -196,6 +214,7 @@ private fun ListaDeHilos(
             icono = Ph.ChatCircle,
             titulo = if (resueltas) SalaLogica.SIN_RESUELTOS else SalaLogica.SIN_HILOS,
             frase = if (resueltas) "Las que se cierren aparecen aquí." else SalaLogica.SIN_HILOS_TEXTO,
+            modulo = "soporte",
         )
     } else {
         GrupoBT(filas = hilos.map { h -> filaDeHilo(h, alAbrir) })
@@ -324,16 +343,21 @@ private fun BurbujaDeMensaje(m: MensajeDeHilo) {
         Texto(listOf(m.texto, cuando).filter { it.isNotBlank() }.joinToString(" · "), tam = 13.sp, color = piel.tintaSuave)
         return
     }
+    // Como en cualquier chat: lo tuyo a la derecha y lo de Black Ticket a la izquierda, cada globo del ancho de su texto.
     val forma = RoundedCornerShape(Radio.Tarjeta)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(if (m.mio) piel.acento.copy(alpha = 0.12f) else piel.superficie, forma)
-            .padding(Esp.M),
-        verticalArrangement = Arrangement.spacedBy(Esp.Mini),
+    Box(
+        Modifier.fillMaxWidth().padding(start = if (m.mio) 48.dp else 0.dp, end = if (m.mio) 0.dp else 48.dp),
+        contentAlignment = if (m.mio) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
-        Texto(listOf(SalaLogica.autorDe(m), cuando).filter { it.isNotBlank() }.joinToString(" · "), tam = 13.sp, color = piel.tintaSuave)
-        Texto(m.texto)
+        Column(
+            Modifier
+                .background(if (m.mio) piel.acento.copy(alpha = 0.12f) else piel.superficie, forma)
+                .padding(Esp.M),
+            verticalArrangement = Arrangement.spacedBy(Esp.Mini),
+        ) {
+            Texto(listOf(SalaLogica.autorDe(m), cuando).filter { it.isNotBlank() }.joinToString(" · "), tam = 13.sp, color = piel.tintaSuave)
+            Texto(m.texto)
+        }
     }
 }
 
@@ -361,7 +385,7 @@ internal fun HojaAccesos(
             esqueleto = { Esqueleto(Modifier.fillMaxWidth().height(220.dp), RoundedCornerShape(Radio.Tarjeta)) },
         ) { cuentas ->
             if (cuentas.isEmpty()) {
-                EstadoVacio(icono = Ph.Key, titulo = SalaLogica.SIN_CUENTAS, frase = SalaLogica.SIN_CUENTAS_TEXTO)
+                EstadoVacio(icono = Ph.Key, titulo = SalaLogica.SIN_CUENTAS, frase = SalaLogica.SIN_CUENTAS_TEXTO, modulo = "equipo")
                 return@CargaVista
             }
             val apagadas = cuentas.count { !it.activa }
@@ -370,7 +394,7 @@ internal fun HojaAccesos(
                 tam = 14.sp,
                 color = piel.tintaSuave,
             )
-            CampoBT(consulta, { consulta = it }, "Buscar sucursal o usuario", relleno = false)
+            CampoBT(consulta, { consulta = it }, "Buscar sucursal o usuario", relleno = false, iconoInicial = Ph.MagnifyingGlass)
             MensajesDeAccion(accion)
             val grupos = SalaLogica.cuentasPorSucursal(cuentas, consulta)
             if (grupos.isEmpty()) Texto("Ninguna cuenta coincide con esa búsqueda.", color = piel.tintaSuave)

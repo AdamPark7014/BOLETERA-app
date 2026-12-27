@@ -367,6 +367,21 @@ final class PromotorTests: XCTestCase {
         XCTAssertTrue(PromotorGrafica.puntos(dias: dias, metrica: .boletos, limite: 0).isEmpty)
     }
 
+    func testLaGraficaLlenaLosDiasSinVenta() throws {
+        let dias = [
+            PromotorDia(dia: "2026-12-09", ordenes: 2, boletos: 4, ingreso: 900),
+            PromotorDia(dia: "2026-12-11", ordenes: 5, boletos: 12, ingreso: 3000),
+        ]
+        let puntos = PromotorGrafica.puntos(dias: dias, metrica: .boletos)
+        let hoy = try XCTUnwrap(PromotorFechas.fechaDelDia("2026-12-12"))
+        XCTAssertEqual(PromotorGrafica.calendarioSeguido(puntos, hoy: hoy).map { $0.valor }, [0, 0, 0, 4, 0, 12, 0])
+
+        // Un evento pasado termina en su última venta, no en una semana de ceros.
+        let despues = try XCTUnwrap(PromotorFechas.fechaDelDia("2027-02-01"))
+        XCTAssertEqual(PromotorGrafica.calendarioSeguido(puntos, hoy: despues).map { $0.valor }, [0, 0, 0, 0, 4, 0, 12])
+        XCTAssertTrue(PromotorGrafica.calendarioSeguido([], hoy: hoy).isEmpty)
+    }
+
     // MARK: Selección de evento
 
     private func eventosDeEjemplo() -> [PromotorEvento] {

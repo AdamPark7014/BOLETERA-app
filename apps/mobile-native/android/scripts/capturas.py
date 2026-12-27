@@ -1999,7 +1999,7 @@ def promotor(p: Pantalla) -> None:
         else:
             p.captura("perfil-con-black-ticket", ["Con Black Ticket", "Accesos"], t=8)
             p.tocar_nodo(n)
-            p.captura("sala", ["Sala con Black Ticket", "¿De qué evento es la conversación?", "Abiertas"], t=40, extra_espera=1.5)
+            p.captura("sala", ["¿De qué evento es la conversación?", "Abiertas"], t=40, extra_espera=1.5)
             p.volcar()
             if p.hay("¿De qué evento es la conversación?"):
                 ev = p.buscar(["Función de hoy", "Concierto de Prueba", "Noche Indie"], ymin=0.3)
@@ -2016,7 +2016,7 @@ def promotor(p: Pantalla) -> None:
             p.atras()
             time.sleep(1)
             p.volcar()
-            if p.hay(["Sala con Black Ticket", "Abiertas", "¿De qué evento"]):
+            if p.hay(["Abiertas", "¿De qué evento"]):
                 p.atras()
                 time.sleep(1)
 

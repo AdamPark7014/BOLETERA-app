@@ -193,7 +193,7 @@ fun V4PerfilScreen(
                             onClick = if (activo) null else ({ onCambiarPerfil(p) }),
                         )
                     }
-                    V4PerfilGrupo("Cambiar de modo", filasDeModo, Modifier.padding(horizontal = V4Dim.Pad).padding(top = V4Dim.GapSec))
+                    V4PerfilGrupo("Cambiar de perfil", filasDeModo, Modifier.padding(horizontal = V4Dim.Pad).padding(top = V4Dim.GapSec))
                 }
             }
             item(key = "siguiendo") {

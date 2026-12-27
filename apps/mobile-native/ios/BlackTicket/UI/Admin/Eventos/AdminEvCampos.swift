@@ -487,7 +487,9 @@ struct AdminEvPieFijo<Contenido: View>: View {
             contenido()
         }
         .padding(.horizontal, Esp.margen)
-        .padding(.vertical, Esp.s)
+        // El botón respira bajo la raya del pie: con 8 pt parecía tocarla.
+        .padding(.top, Esp.m)
+        .padding(.bottom, Esp.s)
         .frame(maxWidth: .infinity)
         .background(colores.canvas.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) {

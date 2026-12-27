@@ -107,6 +107,7 @@ struct PromotorRaizView: View {
         if hayEventos {
             var sala = DatosFila(titulo: "Sala con Black Ticket")
             sala.icono = "ph_chat_circle"
+            sala.modulo = "soporte"
             sala.subtitulo = "Preguntas, incidencias y avisos de tu evento"
             sala.subtituloCompleto = true
             sala.accion = { salaAbierta = true }
@@ -114,12 +115,14 @@ struct PromotorRaizView: View {
         }
         var accesos = DatosFila(titulo: "Accesos")
         accesos.icono = "ph_key"
+        accesos.modulo = "equipo"
         accesos.subtitulo = "Las cuentas de tu taquilla y puerta: habilitar o pedir contraseña"
         accesos.subtituloCompleto = true
         accesos.accion = { accesosAbiertos = true }
         filas.append(accesos)
         var facturacion = DatosFila(titulo: "Facturación")
         facturacion.icono = "ph_receipt"
+        facturacion.modulo = "ordenes"
         facturacion.subtitulo = "Datos fiscales y facturas de tus boletos"
         facturacion.subtituloCompleto = true
         facturacion.accion = { facturacionAbierta = true }
@@ -127,6 +130,7 @@ struct PromotorRaizView: View {
         let apariencia: Apariencia = Apariencia.compartida
         var tema = DatosFila(titulo: "Apariencia")
         tema.icono = "circle.lefthalf.filled"
+        tema.modulo = "apariencia"
         tema.valor = V4PromotorTema.etiqueta(eligio: apariencia.eligio, elegido: apariencia.modo)
         tema.accion = { eligiendoApariencia = true }
         // «Pantalla» va antes que «Con Black Ticket»: los renglones largos de la Sala y los Accesos quedan al final del Perfil sin

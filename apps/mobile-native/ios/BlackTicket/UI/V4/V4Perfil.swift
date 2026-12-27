@@ -94,7 +94,7 @@ struct V4PerfilComprador: View {
                 VStack(alignment: .leading, spacing: V4Espacio.seccion) {
                     accesos
                     if sesion.perfilesAlcanzables.count > 1 {
-                        V4PerfilGrupo(titulo: "Cambiar de modo", filas: filasDeModo)
+                        V4PerfilGrupo(titulo: "Cambiar de perfil", filas: filasDeModo)
                     }
                     V4PerfilGrupo(titulo: "Mi cuenta", filas: filasMiCuenta)
                     V4PerfilGrupo(titulo: "Ayuda", filas: filasAyuda)

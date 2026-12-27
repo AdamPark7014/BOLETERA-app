@@ -108,7 +108,7 @@ private fun ContenidoEntradas(r: ResumenEvento) {
                 icono = Icons.Outlined.ConfirmationNumber,
                 titulo = "Todavía no hay boletos vendidos",
                 frase = "Cuando se venda el primero, aquí verás cuántas personas van entrando.",
-                color = VerdePromotor,
+                modulo = "entregar",
             )
         }
         return

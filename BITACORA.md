@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 03:05 UTC · claude-code (hilo de la app móvil) · Cuarta tanda: títulos grandes en iPhone y formularios con la forma nueva en Android
+
+- **iPhone:** las pantallas de editar evento, cajas y facturación llevan regreso y título grande; cabeceras que se desvanecen en lugar de cortar; detalle de orden con título fijo; lista de espera con título y X; íconos 3D en pantallas vacías y en Perfil; la gráfica del promotor enseña sus siete días, también los que no vendieron.
+- **Android:** los campos de los formularios del panel toman la forma del diseño v4; íconos 3D en los vacíos de Calendario, Compradores, Liquidaciones, Entradas, Sala y Accesos; la Sala del promotor enseña el arte de cada evento y los mensajes propios a la derecha.
+- **En las dos:** «Cambiar de perfil» en lugar de «Cambiar de modo».
+- **Verificación:** probado como parche sin subir, compilación y pruebas unitarias en verde en iPhone (52045749702) y Android (52046491700). Sin capturas todavía.
+- **Capturas vistas:** promotor, gerente y finanzas en teléfono Android (52044438536), sin pasos omitidos.
+- **Falta:** capturas de esta tanda, tableta, horizontal, letra grande y calificar. Nada publicado.
+
 ## 27-12-2026 02:45 UTC · claude-code (hilo de la app móvil) · Tercera tanda: listas sin cortes secos y ventas por día completas
 
 - **Android:** `v4Desplazable` (V4Barra.kt) desvanece arriba y abajo lo que se desplaza en las pantallas del panel; «Ventas por día» de un evento enseña los siete días de calendario, también los que no vendieron; el 3D del recinto lleva margen e íconos de barra oscuros; en «Más» el último módulo suelto ocupa todo el ancho; el encuadre del plano ya es estado observado.

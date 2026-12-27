@@ -800,50 +800,69 @@ struct AdminOrdenDetalleView: View {
 
     private var rol: String? { sesion.usuario?.role }
 
+    /// En la hoja, con letra normal, la cabecera no se desliza. Con letra grande se comería media pantalla.
+    private var cabeceraFija: Bool { !incrustado && !Adaptable.esLetraGrande(tamanoLetra) }
+
+    private var cabecera: some View {
+        AdminOrdenCabecera(
+            fila: fila, conCerrar: !incrustado,
+            devolucion: modelo.pantalla.valor?.devolucion ?? fila.devolucion)
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                AdminOrdenCabecera(
-                    fila: fila, conCerrar: !incrustado,
-                    devolucion: modelo.pantalla.valor?.devolucion ?? fila.devolucion)
-                AdminCargaView(
-                    pantalla: modelo.pantalla,
-                    textoCargando: "Cargando la orden…",
-                    detalleSinPermiso: "Tu rol no puede ver el detalle de las órdenes.",
-                    reintentar: { Task { await modelo.cargar(api: api, id: fila.id) } }
-                ) { (detalle: AdminOrdenDetalle) in
-                    VStack(alignment: .leading, spacing: 16) {
-                        // Con letra normal las acciones van en una barra fija abajo. Con letra grande esa barra comería
-                        // media pantalla, y al final de la hoja nadie las veía (ADM-R3-08): pasan a la página, JUSTO
-                        // debajo de la cabecera, en una fila que se acomoda sin dejar un hueco (ADM-R4-01).
-                        if accionesEnLaPagina {
-                            acciones(detalle)
-                        }
-                        AdminOrdenSecciones(detalle: detalle, fila: fila)
-                        if AdminPermisos.puedeReembolsar(rol: rol, estado: detalle.estado) {
-                            AdminOrdenReembolsoAccion(
-                                cargando: modelo.accionEnCurso == .reembolsar,
-                                deshabilitado: modelo.accionEnCurso != nil,
-                                solicitar: {
-                                    ordenParaReembolsar = NegOrdenParaReembolso(
-                                        id: fila.id, folio: fila.folio, titulo: fila.evento ?? "Tu evento")
-                                })
-                        }
-                        if AdminCancelacionCalculo.puedeCancelar(rol: rol, estado: detalle.estado) {
-                            AdminOrdenCancelarAccion(
-                                cargando: modelo.accionEnCurso == .cancelar,
-                                deshabilitado: modelo.accionEnCurso != nil,
-                                solicitar: { confirmarCancelar = true })
+        VStack(spacing: 0) {
+            // El título y la X se quedan arriba: al deslizar, el contenido ya no sube encima del asa de la hoja.
+            if cabeceraFija {
+                cabecera
+                    .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, Esp.margen)
+                    .padding(.top, V4Espacio.s6)
+                    .padding(.bottom, V4Espacio.s2)
+                    .v4CabeceraFundida()
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if !cabeceraFija { cabecera }
+                    AdminCargaView(
+                        pantalla: modelo.pantalla,
+                        textoCargando: "Cargando la orden…",
+                        detalleSinPermiso: "Tu rol no puede ver el detalle de las órdenes.",
+                        reintentar: { Task { await modelo.cargar(api: api, id: fila.id) } }
+                    ) { (detalle: AdminOrdenDetalle) in
+                        VStack(alignment: .leading, spacing: 16) {
+                            // Con letra normal las acciones van en una barra fija abajo. Con letra grande esa barra comería
+                            // media pantalla, y al final de la hoja nadie las veía (ADM-R3-08): pasan a la página, JUSTO
+                            // debajo de la cabecera, en una fila que se acomoda sin dejar un hueco (ADM-R4-01).
+                            if accionesEnLaPagina {
+                                acciones(detalle)
+                            }
+                            AdminOrdenSecciones(detalle: detalle, fila: fila)
+                            if AdminPermisos.puedeReembolsar(rol: rol, estado: detalle.estado) {
+                                AdminOrdenReembolsoAccion(
+                                    cargando: modelo.accionEnCurso == .reembolsar,
+                                    deshabilitado: modelo.accionEnCurso != nil,
+                                    solicitar: {
+                                        ordenParaReembolsar = NegOrdenParaReembolso(
+                                            id: fila.id, folio: fila.folio, titulo: fila.evento ?? "Tu evento")
+                                    })
+                            }
+                            if AdminCancelacionCalculo.puedeCancelar(rol: rol, estado: detalle.estado) {
+                                AdminOrdenCancelarAccion(
+                                    cargando: modelo.accionEnCurso == .cancelar,
+                                    deshabilitado: modelo.accionEnCurso != nil,
+                                    solicitar: { confirmarCancelar = true })
+                            }
                         }
                     }
                 }
+                // En iPad la hoja es ancha: el contenido se queda en una columna legible y centrada.
+                .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, Esp.margen)
+                .padding(.top, cabeceraFija ? V4Espacio.s3 : (incrustado ? 16 : V4Espacio.s6))
+                .padding(.bottom, 32)
             }
-            // En iPad la hoja es ancha: el contenido se queda en una columna legible y centrada.
-            .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, Esp.margen)
-            .padding(.top, incrustado ? 16 : V4Espacio.s6)
-            .padding(.bottom, 32)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !accionesEnLaPagina, let detalle = modelo.pantalla.valor {
@@ -852,7 +871,8 @@ struct AdminOrdenDetalleView: View {
                     acciones(detalle)
                         .frame(maxWidth: Adaptable.anchoPanel)
                         .padding(.horizontal, Esp.margen)
-                        .padding(.vertical, Esp.s)
+                        .padding(.top, Esp.m)
+                        .padding(.bottom, Esp.s)
                 }
                 .frame(maxWidth: .infinity)
                 .background(piel.fondo)

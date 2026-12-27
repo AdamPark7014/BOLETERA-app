@@ -139,6 +139,7 @@ internal fun CompradoresPantalla(
                                 icono = Icons.Outlined.SearchOff,
                                 titulo = if (buscado.isBlank()) "Todavía no hay compradores" else "No encontramos a nadie",
                                 frase = if (buscado.isBlank()) "Cuando alguien compre boletos aparecerá aquí." else "Prueba con otro nombre, un correo o el folio de la orden.",
+                                modulo = if (buscado.isBlank()) "compradores" else "buscar",
                             )
                         }
                     } else {
