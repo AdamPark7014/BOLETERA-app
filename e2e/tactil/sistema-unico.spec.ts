@@ -207,6 +207,13 @@ for (const tema of ['claro', 'oscuro'] as const) {
       await expect(page.locator('.bts.caja h1').first()).toBeVisible({ timeout: 90_000 });
       await page.waitForLoadState('networkidle').catch(() => undefined);
       await revisar(page, paso, carpeta);
+      if (ruta === '/buscar') {
+        // La ficha de una venta: reimprimir, cambiar y anular.
+        await page.locator('.lista .fila').first().tap();
+        await expect(page.getByRole('region', { name: 'Detalle de la venta' })).toBeVisible();
+        await page.waitForLoadState('networkidle').catch(() => undefined);
+        await revisar(page, '6b-venta', carpeta);
+      }
     }
 
     // Corte: al contar se dice si cuadra. No se cierra: el turno lo usan las demás pruebas.

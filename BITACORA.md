@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 16:07 UTC · claude-code (hilo de caja y publicación) · Entregar, Buscar, Puerta y Corte: 10 en los 11 tamaños (apagado)
+
+- **Capataz: 10/10 automático** en teléfono, tableta y computadora, claro y oscuro, con las páginas de la corrida 52130288407 (`274451c3`). Informes en `C:/dev/datos/capataz/black-ticket-caja-otras-*`, 27-12 de 09:53 a 10:00.
+- **No cuentan las notas 9.9 de las 09:38 a 09:46:** un servidor de la vista previa seguía abierto y se calificaron sus páginas. Se repitió comprobando qué se sirve.
+- **Cierre del turno** (corrida 52132992865, `3c2265ff`): 15 de 15; cuenta lo justo, cuadra, un solo cierre y «Turno cerrado» en los cinco tamaños.
+- **Sin medir todavía:** la ficha de una venta en Buscar (se agrega ahora a la prueba), el turno cerrado y Entregar con compras por entregar; ahí la lista salió vacía.
+
 ## 27-12-2026 15:51 UTC · claude-code (hilo de la app móvil) · Undécima tanda: letra grande, tabletas y textos
 
 - **Revisado a ojo:** Android en teléfono (242), tableta acostada (177) y letra al doble (201); iPad acostado (191) y estados de carga, error y sin señal en iPhone (38).
