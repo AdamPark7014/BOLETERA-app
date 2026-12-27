@@ -167,6 +167,14 @@ final class V4TaqVentaZonasTests: XCTestCase {
         XCTAssertEqual(V4TaqVentaTexto.partes(v, hora: "21:36"), ["21:36", "Efectivo"])
     }
 
+    func testUnaVentaMixtaDiceCuantoFueDeCadaForma() throws {
+        let v: TaquillaVentaReciente = try venta(#"{"orderId":"o1","total":1000,"paymentMethod":"CASH","quantity":2,"zoneName":"Mezanine","paymentParts":[{"method":"CASH","amount":100},{"method":"CARD","amount":900}]}"#)
+        XCTAssertEqual(V4TaqVentaTexto.partes(v, hora: "21:36", referencia: "123"), ["21:36", "Mixto", "$100 ef. + $900 tj.", "ref. 123"])
+        var sinMontos: TaquillaVentaReciente = try venta(#"{"orderId":"o2","total":1000,"paymentMethod":"CASH","quantity":2,"zoneName":"Mezanine"}"#)
+        sinMontos.mixtoLocal = true
+        XCTAssertEqual(V4TaqVentaTexto.partes(sinMontos, hora: "21:36"), ["21:36", "Mixto"])
+    }
+
     func testVariasZonasSeNombranUnaPorUna() throws {
         let v: TaquillaVentaReciente = try venta(#"{"orderId":"o1","total":4500,"paymentMethod":"CARD","quantity":3,"zoneName":"Platea baja + Luneta","zones":[{"offerId":"z1","name":"Platea baja","quantity":2},{"offerId":"z2","name":"Luneta","quantity":1}]}"#)
         XCTAssertEqual(V4TaqVentaTexto.titulo(v), "2 × Platea baja + 1 × Luneta")

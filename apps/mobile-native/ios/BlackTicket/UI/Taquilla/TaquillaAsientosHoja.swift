@@ -82,7 +82,7 @@ struct TaquillaAsientosHoja: View {
             .taquillaHoja(piel)
         }
         // El plano abre COMPLETO (todas las filas a la vista). Antes se acercaba solo a la zona de la venta y dejaba las filas de arriba
-        // (A y B de VIP) debajo de «Escenario»; la zona se acerca al tocarla.
+        // (A y B de VIP) debajo de «Escenario». La zona de la venta sale ya en su tarjeta, con «Elegir asientos» para acercarse a ella.
     }
 
     /// El título con «Cancelar», la indicación y «Ver el lugar en 3D».

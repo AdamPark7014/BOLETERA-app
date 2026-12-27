@@ -30,7 +30,11 @@ final class TaquillaAsientosModelo {
     /// Lo que se dice cuando el plano no se pudo leer (sin señal o error del servidor); `nil` si todo va bien.
     private(set) var fallo: String?
     /// La tarjeta de la zona tocada y si el plano está acercado: lo comparten el plano y su pie.
-    let mapaPanel = EstadoDelMapa()
+    let mapaPanel: EstadoDelMapa = {
+        let panel = EstadoDelMapa()
+        panel.botonEnLaLista = false
+        return panel
+    }()
 
     @ObservationIgnored private var ofertas: [TaquillaOferta] = []
     @ObservationIgnored private var ofertasDelPlano: [Oferta] = []
@@ -87,6 +91,7 @@ final class TaquillaAsientosModelo {
             mapaUi.faseAsientos = .ninguna
             mapaUi.estados = nil
             if unidas != ofertasDelPlano { armarVista(mapa, ofertas: unidas, eventId: nuevo) }
+            mostrarLaZonaDeLaVenta()
             return
         }
         leerPlano(eventId: nuevo, ofertas: unidas)
@@ -140,6 +145,7 @@ final class TaquillaAsientosModelo {
                     self.pintura = leido.pintura
                     self.planoJson = String(data: datos, encoding: .utf8)
                     self.ofertasDelPlano = unidas
+                    self.mostrarLaZonaDeLaVenta()
                 } else {
                     self.mapaUi = MapaUi(eventId: nuevo, fase: .sinMapa)
                 }
@@ -223,6 +229,13 @@ final class TaquillaAsientosModelo {
         guard let id = ofertaId, zonasMapa?.indiceDeOferta(id) != nil else { return }
         pedidosDeEnfoque += 1
         enfoque = EnfoqueMapa(ofertaId: id, n: pedidosDeEnfoque, asientos: true)
+    }
+
+    /// El plano abre completo, pero con la tarjeta de la zona de la venta ya puesta: su botón «Elegir asientos» acerca a las filas con
+    /// un toque, sin volver a buscar en el plano la zona que ya se eligió.
+    private func mostrarLaZonaDeLaVenta() {
+        guard let id = ofertaId, let i = zonasMapa?.indiceDeOferta(id) else { return }
+        mapaPanel.pastilla = EstadoPastilla(zona: i)
     }
 
     // MARK: Lo que pasa en el plano

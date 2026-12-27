@@ -982,10 +982,16 @@ final class CapturasUITests: XCTestCase {
             }
             if abrirHojaProtegida(boton: "Cerrar turno", tituloId: "taquilla.cerrar-caja.titulo") {
                 capturar("corte-cerrar-caja-hoja")
+                // La hoja abre contando billetes: el teclado de números sale con «Teclear el total».
+                let conteo = porId("taquilla.corte.cerrar.conteo")
+                if conteo.exists, conteo.label.contains("Teclear") { tocarVisible(conteo); pausa(0.8) }
                 // Un dígito: salen la diferencia y el PIN del gerente. Se mira que el teclado no se mueva; no se cierra nada.
                 if teclearEnLaHoja("1") {
                     pausa(0.8)
                     capturar("corte-cerrar-caja-pin", nota: "un dígito tecleado: la diferencia y el PIN del gerente")
+                } else {
+                    omitir("corte-cerrar-caja-pin: no salió el teclado de «Teclear el total»")
+                    volcar("sin-teclado-de-cierre")
                 }
                 cancelarHoja("Cancelar")
             } else {

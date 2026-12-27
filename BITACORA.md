@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 08:47 UTC · claude-code (hilo de caja y publicación) · iPhone, taquilla: zonas, plano y venta mixta
+
+- **Zonas:** el nombre usa todo el ancho de la tarjeta («Mezanine» ya no se parte) y la palomita va junto al precio.
+- **Plano para elegir asiento:** abre completo, como antes, con la zona de la venta ya mostrada; su botón acerca en un toque. El aviso ya no menciona un botón que no está en esa pantalla.
+- **Últimas ventas:** la venta mixta dice cuánto fue en efectivo y cuánto con tarjeta, igual que Android.
+- **Robot de capturas:** abre el teclado del cierre antes de escribir y usa la zona ya mostrada.
+- **Verificación:** compila y 3,988 pruebas unitarias en verde (52079211059). Falta verlo en capturas nuevas.
+- **Paridad:** Web no aplica · API no aplica · Android ya lo tenía en Últimas ventas; zonas y plano no aplican · iOS hecho, sin publicar.
+
 ## 27-12-2026 08:38 UTC · claude-code (hilo de caja y publicación) · Prueba completa de la caja web nueva en GitHub
 
 - **Qué cambia (solo pruebas):** `tactil.yml` acepta `-f sistema=1`: compila la taquilla con el sistema único encendido, corre `sistema-unico.spec.ts` contra una API y una base desechables y sube las capturas. Cubre Vender, Cobrar y Listo en claro y oscuro, y una venta mixta completa, a 390, 844×390, 820, 1180 y 1536. Sin esa opción todo corre igual que antes.

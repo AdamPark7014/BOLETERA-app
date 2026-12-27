@@ -68,7 +68,7 @@ struct TaquillaZonasView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
                     ForEach(ofertas) { (oferta: TaquillaOferta) in
-                        tarjetaZona(oferta).frame(width: 156).id(oferta.id)
+                        tarjetaZona(oferta).frame(width: 164).id(oferta.id)
                     }
                 }
                 .padding(.vertical, 4)
@@ -101,12 +101,19 @@ struct TaquillaZonasView: View {
                     .frame(width: 5)
                     .padding(.vertical, 14)
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .top, spacing: 6) {
-                        Text(oferta.nombre)
-                            .font(V4Taq.nombre(grande ? 24 : 20))
+                    // El nombre usa todo el ancho, elegida o no: con la palomita a su lado «Mezanine» se partía («Mezani-ne»).
+                    Text(oferta.nombre)
+                        .font(V4Taq.nombre(grande ? 24 : 20))
+                        .foregroundStyle(tinta)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 10)
+                    HStack(alignment: .center, spacing: 6) {
+                        Text(TaquillaTextos.precioDeZona(oferta.precio))
+                            .font(V4Taq.cifra(grande ? 34 : 26))
                             .foregroundStyle(tinta)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                         Spacer(minLength: 0)
                         if activa {
                             V4Glifo("check", .negrita, tam: 16)
@@ -116,12 +123,6 @@ struct TaquillaZonasView: View {
                                 .accessibilityHidden(true)
                         }
                     }
-                    Spacer(minLength: 10)
-                    Text(TaquillaTextos.precioDeZona(oferta.precio))
-                        .font(V4Taq.cifra(grande ? 34 : 26))
-                        .foregroundStyle(tinta)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
                     if cargosPorOferta[oferta.id] == true {
                         Text(TaquillaTextos.cargosDeZona)
                             .font(V4Taq.texto(14))
@@ -136,6 +137,8 @@ struct TaquillaZonasView: View {
                 .padding(.vertical, 14)
             }
             .frame(maxWidth: .infinity, minHeight: grande ? 190 : 150, alignment: .topLeading)
+            // La franja de color no se asoma por la esquina redondeada.
+            .clipShape(forma)
             .background {
                 forma
                     .fill(activa ? V4Negro.marca : c.card)

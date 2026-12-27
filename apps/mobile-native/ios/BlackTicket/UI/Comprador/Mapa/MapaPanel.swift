@@ -15,6 +15,9 @@ final class EstadoDelMapa {
     var pastilla: EstadoPastilla?
     /// Los asientos ya se dibujan y se pueden tocar.
     var acercado: Bool = false
+    /// La pantalla trae, aparte del mapa, una lista con su propio «Elegir asientos» (la ficha del comprador). En la taquilla no la hay:
+    /// el botón solo existe en la tarjeta de la zona y el aviso no lo nombra si la tarjeta está cerrada.
+    @ObservationIgnored var botonEnLaLista: Bool = true
 
     init() {}
 }
@@ -247,7 +250,8 @@ struct PieDelMapa: View {
             zonaConAsientos = zonas.zonas[i].elegible && zonas.zonas[i].seccion.tieneAsientos
         }
         let estado: HintDelMapa.Estado = HintDelMapa.estado(hayZona: indice != nil, acercado: conAsientos && panel.acercado)
-        return HintDelMapa.texto(estado: estado, zonaConAsientos: zonaConAsientos, hayEleccion: !elegidos.isEmpty)
+        return HintDelMapa.texto(estado: estado, zonaConAsientos: zonaConAsientos, hayEleccion: !elegidos.isEmpty,
+                                 hayBoton: panel.botonEnLaLista || panel.pastilla != nil)
     }
 
     var body: some View {

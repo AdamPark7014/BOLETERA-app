@@ -635,6 +635,7 @@ enum V4TaqVentaTexto {
         if !hora.isEmpty { partes.append(hora) }
         if titulo(venta) == nil && venta.boletos > 0 { partes.append(venta.boletos == 1 ? "1 boleto" : "\(venta.boletos) boletos") }
         if let metodo = venta.etiquetaMetodo { partes.append(metodo) }
+        if let reparto = venta.repartoMixto { partes.append(reparto) }
         if let referencia, !referencia.isEmpty { partes.append("ref. " + referencia) }
         return partes
     }

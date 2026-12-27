@@ -256,17 +256,20 @@ extension CapturasUITests {
         let puntos: [(CGFloat, CGFloat)] = [
             (0.50, 0.42), (0.44, 0.40), (0.56, 0.44), (0.50, 0.36), (0.38, 0.46), (0.62, 0.38), (0.50, 0.50), (0.46, 0.34),
         ]
-        // Centro de cada zona del recinto de la siembra, como fracción del lienzo del plano (de arriba abajo: pista, platea, balcón, VIP).
-        let zonas: [(CGFloat, CGFloat)] = [(0.50, 0.74), (0.50, 0.39), (0.50, 0.57), (0.50, 0.22)]
+        // La zona de la venta ya sale en su tarjeta: primero se usa su «Elegir asientos» (`nil`, sin tocar el plano). Luego, el centro de
+        // cada zona del recinto de la siembra, como fracción del lienzo (la de hasta abajo, 0.89, es Mezanine).
+        let zonas: [(CGFloat, CGFloat)?] = [nil, (0.50, 0.89), (0.50, 0.74), (0.50, 0.39), (0.50, 0.57), (0.50, 0.22)]
         let lienzo = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "taquilla.asientos.plano", "Mapa del recinto")
         ).firstMatch
         var elegido = false
         var acercado = false
-        for (zx, zy) in zonas where !elegido {
+        for zona in zonas where !elegido {
             guard lienzo.exists else { break }
-            lienzo.coordinate(withNormalizedOffset: CGVector(dx: zx, dy: zy)).tap()
-            pausa(1.2)
+            if let (zx, zy) = zona {
+                lienzo.coordinate(withNormalizedOffset: CGVector(dx: zx, dy: zy)).tap()
+                pausa(1.2)
+            }
             let elegirAsientos = porId("mapa.zona.elegirAsientos")
             if elegirAsientos.waitForExistence(timeout: 2.5), tocar(elegirAsientos) { pausa(2.5) }
             if !acercado {

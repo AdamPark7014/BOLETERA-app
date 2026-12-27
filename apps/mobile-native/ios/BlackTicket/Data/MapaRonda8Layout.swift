@@ -216,6 +216,8 @@ enum HintDelMapa {
 
     static let textoSinZona: String = "Toca una zona del mapa para ver su precio y cuántos quedan."
     static let textoZonaConAsientos: String = "Acerca el mapa o toca «Elegir asientos» para escoger tu lugar."
+    /// Lo mismo cuando «Elegir asientos» no está a la vista (taquilla, con la tarjeta de la zona cerrada).
+    static let textoZonaSinBoton: String = "Acerca el mapa o toca la zona para escoger el lugar."
     static let textoAcercado: String = "Toca un asiento para elegirlo."
 
     static func estado(hayZona: Bool, acercado: Bool) -> Estado {
@@ -224,12 +226,13 @@ enum HintDelMapa {
     }
 
     /// El ÚNICO aviso de debajo del mapa (en iPad antes salían dos seguidos). `nil`: no hay nada que decir.
-    static func texto(estado: Estado, zonaConAsientos: Bool, hayEleccion: Bool) -> String? {
+    static func texto(estado: Estado, zonaConAsientos: Bool, hayEleccion: Bool, hayBoton: Bool = true) -> String? {
         switch estado {
         case .sinZona:
             return textoSinZona
         case .zonaElegida:
-            return (zonaConAsientos && !hayEleccion) ? textoZonaConAsientos : nil
+            guard zonaConAsientos && !hayEleccion else { return nil }
+            return hayBoton ? textoZonaConAsientos : textoZonaSinBoton
         case .acercado:
             return hayEleccion ? nil : textoAcercado
         }

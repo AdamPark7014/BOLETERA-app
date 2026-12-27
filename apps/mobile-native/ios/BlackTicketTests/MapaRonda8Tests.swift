@@ -652,6 +652,12 @@ final class MapaR8AvisoTests: XCTestCase {
             HintDelMapa.textoZonaConAsientos
         )
         XCTAssertNil(HintDelMapa.texto(estado: .zonaElegida, zonaConAsientos: false, hayEleccion: false))
+        // Sin el botón a la vista (taquilla con la tarjeta cerrada) el aviso no lo nombra.
+        XCTAssertEqual(
+            HintDelMapa.texto(estado: .zonaElegida, zonaConAsientos: true, hayEleccion: false, hayBoton: false),
+            HintDelMapa.textoZonaSinBoton
+        )
+        XCTAssertFalse(HintDelMapa.textoZonaSinBoton.contains("Elegir asientos"))
         XCTAssertEqual(
             HintDelMapa.texto(estado: .acercado, zonaConAsientos: true, hayEleccion: false),
             HintDelMapa.textoAcercado

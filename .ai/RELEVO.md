@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 08:47 UTC (caja):** iPhone, taquilla: zonas, plano y venta mixta corregidos, con pruebas en verde; faltan capturas (asiento y PIN del cierre). Caja web nueva: ver la corrida 52082589889. Detalle en BITACORA.md.
 > **27-12 08:38 UTC (caja):** `tactil.yml -f sistema=1` prueba la caja web nueva de principio a fin, con una venta mixta; falta ver su primera corrida. En prueba, arreglos de iPhone (52079211059). Detalle en BITACORA.md.
 > **27-12 08:29 UTC (caja):** caja web nueva (apagada): corregido Cobrar con el teléfono acostado. Falta una venta mixta contra la API y calificar. En prueba, arreglos de iPhone (52079211059). Detalle en BITACORA.md.
 > **27-12 08:23 UTC (caja):** caja web nueva (apagada): pago mixto, aviso de apartado vencido y precio por forma de pago; falta una venta mixta contra la API. En prueba, arreglos de iPhone (plano con la zona ya elegida). Detalle en BITACORA.md.

@@ -415,6 +415,14 @@ struct TaquillaVentaReciente: Equatable, Identifiable {
         return efectivo > 0.004 && tarjeta > 0.004
     }
 
+    /// «$100 ef. + $467 tj.» de una venta mixta, igual que en Android; `nil` si no es mixta o el servidor no mandó cuánto fue de cada una.
+    var repartoMixto: String? {
+        guard esMixto, !partes.isEmpty else { return nil }
+        let efectivo: Double = partes.filter { (p: TaquillaVentaParte) -> Bool in p.metodo == "CASH" }.reduce(0) { $0 + $1.monto }
+        let tarjeta: Double = partes.filter { (p: TaquillaVentaParte) -> Bool in p.metodo == "CARD" }.reduce(0) { $0 + $1.monto }
+        return TaquillaDinero.billete(efectivo) + " ef. + " + TaquillaDinero.billete(tarjeta) + " tj."
+    }
+
     /// «Efectivo», «Tarjeta», «Mixto» o «Cortesía»; `nil` si el método no se conoce.
     var etiquetaMetodo: String? {
         if cortesia { return "Cortesía" }
