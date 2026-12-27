@@ -996,3 +996,8 @@
     min-width: 44px;
   }
 }
+
+// La franja llega al borde de su tarjeta: sin una raya blanca debajo.
+:global([data-marco-unico]) :has(> .franja) {
+  padding-bottom: 0;
+}

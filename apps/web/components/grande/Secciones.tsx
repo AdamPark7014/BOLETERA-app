@@ -155,7 +155,7 @@ export function MasComprados({ lista, calendario }: { lista: Tarjeta[]; calendar
                 hue={e.hue}
                 sizes={
                   i === 0
-                    ? '(max-width: 699px) 130vw, (max-width: 1099px) 100vw, 34vw'
+                    ? '(max-width: 699px) 270vw, (max-width: 1099px) 150vw, 100vw'
                     : '(max-width: 699px) 90px, (max-width: 1699px) 320px, 22vw'
                 }
                 ancho={i === 0 ? 1100 : 420}

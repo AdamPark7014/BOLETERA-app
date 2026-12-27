@@ -313,7 +313,7 @@ export async function Resultados({ filtros: f }: { filtros: Filtros }) {
   const vista = f.vista ?? (movil ? 'lista' : 'rejilla');
   return (
     <PaginaGrande ciudad={f.city ?? null} muestra={r.items.some((e) => e.isSample)}>
-      <section className="l-busq w">
+      <section className="l-busq w" data-buscar="">
         <Migas partes={[{ texto: 'Resultados' }]} />
         <h1>{titulo(f)}</h1>
         <form className="l-campo" role="search" action="/buscar">

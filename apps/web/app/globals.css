@@ -238,6 +238,18 @@ html[data-tienda='grande'] [data-black-ticket] {
   --bt-tit-caja: none;
   --bt-tit-aire: -0.02em;
   --bt-tit-palabra: 0;
+  /* El mismo botón dorado que la portada. */
+  --bt-pro-gold-fill: linear-gradient(180deg, #f8e3aa 0%, #dcb86c 46%, #b88b3b 100%);
+  --bt-pro-gold-fill-hover: linear-gradient(180deg, #fbecc4 0%, #e6c57e 46%, #c69a49 100%);
+  --bt-pro-on-gold: #1a1205;
+}
+/* Una sola letra de texto (Geist): las pantallas de siempre ya no traen una tercera familia. */
+html[data-tienda='grande'] .app-shell {
+  background: #08080a;
+}
+html[data-tienda='grande'] body {
+  background: #08080a;
+  --font-roboto: var(--font-geist);
 }
 html[data-tienda='grande'] .btg-trozo ~ main {
   --bt-hdr: 0px;

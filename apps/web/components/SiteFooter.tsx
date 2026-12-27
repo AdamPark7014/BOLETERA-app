@@ -6,11 +6,11 @@ import { PieTienda } from '@/components/tienda/EncabezadoTienda';
 
 /** Pantallas que, con la tienda en grande encendida, traen su propio pie. */
 const CON_PIE_GRANDE =
-  /^\/(events\/[^/]+|creditos|buscar|(categoria|ciudades|artistas|venues)\/[^/]+)$/;
+  /^\/(events\/[^/]+|creditos|buscar|ayuda|ciudades|artistas|venues|(categoria|ciudades|artistas|venues)\/[^/]+)$/;
 
 /** Listados y páginas de información: llevan el pie completo; pagar, entrar y la cuenta, el corto. */
 const PIE_COMPLETO =
-  /^\/(artistas|venues|ciudades|puntos-de-venta|ayuda|terminos|privacidad|eliminar-cuenta|abonos|membresias|resale)$/;
+  /^\/(puntos-de-venta|terminos|privacidad|eliminar-cuenta|abonos|membresias|resale)$/;
 
 /** Pie único de la tienda en todas las páginas menos el Inicio, que lo trae dentro. */
 export function SiteFooter({ grande = false }: { grande?: boolean }) {

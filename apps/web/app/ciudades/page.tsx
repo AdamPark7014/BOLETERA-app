@@ -2,12 +2,14 @@ import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
+import { IndiceCiudades } from '@/components/grande/PaginaIndices';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import { columnasCss } from '@/lib/columnas';
 import { fotosDeCartelera } from '@/lib/fotos-cartelera';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
+import { tiendaGrande } from '@/lib/tienda/interruptor';
 import styles from '../hub.module.scss';
 import { StageArt, TicketState } from '@boletera/ui';
 
@@ -23,6 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CiudadesPage() {
+  if (await tiendaGrande()) return <IndiceCiudades />;
   let cities: CityFacet[] = [];
   let failed = false;
   const fotos = fotosDeCartelera();

@@ -184,7 +184,7 @@ function Contenido({
         />
         <V4Button variant="ghost" onClick={onActualizar}>
           <V4Icon name="arrows-clockwise" size={18} />
-          Actualizar
+          <span className={s.actualizar}>Actualizar</span>
         </V4Button>
       </ListaCabecera>
 
@@ -313,6 +313,18 @@ function Contenido({
                         >
                           Ver en la cartera
                         </button>
+                      ) : t.clave === 'espera' ? (
+                        <Link href="/waitlist" className={`${panel.accionTexto} ${s.soloUnico}`}>
+                          Ver la lista de espera
+                        </Link>
+                      ) : t.clave === 'riesgo' ? (
+                        <button
+                          type="button"
+                          className={`${panel.accionTexto} ${s.soloUnico}`}
+                          onClick={() => irACartera('lapsing')}
+                        >
+                          Ver en la cartera
+                        </button>
                       ) : null}
                     </li>
                   ))}
@@ -321,7 +333,7 @@ function Contenido({
             </Tarjeta>
           </div>
 
-          <div className={panel.par}>
+          <div className={`${panel.par} ${resumen.enRiesgo.length === 0 ? s.sinRiesgo : ''}`}>
             <Tarjeta titulo="Podrían no volver" plana>
               {resumen.enRiesgo.length === 0 ? (
                 <V4State icon="heart" title="Nadie en riesgo">

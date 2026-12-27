@@ -17,7 +17,7 @@ export const SEGMENTOS: Record<
   ClaveSegmento,
   { nombre: string; frase: string; tono: 'dark' | 'ok' | 'info' | 'warn' | 'neutral' }
 > = {
-  vip: { nombre: 'VIP', frase: 'Decil superior de gasto con compras repetidas', tono: 'dark' },
+  vip: { nombre: 'VIP', frase: 'El 10 % que más gasta y repite', tono: 'dark' },
   repeat: { nombre: 'Recurrente', frase: 'Compró dos veces o más', tono: 'ok' },
   new: { nombre: 'Nuevo', frase: 'Primera compra en los últimos 3 meses', tono: 'info' },
   lapsing: {

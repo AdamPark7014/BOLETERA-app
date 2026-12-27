@@ -52,7 +52,7 @@ export async function TeGusta({
       <Carril etiqueta="También te puede gustar">
         {vistas.map((v) => (
           <li key={v.id}>
-            <Tarjeta v={v} sizes="(max-width: 760px) 60vw, 300px" />
+            <Tarjeta v={v} sizes="(max-width: 760px) 500px, 640px" />
           </li>
         ))}
       </Carril>

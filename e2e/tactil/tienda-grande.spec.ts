@@ -69,7 +69,42 @@ async function comprobarFotoSinTapar(page: Page): Promise<void> {
   expect(titulo!.y, 'el título monta la foto').toBeGreaterThanOrEqual(foto!.y + foto!.height - 2);
 }
 
+/** Lo que hizo el navegador, para saber por qué una pantalla se quedó vacía (la captura negra no lo dice). */
+let bitacora: string[] = [];
+
+test.afterEach(async ({ page }, info) => {
+  if (info.status === info.expectedStatus) return;
+  const estado = await page
+    .evaluate(() => ({
+      ruta: location.pathname,
+      alto: document.documentElement.scrollHeight,
+      hojas: [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].map(
+        (l) => `${l.href.split('/').pop()} ${l.sheet ? 'lista' : 'SIN CARGAR'}`
+      ),
+      bloques: [...document.querySelectorAll('.app-shell, .app-shell > *, .app-shell__content > *')]
+        .slice(0, 40)
+        .map(
+          (e) =>
+            `${e.tagName}.${e.getAttribute('class')?.slice(0, 40) ?? ''} ${getComputedStyle(e).display} ` +
+            `${(e as HTMLElement).offsetHeight}px ${e.getAttribute('style')?.slice(0, 60) ?? ''}`
+        ),
+    }))
+    .catch((e: unknown) => String(e));
+  console.log('— navegador —\n' + bitacora.slice(-60).join('\n'));
+  console.log('— pantalla —\n' + JSON.stringify(estado, null, 1));
+});
+
 test.beforeEach(async ({ page }) => {
+  bitacora = [];
+  const t0 = Date.now();
+  const anota = (x: string) => bitacora.push(`${Date.now() - t0} ms ${x.slice(0, 300)}`);
+  page.on('pageerror', (e) => anota(`error: ${e.message}`));
+  page.on('console', (m) => m.type() === 'error' && anota(`consola: ${m.text()}`));
+  page.on('requestfailed', (r) => anota(`sin respuesta: ${r.url()} ${r.failure()?.errorText}`));
+  page.on('response', (r) => {
+    if (r.status() >= 400 || r.url().includes('_rsc=')) anota(`${r.status()} ${r.url()}`);
+  });
+  page.on('framenavigated', (f) => f === page.mainFrame() && anota(`dirección: ${f.url()}`));
   await page.goto(`${WEB_GRANDE_URL}/`, { waitUntil: 'load' });
   if ((await page.locator('main[data-grande]').count()) === 0) {
     const exigida = process.env.TACTIL_TIENDA_GRANDE === '1';

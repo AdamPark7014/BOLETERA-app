@@ -104,7 +104,9 @@ export function Semana({
                   Ejemplo
                 </span>
               ) : null}
-              <h3>{primero.titulo}</h3>
+              <h3>
+                <Nombre titulo={primero.titulo} />
+              </h3>
               <div className="meta">
                 <span>
                   <Ico id="cal" />

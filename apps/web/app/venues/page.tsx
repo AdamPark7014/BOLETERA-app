@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
+import { IndiceRecintos } from '@/components/grande/PaginaIndices';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import { columnasCss } from '@/lib/columnas';
@@ -9,6 +10,7 @@ import { fotosDeCartelera } from '@/lib/fotos-cartelera';
 import { initialsOf } from '@/lib/initials';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
+import { tiendaGrande } from '@/lib/tienda/interruptor';
 import { StageArt, TicketState } from '@boletera/ui';
 import styles from '../hub.module.scss';
 
@@ -46,6 +48,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function VenuesPage() {
+  if (await tiendaGrande()) return <IndiceRecintos />;
   let venues: VenueHit[] = [];
   let failed = false;
   const fotos = fotosDeCartelera();

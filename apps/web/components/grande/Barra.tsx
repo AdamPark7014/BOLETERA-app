@@ -427,7 +427,10 @@ export function Barra({
       <nav className={tabBarShown(ruta) ? 'tabbar fija' : 'tabbar'} aria-label="Accesos rápidos">
         {item('/', 'casa', 'Inicio', pagina === 'portada')}
         {item('/buscar', 'lupa', 'Buscar', ruta === '/buscar')}
-        {item(ancla('categorias'), 'cuadros', 'Categorías', ruta.startsWith('/categoria/'))}
+        {/* En la portada, solo si la sección salió: sin categorías la pestaña no llevaba a nada. */}
+        {pagina === 'interior' || hay('categorias')
+          ? item(ancla('categorias'), 'cuadros', 'Categorías', ruta.startsWith('/categoria/'))
+          : null}
         {item('/cuenta', 'boleto', 'Mis boletos', ruta.startsWith('/cuenta'))}
       </nav>
     </>

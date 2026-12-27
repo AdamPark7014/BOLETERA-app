@@ -37,7 +37,7 @@ export function CabezaEdicion({
 
   return (
     <>
-      <nav aria-label="Dónde estás">
+      <nav aria-label="Dónde estás" className={own.ruta}>
         <ol className={own.migas}>
           <li>
             <Link href="/events">Eventos</Link>
@@ -103,7 +103,7 @@ export function CabezaEdicion({
         </div>
 
         <div className={own.cabezaAcciones}>
-          <Link href={`/events/${eventId}`} className={own.botonCristal}>
+          <Link href={`/events/${eventId}`} className={`${own.botonCristal} ${own.volver}`}>
             <V4Icon name="arrow-left" size={16} />
             Volver<span className={own.extra}> al evento</span>
           </Link>

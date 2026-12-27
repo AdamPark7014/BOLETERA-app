@@ -47,6 +47,8 @@ export default function MarcoUnico({
   const { tema } = useTemaV5();
   const [buscando, setBuscando] = useState(false);
   const tituloVisible = useTituloVisible();
+  // Dentro de un evento u otra ficha ya hay pestañas propias: las del módulo solo salen en sus listas.
+  const enLista = hermanas.some((h) => h.href.split('?')[0] === ruta);
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -88,7 +90,12 @@ export default function MarcoUnico({
       >
         {null}
       </Marco>
-      <V4Root theme={tema} className={`${v5.marco} ${s.cuerpo}`} data-marco-v5="">
+      <V4Root
+        theme={tema}
+        className={`${v5.marco} ${s.cuerpo}`}
+        data-marco-v5=""
+        data-marco-unico=""
+      >
         <header className={s.barra}>
           <Link href={atrasDe(ruta, seccion)} className={s.circulo} aria-label="Atrás">
             <Glifo nombre="caret-left" peso="bold" tam={20} />
@@ -109,7 +116,7 @@ export default function MarcoUnico({
             <Glifo nombre="magnifying-glass" tam={20} />
           </button>
         </header>
-        {hermanas.length > 1 ? (
+        {hermanas.length > 1 && enLista ? (
           <nav className={s.hermanas} aria-label="Pantallas de este módulo" data-scroll-x>
             {hermanas.map((h) => (
               <Link key={h.id} href={h.href} aria-current={h.id === actual ? 'page' : undefined}>

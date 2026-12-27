@@ -653,12 +653,14 @@
 /* Tienda en grande: estos listados llevan el mismo título, la misma ruta y el mismo aire que Buscar y Categoría. */
 :global(html[data-tienda='grande']) {
   .page {
+    max-width: 2360px;
+    padding-inline: clamp(16px, 3.6vw, 96px);
     padding-top: 24px;
   }
 
   .hero h1 {
     font-family: var(--font-archivo, 'Archivo'), system-ui, sans-serif;
-    font-size: clamp(34px, 3.6vw, 64px);
+    font-size: clamp(34px, 2.9vw, 44px);
     font-stretch: 112%;
     font-weight: 840;
     letter-spacing: -0.02em;

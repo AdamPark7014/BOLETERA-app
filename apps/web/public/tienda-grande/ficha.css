@@ -32,7 +32,7 @@
   position: relative;
   display: block;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--r, 14px);
   /* El cartel sin foto va oscuro en los dos temas: la fecha en blanco se lee igual. */
   background:
     radial-gradient(80% 70% at 50% 30%, hsl(var(--ev-h, 38), 45%, 34%), transparent 75%), #17151a;
@@ -71,7 +71,7 @@
     linear-gradient(165deg, hsl(var(--ev-h), 40%, 17%), #0c0b0e 75%);
   color: #fbf6e8;
   font-family: var(--t-display, inherit);
-  font-size: clamp(16px, 1.6vw, 22px);
+  font-size: 1.125rem;
   font-weight: 800;
   line-height: 1.1;
   text-transform: uppercase;
@@ -80,18 +80,18 @@
 
 .bgc-precio {
   color: var(--t-tx);
-  font-size: 13px;
+  font-size: 0.875rem;
   white-space: nowrap;
 }
 .bgc-precio b {
   color: var(--t-ink);
-  font-size: 15px;
+  font-size: 1rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .bgc-agotado {
-  font-size: 13px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: #b3343c;
 }
@@ -104,7 +104,7 @@ html[data-bt-tema='oscuro'] .bgc-agotado {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  border-radius: 14px;
+  border-radius: var(--r, 14px);
 }
 .bgc-tarjeta:hover .bgc-marco img {
   transform: scale(1.03);
@@ -134,7 +134,7 @@ html[data-bt-tema='oscuro'] .bgc-agotado {
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.72);
   color: #fff;
-  font-size: 12.5px;
+  font-size: 0.75rem;
   font-weight: 650;
 }
 
@@ -145,7 +145,7 @@ html[data-bt-tema='oscuro'] .bgc-agotado {
   min-width: 0;
 }
 .bgc-tx > b {
-  font-size: 15.5px;
+  font-size: 1rem;
   font-weight: 660;
   line-height: 1.22;
   display: -webkit-box;
@@ -154,7 +154,7 @@ html[data-bt-tema='oscuro'] .bgc-agotado {
   overflow: hidden;
 }
 .bgc-tx > span {
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--t-tx);
 }
 .bgc-tx > .bgc-precio b {
@@ -262,7 +262,7 @@ section.bgf-suelto > button {
   width: 100%;
   padding: 0;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--r, 14px);
   overflow: hidden;
   background: #0b0b0f;
   cursor: pointer;
@@ -283,7 +283,7 @@ section.bgf-suelto > button {
 .bgf-titulo {
   margin: 0;
   color: var(--tv-t1);
-  font: 800 clamp(26px, 3vw, 40px)/1.05 var(--tv-f-d);
+  font: 800 var(--h-sec)/1.05 var(--tv-f-d);
   font-stretch: 112%;
   letter-spacing: -0.035em;
   text-wrap: balance;
@@ -292,7 +292,7 @@ section.bgf-suelto > button {
 .bgf-sub {
   margin: 8px 0 0;
   color: var(--tv-t3);
-  font: 400 15px/1.45 var(--tv-f-u);
+  font: 400 1rem/1.45 var(--tv-f-u);
 }
 
 .bgf-ver {
@@ -301,7 +301,7 @@ section.bgf-suelto > button {
   min-height: 44px;
   margin-top: 8px;
   color: var(--tv-gold-ink);
-  font: 620 15px/1 var(--tv-f-u);
+  font: 620 1rem/1 var(--tv-f-u);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -325,7 +325,7 @@ section.bgf-suelto > button {
   padding: 0;
   list-style: none;
   color: rgba(255, 255, 255, 0.68);
-  font: 500 13.5px/1.2 var(--tv-f-u);
+  font: 500 0.875rem/1.2 var(--tv-f-u);
 }
 .bgf-ruta ol li + li::before {
   content: '/';
@@ -367,7 +367,7 @@ section.bgf-suelto > button {
 }
 .bgf-pestanas ul {
   display: flex;
-  gap: 4px;
+  gap: 8px;
   margin: 0;
   /* El texto de la primera pestaña arranca donde arranca el contenido; la fila se desliza hasta la orilla. */
   padding: 0 max(8px, (100% - var(--tv-wrap)) / 2 - 12px);
@@ -385,7 +385,7 @@ section.bgf-suelto > button {
   padding: 0 12px;
   border-bottom: 3px solid transparent;
   color: var(--tv-t3);
-  font: 620 14.5px/1 var(--tv-f-u);
+  font: 620 0.875rem/1 var(--tv-f-u);
   white-space: nowrap;
 }
 .bgf-pestanas a:hover {
@@ -447,10 +447,10 @@ section.bgf-suelto > button {
   border: 1px solid var(--tv-gold-ink);
   border-radius: 50%;
   color: var(--tv-gold-ink);
-  font: 700 15px/1 var(--tv-f-u);
+  font: 700 1rem/1 var(--tv-f-u);
 }
 .bgf-fecha b {
-  font: 800 clamp(40px, 3.6vw, 62px)/1.02 var(--tv-f-d);
+  font: 800 var(--h-sec)/1.02 var(--tv-f-d);
   font-stretch: 115%;
 }
 .bgf-fecha[data-agotada] b {
@@ -459,7 +459,7 @@ section.bgf-suelto > button {
 
 .bgf-fechaDia {
   color: var(--tv-gold-ink);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -467,13 +467,13 @@ section.bgf-suelto > button {
 
 .bgf-fechaMes {
   color: var(--tv-t3);
-  font-size: 13px;
+  font-size: 0.875rem;
   text-transform: capitalize;
 }
 
 .bgf-fechaHora {
   margin-top: 10px;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -481,13 +481,13 @@ section.bgf-suelto > button {
 .bgf-fechaLugar,
 .bgf-fechaActual {
   color: var(--tv-t3);
-  font-size: 13px;
+  font-size: 0.875rem;
   line-height: 1.35;
 }
 
 .bgf-fechaNota {
   margin-top: 4px;
-  font-size: 13px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: var(--tv-gold-ink);
 }
@@ -497,7 +497,7 @@ section.bgf-suelto > button {
   max-width: 62ch;
   margin: 0 0 22px;
   color: var(--tv-t1);
-  font: 400 clamp(17px, 1.5vw, 21px)/1.55 var(--tv-f-u);
+  font: 400 1rem/1.55 var(--tv-f-u);
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -524,14 +524,14 @@ section.bgf-suelto > button {
 }
 .bgf-hechos dt {
   color: var(--tv-t3);
-  font: 700 12px/1.3 var(--tv-f-u);
+  font: 700 0.75rem/1.3 var(--tv-f-u);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .bgf-hechos dd {
   margin: 6px 0 0;
   color: var(--tv-t1);
-  font: 700 16px/1.35 var(--tv-f-u);
+  font: 700 1rem/1.35 var(--tv-f-u);
 }
 
 /* ------------------------------------------------------------------ en escena */
@@ -553,12 +553,12 @@ section.bgf-suelto > button {
 }
 .bgf-persona b {
   margin-top: 8px;
-  font-size: 15px;
+  font-size: 1rem;
   line-height: 1.25;
 }
 .bgf-persona > span:last-child {
   color: var(--tv-t3);
-  font-size: 13px;
+  font-size: 0.875rem;
 }
 .bgf-persona:focus-visible {
   outline: 2px solid var(--tv-gold-ink);
@@ -595,7 +595,7 @@ section.bgf-suelto > button {
 .bgf-escena[data-uno] .bgf-persona b {
   grid-row: 2;
   margin: 0;
-  font: 800 clamp(22px, 2.6vw, 36px)/1.05 var(--tv-f-d);
+  font: 800 var(--h-tar)/1.05 var(--tv-f-d);
   font-stretch: 112%;
 }
 .bgf-escena[data-uno] .bgf-persona > span:last-child {
@@ -603,7 +603,7 @@ section.bgf-suelto > button {
   display: block;
   margin-top: 14px;
   color: var(--tv-gold-ink);
-  font-size: 15px;
+  font-size: 1rem;
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -616,7 +616,7 @@ section.bgf-suelto > button {
   }
 }
 .bgf-inicial {
-  font: 800 44px/1 var(--tv-f-d);
+  font: 800 2.75rem/1 var(--tv-f-d);
   color: #f0d79c;
 }
 
@@ -643,13 +643,13 @@ section.bgf-suelto > button {
 }
 .bgf-edad b {
   color: var(--tv-gold-ink);
-  font: 800 64px/1 var(--tv-f-d);
+  font: 800 4rem/1 var(--tv-f-d);
   font-stretch: 115%;
 }
 .bgf-edad p {
   margin: 0;
   color: var(--tv-t1);
-  font: 500 15px/1.45 var(--tv-f-u);
+  font: 500 1rem/1.45 var(--tv-f-u);
 }
 
 .bgf-politicas {
@@ -669,7 +669,7 @@ section.bgf-suelto > button {
   gap: 14px;
   align-items: center;
   color: var(--tv-t1);
-  font: 400 15.5px/1.45 var(--tv-f-u);
+  font: 400 1rem/1.45 var(--tv-f-u);
 }
 .bgf-politicas a {
   display: inline-block;
@@ -699,7 +699,7 @@ section.bgf-suelto > button {
   gap: 12px;
   min-height: 56px;
   color: var(--tv-t1);
-  font-size: 15.5px;
+  font-size: 1rem;
   font-weight: 620;
   list-style: none;
   cursor: pointer;
@@ -710,7 +710,7 @@ section.bgf-suelto > button {
 .bgf-preguntas summary::after {
   content: '+';
   color: var(--tv-gold-ink);
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 500;
 }
 .bgf-preguntas summary:focus-visible {
@@ -723,7 +723,7 @@ section.bgf-suelto > button {
 .bgf-preguntas p {
   margin: 0 0 18px;
   color: var(--tv-t3);
-  font-size: 15px;
+  font-size: 1rem;
   line-height: 1.55;
 }
 
@@ -765,12 +765,12 @@ section.bgf-suelto > button {
   width: 44px;
 }
 .bgf-paradaDia b {
-  font: 800 26px/1 var(--tv-f-d);
+  font: 800 1.75rem/1 var(--tv-f-d);
   font-stretch: 115%;
 }
 .bgf-paradaDia span {
   color: var(--tv-t3);
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -783,24 +783,24 @@ section.bgf-suelto > button {
   min-width: 0;
 }
 .bgf-paradaTx > b {
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.25;
 }
 .bgf-paradaTx > span {
   color: var(--tv-t3);
-  font-size: 13px;
+  font-size: 0.875rem;
   line-height: 1.4;
 }
 
 .bgf-paradaPrecio {
   flex: none;
   color: var(--tv-t3);
-  font-size: 13px;
+  font-size: 0.875rem;
   white-space: nowrap;
 }
 .bgf-paradaPrecio b {
   color: var(--tv-t1);
-  font-size: 15px;
+  font-size: 1rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -822,11 +822,11 @@ section.bgf-suelto > button {
 }
 .bgf-momentos b {
   display: block;
-  font: 800 24px/1.1 var(--tv-f-d);
+  font: 800 1.375rem/1.1 var(--tv-f-d);
   font-variant-numeric: tabular-nums;
 }
 .bgf-momentos span {
-  font-size: 13.5px;
+  font-size: 0.875rem;
   opacity: 0.75;
 }
 
@@ -918,7 +918,7 @@ section.bgf-suelto > button {
   background: transparent;
   color: #fff;
   font: inherit;
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -935,7 +935,7 @@ section.bgf-suelto > button {
 .bgf-porZonaVista {
   margin: 14px 0 0;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: var(--r, 14px);
   background: #050506;
 }
 .bgf-porZonaVista > p {
@@ -948,5 +948,5 @@ section.bgf-suelto > button {
 .bgf-porZonaVista figcaption {
   padding: 10px 14px;
   color: #cfccd4;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }

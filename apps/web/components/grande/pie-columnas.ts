@@ -60,7 +60,6 @@ export function columnasDePie({
       enlaces: [
         { texto: 'Aviso de privacidad', href: '/privacidad' },
         { texto: 'Términos y condiciones', href: '/terminos' },
-        { texto: 'Créditos de fotos', href: '/creditos' },
       ],
     },
   ];

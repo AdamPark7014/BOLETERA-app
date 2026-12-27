@@ -225,6 +225,12 @@
   }
 }
 
+// Tienda en grande: el mismo dorado que la portada, el carrito y el pago.
+:global(html[data-tienda='grande']) .champ {
+  background: var(--bt-pro-gold-fill);
+  color: var(--bt-pro-on-gold);
+}
+
 // Tinta: negro con letra champaña (en oscuro se invierte a champaña con letra negra).
 .tinta {
   background: var(--tv-ink);

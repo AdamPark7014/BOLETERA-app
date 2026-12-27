@@ -1,5 +1,12 @@
 /* Tienda «en grande»: la hoja de la maqueta aprobada (datos/proyectos-claude/black-ticket/tienda-en-grande), acotada a
    `.btg` para que no toque nada fuera. Generada desde base.css y portada.css; lo propio de la tienda va en extra.css. */
+/* La escala de títulos de toda la tienda: página, sección y tarjeta. En píxeles para que una pantalla enorme no la infle
+   dos veces (la letra base ya crece). */
+html[data-tienda='grande'] {
+  --h-pag: clamp(34px, 2.9vw, 44px);
+  --h-sec: clamp(28px, 2.1vw, 36px);
+  --h-tar: clamp(22px, 1.5vw, 28px);
+}
 /* ---- maqueta/base.css ---- */
 .btg {
   --bg: #08080a;
@@ -92,7 +99,7 @@ html:has(.btg) {
 .btg :focus-visible {
   outline: 2px solid var(--gold-hi);
   outline-offset: 3px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .btg .sr {
   position: absolute;
@@ -110,7 +117,7 @@ html:has(.btg) {
   background: #fff;
   color: #111;
   padding: 12px 18px;
-  border-radius: 10px;
+  border-radius: var(--r, 14px);
   font-weight: 600;
 }
 .btg .saltar:focus {
@@ -134,14 +141,14 @@ html:has(.btg) {
   flex-wrap: wrap;
 }
 .btg .sec-hd h2 {
-  font-size: clamp(2rem, 3.3vw, 3.9rem);
+  font-size: var(--h-sec);
   font-weight: 820;
 }
 .btg .sec-hd p {
   color: var(--tx);
   max-width: 54ch;
   margin-top: 0.6rem;
-  font-size: 1.06rem;
+  font-size: 1rem;
 }
 .btg .kicker {
   display: inline-flex;
@@ -149,7 +156,7 @@ html:has(.btg) {
   gap: 0.55rem;
   color: var(--gold);
   font-weight: 600;
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   margin-bottom: 0.7rem;
@@ -229,12 +236,12 @@ html:has(.btg) {
 .btg .btn-gr {
   min-height: 58px;
   padding: 0 2rem;
-  font-size: 1.08rem;
+  font-size: 1.125rem;
 }
 .btg .btn-ch {
   min-height: 44px;
   padding: 0 1.05rem;
-  font-size: 0.94rem;
+  font-size: 1rem;
 }
 .btg .etq {
   display: inline-flex;
@@ -242,7 +249,7 @@ html:has(.btg) {
   gap: 0.35rem;
   height: 1.55rem;
   padding: 0 0.6rem;
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -267,7 +274,7 @@ html:has(.btg) {
   align-items: center;
   height: 1.4rem;
   padding: 0 0.5rem;
-  border-radius: 5px;
+  border-radius: 8px;
   border: 1px dashed rgba(246, 223, 164, 0.6);
   color: var(--gold-hi);
   font-size: 0.75rem;
@@ -371,9 +378,9 @@ html:has(.btg) {
   align-items: center;
   min-height: 46px;
   padding: 0 0.72rem;
-  border-radius: 10px;
+  border-radius: var(--r, 14px);
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 1rem;
   white-space: nowrap;
 }
 .btg .nav > div > a:hover,
@@ -393,7 +400,7 @@ html:has(.btg) {
   border: 1px solid rgba(255, 255, 255, 0.26);
   background: rgba(10, 10, 12, 0.5);
   color: var(--tx);
-  font-size: 0.95rem;
+  font-size: 1rem;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -415,9 +422,9 @@ html:has(.btg) {
   min-width: 46px;
   height: 46px;
   padding: 0 0.7rem;
-  border-radius: 12px;
+  border-radius: var(--r, 14px);
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: 1rem;
   white-space: nowrap;
 }
 .btg .hdr-ic:hover {
@@ -450,7 +457,7 @@ html:has(.btg) {
   background: rgba(12, 12, 15, 0.62);
   border: 1px solid rgba(255, 255, 255, 0.2);
   font-weight: 600;
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   white-space: nowrap;
 }
 .btg .tira a .ic {
@@ -476,7 +483,7 @@ html:has(.btg) {
 }
 .btg .mega h4 {
   font-family: var(--t);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--gold);
@@ -527,7 +534,8 @@ html:has(.btg) {
   inset: auto 0 0 0;
   z-index: 55;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   background: rgba(12, 12, 15, 0.97);
   border-top: 1px solid var(--line);
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
@@ -543,7 +551,7 @@ html:has(.btg) {
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--tx);
-  border-radius: 12px;
+  border-radius: var(--r, 14px);
 }
 .btg .tabbar a[aria-current] {
   color: var(--gold-hi);
@@ -591,13 +599,13 @@ html:has(.btg) {
   min-height: 56px;
   border-bottom: 1px solid var(--line);
   font-weight: 600;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 .btg .cajon-pan small {
   display: block;
   color: var(--tx2);
   font-weight: 500;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
 }
 .btg .pie {
   margin-top: var(--sec);
@@ -637,7 +645,7 @@ html:has(.btg) {
 .btg .pie-marca p {
   color: var(--tx);
   max-width: 36ch;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 .btg .pie-cols {
   display: grid;
@@ -647,7 +655,7 @@ html:has(.btg) {
 .btg .pie-cols h3 {
   font-stretch: 100%;
   line-height: normal;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--gold);
@@ -664,7 +672,7 @@ html:has(.btg) {
   align-items: center;
   min-height: 44px;
   color: var(--tx);
-  font-size: 0.96rem;
+  font-size: 1rem;
 }
 .btg .pie-cols a:hover {
   color: var(--ink);
@@ -678,7 +686,7 @@ html:has(.btg) {
   padding-top: 1.6rem;
   border-top: 1px solid var(--line);
   color: var(--tx2);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 .btg .pie-legal nav {
   display: flex;
@@ -699,7 +707,7 @@ html:has(.btg) {
   background: #14110a;
   border-block: 1px solid #3a2f17;
   color: var(--gold-hi);
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   text-align: center;
 }
 .btg.js-rev .rev {
@@ -805,7 +813,7 @@ html:has(.btg) {
   }
   .btg .nav > div > a {
     padding: 0 0.9rem;
-    font-size: 0.98rem;
+    font-size: 1rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1033,7 +1041,7 @@ html:has(.btg) {
   text-shadow: 0 6px 40px rgba(0, 0, 0, 0.55);
 }
 .btg .slide .gira-n {
-  font-size: clamp(1.15rem, 1.8vw, 2.1rem);
+  font-size: var(--h-tar);
   color: #efe9dc;
   margin-top: 0.7rem;
   font-family: var(--d);
@@ -1045,7 +1053,7 @@ html:has(.btg) {
   flex-wrap: wrap;
   gap: 0.5rem 1.6rem;
   margin-top: 1rem;
-  font-size: 1.02rem;
+  font-size: 1rem;
   font-weight: 500;
 }
 .btg .meta span {
@@ -1124,7 +1132,7 @@ html:has(.btg) {
   padding: 10px;
   background: #15151a;
   border: 1px solid var(--line2);
-  border-radius: 24px;
+  border-radius: var(--r2, 22px);
   box-shadow: 0 30px 80px -30px #000;
 }
 .btg .campo {
@@ -1135,7 +1143,7 @@ html:has(.btg) {
   min-height: 64px;
   padding: 0.4rem 1rem;
   background: var(--bg3);
-  border-radius: 16px;
+  border-radius: var(--r, 14px);
   min-width: 0;
 }
 .btg .campo .ic {
@@ -1164,7 +1172,7 @@ html:has(.btg) {
   padding: 0;
   height: 28px;
   font-weight: 600;
-  font-size: 1.05rem;
+  font-size: 1rem;
   text-overflow: ellipsis;
 }
 .btg .campo input::placeholder {
@@ -1183,8 +1191,8 @@ html:has(.btg) {
 }
 .btg .busca .btn {
   min-height: 64px;
-  border-radius: 16px;
-  font-size: 1.1rem;
+  border-radius: var(--r, 14px);
+  font-size: 1.125rem;
 }
 .btg .sugerencias {
   position: absolute;
@@ -1194,7 +1202,7 @@ html:has(.btg) {
   z-index: 20;
   background: #17171c;
   border: 1px solid var(--line2);
-  border-radius: 16px;
+  border-radius: var(--r, 14px);
   padding: 6px;
   display: none;
   box-shadow: 0 30px 60px -20px #000;
@@ -1208,7 +1216,7 @@ html:has(.btg) {
   gap: 0.8rem;
   min-height: 56px;
   padding: 4px 10px;
-  border-radius: 10px;
+  border-radius: var(--r, 14px);
 }
 .btg .sugerencias a:hover,
 .btg .sugerencias a:focus-visible {
@@ -1245,7 +1253,7 @@ html:has(.btg) {
   border-radius: 999px;
   border: 1px solid var(--line2);
   font-weight: 600;
-  font-size: 0.94rem;
+  font-size: 1rem;
   white-space: nowrap;
   flex: none;
   transition:
@@ -1306,7 +1314,7 @@ html:has(.btg) {
   width: 2.6rem;
   height: 2.6rem;
   padding: 0.55rem;
-  border-radius: 14px;
+  border-radius: var(--r, 14px);
   background: rgba(8, 8, 10, 0.7);
   border: 1px solid rgba(246, 223, 164, 0.3);
 }
@@ -1314,12 +1322,12 @@ html:has(.btg) {
   container-type: inline-size;
 }
 .btg .cat h3 {
-  font-size: clamp(1.5rem, min(2.4vw, 15cqi), 3.2rem);
+  font-size: min(var(--h-tar), 15cqi);
   font-weight: 850;
 }
 .btg .cat p {
   color: #e6e1d5;
-  font-size: 0.94rem;
+  font-size: 1rem;
   margin-top: 0.25rem;
 }
 .btg .cat .subs {
@@ -1333,7 +1341,7 @@ html:has(.btg) {
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.3);
   background: rgba(8, 8, 10, 0.55);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   font-weight: 500;
 }
 .btg .cat-conciertos {
@@ -1413,12 +1421,12 @@ html:has(.btg) {
   );
 }
 .btg .estelar h3 {
-  font-size: clamp(2rem, 2.8vw, 3.6rem);
+  font-size: var(--h-sec);
   font-weight: 860;
   text-transform: uppercase;
 }
 .btg .estelar .meta {
-  font-size: 0.98rem;
+  font-size: 1rem;
   margin-top: 0.7rem;
 }
 .btg .estelar .acciones {
@@ -1454,7 +1462,7 @@ html:has(.btg) {
   position: relative;
   width: 92px;
   height: 92px;
-  border-radius: 10px;
+  border-radius: var(--r, 14px);
 }
 .btg .fecha-b {
   position: absolute;
@@ -1472,7 +1480,7 @@ html:has(.btg) {
 }
 .btg .fecha-b b {
   font-family: var(--d);
-  font-size: 1.25rem;
+  font-size: 1.375rem;
   font-weight: 800;
 }
 .btg .fecha-b small {
@@ -1483,14 +1491,14 @@ html:has(.btg) {
   letter-spacing: 0.08em;
 }
 .btg .fila h3 {
-  font-size: 1.16rem;
+  font-size: 1.125rem;
   font-weight: 780;
   letter-spacing: -0.01em;
   line-height: 1.12;
 }
 .btg .fila p {
   color: var(--tx);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   margin-top: 0.25rem;
 }
 .btg .fila .precio {
@@ -1501,14 +1509,14 @@ html:has(.btg) {
   gap: 0.4rem;
 }
 .btg .fila .precio span {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   color: var(--tx2);
   line-height: 1.1;
 }
 .btg .fila .precio b {
   display: block;
   font-family: var(--d);
-  font-size: 1.3rem;
+  font-size: 1.375rem;
   font-weight: 800;
   color: var(--ink);
 }
@@ -1558,16 +1566,16 @@ html:has(.btg) {
 .btg .pos .foto {
   width: 72px;
   height: 72px;
-  border-radius: 10px;
+  border-radius: var(--r, 14px);
 }
 .btg .pos h3 {
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 780;
   line-height: 1.12;
 }
 .btg .pos p {
   color: var(--tx);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   margin-top: 0.2rem;
 }
 .btg .rank li:first-child .pos {
@@ -1609,7 +1617,7 @@ html:has(.btg) {
   text-align: left;
 }
 .btg .rank li:first-child h3 {
-  font-size: clamp(1.9rem, 2.6vw, 3.2rem);
+  font-size: var(--h-tar);
   text-transform: uppercase;
   font-weight: 870;
 }
@@ -1649,12 +1657,12 @@ html:has(.btg) {
   flex: 1;
 }
 .btg .pre-c h3 {
-  font-size: 1.45rem;
+  font-size: 1.375rem;
   font-weight: 820;
 }
 .btg .pre-c p {
   color: var(--tx);
-  font-size: 0.94rem;
+  font-size: 1rem;
 }
 .btg .regresiva {
   display: grid;
@@ -1667,7 +1675,7 @@ html:has(.btg) {
   flex-direction: column;
   align-items: center;
   padding: 0.6rem 0 0.5rem;
-  border-radius: 12px;
+  border-radius: var(--r, 14px);
   background: #050506;
   border: 1px solid #38301f;
 }
@@ -1729,7 +1737,7 @@ html:has(.btg) {
   text-align: center;
   font-family: var(--d);
   font-stretch: 112%;
-  font-size: 1.4rem;
+  font-size: 1.375rem;
   text-transform: capitalize;
 }
 .btg .cal {
@@ -1765,7 +1773,7 @@ html:has(.btg) {
   min-height: 56px;
   min-width: 0;
   padding: 6px 2px;
-  border-radius: 10px;
+  border-radius: var(--r, 14px);
   border: 1px solid transparent;
   text-align: left;
 }
@@ -1778,7 +1786,7 @@ html:has(.btg) {
 }
 .btg .cal-rej button b {
   font-family: var(--d);
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 750;
 }
 .btg .cal-rej button[aria-pressed='true'] {
@@ -1806,7 +1814,7 @@ html:has(.btg) {
   min-width: 0;
 }
 .btg .cal-dia h3 {
-  font-size: 1.5rem;
+  font-size: 1.375rem;
   font-weight: 820;
 }
 .btg .cal-dia > p {
@@ -1832,22 +1840,22 @@ html:has(.btg) {
 .btg .cal-dia .foto {
   width: 64px;
   height: 64px;
-  border-radius: 10px;
+  border-radius: var(--r, 14px);
 }
 .btg .cal-dia h4 {
   font-family: var(--d);
   font-stretch: 108%;
-  font-size: 1.05rem;
+  font-size: 1rem;
   line-height: 1.15;
 }
 .btg .cal-dia li p {
   color: var(--marfil-tx);
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 .btg .cal-dia .h {
   font-family: var(--m);
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   color: var(--marfil-gold);
 }
 .btg .cal-dia .mas {
@@ -1858,7 +1866,7 @@ html:has(.btg) {
 }
 .btg .cal-sig h4.tit {
   margin-top: 1.2rem;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--marfil-gold);
@@ -1904,11 +1912,11 @@ html:has(.btg) {
   );
 }
 .btg .cd h3 {
-  font-size: 1.35rem;
+  font-size: 1.375rem;
   font-weight: 830;
 }
 .btg .cd p {
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   color: #e3ded2;
 }
 .btg .cd .etq {
@@ -1925,7 +1933,7 @@ html:has(.btg) {
 }
 .btg .cd.g h3,
 .btg .cd.gg h3 {
-  font-size: clamp(1.7rem, 2.4vw, 3rem);
+  font-size: var(--h-tar);
 }
 .btg .rec {
   display: flex;
@@ -1982,12 +1990,12 @@ html:has(.btg) {
   flex: 1;
 }
 .btg .rc h3 {
-  font-size: 1.3rem;
+  font-size: 1.375rem;
   font-weight: 800;
 }
 .btg .rc p {
   color: var(--tx);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   margin-top: 0.25rem;
 }
 .btg .rc .ver3d {
@@ -1996,7 +2004,7 @@ html:has(.btg) {
   gap: 0.4rem;
   color: var(--gold-hi);
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   white-space: nowrap;
   min-height: 44px;
 }
@@ -2040,7 +2048,7 @@ html:has(.btg) {
 }
 .btg .ar p {
   color: var(--gold-hi);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
   margin-top: 0.4rem;
 }
@@ -2074,12 +2082,12 @@ html:has(.btg) {
   background: linear-gradient(to top, rgba(6, 6, 8, 0.95), rgba(6, 6, 8, 0.25) 60%);
 }
 .btg .gira-foto h3 {
-  font-size: clamp(2.6rem, 4.6vw, 6rem);
+  font-size: var(--h-sec);
   font-weight: 880;
   text-transform: uppercase;
 }
 .btg .gira-foto p {
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   margin-top: 0.5rem;
   color: #eee8da;
 }
@@ -2108,7 +2116,7 @@ html:has(.btg) {
 .btg .fechas .d-b b {
   display: block;
   font-family: var(--d);
-  font-size: 1.6rem;
+  font-size: 1.75rem;
   font-weight: 850;
 }
 .btg .fechas .d-b small {
@@ -2119,12 +2127,12 @@ html:has(.btg) {
   letter-spacing: 0.08em;
 }
 .btg .fechas h4 {
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 650;
 }
 .btg .fechas p {
   color: var(--tx);
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 .btg .fechas .btn {
   min-width: 108px;
@@ -2148,15 +2156,15 @@ html:has(.btg) {
 .btg .gm .foto {
   width: 112px;
   height: 90px;
-  border-radius: 10px;
+  border-radius: var(--r, 14px);
 }
 .btg .gm h3 {
-  font-size: 1.2rem;
+  font-size: 1.125rem;
   font-weight: 800;
 }
 .btg .gm p {
   color: var(--tx);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   margin-top: 0.2rem;
 }
 .btg .gm > .ic {
@@ -2199,14 +2207,14 @@ html:has(.btg) {
   );
 }
 .btg .cartel .arte h3 {
-  font-size: 1.9rem;
+  font-size: 1.75rem;
   font-weight: 860;
   text-transform: uppercase;
   font-stretch: 85%;
   line-height: 0.96;
 }
 .btg .cartel .arte span {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.18em;
   color: var(--gold-hi);
@@ -2218,7 +2226,7 @@ html:has(.btg) {
   justify-content: space-between;
   gap: 0.6rem;
   padding-top: 0.7rem;
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   color: var(--tx);
 }
 .btg .cartel .info b {
@@ -2259,7 +2267,7 @@ html:has(.btg) {
   );
 }
 .btg .fam-gr h2 {
-  font-size: clamp(2.2rem, 3.6vw, 4.4rem);
+  font-size: var(--h-sec);
   font-weight: 870;
   max-width: 14ch;
 }
@@ -2286,15 +2294,15 @@ html:has(.btg) {
 .btg .fam-it .foto {
   width: 120px;
   height: 120px;
-  border-radius: 10px;
+  border-radius: var(--r, 14px);
 }
 .btg .fam-it h3 {
-  font-size: 1.25rem;
+  font-size: 1.375rem;
   font-weight: 800;
 }
 .btg .fam-it p {
   color: var(--tx);
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   margin-top: 0.25rem;
 }
 .btg .ult {
@@ -2319,16 +2327,16 @@ html:has(.btg) {
   width: 84px;
   height: 100%;
   min-height: 96px;
-  border-radius: 10px;
+  border-radius: var(--r, 14px);
 }
 .btg .ul h3 {
-  font-size: 1.14rem;
+  font-size: 1.125rem;
   font-weight: 790;
   line-height: 1.14;
 }
 .btg .ul p {
   color: var(--tx);
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   margin-top: 0.2rem;
 }
 .btg .ul .zonas {
@@ -2338,7 +2346,7 @@ html:has(.btg) {
   margin-top: 0.5rem;
 }
 .btg .ul .zonas span {
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 600;
   padding: 0.16rem 0.55rem;
   border-radius: 999px;
@@ -2357,7 +2365,7 @@ html:has(.btg) {
   grid-template-columns: minmax(0, 1fr);
   gap: 2rem;
   align-items: center;
-  border-radius: 28px;
+  border-radius: var(--r2, 22px);
   border: 1px solid #3a3020;
   background:
     radial-gradient(70% 90% at 85% 20%, rgba(220, 184, 108, 0.2), transparent 60%), #111013;
@@ -2365,13 +2373,13 @@ html:has(.btg) {
   overflow: hidden;
 }
 .btg .app h2 {
-  font-size: clamp(2.2rem, 3.8vw, 4.6rem);
+  font-size: var(--h-sec);
   font-weight: 870;
 }
 .btg .app > div > p {
   color: var(--tx);
   margin-top: 0.9rem;
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   max-width: 46ch;
 }
 .btg .app ul {
@@ -2398,7 +2406,7 @@ html:has(.btg) {
   gap: 0.6rem;
   min-height: 56px;
   padding: 0 1.2rem;
-  border-radius: 14px;
+  border-radius: var(--r, 14px);
   border: 1px solid var(--line2);
   background: #060607;
 }
@@ -2434,7 +2442,7 @@ html:has(.btg) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   transform: rotate(-4deg);
 }
 .btg .cel + .cel {
@@ -2444,17 +2452,17 @@ html:has(.btg) {
 .btg .cel .isla {
   width: 36%;
   height: 20px;
-  border-radius: 20px;
+  border-radius: var(--r2, 22px);
   background: #000;
   margin: 0 auto;
 }
 .btg .cel .foto {
-  border-radius: 14px;
+  border-radius: var(--r, 14px);
   aspect-ratio: 4 / 3;
 }
 .btg .cel h4 {
   font-family: var(--d);
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   font-stretch: 110%;
   line-height: 1.05;
 }
@@ -2464,7 +2472,7 @@ html:has(.btg) {
 .btg .cel .qr {
   margin-top: auto;
   background: var(--marfil);
-  border-radius: 14px;
+  border-radius: var(--r, 14px);
   padding: 12px;
   display: grid;
   place-items: center;
@@ -2499,18 +2507,18 @@ html:has(.btg) {
   width: 56px;
   height: 56px;
   padding: 12px;
-  border-radius: 16px;
+  border-radius: var(--r, 14px);
   background: #1d1a14;
   border: 1px solid #3f3420;
 }
 .btg .ay h3 {
-  font-size: 1.22rem;
+  font-size: 1.375rem;
   font-weight: 800;
   line-height: 1.15;
 }
 .btg .ay p {
   color: var(--tx);
-  font-size: 0.96rem;
+  font-size: 1rem;
   margin-top: 0.4rem;
 }
 .btg .faq {
@@ -2530,7 +2538,7 @@ html:has(.btg) {
   gap: 1rem;
   min-height: 64px;
   font-weight: 650;
-  font-size: 1.08rem;
+  font-size: 1.125rem;
   cursor: pointer;
 }
 .btg .faq summary::-webkit-details-marker {
@@ -2691,7 +2699,7 @@ html:has(.btg) {
     padding: 1.6rem;
   }
   .btg .cat-conciertos h3 {
-    font-size: clamp(2.2rem, min(4vw, 14.5cqi), 5.4rem);
+    font-size: min(var(--h-sec), 14.5cqi);
   }
   .btg .semana {
     grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
@@ -2760,10 +2768,10 @@ html:has(.btg) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .btg .regresiva b {
-    font-size: 1.35rem;
+    font-size: 1.375rem;
   }
   .btg .pre-c h3 {
-    font-size: 1.22rem;
+    font-size: 1.375rem;
   }
   .btg .cal {
     grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
@@ -2901,13 +2909,13 @@ html:has(.btg) {
     display: block;
     font-family: var(--d);
     font-stretch: 108%;
-    font-size: 0.98rem;
+    font-size: 1rem;
     line-height: 1.15;
   }
   .btg .sigue small {
     display: block;
     color: var(--tx);
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     margin-top: 0.15rem;
   }
   .btg .hero-ctl .puntos {
@@ -2935,7 +2943,7 @@ html:has(.btg) {
     font-weight: 600;
     line-height: 1.2;
     padding: 2px 5px;
-    border-radius: 5px;
+    border-radius: 8px;
     background: #efe4c9;
     color: #3d2c08;
     overflow-wrap: anywhere;
@@ -2943,7 +2951,7 @@ html:has(.btg) {
   }
   .btg .cal-rej button .noms em {
     font-style: normal;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 700;
     color: var(--marfil-gold);
     padding-left: 4px;
@@ -3132,7 +3140,7 @@ html:has(.btg) {
 .btg .quedan {
   display: block;
   font-style: normal;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #ffb454;
 }
@@ -3149,7 +3157,7 @@ html:has(.btg) {
   container-type: inline-size;
 }
 .btg .cartel .arte h3 {
-  font-size: clamp(1.3rem, 11cqi, 2.1rem);
+  font-size: clamp(1.125rem, 11cqi, 1.375rem);
   min-height: 2.9em;
   hyphens: manual;
 }
@@ -3165,12 +3173,12 @@ html:has(.btg) {
   gap: 6px;
 }
 .btg .ul .zonas span {
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   white-space: nowrap;
 }
 .btg .ul .zonas em {
   font-style: normal;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #ffb454;
   white-space: nowrap;
@@ -3185,7 +3193,7 @@ html:has(.btg) {
   container-type: inline-size;
 }
 .btg .ar h3 {
-  font-size: clamp(1.25rem, 11.5cqi, 2.2rem);
+  font-size: clamp(1.125rem, 11cqi, 1.375rem);
 }
 .btg .cel {
   transform: none;
@@ -3319,7 +3327,7 @@ html:has(.btg) {
     bottom: 120px;
   }
   .btg .cal-rej button .noms span:not(.cats-d) {
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3343,7 +3351,7 @@ html:has(.btg) {
     width: clamp(300px, 17vw, 380px);
   }
   .btg .cel h4 {
-    font-size: 1.4rem;
+    font-size: 1.375rem;
   }
 }
 @media (min-width: 2200px) {
@@ -3382,7 +3390,7 @@ html:has(.btg) {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem 1.1rem;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   color: var(--tx);
 }
 .btg .cal-leyenda li {
@@ -3429,7 +3437,7 @@ html:has(.btg) {
     overflow: visible;
   }
   .btg .cal-rej button .noms em {
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     color: var(--tx);
     padding-left: 2px;
   }

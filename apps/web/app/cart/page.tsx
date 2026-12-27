@@ -222,7 +222,13 @@ export default function CartPage() {
   return (
     <>
       <SiteHeader />
-      <main id="contenido" tabIndex={-1} className={styles.page}>
+      <main
+        id="contenido"
+        tabIndex={-1}
+        className={styles.page}
+        data-vacio={items.length ? undefined : ''}
+        data-uno={active.length === 1 ? '' : undefined}
+      >
         <nav className={styles.steps} aria-label="Progreso de compra">
           <span className={styles.stepActive} aria-current="step">
             Asientos
@@ -237,7 +243,7 @@ export default function CartPage() {
 
         {!items.length ? (
           <TicketState
-            title="Tu carrito está vacío"
+            title="Aún no apartas boletos"
             icon={<IconoModulo id="boletos" tam={96} />}
             minHeight={360}
             action={
@@ -269,7 +275,7 @@ export default function CartPage() {
                             src={(item.image || images[item.slug ?? '']) as string}
                             alt=""
                             fill
-                            sizes="96px"
+                            sizes="(max-width: 560px) 480px, 240px"
                             className={styles.posterImg}
                           />
                         ) : (
@@ -363,11 +369,11 @@ export default function CartPage() {
                           ) : null}
                           {pricing ? (
                             <>
-                              <div>
+                              <div className={styles.factPrecio}>
                                 <dt>Precio de los boletos</dt>
                                 <dd>{formatMoney(pricing.subtotal, itemCurrency)}</dd>
                               </div>
-                              <div>
+                              <div className={styles.factPrecio}>
                                 <dt>Cargo por servicio + IVA</dt>
                                 <dd>
                                   {formatMoney(
@@ -377,7 +383,7 @@ export default function CartPage() {
                                 </dd>
                               </div>
                               {Number(pricing.discount) > 0 && (
-                                <div>
+                                <div className={styles.factDescuento}>
                                   <dt>Descuento</dt>
                                   <dd>−{formatMoney(pricing.discount, itemCurrency)}</dd>
                                 </div>
@@ -407,6 +413,7 @@ export default function CartPage() {
                               resumen; aquí va secundario para no tener dos primarias. */}
                           <TicketButton
                             type="button"
+                            className={styles.irAPagar}
                             variant={active.length === 1 ? 'secondary' : 'primary'}
                             onClick={() => goCheckout(router, item)}
                           >
@@ -465,7 +472,7 @@ export default function CartPage() {
               <div className={styles.summaryCard}>
                 <h2>Resumen</h2>
                 <ul className={styles.summaryRows}>
-                  <li>
+                  <li className={styles.filaVarios}>
                     <span>Eventos activos</span>
                     <strong>{active.length}</strong>
                   </li>
@@ -474,13 +481,21 @@ export default function CartPage() {
                     <strong>{seatCount}</strong>
                   </li>
                   {Number.isFinite(soonest) && soonest < Number.POSITIVE_INFINITY && (
-                    <li>
+                    <li className={styles.filaVarios}>
                       <span>Expira en</span>
                       <strong className={soonest < 120 ? styles.warn : undefined}>
                         {formatCountdown(soonest)}
                       </strong>
                     </li>
                   )}
+                  {allPriced && active.length === 1 && pricingByEvent[active[0]!.eventId] ? (
+                    <li className={styles.filaUno}>
+                      <span>Precio de los boletos</span>
+                      <strong>
+                        {formatMoney(pricingByEvent[active[0]!.eventId]!.subtotal, currency)}
+                      </strong>
+                    </li>
+                  ) : null}
                   {allPriced && grandExtras > 0 && (
                     <li>
                       <span>Cargo por servicio + IVA</span>

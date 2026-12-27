@@ -46,7 +46,12 @@ function Tarjeta({ e, ahora }: { e: EventoApi; ahora: Date }) {
           ? { clase: 'etq-amb', texto: 'Últimos lugares' }
           : null;
   return (
-    <Link className="l-card" href={t.href} prefetch={false}>
+    <Link
+      className="l-card"
+      href={t.href}
+      prefetch={false}
+      data-agotado={t.agotado ? '' : undefined}
+    >
       <div className="l-foto">
         <Foto foto={t.foto} titulo={t.titulo} hue={t.hue} sizes="(max-width: 699px) 100vw, 420px" />
         <span className="l-dia">
@@ -107,7 +112,12 @@ export function Filas({ eventos, dos = false }: { eventos: Datos[]; dos?: boolea
     <ul className={dos ? 'l-filas dos' : 'l-filas'}>
       {eventos.map((e) => (
         <li key={e.id}>
-          <Link className="l-fila" href={e.href} prefetch={false}>
+          <Link
+            className="l-fila"
+            href={e.href}
+            prefetch={false}
+            data-agotado={e.agotado ? '' : undefined}
+          >
             <div className="l-mini">
               <Foto foto={e.foto} titulo={e.titulo} hue={e.hue} sizes="140px" ancho={300} />
             </div>
@@ -159,12 +169,14 @@ export function CarrilArtistas({ id, artistas }: { id: string; artistas: Artista
     <div className="carril l-carril ars" id={id} data-scroll-x>
       {artistas.map((a) => (
         <Link key={a.slug} className="l-ar hov" href={`/artistas/${a.slug}`} prefetch={false}>
-          <Foto foto={fotoDeArtista(a)} titulo={a.name} sizes="320px" ancho={500} />
-          <h3>{a.name}</h3>
-          <p>{a.genre}</p>
-          <p className="c">
-            {a.upcomingCount ?? 0} {a.upcomingCount === 1 ? 'fecha' : 'fechas'}
-          </p>
+          <Foto foto={fotoDeArtista(a)} titulo={a.name} sizes="480px" ancho={500} />
+          <div>
+            <h3>{a.name}</h3>
+            {a.genre ? <p>{a.genre}</p> : null}
+            <p className="c">
+              {a.upcomingCount ?? 0} {a.upcomingCount === 1 ? 'fecha' : 'fechas'}
+            </p>
+          </div>
         </Link>
       ))}
     </div>

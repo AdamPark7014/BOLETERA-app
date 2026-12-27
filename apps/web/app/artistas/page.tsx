@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { IndiceArtistas } from '@/components/grande/PaginaIndices';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import { shortWhen } from '@/lib/event-display';
@@ -7,6 +8,7 @@ import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { initialsOf } from '@/lib/initials';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
+import { tiendaGrande } from '@/lib/tienda/interruptor';
 import { StageArt, TicketState } from '@boletera/ui';
 import hub from '../hub.module.scss';
 
@@ -40,7 +42,15 @@ function ciudadesEnCorto(ciudades: string[]): string {
   return resto > 1 ? `${ciudades.slice(0, 2).join(', ')} y ${resto} más` : ciudades.join(', ');
 }
 
-export default async function ArtistsPage() {
+export default async function ArtistsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ genero?: string | string[] }>;
+}) {
+  if (await tiendaGrande()) {
+    const { genero } = await searchParams;
+    return <IndiceArtistas genero={Array.isArray(genero) ? genero[0] : genero} />;
+  }
   let artists: ArtistHit[] = [];
   let failed = false;
   try {

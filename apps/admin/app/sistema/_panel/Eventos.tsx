@@ -460,7 +460,10 @@ function Tarjeta({
               <span>
                 {ENTERO.format(o.vendidas)} de {ENTERO.format(o.cupo)} boletos
               </span>
-              <b>{pct}</b>
+              <span className="va">
+                <b>{pct}</b>
+                {pintado.esperado != null ? ` · esperado ${pintado.esperado} %` : ''}
+              </span>
             </p>
             <div
               className="barra"
@@ -473,7 +476,7 @@ function Tarjeta({
           </>
         )}
       </div>
-      {puedeOrdenes ? (
+      {puedeOrdenes && (cobrado == null || cobrado > 0) ? (
         <Link href={`/orders?evento=${encodeURIComponent(e.id)}`} className="fig">
           <span>
             {cobrado != null ? 'Cobrado' : 'Ventas'}
@@ -482,7 +485,7 @@ function Tarjeta({
           {cobrado != null ? <b>{dinero(cobrado)}</b> : null}
         </Link>
       ) : (
-        <span className="fig" />
+        <span className="fig nada" />
       )}
       <button
         type="button"

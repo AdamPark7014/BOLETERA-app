@@ -259,7 +259,7 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
         lado={fija(FOTO_CATEGORIA[clave])}
       >
         {generos.length ? (
-          <div className="l-chips">
+          <div className="l-chips" data-scroll-x>
             {generos.slice(0, 10).map((g) => (
               <Link
                 key={g.name}
@@ -292,18 +292,13 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
           <p>Todavía no hay funciones de esta categoría.</p>
         </Bloque>
       ) : destacados.length < 3 ? (
-        <Bloque
-          titulo="Lo que viene"
-          sub="Por fecha."
-          extra={<Ver href={hrefTodo} texto="Ver todos" />}
-        >
+        <Bloque titulo="Lo que viene" extra={<Ver href={hrefTodo} texto="Ver todos" />}>
           <Rejilla eventos={todo.items} ahora={ahora} cuatro />
         </Bloque>
       ) : null}
       {local?.items.length && ciudad ? (
         <Bloque
           titulo={`En ${ciudad}`}
-          sub="Por fecha."
           extra={
             <Ver
               href={hrefCon({ category: clave }, { city: ciudad })}
@@ -394,7 +389,14 @@ export const conImagenDeRecinto = (lista: RecintoApi[]) => {
   });
 };
 
-export function TarjetasRecinto({ lista }: { lista: ReturnType<typeof conImagenDeRecinto> }) {
+export function TarjetasRecinto({
+  lista,
+  nivel: Titulo = 'h3',
+}: {
+  lista: ReturnType<typeof conImagenDeRecinto>;
+  /** `h2` cuando las tarjetas cuelgan directo del título de la página. */
+  nivel?: 'h2' | 'h3';
+}) {
   const columnas = lista.length === 5 ? 5 : lista.length === 3 || lista.length === 6 ? 3 : 4;
   return (
     <div className="l-recintos" style={{ '--col': columnas } as CSSProperties}>
@@ -405,7 +407,7 @@ export function TarjetasRecinto({ lista }: { lista: ReturnType<typeof conImagenD
             <img src={r.imagen} alt="" loading="lazy" decoding="async" />
           </div>
           <div className="l-cuerpo">
-            <h3>{r.name}</h3>
+            <Titulo>{r.name}</Titulo>
             <p>
               {unirConPunto([
                 r.city ? ciudadCorta(r.city) : '',
@@ -517,7 +519,7 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
         bajada={`${cuantos(todo.total)}${recintos?.length && recintos.length < 24 ? ` en ${recintos.length} ${recintos.length === 1 ? 'recinto' : 'recintos'}` : ''}.`}
         lado={fija(FOTO_CIUDAD[claveCiudad(ciudad)])}
       >
-        <div className="l-chips">
+        <div className="l-chips" data-scroll-x>
           {ciudades.map((c) => (
             <Link
               key={c.name}
