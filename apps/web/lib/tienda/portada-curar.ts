@@ -138,3 +138,27 @@ export function sinFotosRepetidas(p: Portada): Portada {
   const giras = sinRepetir(p.giras, nombrada, usadas, 3);
   return { ...p, masComprados, preventas, artistas, giras, teatro, familia, ultimos };
 }
+
+/**
+ * Una tarjeta por gira: la primera fecha de cada título, y ninguna que ya haya salido más arriba en la página
+ * (`vistas` se va llenando). Con menos de `minimo` no hay sección: sus eventos ya están a la vista.
+ */
+export function unaPorGira<T extends { title: string }>(
+  eventos: readonly T[],
+  vistas: Set<string>,
+  max: number,
+  minimo = 1
+): T[] {
+  const aqui = new Set<string>();
+  const lista = eventos
+    .filter((e) => {
+      const clave = e.title.trim().toLocaleLowerCase('es');
+      if (vistas.has(clave) || aqui.has(clave)) return false;
+      aqui.add(clave);
+      return true;
+    })
+    .slice(0, max);
+  if (lista.length < minimo) return [];
+  for (const e of lista) vistas.add(e.title.trim().toLocaleLowerCase('es'));
+  return lista;
+}

@@ -452,6 +452,20 @@ export function EventFicha(p: EventFichaProps) {
     </ul>
   );
 
+  // Un solo botón dorado: en la tienda nueva va debajo de las zonas; en la actual, junto al plano.
+  const elegirEnPlano = (
+    <button
+      type="button"
+      className={`${s6.btn} ${s6.oro} ${s6.gr}`}
+      // En el teléfono «plano» es el plano 2D; el 3D (ligero) se pide con su botón.
+      onClick={() => onComprar(null, Boolean(render3d) && !esTelefonoTactil())}
+      {...(render3d ? AL_ACERCARSE : {})}
+    >
+      Elegir en el plano
+      <Flecha />
+    </button>
+  );
+
   return (
     <TiendaRaiz tono={tono}>
       <div
@@ -774,8 +788,8 @@ export function EventFicha(p: EventFichaProps) {
                       )}
                     </div>
                   )}
-                  <div className={f.vistaPie} ref={ctaRef}>
-                    {render3d || en3d ? (
+                  <div className={f.vistaPie} ref={grande ? undefined : ctaRef}>
+                    {grande && (render3d || en3d) ? null : render3d || en3d ? (
                       <p className={f.vistaEtq}>
                         {venueName} en 3D
                         {totales
@@ -811,16 +825,7 @@ export function EventFicha(p: EventFichaProps) {
                           Ver en 3D
                         </button>
                       )}
-                      <button
-                        type="button"
-                        className={`${s6.btn} ${s6.oro} ${s6.gr}`}
-                        // En el teléfono «plano» es el plano 2D; el 3D (ligero) se pide con su botón.
-                        onClick={() => onComprar(null, Boolean(render3d) && !esTelefonoTactil())}
-                        {...(render3d ? AL_ACERCARSE : {})}
-                      >
-                        Elegir en el plano
-                        <Flecha />
-                      </button>
+                      {grande ? null : elegirEnPlano}
                     </div>
                   </div>
                 </div>
@@ -830,7 +835,7 @@ export function EventFicha(p: EventFichaProps) {
                 <h2 id="zonas-title" className={f.dkTitulo}>
                   {conMapa ? 'Zonas y precios' : 'Elige tu zona'}
                 </h2>
-                {totales ? (
+                {totales && !(grande && conMapa) ? (
                   <p className={f.dkResumen}>
                     <b>{totales.libres.toLocaleString('es-MX')}</b>{' '}
                     {conMapa ? 'lugares libres' : 'boletos disponibles'}
@@ -887,7 +892,7 @@ export function EventFicha(p: EventFichaProps) {
                           {varias && r.variosPrecios ? <small>desde </small> : null}
                           {precio(r.desde)}
                         </b>
-                        {r.pct !== null ? (
+                        {r.pct !== null && !grande ? (
                           <span className={f.zonaBarra} aria-hidden="true">
                             <i style={{ width: `${r.pct}%` }} />
                           </span>
@@ -895,6 +900,12 @@ export function EventFicha(p: EventFichaProps) {
                         <span className={f.zonaLibres}>
                           {r.agotada ? (
                             'Agotada'
+                          ) : grande && r.libres !== null ? (
+                            r.pocas ? (
+                              `${r.libres === 1 ? 'Queda' : 'Quedan'} ${r.libres.toLocaleString('es-MX')}`
+                            ) : (
+                              'Disponible'
+                            )
                           ) : r.libres !== null ? (
                             <>
                               <b>{r.libres.toLocaleString('es-MX')}</b>{' '}
@@ -930,7 +941,7 @@ export function EventFicha(p: EventFichaProps) {
                 </button>
               ) : null}
 
-              <div className={f.dkCta} ref={conMapa ? undefined : ctaRef}>
+              <div className={f.dkCta} ref={conMapa && !grande ? undefined : ctaRef}>
                 {aqui ? (
                   <div className={g.eleccion}>
                     {elegida ? (
@@ -966,7 +977,11 @@ export function EventFicha(p: EventFichaProps) {
                       {elegida ? <Flecha /> : null}
                     </button>
                   </div>
-                ) : conMapa ? null : (
+                ) : conMapa ? (
+                  grande ? (
+                    elegirEnPlano
+                  ) : null
+                ) : (
                   <button
                     type="button"
                     className={`${s6.btn} ${s6.oro} ${s6.gr}`}
@@ -1036,15 +1051,16 @@ export function EventFicha(p: EventFichaProps) {
                   ) : null}
                 </div>
               </div>
-              {totales?.total || grupos.length || boxOfficeHours ? (
+              {(!grande && (totales?.total || grupos.length)) || boxOfficeHours ? (
                 <dl className={f.recintoDatos}>
-                  {totales?.total ? (
+                  {/* Al comprador no le sirve cuántos boletos hay ni cuántas zonas: solo la taquilla. */}
+                  {!grande && totales?.total ? (
                     <div>
-                      <dt>{grande ? 'Boletos del evento' : 'Aforo'}</dt>
+                      <dt>Aforo</dt>
                       <dd>{totales.total.toLocaleString('es-MX')}</dd>
                     </div>
                   ) : null}
-                  {grupos.length ? (
+                  {!grande && grupos.length ? (
                     <div>
                       <dt>Zonas</dt>
                       <dd>{grupos.length}</dd>

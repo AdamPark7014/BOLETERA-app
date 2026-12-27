@@ -600,6 +600,11 @@ section.bgf-suelto > button {
   font: 800 var(--h-tar)/1.05 var(--tv-f-d);
   font-stretch: 112%;
 }
+.bgf-escena[data-uno] .bgf-persona > b + span {
+  grid-row: 3;
+  margin-top: 4px;
+  color: var(--tv-t2);
+}
 .bgf-escena[data-uno] .bgf-persona > span:last-child {
   grid-row: 4;
   display: block;
@@ -1035,4 +1040,40 @@ section.bgf-suelto > button {
   #elegir div:has(> .bgf-unaLinea) {
     margin-bottom: 24px;
   }
+}
+
+/* Zonas de la ficha: se ve que se tocan (flecha a la derecha) y el botón dorado las cierra. */
+[data-ficha-grande] #lista-zonas button {
+  position: relative;
+  padding-right: 48px;
+  transition: border-color 0.18s ease;
+}
+[data-ficha-grande] #lista-zonas button:not(:disabled)::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 20px;
+  width: 9px;
+  height: 9px;
+  border: solid #d9b566;
+  border-width: 2px 2px 0 0;
+  transform: translateY(-50%) rotate(45deg);
+}
+@media (hover: hover) {
+  [data-ficha-grande] #lista-zonas button:not(:disabled):hover {
+    border-color: #d9b566;
+  }
+}
+
+/* En escritorio la foto deja ver «Elige tu fecha» sin bajar. */
+@media (min-width: 1000px) {
+  .btg .ev-hero.ev-hero {
+    min-height: clamp(460px, 64svh, 660px);
+  }
+}
+
+/* El botón dorado cierra la lista de zonas: mismo ancho que ellas. */
+[data-ficha-grande] #lista-zonas ~ div > button {
+  width: 100%;
+  justify-content: center;
 }

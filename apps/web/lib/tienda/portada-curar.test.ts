@@ -131,3 +131,26 @@ test('aptoAlFrente: pasa adelante la primera foto que puede ir; si ninguna, cart
   assert.equal(aptoAlFrente([a])[0]!.foto.tipo, 'ninguna');
   assert.deepEqual(aptoAlFrente([]), []);
 });
+
+test('una tarjeta por gira y nada repetido entre secciones', async () => {
+  const { unaPorGira } = await import('./portada-curar.ts');
+  const e = (title: string, dia: number) => ({ title, dia });
+  const vistas = new Set<string>();
+  const primera = unaPorGira(
+    [e('Mateo', 1), e('Neón', 2), e('mateo ', 3), e('Sonora', 4)],
+    vistas,
+    2
+  );
+  assert.deepEqual(
+    primera.map((x) => x.dia),
+    [1, 2]
+  );
+  // «Sonora» no cupo arriba, así que todavía puede salir abajo; «Mateo» ya no.
+  assert.deepEqual(
+    unaPorGira([e('Mateo', 5), e('Sonora', 6)], vistas, 8).map((x) => x.dia),
+    [6]
+  );
+  // Con menos del mínimo no hay sección, y sus títulos no se gastan.
+  assert.deepEqual(unaPorGira([e('Coral', 7)], vistas, 8, 3), []);
+  assert.equal(vistas.has('coral'), false);
+});

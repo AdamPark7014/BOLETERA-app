@@ -11,7 +11,7 @@ import { consulta, hrefCon, type RespuestaBusqueda } from '@/lib/tienda/busqueda
 import { recintosContados, type Facetas } from '@/lib/tienda/conteos';
 import { facetasDeBusqueda, intentar, leer } from '@/lib/tienda/grande-cargar';
 import { ciudadPropia } from '@/lib/tienda/portada-armar';
-import { aptaParaAnuncio } from '@/lib/tienda/portada-curar';
+import { aptaParaAnuncio, unaPorGira } from '@/lib/tienda/portada-curar';
 import {
   hrefCiudad,
   imagenRecinto,
@@ -186,7 +186,7 @@ function seisMeses(ahora: Date) {
 export async function PaginaCategoria({ clave }: { clave: string }) {
   const d = categoriaDe(clave);
   const [todo, facetas] = await Promise.all([
-    leer<RespuestaBusqueda>(buscar({ category: clave }, 8)),
+    leer<RespuestaBusqueda>(buscar({ category: clave }, 40)),
     facetasDeBusqueda(),
   ]);
   const ahora = new Date();
@@ -231,18 +231,27 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
     )
   ).slice(0, 4);
   const [local, ...porGenero] = await Promise.all([
-    enCiudad ? intentar<RespuestaBusqueda>(buscar({ category: clave, city: ciudad }, 8)) : null,
+    enCiudad ? intentar<RespuestaBusqueda>(buscar({ category: clave, city: ciudad }, 40)) : null,
     ...generos
       .filter((g) => g.count >= 3)
       .slice(0, 3)
       .map((g) =>
-        intentar<RespuestaBusqueda>(buscar({ category: clave, genre: g.name }, 10)).then((r) => ({
+        intentar<RespuestaBusqueda>(buscar({ category: clave, genre: g.name }, 40)).then((r) => ({
           genero: g,
           r,
         }))
       ),
   ]);
   const hrefTodo = hrefCon({ category: clave }, {});
+  // De arriba abajo: cada gira sale una vez en la página, en la primera sección donde cabe.
+  const vistas = new Set<string>();
+  const alFrente =
+    destacados.length === 3 ? unaPorGira(destacados, vistas, 3) : unaPorGira(todo.items, vistas, 8);
+  const locales = unaPorGira(local?.items ?? [], vistas, 8, 4);
+  const generosVivos = porGenero.map(({ genero, r }) => ({
+    genero,
+    items: unaPorGira(r?.items ?? [], vistas, 10, 3),
+  }));
 
   return (
     <PaginaGrande ciudad={ciudad} muestra={todo.items.some((e) => e.isSample)}>
@@ -283,7 +292,7 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
       </Cabecera>
       {destacados.length === 3 ? (
         <Bloque titulo="Lo destacado">
-          <Destacados eventos={destacados} ahora={ahora} />
+          <Destacados eventos={alFrente} ahora={ahora} />
         </Bloque>
       ) : null}
       {/* Sin destacados, la página abre con las primeras fechas. */}
@@ -293,10 +302,10 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
         </Bloque>
       ) : destacados.length < 3 ? (
         <Bloque titulo="Lo que viene" extra={<Ver href={hrefTodo} texto="Ver todos" />}>
-          <Rejilla eventos={todo.items} ahora={ahora} cuatro />
+          <Rejilla eventos={alFrente} ahora={ahora} cuatro />
         </Bloque>
       ) : null}
-      {local?.items.length && ciudad ? (
+      {locales.length && ciudad ? (
         <Bloque
           titulo={`En ${ciudad}`}
           extra={
@@ -306,11 +315,11 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
             />
           }
         >
-          <Rejilla eventos={local.items} ahora={ahora} cuatro />
+          <Rejilla eventos={locales} ahora={ahora} cuatro />
         </Bloque>
       ) : null}
-      {porGenero.map(({ genero, r }, i) =>
-        r?.items.length ? (
+      {generosVivos.map(({ genero, items }, i) =>
+        items.length ? (
           <Bloque
             key={genero.name}
             titulo={genero.name}
@@ -326,7 +335,7 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
               </div>
             }
           >
-            <Carril id={`genero-${i}`} eventos={r.items} ahora={ahora} />
+            <Carril id={`genero-${i}`} eventos={items} ahora={ahora} />
           </Bloque>
         ) : null
       )}
