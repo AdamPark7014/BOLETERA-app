@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 17:46 UTC (caja):** toda la caja nueva fuera de Vender y Cobrar está en capataz 10/10 (apagada, sin publicar). Falta la decisión de Adam sobre tres excepciones de Vender y Cobrar. Detalle en BITACORA.md.
 > **27-12 16:59 UTC (caja):** fichas de Entregar y Buscar de la caja nueva (apagada) corregidas: ya no dice «Boleto escaneado» al abrir por folio. Falta recalificarlas. Detalle en BITACORA.md.
 > **27-12 16:29 UTC (caja):** la prueba de la caja nueva ya incluye entregar una compra de la web (datos inventados, solo con `sistema=1`). Falta calificar esas fichas. Detalle en BITACORA.md.
 > **27-12 16:07 UTC (caja):** Entregar, Buscar, Puerta y Corte de la caja nueva (apagada): capataz 10/10 en 11 tamaños; el cierre del turno pasa en 5. Falta medir la ficha de una venta, el turno cerrado y Entregar con compras. Detalle en BITACORA.md.

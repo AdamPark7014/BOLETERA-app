@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 17:46 UTC · claude-code (hilo de caja y publicación) · Fichas de la caja nueva en 10 (apagado)
+
+- **Capataz: 10/10 automático** en teléfono, tableta y computadora para Entregar con compras, ficha de compra, entregado, ficha de venta, Corte y turno cerrado (`9c27b693`, corrida 52141572144, 15 de 15). Informes: `C:/dev/datos/capataz/black-ticket-caja-fichas-*`, 27-12 de 11:23 a 11:32.
+- **Queda en la caja nueva:** Vender y Cobrar siguen en 7.1 / 9.4 / 9.2; lo que falta son tres excepciones de diseño que decide Adam.
+- **Paridad:** Web hecho; API no cambió; Android e iOS no aplica (los errores eran de la caja web).
+
 ## 27-12-2026 16:59 UTC · claude-code (hilo de caja y publicación) · Fichas de Entregar y Buscar en la caja nueva (apagado)
 
 - **Error corregido:** al abrir una venta por folio, Buscar decía «Boleto escaneado: Entrada general» sin que nadie escaneara. El API contesta `ORDER` en vez de un lugar; la caja actual ya lo evitaba y la nueva no. La prueba ahora lo revisa.
