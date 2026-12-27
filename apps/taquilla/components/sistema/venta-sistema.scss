@@ -1457,6 +1457,20 @@
     max-width: 480px;
   }
 
+  // «Entregar al comprador» y los códigos traen las letras de la caja de hoy: aquí van con las del sistema.
+  .recibo-v [class*='heading'] {
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .recibo-v [class*='row'] > button {
+    flex: 1 1 auto;
+  }
+
+  .recibo-v [class*='tickets'] {
+    font-family: var(--f-text);
+  }
+
   .hecho .pie-final {
     display: flex;
     gap: 8px;
@@ -1686,7 +1700,12 @@
     }
 
     &.p-cobrar .cobro > .cambio {
-      padding: 0 8px;
+      padding: 6px 8px;
+    }
+
+    &.p-cobrar .cobro > .cambio b {
+      font-size: 40px;
+      line-height: 44px;
     }
 
     // Listo: el cambio y los botones a la izquierda, el recibo a la derecha.
@@ -1803,6 +1822,13 @@
 @media (min-width: 1900px) and (min-height: 1000px) {
   .bts.caja > main {
     --ctl: 40px;
+
+    .btn.final,
+    .mq-botones > .btn,
+    .recibo-v button {
+      height: auto;
+      min-height: var(--ctl);
+    }
   }
 }
 @media (min-width: 2500px) and (min-height: 1300px) {
@@ -1952,11 +1978,17 @@
     color: #0a5636;
   }
 
+  // «ESCENARIO» tocaba la orilla de arriba del arco y parecía cortado.
+  .filas-v .hacia {
+    height: 32px;
+    padding-top: 4px;
+  }
+
   // Los íconos quedan a la misma altura aunque un botón traiga un tercer renglón («Pronto» o su precio).
   .metodos button {
     justify-content: flex-start;
-    min-height: 112px;
-    padding: 12px 4px 8px;
+    min-height: 92px;
+    padding: 12px 4px;
   }
 
   .metodos .precio {

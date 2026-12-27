@@ -97,6 +97,11 @@
   color: var(--text-secondary, #a8a29a);
 }
 
+// El código no se parte en su guion: si no cabe, baja entero.
+.codigo {
+  white-space: nowrap;
+}
+
 .actions.actions {
   display: flex;
   flex-wrap: wrap;

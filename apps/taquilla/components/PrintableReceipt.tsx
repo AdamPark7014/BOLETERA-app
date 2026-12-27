@@ -90,7 +90,8 @@ export function PrintableReceipt({ receipt, onClose, buyer, hideActions }: Props
           <ul className={styles.tickets}>
             {receipt.ticketCodes.map((t) => (
               <li key={t.barcode}>
-                {seatTextOr(t.seatInfo, 'Boleto')} · {t.barcode}
+                {seatTextOr(t.seatInfo, 'Boleto')} ·{' '}
+                <span className={styles.codigo}>{t.barcode}</span>
               </li>
             ))}
           </ul>

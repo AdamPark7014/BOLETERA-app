@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 18:24 UTC · claude-code (hilo de caja y publicación) · Vender y Cobrar en la caja nueva (apagado)
+
+- **Notas de `9c27b693`:** teléfono 7.2, tableta 9.5, computadora 9.4. Lo grave que queda son las tres excepciones de diseño que decide Adam (sin barra inferior al vender, cuatro formas de pago en un renglón, butacas de color contadas como botones).
+- **Corregido a ojo:** formas de pago sin hueco abajo, «Cambio» con aire en el teléfono acostado, «ESCENARIO» ya no parece cortado, y el recibo con la letra del sistema y el código del boleto entero (esto último también en la caja de hoy).
+- **Monitor de 1920 o más:** los botones de Listo y de la terminal miden 48, como en las demás pantallas.
+
 ## 27-12-2026 18:22 UTC · claude-code (hilo de caja y publicación) · Publicado `5549e2c3`
 
 - **Sí de Adam (18:05 UTC):** «Si todo si se ve bien pública todo…». Se publicó todo lo que estaba en main con pruebas en verde; caja, tienda y panel nuevos siguen apagados, sin cobro real y sin tiendas de apps.
