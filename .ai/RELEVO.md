@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 03:40 UTC (caja y publicación):** `40d5eee0` publicada con el sí de Adam (ya usado). Caja de Android: ventas en efectivo, con tarjeta y mixta vistas en el emulador; cobro con letra grande corregido, sin capturas. Sigue: caja en iPhone (52044454996). Detalle en BITACORA.md.
 > **27-12 03:05 UTC (app móvil):** cuarta tanda en iPhone (títulos grandes, íconos 3D, gráfica de siete días) y Android (formularios v4, Sala con arte). Compila y pasa pruebas en las dos. Sigue: capturas y calificar. Detalle en BITACORA.md.
 > **27-12 02:45 UTC (app móvil):** tercera tanda en Android y iPhone (listas con desvanecido, ventas por día de siete días, 3D con barras oscuras, «Más» sin huecos). Compila y pasa pruebas en las dos. Sigue: capturas de teléfono, tableta y letra grande, taquilla en iPhone y calificar. Detalle en BITACORA.md.
 > **27-12 01:20 UTC (app móvil):** segunda tanda de detalles en Android y iPhone (Marca, compra, Equipo, Editar evento, pantallas vacías). `e031f006` en verde en las dos. Falta: compilar este envío, repetir capturas, tableta, horizontal, letra grande y calificar. Detalle en BITACORA.md.

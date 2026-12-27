@@ -59,6 +59,7 @@ import mx.boletera.mobile.ui.v4.V4Insignia
 import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Tarjeta
 import mx.boletera.mobile.ui.v4.V4Tono
+import mx.boletera.mobile.ui.v4.v4Desplazable
 
 /** Lo que hace el botón fijo de abajo de la hoja de cobro, según el método. */
 internal class AccionDeCobro(val texto: String, val habilitada: Boolean, val onClick: () -> Unit)
@@ -270,7 +271,7 @@ internal fun PaginaDeCobro(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .v4Desplazable()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 16.dp),
             content = contenido,

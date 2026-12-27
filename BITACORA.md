@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 03:40 UTC · claude-code (hilo de caja y publicación) · Publicado `40d5eee0`, caja de Android comprobada y cobro con letra grande
+
+- **Adam (27-12):** aprobó publicar lo que ya estaba listo. Ese permiso ya se usó; la próxima publicación necesita otro.
+- **Publicado:** `40d5eee0` en los seis servicios, con respaldo leído completo y la migración `pos_venta` aplicada. Tienda, un evento con su 3D y las entradas del panel y la taquilla abren sin errores; no se entró con cuenta ni se compró. Sin cobro real y con los interruptores apagados.
+- **Caja web (`534af34a`, sin publicar):** a 1366×768 caben cinco filas de butacas y «ESCENARIO».
+- **Caja de Android (`534af34a`, `c0d60168`, sin publicar):** el total ya no se queda en «Calculando…», y en Mixto los billetes no tocan el pie. En el emulador (52045836212) las ventas simuladas en efectivo, con tarjeta y mixta llegan a «COBRADO» y el corte cierra en «Cuadra».
+- **En este envío:** al cobrar con letra grande, lo que sigue abajo se desvanece en lugar de cortarse a la mitad, y el ícono del botón ya no queda en la orilla. Compilación y pruebas unitarias en verde (52049320949); **falta verlo en capturas**.
+- **Falta:** caja en iPhone (52044454996, corriendo), tableta y letra grande en Android, y calificar con el capataz.
+- **Paridad:** Web no aplica · API no aplica · Android hecho, sin capturas · iOS por revisar.
+
 ## 27-12-2026 03:05 UTC · claude-code (hilo de la app móvil) · Cuarta tanda: títulos grandes en iPhone y formularios con la forma nueva en Android
 
 - **iPhone:** las pantallas de editar evento, cajas y facturación llevan regreso y título grande; cabeceras que se desvanecen en lugar de cortar; detalle de orden con título fijo; lista de espera con título y X; íconos 3D en pantallas vacías y en Perfil; la gráfica del promotor enseña sus siete días, también los que no vendieron.

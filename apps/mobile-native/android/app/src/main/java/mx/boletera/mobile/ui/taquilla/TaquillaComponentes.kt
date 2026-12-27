@@ -218,7 +218,12 @@ internal fun BotonGrande(
         if (cargando) {
             CircularProgressIndicator(color = tintaBoton, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            // El margen va en la fila, no en el texto: con letra grande el ícono quedaba en la orilla de la pastilla.
+            Row(
+                Modifier.padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
                 if (icono != null) {
                     Icon(icono, contentDescription = null, tint = if (habilitado) tintaBoton else tintaApagada, modifier = Modifier.size(26.dp))
                     Spacer(Modifier.width(10.dp))
@@ -233,7 +238,7 @@ internal fun BotonGrande(
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(1f, fill = false).padding(vertical = 8.dp),
                 )
             }
         }
@@ -267,7 +272,11 @@ internal fun BotonContorno(
             .clickable(enabled = habilitado, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        Row(
+            Modifier.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
             if (icono != null) {
                 Icon(icono, contentDescription = null, tint = letra, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.width(10.dp))
@@ -283,7 +292,7 @@ internal fun BotonContorno(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 // weight(fill = false): el texto se parte dentro del botón y el icono queda siempre dentro del borde (A6-TAQUILLA-21).
-                modifier = Modifier.weight(1f, fill = false).padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.weight(1f, fill = false).padding(vertical = 8.dp),
             )
         }
     }
