@@ -70,6 +70,8 @@ fun V4ImagenEvento(
     foco: Alignment = V4FocoRetrato,
     /** Pinta el título en el cartel de respaldo (cuando no hay imagen). */
     tituloDeRespaldo: Boolean = true,
+    /** Lo que se pinta sin imagen cuando no va el título (un ícono en un cartel chico). */
+    respaldo: (@Composable () -> Unit)? = null,
 ) {
     val contexto = LocalContext.current
     val tinte = LocalV4Tinte.current
@@ -96,6 +98,8 @@ fun V4ImagenEvento(
             )
         } else if (tituloDeRespaldo) {
             CartelTipografico(titulo)
+        } else if (respaldo != null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { respaldo() }
         }
     }
 }

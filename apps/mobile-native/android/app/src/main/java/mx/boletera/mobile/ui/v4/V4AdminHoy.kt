@@ -486,10 +486,14 @@ private fun VentasDeHoy(t: TableroHoy, onClick: (() -> Unit)?) {
         if (t.sinVentas) {
             Spacer(Modifier.height(8.dp))
             // Una frase en lugar de tres ceros y una curva vacía.
-            Text(
-                t.ayerALaHora?.takeIf { it > 0.0 }?.let { "Ayer a esta hora iban ${v4Pesos(it)}" } ?: "Aún no hay ventas hoy",
-                color = c.tx2, style = V4Letra.Body,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    t.ayerALaHora?.takeIf { it > 0.0 }?.let { "Ayer a esta hora iban ${v4Pesos(it)}" } ?: "Aún no hay ventas hoy",
+                    color = c.tx2, style = V4Letra.Body, modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(12.dp))
+                V4IconoModulo("reportes", tam = 56.dp)
+            }
         } else {
             Spacer(Modifier.height(16.dp))
             V4CurvaDeHoy(t, Modifier.fillMaxWidth().height(132.dp))
@@ -506,6 +510,7 @@ private fun VentasDeHoy(t: TableroHoy, onClick: (() -> Unit)?) {
                     "ventas" to FormatoEquipo.entero(t.ordenesHoy),
                     "por venta" to if (t.ordenesHoy > 0) v4Pesos(t.ticketPromedio) else "–",
                 ),
+                iconos = listOf("boletos", "ordenes", "tarjeta"),
             )
         }
     }
@@ -539,7 +544,7 @@ internal fun PildoraDeCambio(sentido: SentidoDelta, texto: String) {
  * (etiqueta a la izquierda, cifra a la derecha) para que ninguna se corte.
  */
 @Composable
-private fun CifrasDeTarjeta(cifras: List<Pair<String, String>>) {
+private fun CifrasDeTarjeta(cifras: List<Pair<String, String>>, iconos: List<String> = emptyList()) {
     val c = LocalV4.current
     val enColumnas = v4ColumnasDeCifras(LocalConfiguration.current.screenWidthDp, LocalDensity.current.fontScale > 1.15f) > 1
     if (enColumnas) {
@@ -547,6 +552,7 @@ private fun CifrasDeTarjeta(cifras: List<Pair<String, String>>) {
             cifras.forEachIndexed { i, (etiqueta, valor) ->
                 if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
                 Column(Modifier.weight(1f).padding(start = if (i == 0) 0.dp else 14.dp, end = 6.dp)) {
+                    iconos.getOrNull(i)?.let { V4IconoModulo(it, Modifier.padding(bottom = 4.dp), tam = 28.dp) }
                     Text(etiqueta, color = c.tx3, style = V4Letra.Meta, maxLines = 2)
                     Spacer(Modifier.height(2.dp))
                     TextoQueSeEncoge(valor, V4Letra.FigM.copy(fontSize = 20.sp, lineHeight = 24.sp), c.tx)

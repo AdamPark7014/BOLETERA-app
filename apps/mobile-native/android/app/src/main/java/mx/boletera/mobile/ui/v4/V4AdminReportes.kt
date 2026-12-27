@@ -303,13 +303,9 @@ private fun VentasV4(
                     val losCupones = (cupones.estado as? EstadoCarga.Listo)?.dato.orEmpty()
                     e.aviso?.let { V4AvisoDeActualizacion(it, e.actualizadoMs) }
                     ResumenDeVentasV4(r, periodo, dias)
-                    V4SeccionConCuenta("Por canal", null)
-                    V4Tarjeta(radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
-                        if (r.porCanal.isEmpty()) {
-                            Text("Sin ventas por canal en el periodo.", color = LocalV4.current.tx2, style = V4Letra.Body)
-                        } else {
-                            PorCanalV4(r)
-                        }
+                    if (r.porCanal.isNotEmpty()) {
+                        V4SeccionConCuenta("Por canal", null)
+                        V4Tarjeta(radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) { PorCanalV4(r) }
                     }
                     OcupacionV4(ritmo.estado is EstadoCarga.Fallo, ritmo.estado is EstadoCarga.Cargando, eventos) { abierto = it }
                     MetaYEmbudoV4(eventos, periodo, orgApi, negocio, alSinSesion, activa)
@@ -344,7 +340,8 @@ private fun ResumenDeVentasV4(r: ReporteDeVentas, periodo: PeriodoReporte, dias:
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("Ventas brutas · ${periodo.etiqueta}", color = c.tx2, style = V4Letra.LabelStrong, maxLines = 2)
-            if (cambio != null) {
+            // Sin ventas no se dice «▼ 100 %»: abajo va cuánto llevaba el periodo anterior.
+            if (cambio != null && r.hayVentas) {
                 val (sentido, texto) = v4SeparaCambio(cambio)
                 PildoraDeCambio(sentido, if (sentido == SentidoDelta.IGUAL) texto else "$texto vs. el periodo anterior")
             }
@@ -353,7 +350,15 @@ private fun ResumenDeVentasV4(r: ReporteDeVentas, periodo: PeriodoReporte, dias:
         TextoQueSeEncoge(v4Pesos(bruto?.valor ?: 0.0), V4Letra.FigXl, c.tx)
         Spacer(Modifier.height(16.dp))
         if (!r.hayVentas) {
-            Text("Todavía no hay ventas en este periodo.", color = c.tx2, style = V4Letra.Body)
+            val antes = bruto?.anterior?.takeIf { it > 0.0 && periodo != PeriodoReporte.HOY }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                V4IconoModulo("reportes", tam = 56.dp)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Todavía no hay ventas en este periodo.", color = c.tx, style = V4Letra.Strong)
+                    if (antes != null) Text("En el periodo anterior vendiste ${v4Pesos(antes)}.", color = c.tx2, style = V4Letra.Label)
+                }
+            }
         } else {
             if (dias.size > 1) {
                 V4BarrasDeDias(dias)
@@ -361,6 +366,7 @@ private fun ResumenDeVentasV4(r: ReporteDeVentas, periodo: PeriodoReporte, dias:
             }
             val boletos = r.kpi("ticketsSold")
             val ordenes = r.kpi("ordersCompleted")
+            val iconos = listOf("boletos", "ordenes", "tarjeta", "efectivo")
             val celdas = listOf(
                 Triple("Boletos", FormatoEquipo.entero((boletos?.valor ?: 0.0).toInt()), boletos?.let { v4NotaDeCambio(it) }),
                 Triple("Ventas", FormatoEquipo.entero((ordenes?.valor ?: 0.0).toInt()), ordenes?.let { v4NotaDeCambio(it) }),
@@ -371,7 +377,7 @@ private fun ResumenDeVentasV4(r: ReporteDeVentas, periodo: PeriodoReporte, dias:
             if (letraGrande) {
                 celdas.forEachIndexed { i, celda ->
                     if (i > 0) V4Linea()
-                    CeldaDeCifra(celda.first, celda.second, celda.third, Modifier.fillMaxWidth().padding(vertical = 12.dp))
+                    CeldaDeCifra(iconos[i], celda.first, celda.second, celda.third, Modifier.fillMaxWidth().padding(vertical = 12.dp))
                 }
             } else {
                 for (fila in 0..1) {
@@ -379,9 +385,9 @@ private fun ResumenDeVentasV4(r: ReporteDeVentas, periodo: PeriodoReporte, dias:
                     val izquierda = celdas[fila * 2]
                     val derecha = celdas[fila * 2 + 1]
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                        CeldaDeCifra(izquierda.first, izquierda.second, izquierda.third, Modifier.weight(1f).padding(vertical = 14.dp).padding(end = 12.dp))
+                        CeldaDeCifra(iconos[fila * 2], izquierda.first, izquierda.second, izquierda.third, Modifier.weight(1f).padding(vertical = 14.dp).padding(end = 12.dp))
                         Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 10.dp).background(c.line))
-                        CeldaDeCifra(derecha.first, derecha.second, derecha.third, Modifier.weight(1f).padding(vertical = 14.dp).padding(start = 16.dp))
+                        CeldaDeCifra(iconos[fila * 2 + 1], derecha.first, derecha.second, derecha.third, Modifier.weight(1f).padding(vertical = 14.dp).padding(start = 16.dp))
                     }
                 }
             }
@@ -402,9 +408,10 @@ private fun ResumenDeVentasV4(r: ReporteDeVentas, periodo: PeriodoReporte, dias:
 }
 
 @Composable
-private fun CeldaDeCifra(etiqueta: String, valor: String, nota: String?, modifier: Modifier) {
+private fun CeldaDeCifra(icono: String, etiqueta: String, valor: String, nota: String?, modifier: Modifier) {
     val c = LocalV4.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        V4IconoModulo(icono, Modifier.padding(bottom = 4.dp), tam = 32.dp)
         Text(etiqueta, color = c.tx2, style = V4Letra.Label, maxLines = 2)
         TextoQueSeEncoge(valor, V4Letra.FigM, c.tx)
         if (nota != null) Text(nota, color = c.tx3, style = V4Letra.Meta, maxLines = 2)

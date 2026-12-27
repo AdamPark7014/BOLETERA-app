@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.EventoLista
+import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.RitmoEvento
 import mx.boletera.mobile.ui.admin.Carga
 import mx.boletera.mobile.ui.admin.EstadoCarga
@@ -60,6 +61,11 @@ internal fun EventosV4(
         }
         val vista = V4VistaDeEventos.entries[vistaIdx]
         val margen = Modifier.padding(horizontal = V4Dim.Pad)
+        // Con cientos de eventos, juntarlos con sus ventas y ordenarlos en cada pintada se notaba al desplazar.
+        val leidos = (eventos.estado as? EstadoCarga.Listo)?.dato
+        val todos = remember(leidos, ritmo) { eventosDeLista(leidos.orEmpty(), ritmo) }
+        val ahora = System.currentTimeMillis()
+        val filtrados = remember(todos, texto, vista, ahora / 60_000) { v4FiltrarEventos(todos, texto, vista, ahora) }
 
         PullTodo(
             refrescando = eventos.refrescando,
@@ -86,8 +92,6 @@ internal fun EventosV4(
                         V4ErrorAdmin(e.error, { scope.launch { eventos.cargar(conIndicador = true) } }, margen)
                     }
                     is EstadoCarga.Listo -> {
-                        val ahora = System.currentTimeMillis()
-                        val todos = eventosDeLista(e.dato, ritmo)
                         if (e.aviso != null) {
                             item(key = "aviso") { V4AvisoDeActualizacion(e.aviso, e.actualizadoMs, margen) }
                         }
@@ -114,7 +118,6 @@ internal fun EventosV4(
                                     }
                                 }
                             }
-                            val filtrados = v4FiltrarEventos(todos, texto, vista, ahora)
                             if (filtrados.vacia) {
                                 item(key = "sin-resultados") {
                                     V4Tarjeta(margen) {
@@ -148,8 +151,20 @@ internal fun EventosV4(
                                 item(key = "t-pasados") {
                                     V4SeccionConCuenta("Pasados", cuantos(filtrados.pasados.size, "evento", "eventos"), margen.padding(top = 16.dp))
                                 }
-                                items(filtrados.pasados, key = { it.id }) { ev ->
+                                val aLaVista = v4PasadosALaVista(filtrados.pasados, vista, texto)
+                                items(aLaVista, key = { it.id }) { ev ->
                                     V4TarjetaEventoAdmin(ev, ahora, onClick = { onAbrir(ev.id) }, modifier = margen, resaltada = ev.id == elegido)
+                                }
+                                if (aLaVista.size < filtrados.pasados.size) {
+                                    item(key = "ver-pasados") {
+                                        V4Boton(
+                                            "Ver los ${FormatoEquipo.entero(filtrados.pasados.size)} pasados",
+                                            onClick = { vistaIdx = V4VistaDeEventos.PASADOS.ordinal },
+                                            modifier = margen,
+                                            estilo = V4EstiloBoton.Secundario,
+                                            alto = 48.dp,
+                                        )
+                                    }
                                 }
                             }
                         }

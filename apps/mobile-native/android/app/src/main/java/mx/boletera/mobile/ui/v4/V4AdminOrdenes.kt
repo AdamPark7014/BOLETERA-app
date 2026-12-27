@@ -134,6 +134,7 @@ internal fun OrdenesV4(
         val ahora = System.currentTimeMillis()
         val f = lista.filtro
         val margen = Modifier.padding(horizontal = V4Dim.Pad)
+        val cartelPorEvento = remember(eventos) { eventos.associate { it.id to it.imagen } }
 
         // Carga al abrir y cada vez que cambia el filtro; al volver a la pestaña refresca sin esqueleto.
         LaunchedEffect(f) { lista.cargar() }
@@ -279,7 +280,11 @@ internal fun OrdenesV4(
                                     }
                                 } else {
                                     items(lista.ordenes, key = { it.id }) { o ->
-                                        V4TarjetaDeOrden(o, ahora, f.estado, margen, resaltada = enPanel && o.id == enPantalla?.id) { abierta = o }
+                                        V4TarjetaDeOrden(
+                                            o, ahora, f.estado, margen,
+                                            cartel = o.eventoId?.let { cartelPorEvento[it] },
+                                            resaltada = enPanel && o.id == enPantalla?.id,
+                                        ) { abierta = o }
                                     }
                                     if (lista.cargandoMas) {
                                         item(key = "cargando-mas") { V4Esqueleto(margen.fillMaxWidth().height(104.dp), V4Dim.RLg) }
@@ -392,7 +397,7 @@ internal fun OrdenesV4(
 }
 
 /**
- * Una orden: iniciales de quien compró (en el color del evento), nombre y total, evento, canal con cuándo y cuántos boletos, y abajo
+ * Una orden: el cartel de su evento (sin foto, las iniciales de quien compró), nombre y total, evento, canal con cuándo y cuántos boletos, y abajo
  * el folio con su estado. Con letra enorme se quita el avatar para que el texto tenga todo el ancho.
  */
 @Composable
@@ -401,6 +406,7 @@ private fun V4TarjetaDeOrden(
     ahora: Long,
     estadoYaFiltrado: String?,
     modifier: Modifier,
+    cartel: String? = null,
     resaltada: Boolean = false,
     onClick: () -> Unit,
 ) {
@@ -415,7 +421,8 @@ private fun V4TarjetaDeOrden(
         relleno = PaddingValues(horizontal = 14.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             if (!letraEnorme) {
-                V4AvatarIniciales(inicialesDe(o.comprador, o.correo.takeIf { !o.sinCorreoReal }), v4MatizDe(o.eventoId ?: o.evento), tam = 44.dp)
+                if (!cartel.isNullOrBlank()) V4PosterConFecha(cartel, o.evento, null, ancho = 54.dp, alto = 72.dp)
+                else V4AvatarIniciales(inicialesDe(o.comprador, o.correo.takeIf { !o.sinCorreoReal }), v4MatizDe(o.eventoId ?: o.evento), tam = 44.dp)
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {

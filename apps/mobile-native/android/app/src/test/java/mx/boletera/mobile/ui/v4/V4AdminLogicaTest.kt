@@ -398,4 +398,12 @@ class V4AdminLogicaTest {
         // Lo que cuenta es que el texto no cambie salvo por los espacios duros.
         assertEquals("Hoy 21 dic", v4SinPartirTramos("Hoy 21 dic").replace(nbsp, ' '))
     }
+
+    @Test
+    fun `con cientos de pasados, Todos ensena los mas recientes y el filtro o la busqueda los ensena completos`() {
+        val pasados = (1..529).toList()
+        assertEquals((1..V4_PASADOS_EN_TODOS).toList(), v4PasadosALaVista(pasados, V4VistaDeEventos.TODOS, ""))
+        assertEquals(529, v4PasadosALaVista(pasados, V4VistaDeEventos.PASADOS, "").size)
+        assertEquals(529, v4PasadosALaVista(pasados, V4VistaDeEventos.TODOS, "gira").size)
+    }
 }

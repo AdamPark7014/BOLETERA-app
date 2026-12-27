@@ -1443,6 +1443,38 @@ async function main() {
     }
   }
 
+  // La cuenta real arrastra cientos de eventos ya terminados: con ocho de prueba, una lista que se traba con 500 parecía rápida.
+  const giras = [
+    ['Noche de Boleros de Prueba', 'MUSIC'],
+    ['Final Regional de Prueba', 'SPORTS'],
+    ['Comedia de Prueba', 'COMEDY'],
+    ['Obra de Temporada de Prueba', 'THEATER'],
+  ] as const;
+  await prisma.event.createMany({
+    data: Array.from({ length: 240 }, (_, i) => {
+      const [titulo, categoria] = giras[i % giras.length];
+      const imagen = EVENT_STOCK_IMAGES[categoria];
+      return {
+        organizationId: org.id,
+        venueId: i % 2 ? teatro.id : arena.id,
+        title: `${titulo} ${i + 1}`,
+        slug: `pasado-ci-${i + 1}`,
+        category: categoria,
+        startsAt: haceDias(20 + i * 3, 20),
+        timezone: 'America/Mexico_City',
+        status: EventStatus.COMPLETED,
+        publishedAt: haceDias(60 + i * 3),
+        totalCapacity: 200,
+        minPrice: 200,
+        maxPrice: 900,
+        currency: Currency.MXN,
+        image: imagen,
+        bannerImage: imagen,
+      };
+    }),
+    skipDuplicates: true,
+  });
+
   const eventos = await prisma.event.count();
   const ordenes = await prisma.order.count();
   const boletos = await prisma.ticket.count({ where: { status: TicketStatus.SOLD } });

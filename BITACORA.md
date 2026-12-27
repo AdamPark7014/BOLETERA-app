@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 20:10 UTC · claude-code (hilo de la app móvil) · Lo que Adam vio en su iPhone (parte Android y datos de prueba)
+
+- **Adam, 27-12:** «Los iconos no se ven de los eventos y todo se ve horrible y extra simple… tarda demasiado en entrar a eventos se traba horrible». Su iPhone trae la versión del 25-12 (f6607477), anterior al rediseño; lo lento seguía en main.
+- **Causa:** la lista de iPhone armaba todos los eventos a la vez (529 pasados) y pedía todos los carteles juntos. El arreglo de iPhone se está compilando y va en otro commit.
+- **Android:** en «Todos» salen los 6 pasados más recientes y «Ver los N pasados»; la lista ya no se rearma en cada pintada; un cartel sin foto lleva el ícono 3D de Eventos; cada venta lleva el cartel de su evento; Hoy y Reportes con íconos en sus cifras y, sin ventas, un mensaje en lugar de «▼ 100 %».
+- **Datos de prueba:** `seed-ci.ts` siembra 240 eventos ya terminados, para que las capturas reproduzcan una cuenta con historia.
+- **Decisión de Adam:** «Si continúa»: se queda la barra lateral flotante del iPad (8d150622).
+- **Verificación:** Android compila y pasa las pruebas (52164042665). Faltan las capturas. Nada se sube a TestFlight ni a Play sin su sí.
+- **Paridad:** Web no aplica · API no aplica · Android hecho, falta verlo en capturas · iOS pendiente (compilando).
+
 ## 27-12-2026 20:09 UTC · claude-code (hilo de la tienda y el panel) · Un solo camino de compra, listas compactas y mismo encabezado en el panel
 
 - **Tienda nueva (apagada), `7c2aea76`, `9fdc6420`, `6d0bf56f`:** en la ficha queda un solo botón dorado bajo los precios (antes había tres caminos), la foto baja de alto en escritorio y las zonas llevan flecha; las páginas de categoría y de ciudad no repiten una gira entre «Lo que viene» y las tiras de abajo (`unaPorGira`, con prueba); en teléfono los eventos y recintos van en renglón.

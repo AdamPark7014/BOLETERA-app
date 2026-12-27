@@ -246,6 +246,13 @@ private fun sinAcentos(s: String): String =
  * Busca por título o sede (sin acentos ni mayúsculas) y separa por fecha: un borrador no está a la venta y va aparte; «Atrasados»
  * solo deja los que van en riesgo; «Pasados» solo los que ya fueron. Es la misma regla que tenía la lista anterior.
  */
+/** Cuántos pasados se ven en «Todos» antes de «Ver los N»: lo que importa ahí es lo que viene. */
+internal const val V4_PASADOS_EN_TODOS = 6
+
+/** Los pasados que se pintan: en «Todos» solo los más recientes; al buscar o en su propio filtro, completos. */
+internal fun <T> v4PasadosALaVista(pasados: List<T>, vista: V4VistaDeEventos, texto: String): List<T> =
+    if (vista == V4VistaDeEventos.TODOS && texto.isBlank()) pasados.take(V4_PASADOS_EN_TODOS) else pasados
+
 internal fun v4FiltrarEventos(todos: List<EventoVista>, texto: String, vista: V4VistaDeEventos, ahora: Long): V4ListaDeEventos {
     val q = sinAcentos(texto.trim())
     val buscados = if (q.isEmpty()) todos else todos.filter { sinAcentos(it.titulo).contains(q) || sinAcentos(it.lugar).contains(q) }

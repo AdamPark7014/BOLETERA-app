@@ -491,7 +491,7 @@ internal fun V4AvatarIniciales(iniciales: String, @Suppress("UNUSED_PARAMETER") 
 
 /**
  * El cartel del evento con su fecha en una franja negra ABAJO («25» y «FEB» en champaña): la cara del artista queda libre, nunca
- * hay texto encima. Sin imagen, el degradado del evento con la inicial del título.
+ * hay texto encima. Sin imagen, o si no baja, el degradado del evento con el ícono 3D de Eventos.
  */
 @Composable
 internal fun V4PosterConFecha(
@@ -507,15 +507,10 @@ internal fun V4PosterConFecha(
     val forma = RoundedCornerShape(14.dp)
     val diaMes = FormatoEquipo.diaYMes(empieza, AdminFechaZona.idDelEvento(zona, null))
     Box(modifier.size(ancho, alto).clip(forma).background(V4Negro)) {
-        V4ImagenEvento(url, titulo, Modifier.fillMaxSize(), anchoPx = 360, tituloDeRespaldo = false)
-        if (url.isNullOrBlank()) {
-            Text(
-                titulo.trim().take(1).uppercase(),
-                color = V4Oro.C300,
-                style = V4Letra.FigL,
-                modifier = Modifier.align(Alignment.Center).padding(bottom = 14.dp),
-            )
-        }
+        V4ImagenEvento(
+            url, titulo, Modifier.fillMaxSize(), anchoPx = 360, tituloDeRespaldo = false,
+            respaldo = { V4IconoModulo("eventos", Modifier.padding(bottom = if (diaMes != null) 18.dp else 0.dp), tam = minOf(ancho, alto) * 0.56f) },
+        )
         if (diaMes != null) V4LetraTopada {
             Row(
                 Modifier
