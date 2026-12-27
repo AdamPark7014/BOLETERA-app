@@ -177,7 +177,7 @@ test('el avance del evento usa los cortes del API', () => {
   const con = (paceDelta: number, evento = e) =>
     ritmoDe({ paceDelta, expectedPace: 0.5 }, true, evento, AHORA).texto;
   // El rojo se guarda para la última semana: con tiempo por delante se vigila.
-  assert.equal(con(-0.85, cerca), 'Atrasado');
+  assert.equal(con(-0.85, cerca), 'Urge vender');
   assert.equal(con(-0.85), 'Vigilar');
   assert.equal(con(-0.2, cerca), 'Vigilar');
   assert.equal(con(-0.2), 'Vigilar');
@@ -191,7 +191,7 @@ test('sin ventas o sin con qué comparar, nunca en verde ni azul', () => {
   const lejos = { vendidos: 0, empieza: '2027-01-20T02:00:00Z' };
   const enCero = { paceDelta: 0, expectedPace: 0 };
   assert.deepEqual(ritmoDe(enCero, true, manana, AHORA), {
-    texto: 'Atrasado',
+    texto: 'Urge vender',
     tono: 'bad',
     esperado: null,
   });
@@ -216,7 +216,7 @@ test('sin vender nada: rojo en la última semana si ya debía llevar 30 %, ámba
   };
   const lejos = '2027-01-20T02:00:00Z';
   const cerca = '2026-12-30T02:00:00Z';
-  assert.equal(con(0.4, cerca), 'Atrasado bad');
+  assert.equal(con(0.4, cerca), 'Urge vender bad');
   assert.equal(con(0.2, cerca), 'Sin ventas aún warn');
   assert.equal(con(0.4, lejos), 'Sin ventas aún warn');
   assert.equal(con(0.05, lejos), 'Sin ventas aún gris');

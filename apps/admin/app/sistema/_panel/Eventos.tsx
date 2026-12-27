@@ -421,7 +421,8 @@ function Filtro({
   return (
     <label className="chip">
       <span>
-        {nombre}: {valor || todos}
+        {nombre}
+        {valor ? `: ${valor}` : <i className="sin-elegir">: {todos}</i>}
       </span>
       <Glifo nombre="caret-down" peso="bold" tam={16} />
       <select aria-label={nombre} value={valor} onChange={(e) => onElegir(e.target.value)}>

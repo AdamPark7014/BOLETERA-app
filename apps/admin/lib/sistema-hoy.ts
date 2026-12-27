@@ -377,12 +377,12 @@ export function ritmoDe(
   const dias = diasPara(evento.empieza, ahora);
   if (evento.vendidos <= 0) {
     if (dias <= 1 || (dias <= DIAS_URGENTE && (esperado ?? 0) >= 30))
-      return { texto: 'Atrasado', tono: 'bad', esperado };
+      return { texto: 'Urge vender', tono: 'bad', esperado };
     return { texto: 'Sin ventas aún', tono: (esperado ?? 0) >= 10 ? 'warn' : 'gris', esperado };
   }
   if (!fila || esperado == null) return { texto: 'En venta', tono: 'ok', esperado: null };
   const desvio = Math.round(fila.paceDelta * 100);
-  if (desvio <= -30 && dias <= DIAS_URGENTE) return { texto: 'Atrasado', tono: 'bad', esperado };
+  if (desvio <= -30 && dias <= DIAS_URGENTE) return { texto: 'Urge vender', tono: 'bad', esperado };
   if (desvio <= -10) return { texto: 'Vigilar', tono: 'warn', esperado };
   if (desvio >= 5) return { texto: 'Adelantado', tono: 'ok', esperado };
   return { texto: 'Al corriente', tono: 'info', esperado };

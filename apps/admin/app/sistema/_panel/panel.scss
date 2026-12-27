@@ -1681,3 +1681,32 @@ html:has(.bts.panel[data-tema='oscuro']) body {
   padding: 0 20px;
   color: var(--tx);
 }
+
+// Lo esperado a hoy: una raya dentro de la barra. Más ancha y salida parecía una perilla que se arrastra.
+.bts .chip .sin-elegir {
+  font-style: normal;
+}
+
+.bts .ev .barra s {
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 0;
+  background: #7a5a24;
+  box-shadow: none;
+}
+
+// Teléfono: los tres filtros caben en un renglón; el calendario ya está en «Más».
+@media (max-width: 599px) {
+  .bts.p-eventos .fil {
+    > a.chip,
+    .chip .sin-elegir {
+      display: none;
+    }
+
+    .chip {
+      padding: 0 12px;
+    }
+  }
+}
