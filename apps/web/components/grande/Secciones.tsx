@@ -169,7 +169,8 @@ export function MasComprados({ lista, calendario }: { lista: Tarjeta[]; calendar
                 <h3>
                   <Nombre titulo={e.titulo} />
                 </h3>
-                <p>{juntar(e.cuando, corto(e.ciudad), desde(e))}</p>
+                <p>{juntar(e.cuando, corto(e.ciudad))}</p>
+                {desde(e) ? <p>{desde(e)}</p> : null}
               </div>
             </Link>
           </li>

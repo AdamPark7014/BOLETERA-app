@@ -2302,3 +2302,20 @@ main[data-vacio]:has(~ .bgc-sigue) {
     font-size: 1.125rem;
   }
 }
+
+/* «Lo más comprado»: del 2 al 4 todas las fotos miden lo mismo y el número se lee sobre cualquier foto. */
+@media (min-width: 700px) {
+  .btg .rank.rank li:nth-child(n + 2) .foto {
+    flex: none;
+    height: auto;
+    aspect-ratio: 4 / 5;
+  }
+  .btg .rank.rank li:nth-child(n + 2) .foto::after {
+    background: radial-gradient(
+      90% 60% at 0 0,
+      rgba(6, 6, 8, 0.94),
+      rgba(6, 6, 8, 0.72) 42%,
+      rgba(6, 6, 8, 0)
+    );
+  }
+}
