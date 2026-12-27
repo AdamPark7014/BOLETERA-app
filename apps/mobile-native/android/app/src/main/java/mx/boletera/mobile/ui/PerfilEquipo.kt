@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui
 
+import mx.boletera.mobile.ui.v4.v4Desplazable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -159,15 +160,13 @@ fun PerfilEquipoScreen(
         Modifier
             .fillMaxSize()
             .background(piel.fondo)
-            .then(if (raizEnDosColumnas) Modifier else Modifier.verticalScroll(rememberScrollState())),
+            .then(if (raizEnDosColumnas) Modifier else Modifier.v4Desplazable(fondo = piel.fondo)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (conTitulo) {
-            // Acostado el título ocupa una sola fila de 48 dp y lleva un filete debajo: al desplazar, lo que pasa por abajo ya no se
-            // corta sin separador (A6-PROMOTOR-03).
+            // Acostado el título ocupa una sola fila de 48 dp; lo que sube por debajo se desvanece (`v4Desplazable`).
             // El título en la letra de títulos v4 (Archivo ancho), no en el condensado viejo del TopBarBT.
             mx.boletera.mobile.ui.v4.V4TituloDePantalla("Perfil", compacto = raizEnDosColumnas, margen = Esp.Margen)
-            if (raizEnDosColumnas) Box(Modifier.fillMaxWidth().height(1.dp).background(piel.borde))
         } else {
             Spacer(Modifier.height(Esp.M))
         }
@@ -389,12 +388,12 @@ fun PerfilEquipoScreen(
                 Modifier.fillMaxWidth().weight(1f).padding(horizontal = Esp.Margen),
                 horizontalArrangement = Arrangement.spacedBy(Esp.L),
             ) {
-                Column(Modifier.weight(0.9f).verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(0.9f).v4Desplazable(fondo = piel.fondo)) {
                     bloqueA()
                     Spacer(Modifier.height(Esp.L))
                     bloqueC()
                 }
-                Column(Modifier.weight(1.1f).verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1.1f).v4Desplazable(fondo = piel.fondo)) {
                     Spacer(Modifier.height(Esp.M))
                     bloqueB()
                     Spacer(Modifier.height(Esp.L))

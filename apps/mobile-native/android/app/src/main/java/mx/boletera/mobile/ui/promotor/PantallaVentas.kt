@@ -211,9 +211,9 @@ private fun TarjetaDeVendido(r: ResumenEvento) {
     }
     val cifras: @Composable ColumnScope.() -> Unit = {
         Text("Boletos vendidos", color = c.tx2, style = V4Letra.Label.copy(fontSize = 15.sp))
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row {
             ConLetraAcotada {
-                Text(FormatoEquipo.entero(t.vendidos), color = c.tx, style = V4Letra.FigL.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+                Text(FormatoEquipo.entero(t.vendidos), color = c.tx, style = V4Letra.FigL.copy(fontFeatureSettings = "tnum"), maxLines = 1, modifier = Modifier.alignByBaseline())
             }
             Spacer(Modifier.width(6.dp))
             Text(
@@ -221,7 +221,7 @@ private fun TarjetaDeVendido(r: ResumenEvento) {
                 color = c.tx2,
                 style = V4Letra.Body.copy(fontSize = 16.sp, fontFeatureSettings = "tnum"),
                 maxLines = 1,
-                modifier = Modifier.padding(bottom = 6.dp),
+                modifier = Modifier.alignByBaseline(),
             )
         }
         V4Linea(Modifier.padding(vertical = 8.dp))

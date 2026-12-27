@@ -1,5 +1,7 @@
 package mx.boletera.mobile.ui.promotor
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -169,7 +171,9 @@ private fun PromotorRaiz(
     var verAccesos by rememberSaveable { mutableStateOf(false) }
     val facturacion = remember(api) { FacturacionApi(api) }
     var verFacturacion by rememberSaveable { mutableStateOf(false) }
-    var contenidoDesplazado by remember { mutableStateOf(false) }
+    // Teléfono acostado: el evento que se ve y cómo cambiarlo, cuando su tarjeta ya salió de la vista (va en la fila del título).
+    var eventoEnCabecera by remember { mutableStateOf<EventoEnCabecera?>(null) }
+    val acostado = configuracion.screenHeightDp < 480
     val snackbar = remember { SnackbarHostState() }
     // Se vuelve a preguntar cada minuto: si el equipo le da acceso o cambia un evento, se entera solo.
     val eventos = rememberCarga("eventos", REFRESCO_EVENTOS_MS, alSinSesion) { promotor.eventos() }
@@ -285,9 +289,9 @@ private fun PromotorRaiz(
                     CabeceraDelPromotor(
                         titulo = if (pestanaActual == PESTANA_ENTRADAS) "Entradas" else (saludo ?: "Ventas"),
                         subtitulo = listOfNotNull("Promotor", session.organizationName()?.trim()?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                        compacta = acostado,
+                        evento = eventoEnCabecera,
                     )
-                    // Filete y sombra tenue bajo la banda cuando el contenido ya se desplazó: lo que pasa por debajo no se corta sin separador.
-                    SeparadorDeBanda(visible = contenidoDesplazado)
                     when (val e = estadoEventos) {
                         EstadoCarga.Cargando -> Column(
                             Modifier.fillMaxSize().padding(horizontal = Esp.Margen, vertical = Esp.S),
@@ -316,7 +320,7 @@ private fun PromotorRaiz(
                                     snackbar = snackbar,
                                     alSinSesion = alSinSesion,
                                     saludo = null,
-                                    alDesplazar = { contenidoDesplazado = it },
+                                    eventoArriba = if (acostado) ({ eventoEnCabecera = it }) else null,
                                     gestion = GestionDeEvento(operaciones, session.userRole(), session.organizationId(), alSinSesion, completo = false),
                                 )
                             }
@@ -469,7 +473,8 @@ private fun ConEvento(
     snackbar: SnackbarHostState,
     alSinSesion: () -> Unit,
     saludo: String? = null,
-    alDesplazar: (Boolean) -> Unit = {},
+    /** Acostado: el evento va en la fila del título (se avisa aquí) en vez de en su propia barra. */
+    eventoArriba: ((EventoEnCabecera?) -> Unit)? = null,
     gestion: GestionDeEvento? = null,
 ) {
     val piel = LocalPiel.current
@@ -499,17 +504,15 @@ private fun ConEvento(
             SelectorEvento(actual, indice = lista.indexOf(actual) + 1, total = lista.size, margen = false) { hoja = true }
         }
     }
-    // La banda fija de arriba lleva filete y sombra desde el primer píxel de desplazamiento (A6-PROMOTOR-02).
-    val hayDesplazamiento = scroll.value > 0
-    LaunchedEffect(hayDesplazamiento) { alDesplazar(hayDesplazamiento) }
-    DisposableEffect(Unit) { onDispose { alDesplazar(false) } }
+    val conBarra = barraDeEventoVisible(scroll.value, altoTarjeta)
+    val avisar by rememberUpdatedState(eventoArriba)
+    LaunchedEffect(conBarra, actual.id, lista.size) {
+        avisar?.invoke(if (conBarra) EventoEnCabecera(actual.titulo, if (lista.size > 1) ({ hoja = true }) else null) else null)
+    }
+    DisposableEffect(Unit) { onDispose { avisar?.invoke(null) } }
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        AnimatedVisibility(visible = barraDeEventoVisible(scroll.value, altoTarjeta)) {
-            Column {
-                BarraDeEvento(actual, puedeCambiar = lista.size > 1) { hoja = true }
-                // Un filete bajo la banda fija: lo que pasa por debajo ya no se corta sin separador (PR-A4-04).
-                Box(Modifier.fillMaxWidth().height(1.dp).background(piel.borde))
-            }
+        AnimatedVisibility(visible = conBarra && eventoArriba == null) {
+            BarraDeEvento(actual, puedeCambiar = lista.size > 1) { hoja = true }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (pestana == PESTANA_VENTAS) {
@@ -517,6 +520,12 @@ private fun ConEvento(
             } else {
                 EntradasPantalla(resumen, encabezado = tarjetaDelEvento, scroll = scrollEntradas)
             }
+            // Lo que sube se desvanece bajo la banda fija, sin filete ni corte en seco.
+            Box(
+                Modifier.fillMaxWidth().height(24.dp)
+                    .graphicsLayer { alpha = (scroll.value / 24.dp.toPx()).coerceIn(0f, 1f) }
+                    .background(Brush.verticalGradient(listOf(piel.fondo, piel.fondo.copy(alpha = 0f)))),
+            )
             V4DesvanecidoAbajo(piel.fondo)
         }
     }
@@ -572,12 +581,8 @@ private fun ConEvento(
     }
 }
 
-/** Filete de 1 dp bajo la banda fija; solo cuando el contenido ya se desplazó (A6-PROMOTOR-02). */
-@Composable
-private fun SeparadorDeBanda(visible: Boolean) {
-    val piel = LocalPiel.current
-    Box(Modifier.fillMaxWidth().height(1.dp).background(if (visible) piel.borde else Color.Transparent))
-}
+/** El evento a la vista, dicho en la fila del título con el teléfono acostado; `alCambiar` null = es el único. */
+private class EventoEnCabecera(val titulo: String, val alCambiar: (() -> Unit)?)
 
 /** ¿Ya salió la tarjeta del evento de la vista? Entonces (y solo entonces) aparece la barra fija con su nombre. */
 internal fun barraDeEventoVisible(desplazadoPx: Int, altoTarjetaPx: Int): Boolean =
@@ -642,8 +647,35 @@ private fun SelectorEvento(evento: EventoLista, indice: Int, total: Int, margen:
 
 /** Título grande en Archivo y su subtítulo («Promotor · Escenario Puebla»), sobre el fondo de la pantalla; no se desplaza. */
 @Composable
-private fun CabeceraDelPromotor(titulo: String, subtitulo: String) {
+private fun CabeceraDelPromotor(titulo: String, subtitulo: String, compacta: Boolean = false, evento: EventoEnCabecera? = null) {
     val c = LocalV4.current
+    // Acostado una sola fila: el título y, a su derecha, quién eres o el evento que estás viendo. Alto fijo: nada brinca al desplazar.
+    if (compacta) {
+        Row(
+            Modifier.fillMaxWidth().background(c.bg).heightIn(min = 48.dp).padding(horizontal = Esp.Margen),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(titulo, color = c.tx, style = V4Letra.Section, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Spacer(Modifier.width(Esp.M))
+            if (evento == null) {
+                Text(subtitulo, color = c.tx2, style = V4Letra.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            } else {
+                Row(
+                    Modifier.weight(1f)
+                        .then(evento.alCambiar?.let { Modifier.clickable(role = Role.Button, onClickLabel = "Cambiar de evento", onClick = it) } ?: Modifier)
+                        .heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(evento.titulo, color = c.tx2, style = V4Letra.Strong, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (evento.alCambiar != null) {
+                        Spacer(Modifier.width(Esp.S))
+                        Icon(Icons.Outlined.UnfoldMore, contentDescription = "Cambiar de evento", tint = VerdePromotor)
+                    }
+                }
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().background(c.bg).padding(horizontal = Esp.Margen).padding(top = 12.dp, bottom = 6.dp)) {
         mx.boletera.mobile.ui.comun.ConLetraAcotada {
             Text(titulo, color = c.tx, style = V4Letra.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -127,15 +127,17 @@ internal fun ReportesV4(
                 Modifier.padding(horizontal = V4Dim.Pad).padding(top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (onAtras != null) V4BotonIcono(V4Gl.CaretLeft, "Volver", onAtras, tam = 48.dp)
+                val acostado = LocalConfiguration.current.screenHeightDp < 480
+                if (onAtras != null && !acostado) V4BotonIcono(V4Gl.CaretLeft, "Volver", onAtras, tam = 48.dp)
                 // Teléfono acostado (menos de 480 dp de alto): título y organización en un renglón, periodo y pestañas en otro; apilados
                 // se comían la pantalla y la cifra principal quedaba bajo el pliegue.
-                if (LocalConfiguration.current.screenHeightDp < 480) {
+                if (acostado) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (onAtras != null) V4BotonIcono(V4Gl.CaretLeft, "Volver", onAtras, tam = 48.dp)
                         Text(
                             "Reportes",
                             color = c.tx,
-                            style = V4Letra.Title,
+                            style = if (onAtras != null) V4Letra.Section else V4Letra.Title,
                             maxLines = 1,
                             modifier = Modifier.weight(1f).semantics { heading() },
                         )

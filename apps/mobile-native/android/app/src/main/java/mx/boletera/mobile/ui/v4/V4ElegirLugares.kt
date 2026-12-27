@@ -819,7 +819,7 @@ private fun ColumnScope.V4HojaConZona(
     }
 
     // La información se desplaza si no cabe (letra grande); el botón de abajo no se mueve nunca.
-    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+    Column(Modifier.weight(1f, fill = false).v4Desplazable(fondo = LocalV4.current.card)) {
         val bloqueNombre: @Composable (Modifier) -> Unit = { m ->
             Column(m) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

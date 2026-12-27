@@ -460,6 +460,7 @@ private fun V4PantallaEntrar(
         }
     }
 
+    val bajito = LocalConfiguration.current.screenHeightDp < 480
     val formulario: @Composable ColumnScope.() -> Unit = {
         val mensaje = visible.error ?: visible.aviso
         if (mensaje != null) {
@@ -472,12 +473,13 @@ private fun V4PantallaEntrar(
             V4SeparadorO()
             Spacer(Modifier.height(16.dp))
         }
-        Text(
+        // Acostado la frase sobra: los campos ya dicen «Correo» y «Contraseña», y así «Entrar» queda a la vista.
+        if (!(bajito && conClave)) Text(
             if (conClave) "Escribe tu correo y tu contraseña." else "Escribe tu correo y te mandamos un código para entrar.",
             color = c.tx2,
             style = V4Letra.Body,
         )
-        Spacer(Modifier.height(16.dp))
+        if (!(bajito && conClave)) Spacer(Modifier.height(16.dp))
         V4Campo(
             valor = correo,
             onCambio = { correo = it; oculto = ui },
@@ -517,7 +519,7 @@ private fun V4PantallaEntrar(
                 toco = true
                 if (ReglasAlta.errorCorreo(correo) == null) { foco.clearFocus(); onOlvide(correo.trim()) } else enfocarCorreo.requestFocus()
             }
-            if (letraGrande() || horizontal) {
+            if (letraGrande() || (horizontal && !bajito)) {
                 // Letra grande o forma angosta de la tableta: un enlace por renglón, a todo el ancho y sin tocarse (en dos columnas se pegaban uno con otro).
                 Column(Modifier.fillMaxWidth()) {
                     V4Enlace("Mejor entro con un código", { oculto = null; onCambiarModo() }, Modifier.fillMaxWidth())

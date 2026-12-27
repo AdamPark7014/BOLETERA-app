@@ -144,6 +144,14 @@ internal fun v4ClaveDeModuloDeFila(titulo: String): String? {
         "revisar y publicar" in t -> "ordenes"
         "duplicar" in t -> "calendario"
         t == "fechas" -> "agregar_calendario"
+        // Las del Perfil del equipo, los mismos dibujos que iPhone.
+        t == "sala" || t == "escribir a soporte" -> "soporte"
+        t == "escribir por whatsapp" -> "ayuda"
+        t == "accesos" || t == "baja de esta cuenta" -> "equipo"
+        t == "facturación" || t == "términos de uso" -> "ordenes"
+        t == "aviso de privacidad" -> "seguridad"
+        t == "apariencia" -> "apariencia"
+        t == "notificaciones" -> "recordatorios"
         else -> null
     }
 }

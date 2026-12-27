@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui
 
+import mx.boletera.mobile.ui.comprador.letraGrande
 import androidx.annotation.DrawableRes
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4Boton
@@ -204,7 +205,9 @@ internal fun BarraInferior3D(
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    PildoraBarra("Reiniciar", V4Gl.ArrowClockwise) { control.recentrar() }
+                    // Con letra enorme «Reiniciar» va solo en ícono: así «Desde tu asiento» se lee completo.
+                    if (letraGrande()) V4BotonIcono(V4Gl.ArrowClockwise, "Reiniciar la vista", { control.recentrar() })
+                    else PildoraBarra("Reiniciar", V4Gl.ArrowClockwise) { control.recentrar() }
                 }
             }
         }
@@ -273,19 +276,27 @@ private fun PanelDesdeTuAsiento(
     val c = LocalV4.current
     val visto = asientoVisto(control, asientos, zonas)
     val idVisto = control.asientoId
+    val yaEsSuyo = idVisto != null && asientos.any { it.id == idVisto }
+    // Letra enorme: el panel se comía la vista. Queda un renglón de controles; asiento, precio y compra ya están en la hoja de abajo.
+    val apretado = letraGrande()
     if (vecinos != null) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
             BotonDeVecino(etiquetaDeVecino(zonas, vecinos.anterior, anterior = true), V4Gl.CaretLeft, enIzquierda = true, activo = vecinos.anterior != null, modifier = Modifier.weight(1f)) {
                 control.irAlVecino(-1)
             }
             BotonDeVecino(etiquetaDeVecino(zonas, vecinos.siguiente, anterior = false), V4Gl.CaretRight, enIzquierda = false, activo = vecinos.siguiente != null, modifier = Modifier.weight(1f)) {
                 control.irAlVecino(1)
             }
+            if (apretado) {
+                V4BotonIcono(V4Gl.ArrowUUpLeft, "Mirar atrás", { control.mirarAtras() })
+                V4BotonIcono(V4Gl.ArrowClockwise, "Reiniciar la vista", { control.recentrar() })
+            }
         }
     } else if (asientos.size > 1) {
         // Sin los vecinos del visor, al menos se puede pasar entre los asientos ya elegidos.
         FilaDeAsiento(control, asientos)
     }
+    if (apretado && yaEsSuyo && vecinos != null) return
     Row(Modifier.fillMaxWidth().padding(top = Esp.Mini), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(
@@ -305,7 +316,6 @@ private fun PanelDesdeTuAsiento(
         }
     }
     // El asiento que se mira ya es el suyo: el botón principal es «Comprar», en la hoja de abajo; aquí solo se regresa al recinto.
-    val yaEsSuyo = idVisto != null && asientos.any { it.id == idVisto }
     V4Boton(
         if (yaEsSuyo) "Volver al mapa" else "Elegir este lugar",
         onClick = { idVisto?.let(alElegirEsteLugar) },
@@ -313,7 +323,7 @@ private fun PanelDesdeTuAsiento(
         estilo = if (yaEsSuyo) V4EstiloBoton.Secundario else V4EstiloBoton.Primario,
         modifier = Modifier.padding(top = Esp.Mini),
     )
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+    if (!apretado || vecinos == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         V4Boton("Mirar atrás", onClick = { control.mirarAtras() }, estilo = V4EstiloBoton.Texto, anchoCompleto = false)
         V4Boton("Reiniciar la vista", onClick = { control.recentrar() }, estilo = V4EstiloBoton.Texto, anchoCompleto = false)
     }
@@ -330,12 +340,14 @@ private fun BotonDeVecino(texto: String, @DrawableRes icono: Int, enIzquierda: B
             .clip(forma)
             .background(c.bg2)
             .clickable(enabled = activo, role = Role.Button, onClick = alTocar)
-            .padding(horizontal = Esp.M),
+            .semantics { contentDescription = texto }
+            .padding(horizontal = if (letraGrande()) Esp.S else Esp.M),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
         if (enIzquierda) V4Icono(icono, color, tam = 18.dp)
-        Text(texto, style = V4Letra.Strong, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).padding(horizontal = Esp.S))
+        // Con letra enorme basta el número junto a la flecha; TalkBack sigue diciendo «Asiento 6».
+        Text(if (letraGrande()) texto.removePrefix("Asiento ") else texto, style = V4Letra.Strong, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).padding(horizontal = Esp.S))
         if (!enIzquierda) V4Icono(icono, color, tam = 18.dp)
     }
 }

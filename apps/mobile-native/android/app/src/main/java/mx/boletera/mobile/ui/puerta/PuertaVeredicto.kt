@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.puerta
 
+import androidx.compose.runtime.CompositionLocalProvider
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -203,6 +204,10 @@ private fun PantallaDeVeredicto(
                 val altoTotal = maxHeight
                 val alAncho = anchoTotal > altoTotal
                 if (alAncho) {
+                    // Acostado hay unos 300 dp de alto: con la franja «revisa» arriba, la fila y el asiento quedaban cortados por el botón.
+                    // Todo el lado derecho se dibuja un poco más chico para que quepa sin desplazar.
+                    val densidad = LocalDensity.current
+                    val escala = if (altoTotal < 420.dp) (if (datos.franja != null || datos.puertaCorrecta != null) 0.74f else 0.84f) else 1f
                     Row(
                         Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -221,8 +226,10 @@ private fun PantallaDeVeredicto(
                         }
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Detalles(datos, c)
+                                CompositionLocalProvider(LocalDensity provides Density(densidad.density * escala, densidad.fontScale)) {
+                                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Detalles(datos, c)
+                                    }
                                 }
                             }
                             Spacer(Modifier.height(8.dp))

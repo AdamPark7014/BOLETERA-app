@@ -1,5 +1,9 @@
 package mx.boletera.mobile.ui.admin
 
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -191,6 +195,8 @@ internal fun EventoDetalle(
                 stickyHeader(key = "pestanas") {
                     Box(
                         Modifier
+                            // Encima de las tarjetas mientras se pega: la primera se dibujaba sobre las pestañas.
+                            .zIndex(1f)
                             .fillMaxWidth()
                             .graphicsLayer {
                                 translationY = if (sangrado) {
@@ -198,7 +204,18 @@ internal fun EventoDetalle(
                                     (barraPx - natural).coerceIn(0f, barraPx)
                                 } else 0f
                             }
-                            .background(c.bg)
+                            .drawBehind {
+                                drawRect(c.bg)
+                                // Pegadas arriba: lo que sube se desvanece debajo de las pestañas, sin corte en seco.
+                                if (lista.firstVisibleItemIndex > 0) {
+                                    val alto = 20.dp.toPx()
+                                    drawRect(
+                                        Brush.verticalGradient(listOf(c.bg, c.bg.copy(alpha = 0f)), startY = size.height, endY = size.height + alto),
+                                        topLeft = Offset(0f, size.height),
+                                        size = Size(size.width, alto),
+                                    )
+                                }
+                            }
                             .padding(vertical = 4.dp),
                     ) {
                         V4PestanasDeEvento(
@@ -486,7 +503,7 @@ private fun FilaZona(z: ZonaResumen, conIngreso: Boolean, modifier: Modifier = M
                     "${FormatoEquipo.entero(z.vendidos)} de ${FormatoEquipo.entero(z.capacidad)} · ${FormatoEquipo.pesos(z.precio)} c/u",
                     tam = 14.sp,
                     color = piel.tintaSuave,
-                    maxLineas = 1,
+                    maxLineas = 2,
                     tabular = true,
                 )
             }

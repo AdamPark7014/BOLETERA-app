@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 07:13 UTC · claude-code (hilo de la app móvil) · Séptima tanda: lo que mostraron las capturas acostadas, con letra 2.0 y en tableta
+
+- **Android acostado:** volver y título en un renglón (cuenta del comprador, Reportes y promotor); «Entrar» a la vista en el acceso con contraseña; el cartel ya no tapa el título del boleto; el aforo de Puerta va en dos columnas y el veredicto no corta fila y asiento.
+- **Android, letra 2.0:** «Desde tu asiento» deja ver la vista (un renglón de controles); folios en un renglón; el aro de vendidos no pisa su texto; «Nivel» ya no se parte.
+- **Android, todas:** en el detalle del evento las tarjetas ya no se dibujan encima de las pestañas; listas y hojas se funden en vez de cortarse; Abonos usa el mismo selector que el resto; los botones de una propuesta de mapa quedan fijos; íconos 3D en Resumen y Tu cuenta.
+- **iPhone:** íconos 3D en el Resumen del evento y en Tu cuenta.
+- **Robot de Android:** con letra 2.0 llega a las pestañas del evento, Cajas, Recintos y el pago; acostado reconoce el riel.
+- **Verificación:** compilación y pruebas unitarias en verde: iPhone 52070523874, Android 52073023074. Los arreglos aún no se ven en capturas nuevas.
+- **Falta:** repetir Android acostado y letra 2.0; revisar iPhone oscuro, letra grande, iPad y acostado; calificar. Nada publicado.
+- **Paridad:** Web no aplica · API no aplica · Android hecho, sin capturas nuevas · iOS: íconos hechos, falta revisar los demás tamaños.
+
 ## 27-12-2026 07:05 UTC · claude-code (hilo de caja y publicación) · Android: elegir asiento, completo; «Datos del comprador» en dos renglones
 
 - **Visto en capturas (52070123202, letra 1.3, 40 de 40 pasos):** se elige Fila A asiento 1, «Usar 1 asiento» lo lleva a la venta con «Quitar», y el turno cuadra.

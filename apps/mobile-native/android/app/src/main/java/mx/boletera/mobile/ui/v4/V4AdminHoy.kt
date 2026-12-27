@@ -159,7 +159,7 @@ private fun HoyContenido(
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(scroll)
+                .v4Desplazable(scroll)
                 .padding(horizontal = 16.dp)
                 .padding(top = 8.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec),

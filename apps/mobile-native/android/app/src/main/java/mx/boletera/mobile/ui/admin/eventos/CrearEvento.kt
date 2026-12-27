@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.admin.eventos
 
+import mx.boletera.mobile.ui.v4.v4Desplazable
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -593,7 +594,7 @@ private fun PantallaElegirRuta(alAtras: () -> Unit, alIa: (AtajoIa) -> Unit, alA
         Column(Modifier.widthIn(max = if (ancho) 920.dp else V4Dim.AnchoLectura).fillMaxSize()) {
             V4BarraAdmin("Crear evento", subtitulo = "¿Cómo lo quieres armar?", onAtras = alAtras, compacto = compacto)
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad, vertical = 12.dp),
+                Modifier.weight(1f).fillMaxWidth().v4Desplazable().padding(horizontal = V4Dim.Pad, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (ancho) {
@@ -740,7 +741,7 @@ private fun PantallaPedirBorrador(
             Column(Modifier.fillMaxSize()) {
                 V4BarraAdmin("Crear con IA", subtitulo = "Cuéntame el evento", onAtras = alAtras, compacto = compacto)
                 Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad, vertical = 8.dp),
+                    Modifier.weight(1f).fillMaxWidth().v4Desplazable().padding(horizontal = V4Dim.Pad, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     V4TarjetaDeFormulario(null, Modifier.alpha(if (armando) 0.55f else 1f)) {

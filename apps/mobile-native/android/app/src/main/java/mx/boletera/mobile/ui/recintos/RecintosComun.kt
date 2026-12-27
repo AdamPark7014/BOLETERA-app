@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.ui.v4.v4Desplazable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -305,7 +306,7 @@ internal fun DisposicionMapa(
             lienzo(Modifier.weight(1f).fillMaxHeight().then(tarjeta))
             Column(Modifier.width(if (v.dosPaneles) 400.dp else 350.dp).fillMaxHeight()) {
                 barra()
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), content = panel)
+                Column(Modifier.weight(1f).v4Desplazable(), content = panel)
                 // Pantalla ancha: lo principal queda fijo abajo de la columna (maqueta 138); en teléfono de pie va dentro de la hoja.
                 if (pie != null) Column(Modifier.fillMaxWidth().padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 10.dp, bottom = 6.dp), content = pie)
             }
@@ -314,7 +315,8 @@ internal fun DisposicionMapa(
         Column(modifier.fillMaxSize()) {
             barra()
             lienzo(Modifier.weight(1f).fillMaxWidth().heightIn(min = 180.dp).padding(horizontal = V4Dim.Pad).then(tarjeta))
-            Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()), content = panel)
+            Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).v4Desplazable(fondo = c.card), content = panel)
+            if (pie != null) Column(Modifier.fillMaxWidth().background(c.card).padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 8.dp, bottom = 12.dp), content = pie)
         }
     }
 }

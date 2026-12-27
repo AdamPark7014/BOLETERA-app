@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui
 
+import mx.boletera.mobile.ui.v4.V4Segmentado
 import androidx.annotation.DrawableRes
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4Boton
@@ -249,22 +250,33 @@ internal fun PantallaMapa(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             V4BotonIcono(V4Gl.CaretLeft, "Volver", onVolver)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "Elegir lugares",
-                    color = c.tx,
-                    style = V4Letra.Section,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() },
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                if (con3D) V4Segmentado(
+                    opciones = listOf("Plano", "3D"),
+                    indice = if (en3D) 1 else 0,
+                    onElegir = { onEn3D(it == 1) },
+                    modifier = Modifier.widthIn(max = 260.dp).fillMaxWidth(),
                 )
-                val sub = listOfNotNull(
-                    diaLargo(event.startsAt, event.timezone).takeIf { it.isNotEmpty() },
-                    V4EventoLogica.hora24(event.startsAt, event.timezone).takeIf { it.isNotEmpty() && !letraGrande() },
-                    // Con letra grande solo el día: lo demás ya está en la ficha y así no se corta. Sin recinto, va el nombre del evento.
-                    (event.venueName?.takeIf { it.isNotBlank() } ?: event.title).takeUnless { letraGrande() },
-                ).joinToString(" · ")
-                if (sub.isNotEmpty()) Text(sub, color = c.tx3, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.size(44.dp))
+        }
+        // La misma cabecera que el Plano (`V4ElegirLugares`): al cambiar de vista solo cambia el recinto, nada brinca.
+        if (!mirandoDesdeAsiento) Column(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad).padding(bottom = 10.dp)) {
+            Text(
+                "Elegir lugares",
+                color = c.tx,
+                style = V4Letra.Title,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+            val sub = listOfNotNull(
+                event.title.takeIf { it.isNotBlank() },
+                diaLargo(event.startsAt, event.timezone).takeIf { it.isNotEmpty() },
+                V4EventoLogica.hora24(event.startsAt, event.timezone).takeIf { it.isNotEmpty() && !letraGrande() },
+            ).joinToString(" · ")
+            if (sub.isNotEmpty()) {
+                Text(sub, color = c.tx3, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
             }
         }
 
@@ -290,6 +302,7 @@ internal fun PantallaMapa(
                 verAsientoAlAbrir = verAsientoAlAbrir,
                 alVerAsientoAbierto = alVerAsientoAbierto,
                 alMirarDesdeAsiento = { mirandoDesdeAsiento = it },
+                conSegmentado = false,
             )
             if (destino == AlturaHoja.Alta) {
                 // La hoja alta cubre el mapa: un velo para que se note que está detrás y un toque lo baja.

@@ -1148,7 +1148,8 @@ private fun V4BoletoAcostado(
                     V4ImagenEvento(
                         url = imagen,
                         titulo = evento.title,
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 140.dp).aspectRatio(1.35f).clip(RoundedCornerShape(V4Dim.RMd)),
+                        // Alto fijo: con proporción y tope a la vez el cartel se dibujaba más alto que su lugar y tapaba el título.
+                        modifier = Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(V4Dim.RMd)),
                         arte = arte,
                         // El cartel con el título horneado repetiría el nombre que va debajo: la variante de tarjeta va sin letras.
                         uso = UsoArte.TARJETA,

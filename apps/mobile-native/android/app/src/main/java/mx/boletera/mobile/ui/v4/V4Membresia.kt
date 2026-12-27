@@ -139,7 +139,6 @@ fun V4MembresiaScreen(
                         }
                         if (pagable) {
                             Column(Modifier.fillMaxWidth().background(LocalV4.current.bg)) {
-                                V4Linea()
                                 Column(Modifier.navigationBarsPadding().padding(horizontal = V4Dim.Pad).padding(top = 12.dp, bottom = 8.dp)) {
                                     if (enPago) V4BotonDeMembresia("Pagar ${precio(plan.precio)}", ui, pagar)
                                     else V4Boton("Continuar · ${precio(plan.precio)}", { pagando = true })

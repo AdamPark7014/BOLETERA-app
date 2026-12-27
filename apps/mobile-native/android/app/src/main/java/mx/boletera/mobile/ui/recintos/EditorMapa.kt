@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.ui.comprador.letraGrande
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -289,9 +290,9 @@ private fun PantallaMapa(vm: EditorVM, onAtras: () -> Unit, irA: (Sub) -> Unit, 
         barra = barra,
         lienzo = { m -> lienzo(m) },
         panel = { PanelInferior(vm, irA, onMas = { hojaMas = true }, enHoja = !dosPaneles) },
-        pie = if (dosPaneles) {
-            { if (vm.propuesta == null) PieDelEditor(vm, irA, onMas = { hojaMas = true }) }
-        } else null,
+        // Con una propuesta pendiente sus dos botones van fijos: dentro del panel que se desliza quedaban cortados por el borde.
+        pie = vm.propuesta?.let { p -> { BotonesDePropuesta(vm, p) } }
+            ?: if (dosPaneles) { { PieDelEditor(vm, irA, onMas = { hojaMas = true }) } } else null,
     )
 
     if (hojaMas) HojaMas(vm, flujo?.let { ReglasFlujo.resumen(it) }, onVer3D, irA = { hojaMas = false; irA(it) }, onCerrar = { hojaMas = false })
@@ -338,7 +339,7 @@ private fun PanelInferior(vm: EditorVM, irA: (Sub) -> Unit, onMas: () -> Unit, e
         vm.falla?.let { f -> AvisoLinea(f.mensaje, peligro = true) }
         val prop = vm.propuesta
         if (prop != null) {
-            TarjetaPropuesta(vm, prop)
+            TarjetaPropuesta(vm, prop, conBotones = false)
         } else {
             val elegida = vm.zonaElegida?.let { id -> vm.mapaVisible.zonas.firstOrNull { it.id == id } }
             val enLinea = !enHoja && ventana().altoBajo
@@ -483,7 +484,7 @@ private fun DetalleZona(vm: EditorVM, z: Zona, enTarjeta: Boolean, enLinea: Bool
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AccionDeZona("Cambiar nombre", { t -> V4Icono(V4Gl.Pencil, t, tam = 22.dp) }, { renombrar = true }, Modifier.weight(1f), libre, compacta = enLinea)
                 AccionDeZona("Color", { t -> V4IconoVector(Ph.Palette, t, tam = 22.dp) }, { colores = true }, Modifier.weight(1f), libre, compacta = enLinea)
-                AccionDeZona("Nivel y protección", { t -> V4IconoVector(Ph.CurrencyCircleDollar, t, tam = 22.dp) }, { ajustes = true }, Modifier.weight(1f), libre, compacta = enLinea)
+                AccionDeZona(if (letraGrande()) "Nivel" else "Nivel y protección", { t -> V4IconoVector(Ph.CurrencyCircleDollar, t, tam = 22.dp) }, { ajustes = true }, Modifier.weight(1f), libre, compacta = enLinea)
             }
         }
     }
@@ -613,7 +614,7 @@ private fun ZonasDeLaPropuesta(zonas: List<Zona>) {
 
 /** La propuesta pendiente (de la IA o de un plano): qué cambia, qué no se pudo y dos botones claros. */
 @Composable
-internal fun TarjetaPropuesta(vm: EditorVM, p: Propuesta) {
+internal fun TarjetaPropuesta(vm: EditorVM, p: Propuesta, conBotones: Boolean = true) {
     val c = LocalV4.current
     val ahora = vm.historial.actual.capacidad
     val propuesta = p.mapa.capacidad
@@ -652,13 +653,19 @@ internal fun TarjetaPropuesta(vm: EditorVM, p: Propuesta) {
                 style = V4Letra.Label, color = c.tx2,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BotonRec("Descartar", vm::descartarPropuesta, modifier = Modifier.weight(1f), estilo = V4EstiloBoton.Secundario)
-            BotonRec(
-                when (p) { is Propuesta.Plano -> "Usar este mapa"; is Propuesta.Nuevo -> "Usar y guardar"; is Propuesta.Edicion -> "Aplicar al mapa" },
-                vm::aplicarPropuesta, modifier = Modifier.weight(1f),
-            )
-        }
+        if (conBotones) BotonesDePropuesta(vm, p)
+    }
+}
+
+/** «Descartar» y usar la propuesta. */
+@Composable
+private fun BotonesDePropuesta(vm: EditorVM, p: Propuesta) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        BotonRec("Descartar", vm::descartarPropuesta, modifier = Modifier.weight(1f), estilo = V4EstiloBoton.Secundario)
+        BotonRec(
+            when (p) { is Propuesta.Plano -> "Usar este mapa"; is Propuesta.Nuevo -> "Usar y guardar"; is Propuesta.Edicion -> "Aplicar al mapa" },
+            vm::aplicarPropuesta, modifier = Modifier.weight(1f),
+        )
     }
 }
 

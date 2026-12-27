@@ -336,26 +336,26 @@ struct V4AdminEventoDetalleView: View {
         let valorEntero: (Int?) -> String = { (n: Int?) -> String in n.map { (v: Int) -> String in Formato.entero(v) } ?? "—" }
         VStack(spacing: V4Espacio.s3) {
             if apilados {
-                V4AdminMosaico(glifo: "ticket", color: V4Modulos.esmeralda, valor: valorEntero(disponibles), titulo: "Disponibles")
+                V4AdminMosaico(modulo: "boletos", valor: valorEntero(disponibles), titulo: "Disponibles")
                 V4AdminMosaico(
-                    glifo: "clock-countdown", color: V4Modulos.ambar, valor: valorEntero(totales?.apartados), titulo: "Apartados")
+                    modulo: "a_atorados", valor: valorEntero(totales?.apartados), titulo: "Apartados")
                 V4AdminMosaico(
-                    glifo: "door-open", color: V4Modulos.violeta, valor: valorEntero(totales?.adentro), titulo: "Ya entraron")
+                    modulo: "puerta", valor: valorEntero(totales?.adentro), titulo: "Ya entraron")
             } else {
                 HStack(alignment: .top, spacing: V4Espacio.s3) {
                     V4AdminMosaico(
-                        glifo: "ticket", color: V4Modulos.esmeralda, valor: valorEntero(disponibles), titulo: "Disponibles")
+                        modulo: "boletos", valor: valorEntero(disponibles), titulo: "Disponibles")
                     V4AdminMosaico(
-                        glifo: "clock-countdown", color: V4Modulos.ambar, valor: valorEntero(totales?.apartados),
+                        modulo: "a_atorados", valor: valorEntero(totales?.apartados),
                         titulo: "Apartados")
                     V4AdminMosaico(
-                        glifo: "door-open", color: V4Modulos.violeta, valor: valorEntero(totales?.adentro),
+                        modulo: "puerta", valor: valorEntero(totales?.adentro),
                         titulo: "Ya entraron")
                 }
             }
             if !sinOrdenes {
                 V4AdminMosaico(
-                    glifo: "currency-circle-dollar", color: V4Modulos.azul,
+                    modulo: "liquidaciones",
                     valor: Formato.pesos(ficha.ingresos ?? totales?.ingresoBoletos ?? 0),
                     titulo: "Cobrado por órdenes", ancho: true)
             }
@@ -954,11 +954,10 @@ struct V4AdminTarjetaVendidos: View {
 
 // MARK: Mosaico
 
-/// Un mosaico del Resumen: el tile de color, la cifra y su nombre. `ancho` lo estira a todo el ancho (Cobrado por órdenes).
+/// Un mosaico del Resumen: el ícono 3D del módulo, la cifra y su nombre. `ancho` lo estira a todo el ancho (Cobrado por órdenes).
 struct V4AdminMosaico: View {
     @Environment(\.piel) private var piel
-    let glifo: String
-    let color: Color
+    let modulo: String
     let valor: String
     let titulo: String
     var ancho = false
@@ -968,7 +967,7 @@ struct V4AdminMosaico: View {
         V4Tarjeta(relleno: V4Espacio.s3) {
             if ancho {
                 HStack(spacing: V4Espacio.s3) {
-                    V4AdminTile(glifo: glifo, color: color, lado: 44)
+                    V4IconoModulo(modulo, lado: 52)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(titulo)
                             .font(V4Rol.meta.font)
@@ -983,7 +982,7 @@ struct V4AdminMosaico: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: V4Espacio.s2) {
-                    V4AdminTile(glifo: glifo, color: color, lado: 36)
+                    V4IconoModulo(modulo, lado: 44)
                     Text(titulo)
                         .font(V4Rol.meta.font)
                         .foregroundStyle(c.tx2)

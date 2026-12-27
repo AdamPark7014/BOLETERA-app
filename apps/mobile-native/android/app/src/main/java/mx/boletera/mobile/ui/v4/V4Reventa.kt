@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -284,6 +285,17 @@ fun V4ReventaScreen(
 @Composable
 internal fun V4PantallaTitulo(titulo: String, subtitulo: String, onVolver: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalV4.current
+    // Teléfono acostado: volver y el título en un solo renglón; apilados se llevaban la mitad de la pantalla.
+    if (LocalConfiguration.current.screenHeightDp < 480) {
+        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            V4BotonIcono(V4Gl.CaretLeft, "Volver", onVolver)
+            Column(Modifier.weight(1f)) {
+                Text(titulo, color = c.tx, style = V4Letra.Section, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+                if (subtitulo.isNotEmpty()) Text(subtitulo, color = c.tx2, style = V4Letra.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        return
+    }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         V4BotonIcono(V4Gl.CaretLeft, "Volver", onVolver)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

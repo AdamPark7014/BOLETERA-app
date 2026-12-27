@@ -288,7 +288,7 @@ def _teclas_de_cierre(p: Pantalla) -> dict:
 
 def abrir_mas(p: Pantalla) -> None:
     """La pestaña «Más»: quién eres, tus módulos y «Tu cuenta y ajustes»."""
-    if not pestana(p, "Más", ["Tu cuenta y ajustes", "Comprar boletos", "Recintos", "Marca y tienda"], t=20):
+    if not pestana(p, "Más", ["Tu cuenta y ajustes", "Comprar boletos", "Recintos", "Marca y tienda", "Equipo", "Cajas", "Comisiones e IVA"], t=20):
         raise RuntimeError("no abrió «Más»")
     p.al_inicio()
 
@@ -1085,7 +1085,7 @@ def giro_en_pago(p: Pantalla) -> None:
     if zona is None:
         raise RuntimeError("no vi la zona «VIP»")
     p.tocar_nodo(zona)
-    if not p.tocar(re.compile(r"Comprar . 1 boleto"), t=15):
+    if not p.tocar(re.compile(r"Comprar . (1 boleto|\$)"), t=15):
         raise RuntimeError("no vi «Comprar · 1 boleto»")
     if not p.tocar("Cambiar mis datos", t=60):
         raise RuntimeError("no vi «Cambiar mis datos» en Pago")
@@ -1149,7 +1149,7 @@ def compra(p: Pantalla) -> None:
     time.sleep(3)
 
     with Paso(p, "compra", rec):
-        n = p.buscar_bajando("Concierto de Prueba", ymin=0.12)
+        n = p.buscar_bajando("Concierto de Prueba", ymin=0.12, max_pasos=20 if os.environ.get("PANTALLA") == "telefono-h" else 8)
         if n is None:
             raise RuntimeError("no encontré «Concierto de Prueba» en Inicio")
         p.tocar_nodo(n)
@@ -1164,7 +1164,7 @@ def compra(p: Pantalla) -> None:
             raise RuntimeError("no vi la zona «General»")
         p.tocar_nodo(fila[0])
         p.captura("compra-zona-elegida", ["Comprar ·"], t=15)
-        if not p.tocar(re.compile(r"Comprar . \d+ boleto"), t=10):
+        if not p.tocar(re.compile(r"Comprar . (\d+ boleto|\$)"), t=10):
             raise RuntimeError("no vi el botón «Comprar · 1 boleto»")
         p.captura("compra-pago", ["Tu apartado vence en", "Tu lugar está apartado", "Método de pago", "Pagar $"], t=60, extra_espera=1.5)
         p.bajar(0.5)
@@ -1426,7 +1426,9 @@ def admin(p: Pantalla) -> None:
     dos = os.environ.get("PANTALLA") == "tablet-h"
     # Teléfono acostado (844 × 390): una sola columna con riel, pero tan bajita que cada bloque cae mucho más abajo de la pantalla.
     ph = os.environ.get("PANTALLA") == "telefono-h"
-    alto_chips = 0.55 if dos else 0.95 if ph else 0.4
+    # Teléfono acostado o letra enorme: cabe menos en pantalla, así que se baja más y los chips quedan más abajo.
+    poco = ph or float(os.environ.get("LETRA") or 1) >= 1.6
+    alto_chips = 0.55 if dos else 0.95 if poco else 0.4
     en_perfil = lambda: setattr(p, "x_scroll", 0.75 if (dos or ph) else None)  # noqa: E731
     en_lista = lambda: setattr(p, "x_scroll", 0.3 if dos else None)  # noqa: E731
     en_detalle = lambda: setattr(p, "x_scroll", 0.72 if dos else None)  # noqa: E731
@@ -1434,11 +1436,11 @@ def admin(p: Pantalla) -> None:
 
     with Paso(p, "hoy", rec):
         p.captura("hoy-arriba", HOME["admin"], t=40, extra_espera=2)
-        for _ in range(3 if ph else 1):
+        for _ in range(3 if poco else 1):
             p.bajar(0.5)
         p.captura("hoy-medio", ["Ventas de hoy", "Próximos eventos", "por venta"], t=10)
         p.al_final()
-        p.captura("hoy-abajo", ["Ventas de hoy", "Próximos eventos", "por venta"], t=10)
+        p.captura("hoy-abajo", ["Ventas de hoy", "Próximos eventos", "por venta", "Clásico de prueba"], t=10)
         p.al_inicio()
 
     with Paso(p, "eventos", rec):
@@ -1447,7 +1449,7 @@ def admin(p: Pantalla) -> None:
         en_lista()
         p.captura("eventos-lista", ["Próximos", "Borradores", "Todos"], t=15)
         p.bajar(0.5)
-        p.captura("eventos-lista-abajo", ["Diciembre 2026", "Enero 2027", "Próximos", "Pasados", "Borradores", "Todos"], t=10)
+        p.captura("eventos-lista-abajo", ["Diciembre 2026", "Enero 2027", "Próximos", "Pasados", "Borradores", "Todos", "En venta"], t=10)
         p.al_inicio()
         n = p.buscar_bajando("Gala en el Foro", ymin=0.12, ymax=0.85)
         if n is None:
@@ -1483,7 +1485,7 @@ def admin(p: Pantalla) -> None:
     with Paso(p, "crear-evento", rec):
         pestana(p, "Eventos", ["Próximos", "Todos"], t=20)
         en_lista()
-        p.al_inicio(max_pasos=10 if ph else 3)
+        p.al_inicio(max_pasos=10 if poco else 3)
         al_centro()
         if p.tocar("Crear", t=8, exacto=True, ymax=0.3):
             p.captura("crear-evento", ["¿Cómo lo quieres armar?", "Paso a paso", "Con IA"], t=20)
@@ -1496,7 +1498,7 @@ def admin(p: Pantalla) -> None:
         volver_al_inicio(p, "admin")
         pestana(p, "Eventos", ["Próximos", "Todos"], t=20)
         en_lista()
-        p.al_inicio(max_pasos=10 if ph else 3)
+        p.al_inicio(max_pasos=10 if poco else 3)
         n = p.buscar_bajando("Gala en el Foro", ymin=0.12, ymax=0.85)
         al_centro()
         if n is None:
@@ -1557,7 +1559,7 @@ def admin(p: Pantalla) -> None:
             p.atras()
             time.sleep(1)
         p.volcar()
-        fila = p.buscar(re.compile(r"ORD-|CI-ORD"), ymin=0.3, ymax=0.97 if ph else 0.9)
+        fila = p.buscar(re.compile(r"ORD-|CI-ORD"), ymin=0.3, ymax=0.97 if poco else 0.9)
         if fila:
             p.tocar_nodo(fila[0])
             p.captura("orden-detalle", ["Boletos de la orden", "Método de pago", "Subtotal", "Copiar"], t=25, extra_espera=1)
@@ -1656,7 +1658,7 @@ def admin(p: Pantalla) -> None:
     with Paso(p, "marca", rec):
         abrir_modulo(p, "Marca y tienda")
         p.captura("marca", ["Guardar cambios", "Identidad"], t=30, extra_espera=1.5)
-        p.bajar(0.6)
+        p.buscar_bajando(["WhatsApp", "Teléfono", "Correo"], ymin=0.2, ymax=0.85)
         p.captura("marca-abajo", ["WhatsApp", "Teléfono", "Correo"], t=8)
         p.atras()
         time.sleep(1)
@@ -1830,7 +1832,7 @@ def admin(p: Pantalla) -> None:
         time.sleep(1)
         pestana(p, "Eventos", ["Próximos", "Todos"], t=20)
         en_lista()
-        p.al_inicio(max_pasos=10 if ph else 3)
+        p.al_inicio(max_pasos=10 if poco else 3)
         al_centro()
         if p.tocar("Crear", t=8, exacto=True, ymax=0.3):
             p.captura("noche-crear-evento", ["¿Cómo lo quieres armar?", "Paso a paso", "Con IA"], t=20)
@@ -1863,8 +1865,10 @@ def admin(p: Pantalla) -> None:
 def modulos_exactos(p: Pantalla, si: list, no: list) -> None:
     """«modulos» solo se guarda si la barra trae justo lo de este perfil; si sobra o falta algo, el perfil sale en rojo."""
     p.volcar()
-    faltan = [x for x in si if not p.buscar(x, exacto=True, **BARRA)]
-    sobran = [x for x in no if p.buscar(x, exacto=True, **BARRA)]
+    # Acostado o en tableta la barra es el riel de la izquierda y el nombre va en la descripción.
+    en_barra = lambda x: p.buscar(x, exacto=True, **BARRA) or (p.W > p.H and p.buscar(x, exacto=True, xmax=0.2, campo="desc"))  # noqa: E731
+    faltan = [x for x in si if not en_barra(x)]
+    sobran = [x for x in no if en_barra(x)]
     if faltan or sobran:
         p.omitir("modulos", f"en la barra faltan {faltan} y sobran {sobran}", p.pantallazo())
     else:
@@ -2022,7 +2026,10 @@ def promotor(p: Pantalla) -> None:
 
     with Paso(p, "sala", rec):
         # Perfil › Con Black Ticket › Sala (nuevo): elegir evento, conversaciones, nueva conversación.
+        # Acostado el Perfil va en dos columnas y las filas están en la derecha.
+        p.x_scroll = 0.75 if os.environ.get("PANTALLA") == "telefono-h" else None
         n = p.buscar_bajando("Escribe al equipo y sigue tus conversaciones", ymin=0.1)
+        p.x_scroll = None
         if n is None:
             p.omitir("sala", "no vi la fila «Sala» de «Con Black Ticket» en el Perfil", p.pantallazo())
         else:
@@ -2051,7 +2058,9 @@ def promotor(p: Pantalla) -> None:
 
     with Paso(p, "accesos", rec):
         p.volcar()
+        p.x_scroll = 0.75 if os.environ.get("PANTALLA") == "telefono-h" else None
         n = p.buscar_bajando("Sucursales y contraseñas de tu organización", ymin=0.1)
+        p.x_scroll = None
         if n is None:
             p.omitir("accesos", "no vi la fila «Accesos» de «Con Black Ticket» en el Perfil", p.pantallazo())
         else:

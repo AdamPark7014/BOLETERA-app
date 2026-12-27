@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -513,16 +514,16 @@ internal fun V4ResumenDeEvento(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrden
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TarjetaDeBoletos(r, ev, etiqueta, letraEnorme, onVerOrdenes)
         val tiles = buildList {
-            add(Triple("Disponibles", FormatoEquipo.entero(tx.disponibles), Triple(V4Gl.TicketFill, V4Modulos.Esmeralda, "")))
-            if (tx.retenidos > 0) add(Triple("Apartados", FormatoEquipo.entero(tx.retenidos), Triple(V4Gl.Clock, V4Modulos.Ambar, "En compra, todavía sin pagar")))
-            add(Triple("Ya entraron", FormatoEquipo.entero(tx.adentro), Triple(V4AdminGl.PuertaRelleno, V4Modulos.Violeta, "")))
+            add(Triple("Disponibles", FormatoEquipo.entero(tx.disponibles), "boletos"))
+            if (tx.retenidos > 0) add(Triple("Apartados", FormatoEquipo.entero(tx.retenidos), "a_atorados"))
+            add(Triple("Ya entraron", FormatoEquipo.entero(tx.adentro), "puerta"))
         }
         if (letraEnorme) {
-            tiles.forEach { (nombre, cifra, g) ->
+            tiles.forEach { (nombre, cifra, modulo) ->
                 V4Tarjeta(relleno = PaddingValues(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        V4TileDeGlifo(g.first, g.second)
-                        Spacer(Modifier.width(14.dp))
+                        V4IconoModulo(modulo, tam = 48.dp)
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(nombre, color = c.tx2, style = V4Letra.Label)
                             Text(cifra, color = c.tx, style = V4Letra.FigM, maxLines = 1)
@@ -532,10 +533,10 @@ internal fun V4ResumenDeEvento(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrden
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                tiles.forEach { (nombre, cifra, g) ->
+                tiles.forEach { (nombre, cifra, modulo) ->
                     V4Tarjeta(Modifier.weight(1f), relleno = PaddingValues(14.dp)) {
-                        V4TileDeGlifo(g.first, g.second)
-                        Spacer(Modifier.height(12.dp))
+                        V4IconoModulo(modulo, tam = 48.dp)
+                        Spacer(Modifier.height(8.dp))
                         Text(nombre, color = c.tx2, style = V4Letra.Label, maxLines = 2)
                         TextoQueSeEncoge(cifra, V4Letra.FigM, c.tx)
                     }
@@ -546,8 +547,8 @@ internal fun V4ResumenDeEvento(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrden
         if (tx.ordenes > 0) {
             V4Tarjeta(relleno = PaddingValues(horizontal = 16.dp, vertical = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    V4TileDeGlifo(V4AdminGl.Dolar, V4Modulos.Azul, tam = 48.dp)
-                    Spacer(Modifier.width(16.dp))
+                    V4IconoModulo("liquidaciones", tam = 56.dp)
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Cobrado por órdenes", color = c.tx2, style = V4Letra.Label)
                         TextoQueSeEncoge(v4Pesos(tx.ingresoBoletos), V4Letra.FigL, c.tx)
@@ -610,13 +611,14 @@ private fun TarjetaDeBoletos(
                 grosor = 12.dp,
                 esperado = ev.esperado,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // El aro mide lo mismo con cualquier letra: lo de adentro se acota para no pisarlo (TalkBack lee la descripción).
+                ConLetraAcotada(1.15f) { Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("$porcentaje", color = Color.White, style = V4Letra.FigL.copy(fontSize = 30.sp, lineHeight = 34.sp), maxLines = 1)
                         Text(" %", color = Color.White.copy(alpha = 0.8f), style = V4Letra.LabelStrong, modifier = Modifier.padding(bottom = 4.dp), maxLines = 1)
                     }
                     Text("vendido", color = Color.White.copy(alpha = 0.7f), style = V4Letra.Meta, maxLines = 1)
-                }
+                } }
             }
         }
         val cifra: @Composable (Modifier) -> Unit = { m ->

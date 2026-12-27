@@ -1136,7 +1136,7 @@ private fun V4FichaAncha(
                 }
                 Column(Modifier.weight(1f - pesoCartel).fillMaxHeight()) {
                     Column(
-                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                        Modifier.weight(1f).fillMaxWidth().v4Desplazable().padding(horizontal = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
                         if (cartelALaIzquierda) {

@@ -294,19 +294,18 @@ private fun TarjetaDelAforo(cifras: CifrasEnVivo) {
     val letraGrande = LocalDensity.current.fontScale >= 1.3f
     val forma = RoundedCornerShape(V4Dim.RXl)
     val suave = Color.White.copy(alpha = 0.74f)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(V4Negro, forma)
-            .border(1.dp, Color.White.copy(alpha = 0.10f), forma)
-            .padding(horizontal = 12.dp, vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    // Teléfono acostado: el anillo a la izquierda y las tres cifras a su lado; uno sobre otro no cabían en la pantalla.
+    val acostado = LocalConfiguration.current.screenHeightDp < 480 && !letraGrande
+    val marco = Modifier
+        .fillMaxWidth()
+        .background(V4Negro, forma)
+        .border(1.dp, Color.White.copy(alpha = 0.10f), forma)
+    val anillo: @Composable () -> Unit = {
         Anillo(
             cifras.avance,
             V4Oro.C200,
             Color.White.copy(alpha = 0.14f),
-            Modifier.size(if (letraGrande) 220.dp else 208.dp),
+            Modifier.size(if (letraGrande) 220.dp else if (acostado) 176.dp else 208.dp),
             grosor = 18.dp,
         ) {
             Column(
@@ -322,7 +321,8 @@ private fun TarjetaDelAforo(cifras: CifrasEnVivo) {
                 Text("de ${miles(cifras.esperados)}", color = suave, style = V4Letra.Body.copy(fontSize = 18.sp), maxLines = 1)
             }
         }
-        Spacer(Modifier.height(20.dp))
+    }
+    val cifrasYRotulo: @Composable ColumnScope.() -> Unit = {
         ConLetraAcotada {
             Row(Modifier.fillMaxWidth()) {
                 CifraDelAforo("Dentro", cifras.dentro, suave, Modifier.weight(1f))
@@ -332,6 +332,19 @@ private fun TarjetaDelAforo(cifras: CifrasEnVivo) {
         }
         // Lo de este teléfono que el servidor aún no cuenta ya va sumado arriba, y se dice (PU6-02 de iOS).
         cifras.rotulo?.let { Text(it, color = suave, style = V4Letra.Body, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp)) }
+    }
+    if (acostado) {
+        Row(marco.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            anillo()
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, content = cifrasYRotulo)
+        }
+    } else {
+        Column(marco.padding(horizontal = 12.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            anillo()
+            Spacer(Modifier.height(20.dp))
+            cifrasYRotulo()
+        }
     }
 }
 

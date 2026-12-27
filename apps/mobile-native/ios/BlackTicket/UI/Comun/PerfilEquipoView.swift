@@ -307,8 +307,8 @@ struct PerfilEquipoView<Extra: View>: View {
         }
         bloque {
             GrupoBT(titulo: "Legal", filas: [
-                DatosFila(titulo: "Términos de uso", icono: "doc.text", colorIcono: ColoresDelPerfil.legal, accion: { legal = .terminos }),
-                DatosFila(titulo: "Aviso de privacidad", icono: "hand.raised", colorIcono: ColoresDelPerfil.legal, accion: { legal = .privacidad }),
+                DatosFila(titulo: "Términos de uso", icono: "doc.text", colorIcono: ColoresDelPerfil.legal, accion: { legal = .terminos }, modulo: "ordenes"),
+                DatosFila(titulo: "Aviso de privacidad", icono: "hand.raised", colorIcono: ColoresDelPerfil.legal, accion: { legal = .privacidad }, modulo: "seguridad"),
             ])
         }
         // «Eliminar mi cuenta» va aparte de Legal: es la única acción que no se deshace. Solo el comprador la ve como
@@ -503,7 +503,7 @@ enum BajaDeCuenta {
         // PR6-03: el texto completo, sin «…» (con letra grande se cortaba a media frase); con el color del grupo de la cuenta.
         return DatosFila(
             titulo: tituloEquipo, icono: "lock.shield", subtitulo: textoEquipo, chevron: false,
-            colorIcono: ColoresDelPerfil.miCuenta, subtituloCompleto: true)
+            colorIcono: ColoresDelPerfil.miCuenta, subtituloCompleto: true, modulo: "equipo")
     }
 }
 

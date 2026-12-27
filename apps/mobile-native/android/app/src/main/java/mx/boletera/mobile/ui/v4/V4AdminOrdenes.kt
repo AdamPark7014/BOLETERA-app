@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -176,7 +177,7 @@ internal fun OrdenesV4(
                 ) {
                     LazyColumn(
                         state = estadoLista,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().v4OrillasDeLista(estadoLista),
                         contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -459,7 +460,7 @@ private fun V4TarjetaDeOrden(
                     Spacer(Modifier.height(4.dp))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(o.folio, color = c.tx3, style = V4Letra.Mono, maxLines = 2, modifier = Modifier.weight(1f))
+                    TextoQueSeEncoge(o.folio, V4Letra.Mono, c.tx3, Modifier.weight(1f))
                     // Un correo de relleno de taquilla no es de nadie: se marca para que no se intente escribirle.
                     if (o.sinCorreoReal) V4Insignia("Sin correo", V4Tono.Neutro)
                     if (conEstado && !estadoAparte) V4Insignia(etiquetaEstadoOrden(o.estado), v4TonoDeOrden(o.estado))

@@ -68,7 +68,7 @@ internal fun EventosV4(
         ) {
             LazyColumn(
                 state = lista,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().v4OrillasDeLista(lista),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {

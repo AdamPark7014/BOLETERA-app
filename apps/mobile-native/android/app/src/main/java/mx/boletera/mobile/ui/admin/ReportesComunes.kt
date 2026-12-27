@@ -1,5 +1,7 @@
 package mx.boletera.mobile.ui.admin
 
+import mx.boletera.mobile.ui.v4.V4Segmentado
+import mx.boletera.mobile.ui.v4.V4Piel
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
@@ -64,45 +66,14 @@ internal fun SelectorDeSecciones(
     onElegir: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val piel = LocalPiel.current
-    val letraGrande = LocalDensity.current.fontScale > 1.3f
-    if (letraGrande) {
+    if (LocalDensity.current.fontScale > 1.3f) {
         FilaDeChips(modifier) {
             opciones.forEachIndexed { i, texto -> ChipFiltro(texto, activo = i == elegida, onClick = { onElegir(i) }) }
         }
         return
     }
-    val forma = RoundedCornerShape(Radio.Chip)
-    Row(
-        modifier
-            .fillMaxWidth()
-            .background(piel.superficie, forma)
-            .border(1.dp, piel.borde, forma)
-            .padding(Esp.Mini),
-    ) {
-        opciones.forEachIndexed { i, texto ->
-            val activa = i == elegida
-            Box(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(Radio.Chip - Esp.Mini))
-                    .background(if (activa) piel.tinta else Color.Transparent)
-                    .selectable(selected = activa, role = Role.Tab, onClick = { onElegir(i) })
-                    .padding(horizontal = Esp.S),
-                contentAlignment = Alignment.Center,
-            ) {
-                Texto(
-                    texto,
-                    tam = 14.sp,
-                    peso = FontWeight.SemiBold,
-                    color = if (activa) piel.fondo else piel.tinta,
-                    maxLineas = 1,
-                    alineacion = TextAlign.Center,
-                )
-            }
-        }
-    }
+    // El mismo segmentado que el resto de la app.
+    V4Piel { V4Segmentado(opciones, elegida, onElegir, modifier.fillMaxWidth()) }
 }
 
 /** El encabezado de la pestaña Órdenes: el título y, si el rol tiene más de una sección, el selector «Órdenes · Reembolsos · Compradores». */

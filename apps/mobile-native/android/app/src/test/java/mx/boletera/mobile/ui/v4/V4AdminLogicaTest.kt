@@ -367,7 +367,8 @@ class V4AdminLogicaTest {
         assertEquals("liquidaciones", v4ClaveDeModuloDeFila("Estado de cuenta"))
         assertNull(v4ClaveDeModuloDeFila("Cancelar evento"))
         assertNull(v4ClaveDeModuloDeFila("Lista de espera"))
-        assertNull(v4ClaveDeModuloDeFila("Apariencia"))
+        assertEquals("apariencia", v4ClaveDeModuloDeFila("Apariencia"))
+        assertEquals("soporte", v4ClaveDeModuloDeFila("Escribir a soporte"))
     }
 
     @Test
