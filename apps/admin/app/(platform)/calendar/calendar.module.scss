@@ -298,7 +298,9 @@
   }
   .diaTitulo {
     margin: 0 0 4px;
-    font: 600 16px/24px var(--font-text, inherit);
+    font-weight: 600;
+    font-size: 16px;
+    line-height: 24px;
     &::first-letter {
       text-transform: uppercase;
     }
@@ -384,7 +386,9 @@
     border-radius: 999px;
     background: var(--text);
     color: var(--ink-raised);
-    font: 600 15px/20px var(--font-text, inherit);
+    font-weight: 600;
+    font-size: 15px;
+    line-height: 20px;
     text-decoration: none;
 
     &:hover {
@@ -392,6 +396,170 @@
     }
     &:active {
       transform: scale(0.98);
+    }
+  }
+}
+
+// Panel nuevo: mes con flechas, vista y filtros en un renglón; el estado de cada evento, con color.
+:global([data-marco-unico]) {
+  [data-estado] {
+    --e: #8a6a2b;
+    --e-fondo: #f6efe1;
+  }
+  [data-estado='SCHEDULED'],
+  [data-estado='LIVE'] {
+    --e: #17663a;
+    --e-fondo: #e6f4ea;
+  }
+  [data-estado='COMPLETED'] {
+    --e: #5b5b66;
+    --e-fondo: #f0f0f3;
+  }
+  [data-estado='CANCELLED'] {
+    --e: #a3262e;
+    --e-fondo: #fbe9ea;
+  }
+
+  .rango {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+
+    strong {
+      min-width: 156px;
+      font-weight: 650;
+      font-size: 17px;
+      line-height: 24px;
+      text-align: center;
+
+      &::first-letter {
+        text-transform: uppercase;
+      }
+    }
+
+    button {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border: 0;
+      border-radius: 50%;
+      background: none;
+      color: var(--text);
+      cursor: pointer;
+
+      &:hover {
+        background: var(--ink-overlay);
+      }
+      &:active {
+        transform: scale(0.94);
+      }
+      &:focus-visible {
+        outline: 1.5px solid var(--focus);
+        outline-offset: 2px;
+      }
+    }
+  }
+
+  .rango strong {
+    display: block;
+  }
+
+  .filterLabel {
+    display: none;
+  }
+
+  .item {
+    display: block;
+    padding: 3px 6px;
+    border-radius: 6px;
+    background: var(--e-fondo, transparent);
+    color: var(--text);
+    font-weight: 500;
+    font-size: 13px;
+    line-height: 17px;
+
+    time {
+      display: block;
+      color: var(--e);
+      font-size: 12px;
+      line-height: 15px;
+    }
+
+    &:not([data-estado]) {
+      color: var(--text-secondary);
+    }
+  }
+  .cell {
+    padding: 6px;
+  }
+
+  .count i {
+    background: var(--e);
+  }
+
+  .diaEvento small[data-estado] {
+    justify-self: start;
+    margin-top: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--e-fondo);
+    color: var(--e);
+    font-weight: 600;
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .leyenda {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 4px 16px;
+    margin: 0;
+    padding: 12px 16px;
+    list-style: none;
+    color: var(--text-secondary);
+    font-weight: 500;
+    font-size: 13px;
+    line-height: 20px;
+
+    li::before {
+      content: '';
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      margin-right: 6px;
+      border-radius: 50%;
+      background: var(--e);
+    }
+  }
+
+  @media (max-width: 800px) {
+    .item {
+      display: none;
+    }
+    .cell {
+      padding: 4px;
+    }
+  }
+  @media (max-width: 640px) {
+    .toolbar {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .rango {
+      margin-left: -12px;
+    }
+  }
+}
+
+// Tableta: la palabra más larga cabe entera en la columna.
+@media (max-width: 1100px) {
+  :global([data-marco-unico]) {
+    .cell {
+      padding: 4px;
+    }
+    .item {
+      padding-inline: 4px;
     }
   }
 }

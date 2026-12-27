@@ -19,7 +19,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { PLATFORM_TIMEZONE, dayKeyInZone } from '@boletera/shared';
-import { TicketButton } from '@boletera/ui';
+import { TicketButton, V4Icon } from '@boletera/ui';
 import { HttpError } from '@/lib/http';
 import { useEventCalendar } from '@/lib/queries/events';
 import { AnonymousView, NoOrgView, useSession } from '../events/_shared/api-state';
@@ -85,6 +85,14 @@ function conCortes(texto: string): string {
   return texto.replace(/\p{L}{10,}/gu, (palabra) =>
     palabra.replace(/(?<=.{3}[aeiouáéíóú])(?=[bcdfghjklmnñpqrstvxyz][aeiouáéíóú].)/giu, '\u00AD')
   );
+}
+
+/** Panel nuevo: el estado que se pinta. Lo programado que ya pasó está terminado aunque nadie lo haya cerrado. */
+function estadoDe(event: CalendarItem): { clave: string; texto: string } {
+  const terminado =
+    event.status === 'COMPLETED' || (event.status === 'SCHEDULED' && event.date < todayKey());
+  const status = terminado ? 'COMPLETED' : event.status;
+  return { clave: status, texto: ESTADO_NUEVO[status] ?? statusLabel(status) };
 }
 
 function pad(value: number) {
@@ -414,7 +422,13 @@ function CalendarContent() {
     <section>
       <header className={`${styles.sectionHead} ${local.cabeza}`}>
         <h1 className={styles.sectionTitle}>Calendario</h1>
-        <p className={styles.quiet}>{formatRangeTitle(view, anchor)}</p>
+        <p className={styles.quiet}>
+          {nuevo
+            ? isPending || failed || visibleEvents.length === 0
+              ? 'Tus eventos por día'
+              : `${visibleEvents.length === 1 ? '1 evento' : `${formatCount(visibleEvents.length)} eventos`} en ${venues === 1 ? '1 recinto' : `${formatCount(venues)} recintos`}`
+            : formatRangeTitle(view, anchor)}
+        </p>
         {nuevo ? (
           <Link href="/events/new" className={local.crear}>
             Programar evento
@@ -424,15 +438,48 @@ function CalendarContent() {
 
       <div className={styles.stack}>
         <div className={local.toolbar}>
-          <TicketButton variant="ghost" aria-label="Rango anterior" onClick={() => shiftRange(-1)}>
-            Anterior
-          </TicketButton>
-          <TicketButton variant="secondary" onClick={() => updateUrl({ range: todayKey() })}>
-            Hoy
-          </TicketButton>
-          <TicketButton variant="ghost" aria-label="Rango siguiente" onClick={() => shiftRange(1)}>
-            Siguiente
-          </TicketButton>
+          {nuevo ? (
+            <>
+              <div className={local.rango}>
+                <button type="button" aria-label="Rango anterior" onClick={() => shiftRange(-1)}>
+                  <V4Icon name="caret-left" size={18} />
+                </button>
+                <strong aria-live="polite">{formatRangeTitle(view, anchor)}</strong>
+                <button type="button" aria-label="Rango siguiente" onClick={() => shiftRange(1)}>
+                  <V4Icon name="caret-right" size={18} />
+                </button>
+              </div>
+              <TicketButton
+                variant="secondary"
+                onClick={() => {
+                  setSelectedDate(null);
+                  updateUrl({ range: todayKey() });
+                }}
+              >
+                Hoy
+              </TicketButton>
+            </>
+          ) : (
+            <>
+              <TicketButton
+                variant="ghost"
+                aria-label="Rango anterior"
+                onClick={() => shiftRange(-1)}
+              >
+                Anterior
+              </TicketButton>
+              <TicketButton variant="secondary" onClick={() => updateUrl({ range: todayKey() })}>
+                Hoy
+              </TicketButton>
+              <TicketButton
+                variant="ghost"
+                aria-label="Rango siguiente"
+                onClick={() => shiftRange(1)}
+              >
+                Siguiente
+              </TicketButton>
+            </>
+          )}
           <Segment
             label="Vista del calendario"
             value={view}
@@ -498,7 +545,7 @@ function CalendarContent() {
         <p className={`${styles.quiet} ${local.block}`}>Cargando calendario.</p>
       ) : (
         <>
-          {visibleEvents.length > 0 ? (
+          {visibleEvents.length > 0 && !nuevo ? (
             <p className={`${styles.quiet} ${local.block}`}>
               {visibleEvents.length === 1
                 ? '1 evento'
@@ -569,12 +616,18 @@ function CalendarContent() {
                           {events.length > 0 ? (
                             <span className={local.count} aria-hidden="true">
                               {nuevo
-                                ? events.slice(0, 3).map((e) => <i key={e.id} />)
+                                ? events
+                                    .slice(0, 3)
+                                    .map((e) => <i key={e.id} data-estado={estadoDe(e).clave} />)
                                 : events.length}
                             </span>
                           ) : null}
                           {events.slice(0, perCell).map((event) => (
-                            <span key={event.id} className={local.item}>
+                            <span
+                              key={event.id}
+                              className={local.item}
+                              data-estado={nuevo ? estadoDe(event).clave : undefined}
+                            >
                               {event.startTime ? <time>{event.startTime} </time> : null}
                               {nuevo ? conCortes(partirNombre(event.title).nombre) : event.title}
                             </span>
@@ -587,6 +640,17 @@ function CalendarContent() {
                     })}
                   </div>
                 ))}
+                {nuevo ? (
+                  <ul className={local.leyenda} aria-label="Colores por estado">
+                    {Array.from(
+                      new Map(visibleEvents.map((e) => [estadoDe(e).clave, estadoDe(e).texto]))
+                    ).map(([clave, texto]) => (
+                      <li key={clave} data-estado={clave}>
+                        {texto}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </div>
             ) : null}
             {view === 'month' && selectedDate ? (
@@ -668,11 +732,7 @@ function Dia({ date, esHoy, events }: { date: string; esHoy: boolean; events: Ca
                   <b>{nombre}</b>
                   {gira ? <span>{gira}</span> : null}
                   <span>{event.venue || 'Recinto por confirmar'}</span>
-                  <small>
-                    {event.status === 'SCHEDULED' && date < todayKey()
-                      ? 'Terminado'
-                      : (ESTADO_NUEVO[event.status] ?? statusLabel(event.status))}
-                  </small>
+                  <small data-estado={estadoDe(event).clave}>{estadoDe(event).texto}</small>
                 </span>
               </Link>
             </li>
