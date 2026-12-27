@@ -172,15 +172,18 @@ test('Mixto: parte en efectivo y parte en la terminal, con su cambio, en una sol
   expect(reparto[0]).toBe('$50.00');
   await expect(page.getByText(reparto[1]!, { exact: true }).first()).toBeVisible();
   expect(enviados, 'nada se cobra antes de «Ya cobré»').toHaveLength(0);
+  await expect(yaCobre, '«Ya cobré» a la vista sin deslizar').toBeInViewport({ ratio: 0.99 });
   await revisar(page, '2-terminal', carpeta);
   await yaCobre.tap();
 
   await expect(page.locator('.bts.p-hecho')).toBeVisible({ timeout: 60_000 });
   expect(enviados).toHaveLength(1);
-  const partes = enviados[0]!.paymentParts as Array<{ method: string; amount: number }>;
+  const venta = enviados[0]!.checkoutData as Record<string, unknown>;
+  const partes = venta.paymentParts as Array<{ method: string; amount: number }>;
   const parte = (forma: string) => Number(partes.find((x) => x.method === forma)?.amount);
   expect(parte('CASH')).toBe(50);
   expect(parte('CARD')).toBe(Number(reparto[1]!.replace(/[^0-9.]/g, '')));
   await expect(page.locator('.hecho .cambio')).toContainText('$50.00');
+  await expect(page.locator('.hecho')).toContainText('Efectivo $50.00');
   await revisar(page, '3-listo', carpeta);
 });

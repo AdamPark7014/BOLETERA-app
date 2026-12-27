@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 09:02 UTC · claude-code (hilo de caja y publicación) · Caja web nueva: la venta mixta completa funciona; arreglos de lo que enseñó
+
+- **Resultado de la primera corrida (52082589889):** vender y cobrar en efectivo pasa en claro y oscuro a 390, 820, 1180 y 1536. La venta mixta llega hasta «Listo» contra la API de prueba: $1,200 = $50 en efectivo (recibe $100, cambio $50) y $1,150 en la terminal. La prueba quedó en rojo porque leía el reparto en el lugar equivocado del envío; corregida.
+- **Recibo en «Listo»:** el texto salía pegado al borde y «Correo», «WhatsApp» y «Copiar enlace» parecían texto suelto; ya tienen su espacio y forma de botón. El botón de enviar ya se lee en claro y oscuro.
+- **Teléfono acostado:** en «Cobra en la terminal» y en «Listo» los botones quedaban fuera de la pantalla; ahora caben sin deslizar.
+- **Verificación:** 171 de 171 pruebas de taquilla y estilos compilados. Falta la segunda corrida de `tactil.yml -f sistema=1`.
+- **Paridad:** Web hecho (apagado) · API no aplica · Android y iOS no aplica (diseño de la caja web).
+
 ## 27-12-2026 08:47 UTC · claude-code (hilo de caja y publicación) · iPhone, taquilla: zonas, plano y venta mixta
 
 - **Zonas:** el nombre usa todo el ancho de la tarjeta («Mezanine» ya no se parte) y la palomita va junto al precio.

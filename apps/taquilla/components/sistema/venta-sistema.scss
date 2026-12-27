@@ -1432,10 +1432,18 @@
     --text-secondary: var(--tx-2);
     --ok-wash: var(--ok-bg);
     --danger: var(--bad);
-    --gold: var(--gold-text);
+    --gold: var(--ink);
+    --on-gold: var(--on-ink);
     --disabled-bg: var(--bg-2);
     --disabled-border: var(--line-2);
     --disabled-fg: var(--tx-3);
+  }
+
+  // El recibo ya trae su marco: la tarjeta de afuera no pone otro.
+  .card.recibo-v {
+    padding: 0;
+    background: none;
+    box-shadow: none;
   }
 
   .recibo-v > * {
@@ -1660,6 +1668,39 @@
 
     &.p-cobrar .cobro > .cambio {
       padding: 8px;
+    }
+
+    // Listo: el cambio y los botones a la izquierda, el recibo a la derecha.
+    &.p-hecho > main {
+      padding: 8px 16px;
+      gap: 8px;
+    }
+
+    &.p-hecho .pasos {
+      display: none;
+    }
+
+    .hecho {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        'cam recibo'
+        'pie recibo';
+      grid-template-rows: auto 1fr;
+      align-items: start;
+      gap: 8px 16px;
+    }
+
+    .hecho > .cambio {
+      grid-area: cam;
+    }
+
+    .hecho > .recibo-v {
+      grid-area: recibo;
+    }
+
+    .hecho > .pie-final {
+      grid-area: pie;
     }
   }
 
