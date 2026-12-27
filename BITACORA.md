@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 15:11 UTC · claude-code (hilo tienda y panel) · Segunda medición y sus correcciones
+
+- Commit `feb3a5ee`. Todo sigue apagado (`TIENDA_GRANDE`, `SISTEMA_UNICO`); no se desplegó nada.
+- Panel: Recintos ya no encima el aforo con los botones en teléfono; en tableta el menú trae Clientes, Calendario, Recintos y
+  Reportes si la pantalla es alta, y se marca una sola sección.
+- Tienda: la gira lleva la foto en miniatura junto al nombre en teléfono; los nombres largos de «También te puede gustar»
+  salen completos.
+- Capataz (teléfono, tableta, laptop, monitor), sin bloqueos: tienda 8.6 / 7.9 / 7.9 / 8; panel 8.4 / 8.3 / 9.4 / 9.6.
+- Pruebas: web 279 y panel 237 en verde, tipos y formato limpios. Pendiente: otra revisión a ojo.
+
 ## 27-12-2026 14:49 UTC · claude-code (hilo de caja y publicación) · Corte: hora del turno y conteo (apagado)
 
 - **Hora:** en Corte, el título decía «abierta 14:28» y la etiqueta de la caja «abierta 08:28». `hora()` usaba la zona del equipo; ahora usa `formatTime`, la misma de la etiqueta. También corrige Buscar y Entregar. El título ya no repite la hora.
