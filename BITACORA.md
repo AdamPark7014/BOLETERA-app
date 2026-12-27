@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 18:46 UTC · claude-code (hilo de la tienda y el panel) · Márgenes de la ficha, Hoy, Eventos, Clientes y Precios
+
+- **Tienda nueva (apagada), `5e4058d1`:** la ficha del evento usa los mismos márgenes que el encabezado; medido en 360, 390, 820, 1366, 1536, 1920 y 2560.
+- **Panel nuevo (apagado), `1f2e8e6d`:** «Hoy» avisa si falta la cuenta de depósito, solo a quien puede configurarla; en laptop la fila de Eventos baja de 96 a 72 px; en Clientes el correo no se parte a media palabra.
+- **Precios, `5e6971f1`:** cada sugerencia dice su motivo principal y en el teléfono se distinguen los dos precios (panel nuevo). La barra del cambio no medía lo que decía el porcentaje: eso se corrige también en el panel actual.
+- **Verificación local:** tipos limpios, panel 244 pruebas y tienda 280, sin fallas. CI y Táctil: se ven en la corrida de este envío.
+- **Falta:** volver a calificar todos los anchos y revisar a ojo con los interruptores apagados. Nada publicado ni encendido.
+
 ## 27-12-2026 18:33 UTC · claude-code (hilo de la app móvil) · Android con letra grande y cobros en los datos de prueba
 
 - **Revisado a ojo:** 92 capturas de Android con la letra al doble.
