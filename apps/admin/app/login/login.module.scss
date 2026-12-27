@@ -111,7 +111,7 @@
   height: 48px;
 }
 .reveal {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 12px;
   border: 0;
   border-radius: 8px;
@@ -214,6 +214,11 @@
   text-align: center;
   font: 400 14px/1.4 var(--v4-f-text);
   color: var(--v4-tx-3);
+  // Dentro de una frase, el enlace se distingue por la raya y no solo por el color.
+  .inlineLink {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 // ------------------------------------------------------------------ teléfono: la escena arriba, el formulario como hoja
