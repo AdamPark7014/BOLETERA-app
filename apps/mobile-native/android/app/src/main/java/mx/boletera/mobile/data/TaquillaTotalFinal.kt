@@ -74,6 +74,10 @@ object TotalConfirmado {
     const val CONFIRMANDO = "Calculando el total con el servidor…"
     const val NO_SE_PUDO = "No pudimos calcular el total con el servidor."
     const val BOTON_CONFIRMANDO = "Calculando el total…"
+    const val TARDA = "El servidor está tardando en dar el total."
+
+    /** Cuánto se espera callado antes de decir [TARDA] y ofrecer «Reintentar». */
+    const val TARDA_MS = 5_000L
     const val BOTON_SIN_CONFIRMAR = "Total sin calcular"
     const val FALTA_CONFIRMAR = "Calcula el total con el servidor antes de registrar el cobro."
     const val ESPERA = "Espera a que el servidor calcule el total antes de cobrar en la terminal del banco."

@@ -229,12 +229,19 @@ class TaquillaViewModel(
     var avisoDeTotal by mutableStateOf<String?>(null)
         private set
 
-    /** Forma de pago («CASH» o «CARD») de la cotización que está en pantalla. */
-    private var familiaCotizada: String? = null
+    /** La petición del total lleva más de [TotalConfirmado.TARDA_MS]: se dice y se ofrece «Reintentar». */
+    var totalTarda by mutableStateOf(false)
+        private set
+
+    // De estas tres sale `totalConfirmado`, que enciende el botón de cobrar: tienen que ser estado de Compose. Si no, cuando
+    // dos formas de pago cuestan lo mismo la cotización no cambia y la pantalla se queda en «Total sin calcular».
+
+    /** Forma de pago («CASH», «CARD» o «MIXED») de la cotización que está en pantalla. */
+    private var familiaCotizada by mutableStateOf<String?>(null)
     /** Clave de la venta cuyo total ya confirmó el servidor al abrir la hoja de cobro. */
-    private var claveVerificada: String? = null
+    private var claveVerificada by mutableStateOf<String?>(null)
     /** Cuándo (ms) confirmó el servidor la cifra de la venta: vale [VIGENCIA_DEL_TOTAL_MS]. */
-    private var momentoVerificadoMs: Long = 0L
+    private var momentoVerificadoMs by mutableLongStateOf(0L)
     /** Reloj de la hoja de cobro: avanza cada segundo para que una confirmación vencida deje de enseñarse. */
     private var relojMs by mutableLongStateOf(System.currentTimeMillis())
     private var mantenerJob: Job? = null
@@ -257,7 +264,7 @@ class TaquillaViewModel(
     private var cotizarJob: Job? = null
 
     /** `clientSaleId` del cobro en curso: el mismo mientras la venta no cambie, para no cobrar doble. */
-    private var intento: Pair<String, String>? = null
+    private var intento by mutableStateOf<Pair<String, String>?>(null)
 
     // ── Los tres 409 del cobro (21-12-2026): total cambiado, por devolver y venta fallida ──
 
@@ -317,7 +324,7 @@ class TaquillaViewModel(
     /** Las butacas que el servidor dijo haber apartado, por apartado. Vacía = admisión general. */
     private val butacasDeApartado = HashMap<String, List<String>>()
     /** Firma de la venta cuyo cobro salió y no tuvo respuesta: sus lugares pudieron quedar ya en la orden. */
-    private var enviadaSinConfirmar: String? = null
+    private var enviadaSinConfirmar by mutableStateOf<String?>(null)
     /** Del último ensayo del mixto: lo que el servidor deja en efectivo y si las partes mandadas suman su total. */
     private var cashDueEnsayado by mutableStateOf<Double?>(null)
     private var partesCuadran = true
@@ -372,7 +379,7 @@ class TaquillaViewModel(
     private var apartadosDeLaHoja = emptyList<String>()
     /** Sube al abrir o cerrar la hoja: una revisión que venía de la anterior ya no abre la terminal. */
     private var serieDeHoja = 0
-    private var ventaApartada = ""
+    private var ventaApartada by mutableStateOf("")
     /** La venta cambió con lugares apartados y todavía no están apartados los suyos: no se cobra. */
     private var ventaCambio = false
 
@@ -757,8 +764,7 @@ class TaquillaViewModel(
         // La forma de pago es parte de la cotización: efectivo, mixto y tarjeta pueden costar distinto.
         if (hojaCobro) {
             // Lo que se estaba confirmando era de la otra forma de pago: no se espera (son hasta 15 s) ni cuenta.
-            verificarJob?.cancel()
-            verificando = false
+            soltarVerificacion()
             if (exigeTotalConfirmado(m, cortesia != null) || familiaDeCotizacion(m) != familiaCotizada) verificarTotal()
         } else if (familiaDeCotizacion(m) != familiaCotizada) {
             cotizar()
@@ -1987,6 +1993,20 @@ class TaquillaViewModel(
             }
         }
 
+    /** Deja de esperar la petición del total que va en camino; si contesta tarde, no cuenta. */
+    private fun soltarVerificacion() {
+        verificarJob?.cancel()
+        verificando = false
+        totalTarda = false
+    }
+
+    /** «Reintentar» del total: suelta la petición que tarda y pide otra. */
+    fun reintentarTotal() {
+        if (cobrando || abriendoTerminal || cobroAbierto != null || totalCambiado != null) return
+        soltarVerificacion()
+        verificarTotal()
+    }
+
     /**
      * Pide una cotización fresca con el canal TAQUILLA y la forma de pago de la venta. Si el total cambió respecto del que
      * se enseñaba, la hoja se actualiza y el aviso dice la cifra que hay que cobrar. Sin señal o con error del servidor
@@ -2025,12 +2045,17 @@ class TaquillaViewModel(
         if (!renovar && !forzar && claveVerificada == clave && cotizacion is Cotizacion.Lista && confirmacionVigente(momentoVerificadoMs, System.currentTimeMillis())) return
         val anterior = totalVenta()
         // Una renovación no tapa la cifra (sigue vigente 120 s): solo se pone «Confirmando…» si aún no había confirmación.
-        // En efectivo nunca: si el ensayo tarda o falla se cobra lo que se ve, con `expectedTotal`.
-        verificando = !renovar && conTerminal
+        // En efectivo, solo si la cifra a la vista es de otra forma de pago; si no, aunque el ensayo tarde o falle se cobra lo
+        // que se ve, con `expectedTotal`.
+        val familia = familiaDeCotizacion(venta.metodo)
+        verificando = !renovar && (conTerminal || familiaCotizada != familia)
         if (!renovar) errorVerificacion = null
         val serie = ++serieVerificar
-        val familia = familiaDeCotizacion(venta.metodo)
         verificarJob = viewModelScope.launch {
+            val aviso = launch {
+                delay(TotalConfirmado.TARDA_MS)
+                if (serie == serieVerificar && verificando) totalTarda = true
+            }
             try {
                 var ensayo: EnsayoDelServidor? = null
                 val t = terminal
@@ -2107,7 +2132,11 @@ class TaquillaViewModel(
                     }
                 }
             } finally {
-                if (serie == serieVerificar) verificando = false
+                aviso.cancel()
+                if (serie == serieVerificar) {
+                    verificando = false
+                    totalTarda = false
+                }
             }
         }
     }

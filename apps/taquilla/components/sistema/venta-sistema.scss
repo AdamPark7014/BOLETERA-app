@@ -1998,7 +1998,7 @@
     }
 
     &.p-vender .mapa-v:not(.sin-plano) {
-      grid-template-columns: minmax(0, 1fr) 208px;
+      grid-template-columns: minmax(0, 1fr) 184px;
       gap: 8px 20px;
       padding: 12px 16px;
 
@@ -2012,13 +2012,54 @@
       }
 
       .plano {
-        max-width: 208px;
+        max-width: 184px;
+      }
+
+      // El plano es más chico: la palabra se angosta para no salirse del escenario.
+      .esc-t {
+        font-size: 14px;
+        scale: 0.84 1;
       }
     }
 
     &.p-vender .asientos {
       gap: 8px 16px;
       padding: 12px 16px;
+    }
+
+    // Nombre (hasta dos renglones), cuenta y leyenda en una fila de 48; el precio y los libres ya están en la zona elegida.
+    &.p-vender .asientos {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      column-gap: 12px;
+    }
+
+    &.p-vender .asientos > .zh {
+      min-width: 0;
+
+      h2 {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        font-size: 17px;
+        line-height: 22px;
+      }
+
+      .sub {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+    }
+
+    &.p-vender .asientos > .ley {
+      gap: 8px;
+    }
+
+    &.p-vender .filas-v .nav-as {
+      gap: 4px;
     }
 
     // Con secciones, el contador va a su lado; lo que se sugiere ya se lee en la cuenta.

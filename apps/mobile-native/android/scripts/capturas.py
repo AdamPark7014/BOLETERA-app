@@ -2106,6 +2106,24 @@ def taquilla(p: Pantalla) -> None:
         p.tocar_si_hay("Nueva venta")
         time.sleep(2)
 
+    with Paso(p, "cobro-efectivo-directo", rec):
+        # Una venta en efectivo sin tocar Tarjeta ni Mixto: el botón tiene que estar listo y cobrar.
+        p.esperar_que_no("Conectando con la caja", t=30)
+        p.volcar()
+        zona = p.buscar(["Quedan", "Disponible"], ymin=0.25, ymax=0.8)
+        if not zona:
+            raise RuntimeError("no vi ninguna zona vendible para la venta directa en efectivo")
+        p.tocar_nodo(zona[0])
+        time.sleep(1)
+        if not p.tocar("Cobrar", t=10, exacto=True, ymin=0.78):
+            raise RuntimeError("no vi el botón «Cobrar» de la barra de Vender")
+        time.sleep(1.5)
+        if not p.tocar(re.compile(r"Confirmar cobro"), t=20):
+            raise RuntimeError("no vi «Confirmar cobro $…» en una venta directa en efectivo")
+        p.captura("taquilla-exito-directo", ["COBRADO", "Nueva venta", "Cobrado", "Folio"], t=60, extra_espera=1)
+        p.tocar_si_hay("Nueva venta")
+        time.sleep(2)
+
     with Paso(p, "cobro-tarjeta-venta", rec):
         p.esperar_que_no("Conectando con la caja", t=30)
         p.volcar()

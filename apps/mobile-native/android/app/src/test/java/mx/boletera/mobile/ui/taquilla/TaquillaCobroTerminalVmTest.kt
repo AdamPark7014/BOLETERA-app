@@ -3,6 +3,7 @@ package mx.boletera.mobile.ui.taquilla
 import android.app.Application
 import android.content.Context
 import android.os.Looper
+import androidx.compose.runtime.derivedStateOf
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -10,6 +11,7 @@ import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import mx.boletera.mobile.data.AlmacenPrefsDeCobros
 import mx.boletera.mobile.data.AlmacenPrefsDeCola
@@ -347,6 +349,70 @@ class TaquillaCobroTerminalVmTest {
         }
     }
 
+    /** Lo que ve la pantalla: solo se vuelve a calcular si cambia un estado que Compose observa, como el botón de cobrar. */
+    private fun botonListo(vm: TaquillaViewModel) = derivedStateOf { vm.totalConfirmado }
+
+    @Test
+    fun conElMismoTotalLaPantallaSeEnteraDeQueYaSePuedeCobrarEnEfectivo() {
+        ensayoDe = { total(1500) }
+        val vm = vista()
+        esperar("la cotización") { lista(vm, 1500.0) }
+        vm.abrirCobroCon(MetodoPago.EFECTIVO)
+        val boton = botonListo(vm)
+        esperar("el botón en efectivo") { boton.value }
+        vm.elegirMetodo(MetodoPago.TARJETA)
+        esperar("el botón con tarjeta") { boton.value }
+        vm.elegirMetodo(MetodoPago.MIXTO)
+        esperar("el botón en mixto") { boton.value }
+        vm.elegirMetodo(MetodoPago.EFECTIVO)
+        assertFalse("mientras llega el total de efectivo no se cobra", boton.value)
+        esperar("el botón de vuelta en efectivo", segundos = 8) { boton.value }
+        vm.confirmarCobro("")
+        esperar("el cobro") { vm.exito != null }
+        assertEquals(1, cobros().size)
+    }
+
+    @Test
+    fun siElTotalTardaLoDiceYReintentarPideOtro() {
+        val suelta = CountDownLatch(1)
+        val veces = AtomicInteger()
+        ensayoDe = { mixto ->
+            if (!mixto && veces.incrementAndGet() == 1) suelta.await(60, TimeUnit.SECONDS)
+            total(1500)
+        }
+        try {
+            val vm = vista()
+            esperar("la cotización") { lista(vm, 1500.0) }
+            vm.abrirCobroCon(MetodoPago.MIXTO)
+            esperar("el total del mixto") { vm.totalConfirmado }
+            vm.elegirMetodo(MetodoPago.EFECTIVO)
+            esperar("la primera petición en efectivo") { veces.get() == 1 }
+            assertTrue("mientras espera dice «Calculando…»", vm.verificando)
+            assertFalse(vm.totalTarda)
+            esperar("el aviso de que tarda", segundos = 8) { vm.totalTarda }
+            assertFalse(vm.totalConfirmado)
+            vm.reintentarTotal()
+            assertFalse(vm.totalTarda)
+            esperar("el total del reintento", segundos = 8) { vm.totalConfirmado }
+            assertFalse(vm.verificando)
+        } finally {
+            suelta.countDown()
+        }
+    }
+
+    @Test
+    fun unaVentaDirectaEnEfectivoSeCobraSinPasarPorOtraForma() {
+        val vm = vista()
+        esperar("la cotización") { lista(vm, 1500.0) }
+        vm.abrirCobroCon(MetodoPago.EFECTIVO)
+        val boton = botonListo(vm)
+        esperar("los lugares") { vm.apartado is EstadoApartado.Listo }
+        assertTrue(boton.value)
+        vm.confirmarCobro("")
+        esperar("el cobro") { vm.exito != null }
+        assertEquals(1, cobros().size)
+    }
+
     @Test
     fun deMixtoAEfectivoSiElEnsayoFallaSeCotizaEnEfectivo() {
         ensayoDe = { mixto -> if (mixto) total(1600) else 500 to "{}" }
@@ -376,6 +442,39 @@ class TaquillaCobroTerminalVmTest {
         esperar("la cotización en efectivo al volver") { vm.totalConfirmado }
         assertTrue(lista(vm, 1500.0))
         assertNull(vm.errorVerificacion)
+    }
+
+    @Test
+    fun unaVentaConTerminalSinConfirmarNoSePuedeCambiar() {
+        val vm = vista()
+        conTerminalAbierta(vm)
+        cobro = { null }
+        vm.yaCobre()
+        esperar("el fallo del registro") { vm.errorRegistro != null && !vm.registrando }
+        assertTrue(vm.ventaBloqueada())
+        vm.elegirMetodo(MetodoPago.EFECTIVO)
+        vm.cambiarCantidad(1)
+        assertEquals(MetodoPago.TARJETA, vm.metodo)
+        assertEquals(1, vm.cantidad)
+        assertNotNull(vm.cobroAbierto)
+    }
+
+    @Test
+    fun unCobroSinRespuestaFijaLaVentaYLaPantallaSeEntera() {
+        cobro = { 500 to "{}" }
+        val vm = vista()
+        esperar("la cotización") { lista(vm, 1500.0) }
+        vm.abrirCobroCon(MetodoPago.EFECTIVO)
+        esperar("los lugares") { vm.apartado is EstadoApartado.Listo }
+        val fija = derivedStateOf { vm.ventaBloqueada() }
+        assertFalse(fija.value)
+        vm.confirmarCobro("")
+        esperar("el cobro sin respuesta") { cobros().isNotEmpty() && !vm.cobrando }
+        assertTrue(fija.value)
+        vm.elegirMetodo(MetodoPago.TARJETA)
+        vm.cambiarCantidad(1)
+        assertEquals(MetodoPago.EFECTIVO, vm.metodo)
+        assertEquals(1, vm.cantidad)
     }
 
     @Test

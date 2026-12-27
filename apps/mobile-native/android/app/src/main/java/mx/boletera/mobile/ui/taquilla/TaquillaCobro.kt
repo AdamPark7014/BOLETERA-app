@@ -485,6 +485,11 @@ private fun EstadoDelTotal(vm: TaquillaViewModel) {
             Texto("Sin señal · reintentando…", color = piel.aviso, peso = FontWeight.SemiBold)
             Texto(VentaSinSenal.TOTAL_ESTIMADO + " " + VentaSinSenal.SE_ENVIA_SOLA, color = piel.tintaSuave)
         }
+        vm.verificando && vm.totalTarda && !vm.abriendoTerminal -> Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Texto(TotalConfirmado.TARDA, color = piel.aviso, peso = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            BotonContorno("Reintentar", vm::reintentarTotal)
+        }
         vm.verificando -> Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(color = piel.acento, strokeWidth = 3.dp, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
@@ -493,7 +498,7 @@ private fun EstadoDelTotal(vm: TaquillaViewModel) {
         vm.errorVerificacion != null -> Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Texto(vm.errorVerificacion.orEmpty(), color = piel.peligro, peso = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
-            BotonContorno("Reintentar", vm::verificarTotal)
+            BotonContorno("Reintentar", vm::reintentarTotal)
         }
         vm.avisoDeTotal != null -> Texto(
             vm.avisoDeTotal.orEmpty(),
