@@ -62,6 +62,7 @@ import mx.boletera.mobile.ui.admin.Etiquetita
 import mx.boletera.mobile.ui.admin.FilaDato
 import mx.boletera.mobile.ui.admin.HojaDeGestion
 import mx.boletera.mobile.ui.admin.MensajesDeAccion
+import mx.boletera.mobile.ui.admin.PosterDeEvento
 import mx.boletera.mobile.ui.admin.Texto
 import mx.boletera.mobile.ui.admin.rememberAccionEnHoja
 import mx.boletera.mobile.ui.admin.rememberCarga
@@ -126,6 +127,7 @@ private fun FilasDeEventos(titulo: String, eventos: List<EventoLista>, onAbrir: 
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Esp.M),
             ) {
+                PosterDeEvento(ev.imagen, ev.titulo, ev.empieza, ancho = 44.dp, conFecha = false, zona = ev.zona)
                 Column(Modifier.weight(1f)) {
                     Texto(ev.titulo, peso = FontWeight.SemiBold, maxLineas = 2)
                     val cuando = AdminFechaZona.fechaConNota(ev.empieza, ev.zona)
@@ -133,7 +135,7 @@ private fun FilasDeEventos(titulo: String, eventos: List<EventoLista>, onAbrir: 
                 }
                 androidx.compose.material3.Icon(Ph.CaretRight, contentDescription = null, tint = piel.tintaSuave)
             }
-            if (i < eventos.lastIndex) Box(Modifier.fillMaxWidth().padding(start = Esp.M).height(1.dp).background(piel.borde))
+            if (i < eventos.lastIndex) Box(Modifier.fillMaxWidth().padding(start = Esp.M + 44.dp + Esp.M).height(1.dp).background(piel.borde))
         }
     }
 }

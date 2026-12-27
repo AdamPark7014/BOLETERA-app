@@ -155,7 +155,7 @@ fun etiquetaEstadoEvento(estado: String): String = when (estado) {
     else -> "Sin estado"
 }
 
-/** `GET /promoter/events` → arreglo de eventos (el API manda hasta 200, por fecha). */
+/** `GET /promoter/events` (hasta 200, por fecha) o `GET /admin/events` (todos; su aforo es `totalCapacity` y sus ventas, `soldQuantity`). */
 internal fun parseEventos(raw: String): List<EventoLista> {
     val arr = JSONArray(raw)
     return (0 until arr.length()).map { i ->
@@ -168,8 +168,8 @@ internal fun parseEventos(raw: String): List<EventoLista> {
             empieza = o.optStringOrNull("startsAt"),
             sede = venue?.optStringOrNull("name"),
             ciudad = venue?.optStringOrNull("city"),
-            capacidad = o.optInt("capacity", 0),
-            vendidos = o.optInt("sold", 0),
+            capacidad = o.optInt("capacity", o.optInt("totalCapacity", 0)),
+            vendidos = o.optInt("sold", o.optInt("soldQuantity", 0)),
             imagen = o.optStringOrNull("image"),
             zona = o.optStringOrNull("timezone") ?: venue?.optStringOrNull("timezone"),
         )

@@ -175,20 +175,23 @@ struct PuertaFuncion: Identifiable, Hashable, Decodable {
     let recinto: String?
     /// La zona horaria del evento (`timezone` o la de su recinto); `nil` = Ciudad de México.
     let zona: String?
+    /// El cartel (`image`): quien está en la puerta reconoce la función por su foto antes que por el nombre.
+    let imagen: String?
 
-    enum CodingKeys: String, CodingKey { case id, title, startsAt, venue, timezone }
+    enum CodingKeys: String, CodingKey { case id, title, startsAt, venue, timezone, image }
 
     private struct Recinto: Decodable {
         let name: String?
         let timezone: String?
     }
 
-    init(id: String, titulo: String, inicio: String? = nil, recinto: String? = nil, zona: String? = nil) {
+    init(id: String, titulo: String, inicio: String? = nil, recinto: String? = nil, zona: String? = nil, imagen: String? = nil) {
         self.id = id
         self.titulo = titulo
         self.inicio = inicio
         self.recinto = recinto
         self.zona = zona
+        self.imagen = imagen
     }
 
     init(from decoder: Decoder) throws {
@@ -199,6 +202,7 @@ struct PuertaFuncion: Identifiable, Hashable, Decodable {
         self.id = id
         self.titulo = c.texto(.title) ?? "Función"
         self.inicio = c.texto(.startsAt)
+        self.imagen = c.texto(.image)
         let sede: Recinto? = c.objeto(.venue, de: Recinto.self)
         self.recinto = sede?.name
         let propia: String? = c.texto(.timezone)?.trimmingCharacters(in: .whitespacesAndNewlines)

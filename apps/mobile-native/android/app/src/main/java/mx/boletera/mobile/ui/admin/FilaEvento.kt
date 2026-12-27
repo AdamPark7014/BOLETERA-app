@@ -80,7 +80,7 @@ internal const val ADELANTO_MINIMO = 5
 internal fun eventosDeLista(eventos: List<EventoLista>, ritmo: List<RitmoEvento>): List<EventoVista> {
     val porId = ritmo.associateBy { it.id }
     return eventos.map { e ->
-        EventoVista(e.id, e.titulo, e.imagen, e.empieza, e.estado, e.lugar, e.vendidos, e.capacidad, porId[e.id], e.zona)
+        EventoVista(e.id, e.titulo, e.imagen, e.empieza, e.estado, e.lugar, e.vendidos, porId[e.id]?.capacidad ?: e.capacidad, porId[e.id], e.zona)
     }
 }
 
@@ -97,7 +97,7 @@ internal fun eventosDeRitmo(ritmo: List<RitmoEvento>, eventos: List<EventoLista>
             estado = e?.estado ?: r.estado,
             lugar = e?.lugar.orEmpty(),
             vendidos = e?.vendidos ?: r.vendidos,
-            capacidad = e?.capacidad ?: r.capacidad,
+            capacidad = r.capacidad,
             ritmo = r,
             zona = e?.zona,
         )

@@ -405,9 +405,13 @@ class AdminApi(
         return parseRitmo(api.get("metrics/events/sales-pace?from=${enc(desde)}"))
     }
 
+    /**
+     * Todos los eventos de la organización, por fecha. Sale de `admin/events`, igual que en iPhone y en la web: `promoter/events` manda
+     * solo los 200 más viejos, y a una organización con historia le dejaba fuera los próximos.
+     */
     suspend fun eventos(): List<EventoLista> {
         simular()
-        return parseEventos(api.get("promoter/events"))
+        return parseEventos(api.get("admin/events")).sortedBy { it.empieza.orEmpty() }
     }
 
     suspend fun resumen(eventId: String): ResumenEvento {

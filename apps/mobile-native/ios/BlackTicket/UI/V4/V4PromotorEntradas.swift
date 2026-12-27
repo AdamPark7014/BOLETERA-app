@@ -236,7 +236,7 @@ struct V4PromotorEntradasAnillo: View {
                 }
             }
             if conteo.conSalidas {
-                fila("Adentro ahora", conteo.adentro)
+                fila("Adentro", conteo.adentro)
                 fila("Salieron", conteo.salieron)
             }
         }

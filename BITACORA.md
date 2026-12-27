@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 21:38 UTC · claude-code (hilo de la app móvil) · Android con más de 200 eventos y carteles que faltaban
+
+- **Falla encontrada con los 240 pasados de prueba:** el administrador de Android leía `promoter/events`, que manda los 200 más viejos; con historia no salían los próximos ni los carteles de Hoy y Ventas. Ahora lee `admin/events`, como iPhone y la web; el aforo a la venta sale del ritmo.
+- **Pendiente en el API (sin tocar):** `promoter/events` sigue con ese tope de 200 por fecha ascendente; un promotor con más de 200 eventos tendría la misma falla.
+- **Carteles:** en Promotores (iPhone y Android) y al elegir función en la puerta (iPhone; Android ya lo tenía). Sin foto, ícono 3D en lugar de la inicial.
+- **iPad:** «Adentro» ya no se corta en Entradas del promotor.
+- **Decisión de Adam, 27-12 21:05 UTC:** «Si sube todo y publica y continúa mejorando todo visualmente y en funciones». Para la app se entiende como subir a TestFlight cuando pase las pruebas; no es revisión ni tiendas.
+- **Verificación:** iPhone 52167977705 y Android 52174888063 compilan y pasan las pruebas. Faltan las capturas de los dos.
+- **Paridad:** Web no aplica · API pendiente (tope de `promoter/events`) · Android hecho · iOS hecho.
+
 ## 27-12-2026 21:22 UTC · claude-code (hilo de caja y publicación) · Dos arreglos de las pantallas de hoy antes de publicar
 
 - **Permiso de Adam (27-12):** «Si sube todo y publica y continúa mejorando todo visualmente y en funciones». Se publica con los interruptores apagados y sin cobro real.

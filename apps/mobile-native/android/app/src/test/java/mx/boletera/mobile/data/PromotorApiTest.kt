@@ -353,4 +353,11 @@ class FraseDeRitmoTest {
         org.junit.Assert.assertEquals("0 %", FormatoEquipo.pctSuave(0, 30000))
         org.junit.Assert.assertEquals("12 %", FormatoEquipo.pctSuave(12, 100))
     }
+
+    @Test
+    fun `la lista del equipo lee el aforo y las ventas de admin events`() {
+        val l = parseEventos("""[{"id":"e1","title":"Gala","status":"SCHEDULED","startsAt":"2027-01-16T02:00:00.000Z","totalCapacity":194,"soldQuantity":64}]""")
+        assertEquals(194, l.single().capacidad)
+        assertEquals(64, l.single().vendidos)
+    }
 }

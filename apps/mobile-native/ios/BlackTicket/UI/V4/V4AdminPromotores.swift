@@ -64,8 +64,10 @@ struct V4AdminPromotoresView: View {
                             OrgFila(
                                 titulo: e.titulo, detalle: Formato.fechaHora(e.inicia, zona: AdminEvFecha.zona(e.zonaHoraria)),
                                 accion: { abierto = e }
-                            ) { EmptyView() }
-                                .accessibilityIdentifier("promotores.evento")
+                            ) {
+                                V4AdminCartel(arte: e.artwork, imagen: e.imagen, ancho: 44, radio: 10, conFecha: false)
+                            }
+                            .accessibilityIdentifier("promotores.evento")
                         }
                     }
                 }

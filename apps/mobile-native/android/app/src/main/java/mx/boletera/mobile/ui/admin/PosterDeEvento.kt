@@ -43,6 +43,7 @@ import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comprador.urlImagen
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
+import mx.boletera.mobile.ui.v4.V4IconoModulo
 import kotlin.math.roundToInt
 
 /** El póster de un evento es vertical: 3 de ancho por 4 de alto (el formato del arte que sube la organización). */
@@ -99,7 +100,7 @@ internal fun PosterDeEvento(
             if (final != null && estado !is AsyncImagePainter.State.Error) {
                 Icon(Icons.Outlined.ConfirmationNumber, contentDescription = null, tint = tinta.copy(alpha = 0.55f), modifier = Modifier.size(ancho / 2.4f))
             } else {
-                Cifra(titulo.trim().take(1).uppercase().ifBlank { "·" }, (ancho.value * 0.42f).sp, tinta)
+                V4IconoModulo("eventos", tam = ancho * 0.56f)
             }
         }
         if (final != null) {

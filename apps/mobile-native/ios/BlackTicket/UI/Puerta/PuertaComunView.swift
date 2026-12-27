@@ -471,6 +471,7 @@ struct ListaFuncionesPuertaView: View {
     let modelo: PuertaModelo
     var conTitulo = true
     @Environment(\.piel) var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.m - 4) {
@@ -536,6 +537,9 @@ struct ListaFuncionesPuertaView: View {
             modelo.elegirFuncion(funcion.id)
         } label: {
             HStack(spacing: Esp.m - 4) {
+                if !tamanoLetra.isAccessibilitySize {
+                    V4AdminCartel(arte: nil, imagen: funcion.imagen, ancho: 54, radio: V4Radio.sm, conFecha: false)
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     if let etiqueta = momento.etiqueta {
                         ChipEstadoPuerta(
