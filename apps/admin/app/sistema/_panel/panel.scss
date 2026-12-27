@@ -1467,6 +1467,13 @@ html:has(.bts.panel[data-tema='oscuro']) body {
       grid-template-rows: auto 1fr;
       grid-template-areas:
         'oscura ritmo pend'
+        'oscura zonas zonas';
+    }
+
+    // Con varios pendientes la columna de la derecha es larga: las zonas suben junto a ella y no queda hueco.
+    .rejilla:has(> .pend > :nth-child(2)) {
+      grid-template-areas:
+        'oscura ritmo pend'
         'oscura zonas pend';
     }
 
@@ -1612,7 +1619,8 @@ html:has(.bts.panel[data-tema='oscuro']) body {
   }
 }
 
-// Riel de tableta: lo de cada semana sale solo si la pantalla es alta; acostada, se llega por «Más».
+// Riel de tableta: lo de cada semana sale también acostada, con botones más bajos;
+// en un teléfono acostado no cabe y se llega por «Más».
 @media (min-width: 600px) and (max-width: 1199px) {
   .bts.panel .riel {
     width: 88px;
@@ -1629,6 +1637,16 @@ html:has(.bts.panel[data-tema='oscuro']) body {
   letter-spacing: -0.02em;
 }
 @media (max-height: 899px) {
+  .bts.panel .riel {
+    gap: 6px;
+  }
+
+  .bts.panel .riel a.it {
+    height: 56px;
+  }
+}
+
+@media (max-height: 739px) {
   .bts.panel .riel a.it.extra:not([aria-current='page']) {
     display: none;
   }
