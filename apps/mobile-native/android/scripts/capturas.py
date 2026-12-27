@@ -77,6 +77,9 @@ def entrar(p: Pantalla, perfil: str, entrada_capturas: bool = False) -> None:
         else:
             p.tocar("Correo", t=5)
             p.escribir(None, correo)
+        if os.environ.get("PANTALLA") == "telefono-h":
+            # Acostado el teclado tapa la contraseña: el toque caía en la barra del teclado y abría el selector de fotos.
+            p.ocultar_teclado()
         p.volcar()
         campos = p.campos()
         if len(campos) >= 2:
@@ -84,6 +87,8 @@ def entrar(p: Pantalla, perfil: str, entrada_capturas: bool = False) -> None:
         else:
             p.tecla(61)  # TAB: pasa a la contraseña
             p.escribir(None, CLAVE, secreto=True)
+        if os.environ.get("PANTALLA") == "telefono-h":
+            p.ocultar_teclado()
         p.volcar()
         boton = p.buscar("Entrar", exacto=True, clic=True)
         if boton:
@@ -507,7 +512,7 @@ def comprador(p: Pantalla) -> None:
         p.bajar(0.5)
         p.captura("inicio-medio", ["Ver todo", "desde $", "Esta semana"], t=15)
         p.al_final()
-        p.captura("inicio-abajo", ["Ver todo", "desde $", "Próximos eventos", "Más para ti"], t=15)
+        p.captura("inicio-abajo", ["Ver todo", "desde $", "Próximos eventos", "Más para ti", "Arena Ciudad", "Foro Central"], t=15)
         p.al_inicio()
         p.volcar()
         if p.tocar_si_hay("Abrir QR", ymin=0.1, ymax=0.9):
@@ -783,9 +788,12 @@ def comprador(p: Pantalla) -> None:
         fila = p.buscar("Elige tu fecha")
         if fila:
             y = fila[0].t + int(p.H * 0.08)
-            sh(f"input swipe {int(p.W * 0.85)} {y} {int(p.W * 0.15)} {y} 500")
-            time.sleep(1.2)
-            p.volcar()
+            for _ in range(3):  # con letra al doble cada tarjeta ocupa casi todo el ancho
+                sh(f"input swipe {int(p.W * 0.85)} {y} {int(p.W * 0.15)} {y} 500")
+                time.sleep(1.2)
+                p.volcar()
+                if p.buscar("Última fecha", ymin=0.12):
+                    break
         if p.tocar_si_hay("Última fecha", ymin=0.12):
             time.sleep(2)
             p.buscar_bajando(["Elige tu fecha"], max_pasos=5)
@@ -1380,8 +1388,8 @@ def crear_evento_paso_a_paso(p) -> None:
     p.captura("crear-evento-zonas", ["Paso 3 de 4", "Zonas y precios"], t=15)
     p.volcar()
     campos = p.campos()
-    if os.environ.get("PANTALLA") == "telefono-h":
-        # Teléfono acostado: el precio y el cupo quedan debajo del nombre, fuera de la primera pantalla.
+    if os.environ.get("PANTALLA") == "telefono-h" or float(os.environ.get("LETRA") or 1) >= 1.6:
+        # Teléfono acostado o letra al doble: el precio y el cupo quedan debajo del nombre, fuera de la primera pantalla.
         if escribir_bajo_etiqueta(p, "Precio (MXN)", "500"):
             escribir_bajo_etiqueta(p, "Cupo", "100")
         cerrar_teclado(p)
@@ -1415,6 +1423,22 @@ def crear_evento_paso_a_paso(p) -> None:
             p.omitir("crear-evento-creado", "no vi «Crear evento» en el paso 4", p.pantallazo())
     else:
         p.omitir("crear-evento-revisar", "no pasé del paso 3 (falta algo en zonas)", p.pantallazo())
+
+
+def abrir_gestionar(p: Pantalla, alto_chips: float) -> bool:
+    """Toca la pestaña «Gestionar»; con letra al doble queda fuera, a la derecha: se desliza la fila de pestañas."""
+    p.esperar(["Resumen"], t=40)
+    for _ in range(4):
+        p.volcar()
+        if p.tocar_si_hay("Gestionar", exacto=True, ymax=alto_chips):
+            return True
+        fila = p.buscar("Resumen", exacto=True, ymax=alto_chips) or p.buscar("Días", exacto=True, ymax=alto_chips)
+        if not fila:
+            break
+        y = fila[0].cy
+        sh(f"input swipe {int(p.W * 0.85)} {y} {int(p.W * 0.2)} {y} 400")
+        time.sleep(0.8)
+    return p.tocar("Gestionar", t=10, exacto=True, ymax=alto_chips)
 
 
 def admin(p: Pantalla) -> None:
@@ -1472,7 +1496,8 @@ def admin(p: Pantalla) -> None:
                 time.sleep(1.2)
                 p.captura(f"evento-{nz(chip)}", marcas, t=15)
                 if chip == "Gestionar":
-                    p.bajar(0.5)
+                    for _ in range(3 if poco else 1):
+                        p.bajar(0.5)
                     p.captura("evento-gestionar-abajo", ["Cupones", "Promotores", "Estado de cuenta", "Exportar", "Meta de ventas"], t=10)
             else:
                 p.omitir(f"evento-{nz(chip)}", f"no vi el chip «{chip}»", p.pantallazo())
@@ -1505,7 +1530,7 @@ def admin(p: Pantalla) -> None:
             p.omitir("editar-evento", "no vi «Gala en el Foro» en la lista de eventos", p.pantallazo())
         else:
             p.tocar_nodo(n)
-            if p.tocar("Gestionar", t=40, exacto=True, ymax=alto_chips) and p.tocar("Editar evento", t=15):
+            if abrir_gestionar(p, alto_chips) and p.tocar("Editar evento", t=15):
                 # Maquetas 50 y 51: tarjeta del evento, publicación con su anillo, filas de «Evento», «Venta» y «Más».
                 p.captura("editar-evento", ["Revisar y publicar", "Ver la revisión", "Publicación", "Revisión del evento"], t=30, extra_espera=1.5)
                 p.bajar(0.6)
@@ -1579,7 +1604,8 @@ def admin(p: Pantalla) -> None:
         abrir_modulo(p, "Reportes")
         time.sleep(2)
         p.captura("reportes", ["Ventas brutas", "Por canal", "Todavía no hay ventas", "30 días"], t=15)
-        p.bajar(0.5)
+        for _ in range(3 if poco else 1):
+            p.bajar(0.5)
         p.captura("reportes-medio", ["Ocupación por evento", "Por canal", "Cupones"], t=10)
         p.al_final()
         p.captura("reportes-abajo", ["Ocupación por evento", "Exportar CSV", "Cupones", "Por canal"], t=10)
@@ -1866,7 +1892,7 @@ def modulos_exactos(p: Pantalla, si: list, no: list) -> None:
     """«modulos» solo se guarda si la barra trae justo lo de este perfil; si sobra o falta algo, el perfil sale en rojo."""
     p.volcar()
     # Acostado o en tableta la barra es el riel de la izquierda y el nombre va en la descripción.
-    en_barra = lambda x: p.buscar(x, exacto=True, **BARRA) or (p.W > p.H and p.buscar(x, exacto=True, xmax=0.2, campo="desc"))  # noqa: E731
+    en_barra = lambda x: p.buscar(x, exacto=True, **BARRA) or p.buscar(x, exacto=True, xmax=0.2, campo="desc")  # noqa: E731
     faltan = [x for x in si if not en_barra(x)]
     sobran = [x for x in no if en_barra(x)]
     if faltan or sobran:

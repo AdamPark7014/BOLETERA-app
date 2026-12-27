@@ -184,7 +184,7 @@ internal fun MapaConVista3D(
                 onEstados3D = onEstados3D, gestos = gestos, pausado = pausado,
                 lateral = acostado && alto == null, botonVolver = botonVolver,
                 verAsientoAlAbrir = verAsientoAlAbrir, alVerAsientoAbierto = alVerAsientoAbierto,
-                planoDePaso = planoDePaso, alMirarDesdeAsiento = alMirarDesdeAsiento,
+                planoDePaso = planoDePaso, alMirarDesdeAsiento = alMirarDesdeAsiento, conSegmentado = conSegmentado,
                 modifier = if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxSize(),
             )
         } else {
@@ -283,6 +283,8 @@ private fun Mapa3D(
     /** El plano que se ve mientras el visor no ha pintado su primer cuadro (null = solo la tarjeta de carga). */
     planoDePaso: (@Composable () -> Unit)? = null,
     alMirarDesdeAsiento: (Boolean) -> Unit = {},
+    /** Falso cuando «Plano | 3D» ya va en la cabecera de quien llama. */
+    conSegmentado: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val bt = LocalBt.current
@@ -484,7 +486,7 @@ private fun Mapa3D(
             if (conCabeceraDeAsiento) {
                 CabeceraDeAsiento3D(evento = evento, alVolver = { control.verRecinto() })
             } else {
-                BarraSuperior3D(control = control, alPlano = onVerPlano)
+                BarraSuperior3D(control = control, alPlano = onVerPlano, conSegmentado = conSegmentado)
             }
             escena(Modifier.weight(1f).fillMaxWidth())
             if (control.fase is FaseVisor3D.Listo) {

@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -418,6 +419,6 @@ internal fun V4BotonConVector(
     ) {
         V4IconoVector(vector, letra, tam = 20.dp)
         Spacer(Modifier.width(8.dp))
-        Text(texto, color = letra, style = V4Letra.LabelStrong.copy(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TextoQueSeEncoge(texto, V4Letra.LabelStrong.copy(fontSize = 15.sp), letra)
     }
 }

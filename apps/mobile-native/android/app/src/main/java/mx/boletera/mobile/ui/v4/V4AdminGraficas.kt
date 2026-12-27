@@ -176,10 +176,12 @@ internal fun V4BarrasDeDias(puntos: List<PuntoDeSerie>, modifier: Modifier = Mod
     val champana = V4Oro.C400
     val pista = if (c.oscuro) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f)
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = resumen }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BoxWithConstraints(Modifier.fillMaxWidth().height(alto)) {
+        // El hueco de la cifra crece con la letra: a tamaño fijo, con letra grande la cifra se encimaba con la barra.
+        val hueco = 22.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 2f)
+        BoxWithConstraints(Modifier.fillMaxWidth().height(alto + hueco - 22.dp)) {
             val ranura = maxWidth / n
             Canvas(Modifier.fillMaxSize()) {
-                val tope = 22.dp.toPx()
+                val tope = hueco.toPx()
                 val util = size.height - tope
                 val slot = size.width / n
                 val barra = (slot * 0.62f).coerceAtMost(34.dp.toPx())

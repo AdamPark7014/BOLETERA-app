@@ -269,7 +269,7 @@ private fun PantallaMapa(vm: EditorVM, onAtras: () -> Unit, irA: (Sub) -> Unit, 
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (vm.propuesta != null) EtiquetaFlotante("Vista previa: aún no se aplica")
+                if (vm.propuesta != null) EtiquetaFlotante(if (letraGrande()) "Vista previa" else "Vista previa: aún no se aplica")
                 vm.aviso?.let { EtiquetaFlotante(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, aviso = true) }
             }
             if (dosPaneles && mapa.zonas.isNotEmpty() && vm.propuesta == null) {
@@ -289,10 +289,10 @@ private fun PantallaMapa(vm: EditorVM, onAtras: () -> Unit, irA: (Sub) -> Unit, 
     DisposicionMapa(
         barra = barra,
         lienzo = { m -> lienzo(m) },
-        panel = { PanelInferior(vm, irA, onMas = { hojaMas = true }, enHoja = !dosPaneles) },
-        // Con una propuesta pendiente sus dos botones van fijos: dentro del panel que se desliza quedaban cortados por el borde.
+        panel = { PanelInferior(vm, enHoja = !dosPaneles) },
+        // Los botones van fijos, con propuesta pendiente o sin ella: dentro del panel que se desliza quedaban cortados por el borde.
         pie = vm.propuesta?.let { p -> { BotonesDePropuesta(vm, p) } }
-            ?: if (dosPaneles) { { PieDelEditor(vm, irA, onMas = { hojaMas = true }) } } else null,
+            ?: { PieDelEditor(vm, irA, onMas = { hojaMas = true }) },
     )
 
     if (hojaMas) HojaMas(vm, flujo?.let { ReglasFlujo.resumen(it) }, onVer3D, irA = { hojaMas = false; irA(it) }, onCerrar = { hojaMas = false })
@@ -334,7 +334,7 @@ internal fun EtiquetaFlotante(texto: String, modifier: Modifier = Modifier, avis
  * 131); en pantalla ancha, la columna de la derecha (maqueta 138) con las zonas en lista.
  */
 @Composable
-private fun PanelInferior(vm: EditorVM, irA: (Sub) -> Unit, onMas: () -> Unit, enHoja: Boolean) {
+private fun PanelInferior(vm: EditorVM, enHoja: Boolean) {
     PanelDeAbajo {
         vm.falla?.let { f -> AvisoLinea(f.mensaje, peligro = true) }
         val prop = vm.propuesta
@@ -345,12 +345,11 @@ private fun PanelInferior(vm: EditorVM, irA: (Sub) -> Unit, onMas: () -> Unit, e
             val enLinea = !enHoja && ventana().altoBajo
             if (enHoja) ZonasChips(vm) else ZonasLista(vm, detalleEnLinea = enLinea)
             if (!enLinea) elegida?.let { DetalleZona(vm, it, enTarjeta = !enHoja) }
-            if (enHoja) PieDelEditor(vm, irA, onMas)
         }
     }
 }
 
-/** «Editar con IA», «Guardar borrador» si hay cambios y los tres puntos: el pie del plano (en pantalla ancha va fijo abajo). */
+/** «Editar con IA», «Guardar borrador» si hay cambios y los tres puntos: el pie del plano, siempre fijo abajo. */
 @Composable
 private fun PieDelEditor(vm: EditorVM, irA: (Sub) -> Unit, onMas: () -> Unit) {
     val v = ventana()

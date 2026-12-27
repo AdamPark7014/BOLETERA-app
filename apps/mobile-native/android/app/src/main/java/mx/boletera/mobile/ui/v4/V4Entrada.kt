@@ -492,7 +492,7 @@ private fun V4PantallaEntrar(
             alPerderEnfoque = { toco = true },
         )
         if (conClave) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (bajito) 10.dp else 16.dp))
             V4Campo(
                 valor = clave,
                 onCambio = { clave = it; oculto = ui },
@@ -536,7 +536,7 @@ private fun V4PantallaEntrar(
                 V4Enlace("Entrar con contraseña", { oculto = null; onCambiarModo() })
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(if (bajito && conClave) 2.dp else 8.dp))
         V4Boton(if (conClave) "Entrar" else "Enviar código", onClick = { intentar() }, cargando = ui.busy)
         if (!teclado) V4PieDeEntrada("¿Primera vez?", "Crea tu cuenta", onCrear)
         // Aire bajo el último renglón: con letra grande «Crea tu cuenta» no se queda pegado a la barra de gestos.
@@ -555,7 +555,7 @@ private fun V4PantallaEntrar(
                         .navigationBarsPadding()
                         .imePadding()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                        .padding(horizontal = 24.dp, vertical = if (bajito) 4.dp else 16.dp),
                     verticalArrangement = Arrangement.Center,
                     content = formulario,
                 )

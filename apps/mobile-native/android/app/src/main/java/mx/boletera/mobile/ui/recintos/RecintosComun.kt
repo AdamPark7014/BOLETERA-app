@@ -315,7 +315,7 @@ internal fun DisposicionMapa(
         Column(modifier.fillMaxSize()) {
             barra()
             lienzo(Modifier.weight(1f).fillMaxWidth().heightIn(min = 180.dp).padding(horizontal = V4Dim.Pad).then(tarjeta))
-            Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).v4Desplazable(fondo = c.card), content = panel)
+            Column(Modifier.fillMaxWidth().heightIn(max = if (pie != null) 320.dp else 380.dp).v4Desplazable(fondo = c.card), content = panel)
             if (pie != null) Column(Modifier.fillMaxWidth().background(c.card).padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 8.dp, bottom = 12.dp), content = pie)
         }
     }

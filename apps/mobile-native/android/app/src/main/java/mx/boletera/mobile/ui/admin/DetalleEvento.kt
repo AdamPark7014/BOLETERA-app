@@ -500,7 +500,7 @@ private fun FilaZona(z: ZonaResumen, conIngreso: Boolean, modifier: Modifier = M
             Column(Modifier.weight(1f)) {
                 Texto(z.nombre, peso = FontWeight.Medium, maxLineas = 2)
                 Texto(
-                    "${FormatoEquipo.entero(z.vendidos)} de ${FormatoEquipo.entero(z.capacidad)} · ${FormatoEquipo.pesos(z.precio)} c/u",
+                    "${FormatoEquipo.entero(z.vendidos)} de ${FormatoEquipo.entero(z.capacidad)} · ${FormatoEquipo.pesos(z.precio)}\u00A0c/\u2060u",
                     tam = 14.sp,
                     color = piel.tintaSuave,
                     maxLineas = 2,

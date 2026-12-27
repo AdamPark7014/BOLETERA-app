@@ -106,11 +106,13 @@ internal fun BarraSuperior3D(
     control: ControlVisor3D,
     alPlano: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Falso cuando «Plano | 3D» ya va en la cabecera de la pantalla: repetido se veía dos veces seguidas. */
+    conSegmentado: Boolean = true,
 ) {
     val c = LocalV4.current
     val listo = control.fase is FaseVisor3D.Listo
     Column(modifier.fillMaxWidth().background(c.bg)) {
-        Row(
+        if (conSegmentado) Row(
             Modifier.fillMaxWidth().heightIn(min = ALTO_BARRA_3D).padding(horizontal = 16.dp, vertical = Esp.S),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Esp.S),

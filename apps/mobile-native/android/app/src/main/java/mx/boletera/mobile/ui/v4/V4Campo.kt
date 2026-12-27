@@ -90,7 +90,8 @@ fun V4Campo(
                         .clip(forma)
                         .background(c.card)
                         .border(if (error != null || enfocado) 2.dp else 1.dp, borde, forma)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        // Con un botón adentro (el ojo de 44 dp) el campo mide lo mismo que los demás.
+                        .padding(horizontal = 16.dp, vertical = if (fin != null) 4.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.weight(1f)) {

@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 08:09 UTC · claude-code (hilo de la app móvil) · Octava tanda, Android: tableta y letra 2.0
+
+- **Todas:** en la vista 3D «Plano | 3D» ya sale una sola vez; el campo de contraseña mide lo mismo que el de correo; en el editor del mapa los botones quedan fijos abajo; la ficha del evento y la del recinto se funden abajo; «Elige un evento» del promotor usa la hoja común.
+- **Tableta:** «¿Qué te gusta ver?» con fotos grandes; en la ficha del evento, al bajar aparece la barra con volver, guardar y compartir, y el título ya no se encima con el reloj.
+- **Letra 2.0:** «Escribir» y «Subir cartel» completos; las horas, el precio y el cupo van uno por renglón; la cifra de la gráfica no pisa la barra; el folio de la compra se ve completo.
+- **Robot:** acostado, el teclado tapaba la contraseña y el toque abría el selector de fotos: ningún perfil entró en 52073648043 (era el robot, no la app). Corregido, junto con las omisiones de letra 2.0 y de tableta.
+- **Verificación:** compilación y pruebas unitarias en verde (52078570195). Los arreglos aún no se ven en capturas nuevas.
+- **Falta:** repetir capturas de Android; llevar a iPhone lo que aplique; revisar iPhone y iPad; calificar. Nada publicado.
+- **Paridad:** Web no aplica · API no aplica · Android hecho, sin capturas nuevas · iOS pendiente de revisar.
+
 ## 27-12-2026 07:13 UTC · claude-code (hilo de la app móvil) · Séptima tanda: lo que mostraron las capturas acostadas, con letra 2.0 y en tableta
 
 - **Android acostado:** volver y título en un renglón (cuenta del comprador, Reportes y promotor); «Entrar» a la vista en el acceso con contraseña; el cartel ya no tapa el título del boleto; el aforo de Puerta va en dos columnas y el veredicto no corta fila y asiento.

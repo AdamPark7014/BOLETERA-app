@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -420,14 +421,11 @@ private fun V4CompraFolio(folio: String, onCopiar: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Folio", color = Color.White.copy(alpha = 0.62f), style = V4Letra.LabelStrong)
         Spacer(Modifier.width(12.dp))
-        Text(
+        TextoQueSeEncoge(
             folio,
-            color = Color.White,
-            style = V4Letra.Mono.copy(fontSize = 16.sp, lineHeight = 22.sp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            V4Letra.Mono.copy(fontSize = 16.sp, lineHeight = 22.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End),
+            Color.White,
+            Modifier.weight(1f),
         )
         Box(
             Modifier

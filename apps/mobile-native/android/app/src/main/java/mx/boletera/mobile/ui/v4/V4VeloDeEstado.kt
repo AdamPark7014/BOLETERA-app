@@ -36,7 +36,7 @@ fun Modifier.v4VeloDeBarraDeEstado(lista: LazyListState, oscuro: Boolean = false
                 size = Size(size.width, alto),
             )
         } else if (desplazada) {
-            val alto = barra + 8.dp.toPx()
+            val alto = barra + 20.dp.toPx()
             drawRect(
                 brush = Brush.verticalGradient(
                     // Opaco detrás de la hora: con un poco de transparencia se leía el título de la sección debajo del reloj.

@@ -256,6 +256,7 @@ fun V4FichaEvento(
                         .background(Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = 0.94f), c.bg))),
                 )
             }
+            if (!hayBarra && desplazamiento.canScrollForward) V4DesvanecidoAbajo(c.bg)
             V4BarraDeLaFicha(
                 desde = desde,
                 compra = compra,
@@ -1066,10 +1067,14 @@ private fun V4FichaAncha(
 
         if (forma == V4Forma.TABLET_V) {
             var altoBarraPx by remember { mutableIntStateOf(0) }
+            val desliz = rememberScrollState()
+            val altoPortadaPx = with(densidad) { 230.dp.toPx() }
+            val pasoLaPortada by remember(desliz, altoPortadaPx) { derivedStateOf { desliz.value > altoPortadaPx } }
             val banner = RoundedCornerShape(V4Dim.R2xl)
             Box(Modifier.fillMaxSize()) {
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding(),
+                    // El margen de la hora va fuera de lo que se desliza: adentro, el título subía y se encimaba con el reloj.
+                    Modifier.fillMaxSize().statusBarsPadding().v4Desplazable(desliz),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(
@@ -1102,6 +1107,25 @@ private fun V4FichaAncha(
                         extras()
                         Spacer(Modifier.height(with(densidad) { altoBarraPx.toDp() } + 16.dp))
                     }
+                }
+                // Pasada la portada, la misma barra del teléfono: volver, el nombre, guardar y compartir siguen a la mano.
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = pasoLaPortada,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    enter = androidx.compose.animation.fadeIn(tween(180)),
+                    exit = androidx.compose.animation.fadeOut(tween(180)),
+                ) {
+                    V4EncabezadoDeLaFicha(
+                        titulo = event.title,
+                        guardado = guardado,
+                        progreso = { 1f },
+                        velo = { 0f },
+                        sobreArte = false,
+                        onVolver = onVolver,
+                        onGuardar = onGuardar,
+                        onCompartir = onCompartir,
+                        modifier = Modifier,
+                    )
                 }
                 if (hayBarra) {
                     Box(

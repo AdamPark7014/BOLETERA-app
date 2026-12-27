@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.promotor
 
+import mx.boletera.mobile.ui.v4.V4HojaModal
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.Canvas
@@ -531,16 +532,8 @@ private fun ConEvento(
     }
 
     if (hoja) {
-        val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val alcance = rememberCoroutineScope()
-        ModalBottomSheet(
-            onDismissRequest = { hoja = false },
-            sheetState = estado,
-            containerColor = piel.superficie,
-            contentColor = piel.tinta,
-            shape = RoundedCornerShape(topStart = Radio.Hoja, topEnd = Radio.Hoja),
-        ) {
-            Cifra("Elige un evento", 24.sp, piel.tinta, Modifier.padding(horizontal = Esp.Margen, vertical = Esp.S), FontWeight.SemiBold)
+        V4HojaModal(onCerrar = { hoja = false }) {
+            Text("Elige un evento", color = LocalV4.current.tx, style = V4Letra.Section, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = PaddingValues(bottom = Esp.L)) {
                 items(lista, key = { it.id }) { e ->
                     val activo = e.id == actual.id
@@ -548,13 +541,11 @@ private fun ConEvento(
                         Modifier
                             .fillMaxWidth()
                             .clickable(role = Role.Button) {
-                                alcance.launch { estado.hide() }.invokeOnCompletion {
-                                    alElegir(e.id)
-                                    hoja = false
-                                }
+                                alElegir(e.id)
+                                hoja = false
                             }
                             .heightIn(min = 72.dp)
-                            .padding(horizontal = Esp.Margen, vertical = Esp.S),
+                            .padding(vertical = Esp.S),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         PosterDeEvento(e.imagen, e.titulo, e.empieza, ancho = 48.dp, color = VerdePromotor, conFecha = false, zona = e.zona)

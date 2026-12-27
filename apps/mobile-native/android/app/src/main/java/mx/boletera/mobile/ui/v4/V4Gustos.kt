@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import androidx.compose.ui.unit.Dp
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -81,12 +82,15 @@ fun V4PrimeraVezScreen(
             letra >= 1.5f -> 2
             // Pocos gustos: dos columnas con foto grande, sin hueco a la derecha ni media pantalla vacía.
             v4Forma() == V4Forma.TELEFONO -> if (gustos.size <= 6) 2 else 3
+            // Tableta de pie: fotos grandes que llenan la pantalla; en un solo renglón quedaba casi toda vacía.
+            v4Forma() == V4Forma.TABLET_V -> if (gustos.size <= 6) 2 else 3
             // Todos en un renglón o en renglones parejos: ninguna tarjeta sola en el segundo.
             gustos.size == 5 -> 5
             gustos.size == 6 -> 3
             else -> 4
         }
         val enTelefono = v4Forma() == V4Forma.TELEFONO
+        val altoDeTarjeta = if (v4Forma() == V4Forma.TABLET_V) 260.dp else 148.dp
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             LazyVerticalGrid(
                 GridCells.Fixed(columnas),
@@ -109,7 +113,7 @@ fun V4PrimeraVezScreen(
                     key = { _, g -> g.first },
                     span = { i, _ -> GridItemSpan(if (solaAlFinal && i == gustos.lastIndex) 2 else 1) },
                 ) { _, (nombre, evento) ->
-                    V4TarjetaDeGusto(nombre, evento, nombre in elegidos) {
+                    V4TarjetaDeGusto(nombre, evento, nombre in elegidos, altoDeTarjeta) {
                         elegidos = if (nombre in elegidos) elegidos - nombre else elegidos + nombre
                     }
                 }
@@ -140,13 +144,13 @@ fun V4PrimeraVezScreen(
 }
 
 @Composable
-private fun V4TarjetaDeGusto(nombre: String, evento: EventoCard, elegido: Boolean, onClick: () -> Unit) {
+private fun V4TarjetaDeGusto(nombre: String, evento: EventoCard, elegido: Boolean, alto: Dp, onClick: () -> Unit) {
     val c = LocalV4.current
     val forma = RoundedCornerShape(24.dp)
     Box(
         Modifier
             .fillMaxWidth()
-            .height(148.dp)
+            .height(alto)
             .then(if (elegido) Modifier.border(3.dp, V4Oro.C500, RoundedCornerShape(30.dp)).padding(6.dp) else Modifier)
             .clip(forma)
             .toggleable(value = elegido, role = Role.Checkbox, onValueChange = { onClick() })

@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.admin.eventos
 
+import mx.boletera.mobile.ui.comprador.letraGrande
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -234,7 +235,10 @@ internal fun TarjetaFechaYRecinto(
             }
         } else {
             empieza(Modifier)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            // Con letra grande cada hora va en su renglón: en pareja las etiquetas se parten y los campos quedan desparejos.
+            if (letraGrande()) {
+                puertas(Modifier); termina(Modifier)
+            } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                 puertas(Modifier.weight(1f)); termina(Modifier.weight(1f))
             }
             venta(Modifier)
@@ -429,7 +433,7 @@ private fun ZonaAbierta(
             sobreHueco = true,
             teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+        val campoPrecio: @Composable (Modifier) -> Unit = { m ->
             V4CampoForm(
                 valor = precio,
                 onCambio = { texto ->
@@ -437,11 +441,13 @@ private fun ZonaAbierta(
                     onCambio(zona.copy(precio = FormatoNumero.leer(texto) ?: 0.0))
                 },
                 etiqueta = "Precio (MXN)",
-                modifier = Modifier.weight(1f),
+                modifier = m,
                 error = errorPrecio,
                 sobreHueco = true,
                 teclado = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
             )
+        }
+        val campoCupo: @Composable (Modifier) -> Unit = { m ->
             V4CampoForm(
                 valor = cupo,
                 onCambio = { texto ->
@@ -450,11 +456,16 @@ private fun ZonaAbierta(
                     onCambio(zona.copy(cupo = limpio.toIntOrNull()?.takeIf { it > 0 }))
                 },
                 etiqueta = "Cupo",
-                modifier = Modifier.weight(1f),
+                modifier = m,
                 error = errorCupo,
                 sobreHueco = true,
                 teclado = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             )
+        }
+        if (letraGrande()) {
+            campoPrecio(Modifier); campoCupo(Modifier)
+        } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            campoPrecio(Modifier.weight(1f)); campoCupo(Modifier.weight(1f))
         }
         V4EnlaceConGlifo("Listo", onListo, glifo = V4Gl.Check)
     }

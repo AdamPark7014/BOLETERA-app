@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.admin.eventos
 
+import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 import mx.boletera.mobile.ui.v4.v4Desplazable
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -675,13 +676,13 @@ private fun Atajo(texto: String, onClick: () -> Unit, modifier: Modifier = Modif
             .background(Color.White.copy(alpha = 0.07f))
             .border(1.dp, Color.White.copy(alpha = 0.16f), forma)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 14.dp),
+            .padding(horizontal = 4.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         glifo()
         Spacer(Modifier.height(8.dp))
-        Text(texto, color = V4Oro.C200, style = V4Letra.LabelStrong, maxLines = 1)
+        TextoQueSeEncoge(texto, V4Letra.LabelStrong, V4Oro.C200)
     }
 }
 
