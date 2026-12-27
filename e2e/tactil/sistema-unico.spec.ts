@@ -7,6 +7,7 @@
  * `SISTEMA_UNICO=1`). Sin ella se salta (con `TACTIL_EXIGIR=1`, falla). Cuentas y evento: como `caja-cobro.spec.ts`.
  *   TACTIL_SISTEMA_RUTA  (opcional) ruta de la venta, por omisión `/venta`
  */
+import { writeFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { esperarHidratado } from './comprobaciones';
 import { API_URL, EXIGIR } from './entorno';
@@ -47,10 +48,68 @@ async function entrar(page: Page) {
   await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller));
 }
 
+/**
+ * La pantalla como una página fija (estilos, letras e imágenes dentro, sin código): el capataz de diseño la mide en todos los
+ * tamaños sin levantar la API. Solo lleva los datos de la fixture.
+ */
+async function paginaFija(page: Page, ruta: string) {
+  const html = await page.evaluate(async () => {
+    const vistas = new Map<string, string>();
+    const adentro = async (url: string) => {
+      if (url.startsWith('data:')) return url;
+      if (!vistas.has(url)) {
+        const datos = await fetch(url)
+          .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+          .then(
+            (b) =>
+              new Promise<string>((listo) => {
+                const lector = new FileReader();
+                lector.onload = () => listo(String(lector.result));
+                lector.readAsDataURL(b);
+              })
+          )
+          .catch(() => 'data:,');
+        vistas.set(url, datos);
+      }
+      return vistas.get(url)!;
+    };
+    let estilos = '';
+    for (const hoja of Array.from(document.styleSheets)) {
+      const base = hoja.href ?? document.baseURI;
+      const texto = Array.from(hoja.cssRules, (regla) => regla.cssText).join('\n');
+      const partes = texto.split(/url\(\s*["']?([^"')]+)["']?\s*\)/);
+      for (let i = 1; i < partes.length; i += 2) {
+        partes[i] = `url("${await adentro(new URL(partes[i]!, base).href)}")`;
+      }
+      estilos += `${partes.join('')}\n`;
+    }
+    const copia = document.documentElement.cloneNode(true) as HTMLElement;
+    const campos = document.querySelectorAll('input');
+    copia
+      .querySelectorAll('input')
+      .forEach((campo, i) => campo.setAttribute('value', campos[i]!.value));
+    const fotos = Array.from(document.querySelectorAll('img'), (img) => img.currentSrc || img.src);
+    const copias = Array.from(copia.querySelectorAll('img'));
+    for (const [i, img] of copias.entries()) {
+      img.removeAttribute('srcset');
+      if (fotos[i]) img.setAttribute('src', await adentro(fotos[i]!));
+    }
+    copia
+      .querySelectorAll('script, link, style, next-route-announcer')
+      .forEach((nodo) => nodo.remove());
+    const hoja = document.createElement('style');
+    hoja.textContent = estilos;
+    copia.querySelector('head')!.append(hoja);
+    return `<!doctype html>${copia.outerHTML}`;
+  });
+  await writeFile(ruta, html);
+}
+
 /** Lo que se revisa en cada paso: nada de lado y cada botón se alcanza y se puede tocar con el dedo. */
 async function revisar(page: Page, paso: string, carpeta: (nombre: string) => string) {
   await page.waitForTimeout(600);
   await page.screenshot({ path: carpeta(`${paso}.png`) });
+  await paginaFija(page, carpeta(`${paso}.html`));
   const lado = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(lado, `${paso}: la página se va de lado`).toBeLessThanOrEqual(0);
   const malos = await page.evaluate(() => {

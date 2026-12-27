@@ -3,6 +3,11 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 10:31 UTC · claude-code (hilo de caja y publicación) · 60 ventas seguidas en verde y pantallas fijas para calificar la caja nueva
+
+- **Tope por correo:** repetidas las 60 ventas mixtas seguidas con el arreglo, pasan las 60 (52093484256). Falta publicarlo.
+- **Para el capataz:** `tactil.yml -f sistema=1` deja, junto a cada captura, la misma pantalla como página fija (`.html`), para medirla en todos los tamaños sin levantar la API.
+
 ## 27-12-2026 10:15 UTC · claude-code (hilo de caja y publicación) · La caja ya no se frena al llegar al tope de boletos por correo
 
 - **Qué pasaba:** en 60 ventas seguidas (52089280168) pasaron 50 y las 10 siguientes no. Sin correo del comprador, la taquilla usa uno de relleno por caja y el tope por correo contaba todas sus ventas como de una sola persona.
