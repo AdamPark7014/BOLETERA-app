@@ -2543,3 +2543,15 @@ main[data-vacio]:has(~ .bgc-sigue) {
     }
   }
 }
+
+/* Artistas: buscador propio, arriba de los géneros. */
+.btg .l-busca-ar {
+  max-width: 560px;
+  margin-top: 1.25rem;
+}
+.btg .l-busca-ar .btn {
+  flex: none;
+}
+.btg .l-indice + .w > .l-vacio {
+  margin-top: 1.5rem;
+}

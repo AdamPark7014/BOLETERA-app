@@ -67,24 +67,50 @@ type ArtistaDeIndice = ArtistaDeLista & {
   cityCount?: number;
 };
 
-export async function IndiceArtistas({ genero }: { genero?: string }) {
+export async function IndiceArtistas({ genero, q }: { genero?: string; q?: string }) {
   const todos = await leer<ArtistaDeIndice[]>('/discovery/artists?limit=200');
   const cuenta = new Map<string, number>();
   for (const a of todos) if (a.genre) cuenta.set(a.genre, (cuenta.get(a.genre) ?? 0) + 1);
   const generos = [...cuenta].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'));
   const puesto = generos.find(([g]) => genero && plegar(g) === plegar(genero))?.[0];
-  const lista = puesto ? todos.filter((a) => a.genre === puesto) : todos;
+  // Un género con un solo artista no filtra nada: para eso está el buscador.
+  const chips = generos.filter(([g, n]) => n > 1 || g === puesto);
+  const texto = (q ?? '').trim().slice(0, 60);
+  const buscado = plegar(texto);
+  const lista = todos.filter(
+    (a) => (!puesto || a.genre === puesto) && (!buscado || plegar(a.name).includes(buscado))
+  );
   return (
     <PaginaGrande>
       <Cabeza
         titulo="Artistas"
         bajada={
-          puesto
-            ? `${cuantos(lista.length, 'artista', 'artistas')} de ${puesto}.`
+          puesto || texto
+            ? `${cuantos(lista.length, 'artista', 'artistas')}${puesto ? ` de ${puesto}` : ''}${texto ? ` con «${texto}»` : ''}.`
             : 'Encuentra a quien quieres ver y elige su fecha.'
         }
       >
-        {generos.length > 1 ? (
+        <form action="/artistas" method="get" role="search" className="l-busca-ar">
+          {puesto ? <input type="hidden" name="genero" value={puesto} /> : null}
+          <div className="l-campo">
+            <Ico id="lupa" />
+            <input
+              key={texto}
+              type="search"
+              name="q"
+              defaultValue={texto}
+              maxLength={60}
+              placeholder="Busca a tu artista"
+              aria-label="Busca a tu artista"
+              autoComplete="off"
+              enterKeyHint="search"
+            />
+            <button className="btn btn-oro" type="submit">
+              Buscar
+            </button>
+          </div>
+        </form>
+        {chips.length > 1 && !texto ? (
           <nav className="l-chips" aria-label="Género" data-scroll-x>
             <Link
               className="l-chip"
@@ -95,7 +121,7 @@ export async function IndiceArtistas({ genero }: { genero?: string }) {
               Todos
               <small>{todos.length}</small>
             </Link>
-            {generos.slice(0, 12).map(([g, n]) => (
+            {chips.map(([g, n]) => (
               <Link
                 key={g}
                 className="l-chip"
@@ -157,8 +183,12 @@ export async function IndiceArtistas({ genero }: { genero?: string }) {
         </ul>
       ) : (
         <Vacio
-          titulo="Aún no hay artistas con fechas"
-          texto="Cuando un evento anuncie a sus artistas, aparecerán aquí."
+          titulo={texto ? `No encontramos «${texto}»` : 'Aún no hay artistas con fechas'}
+          texto={
+            texto
+              ? 'Revisa cómo está escrito, o mira todos los eventos.'
+              : 'Cuando un evento anuncie a sus artistas, aparecerán aquí.'
+          }
         />
       )}
     </PaginaGrande>

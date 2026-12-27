@@ -45,11 +45,16 @@ function ciudadesEnCorto(ciudades: string[]): string {
 export default async function ArtistsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ genero?: string | string[] }>;
+  searchParams: Promise<{ genero?: string | string[]; q?: string | string[] }>;
 }) {
   if (await tiendaGrande()) {
-    const { genero } = await searchParams;
-    return <IndiceArtistas genero={Array.isArray(genero) ? genero[0] : genero} />;
+    const { genero, q } = await searchParams;
+    return (
+      <IndiceArtistas
+        genero={Array.isArray(genero) ? genero[0] : genero}
+        q={Array.isArray(q) ? q[0] : q}
+      />
+    );
   }
   let artists: ArtistHit[] = [];
   let failed = false;
