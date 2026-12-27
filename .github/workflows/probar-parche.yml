@@ -115,7 +115,7 @@ jobs:
             -c 'CREATE DATABASE boletera_parche_test'
           DATABASE_URL="$PRUEBA_DB_URL" pnpm --filter @boletera/database exec prisma migrate deploy
           if [ -z "$PATRON" ]; then
-            PATRON=$(grep -E '^\+\+\+ b/apps/api/.*\.db\.spec\.ts$' /tmp/parche.diff | sed 's#^+++ b/apps/api/##' | paste -sd'|' -)
+            PATRON=$(grep -E '^\+\+\+ b/apps/api/.*\.db\.spec\.ts$' /tmp/parche.diff | sed 's#^+++ b/apps/api/##' | paste -sd'|' - || true)
           fi
           if [ -z "$PATRON" ]; then echo "El parche no toca pruebas con base"; exit 0; fi
           export HOLD_CLAIM_DB_URL="$PRUEBA_DB_URL" PAID_DELIVERY_DB_URL="$PRUEBA_DB_URL" POS_VENTA_DB_URL="$PRUEBA_DB_URL"

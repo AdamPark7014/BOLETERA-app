@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { OrderStatus, PaymentStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { isRealBuyerEmail } from '../../common/buyer-email';
 import { emailEquals } from '../../common/email-match';
 
 export type PurchaseLimits = {
@@ -71,7 +72,9 @@ export class PurchaseLimitsService {
     }
 
     const email = args.email?.trim().toLowerCase();
-    if (email) {
+    // Sin correo del comprador, la taquilla manda uno de relleno por caja (`taquilla+…@pos.boletera.local`): todas sus ventas
+    // contaban como una sola persona y la caja dejaba de vender al llegar al tope del evento.
+    if (email && isRealBuyerEmail(email)) {
       const owned = await this.prisma.orderItem.aggregate({
         where: {
           order: {

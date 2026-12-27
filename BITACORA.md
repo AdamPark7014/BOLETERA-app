@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 10:15 UTC · claude-code (hilo de caja y publicación) · La caja ya no se frena al llegar al tope de boletos por correo
+
+- **Qué pasaba:** en 60 ventas seguidas (52089280168) pasaron 50 y las 10 siguientes no. Sin correo del comprador, la taquilla usa uno de relleno por caja y el tope por correo contaba todas sus ventas como de una sola persona.
+- **Qué cambia:** `purchase-limits.service.ts` no aplica el tope por correo a los correos de relleno. El tope de un correo de verdad, de la cuenta y de la tarjeta queda igual.
+- **Verificación:** tipos y 2,246 pruebas de la API en verde, 4 de ellas nuevas (52092586206). Esa corrida salió en rojo por su último paso, que fallaba si el parche no toca pruebas con base; corregido en `probar-parche.yml`. Falta repetir las 60 ventas en `tactil.yml` y publicar.
+- **Página en blanco al entrar:** no volvió a salir en las 50 ventas que pasaron desde que la prueba espera al service worker.
+- **Paridad:** API hecho, sin publicar; Web, Android e iOS lo toman de la API.
+
 ## 27-12-2026 09:49 UTC · claude-code (hilo de la app móvil) · Novena tanda: iPhone, iPad y Android acostado, letra grande y tableta
 
 - **Revisado a ojo:** 233 capturas de iPhone (oscuro y letra grande), 463 de Android (acostado, letra 2.0 y tableta) y 136 de iPad vertical.
