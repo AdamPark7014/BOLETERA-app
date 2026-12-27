@@ -364,6 +364,23 @@ suite('Evento de muestra · candados en el servidor · contra Postgres', () => {
     return { o, real, sample };
   }
 
+  /**
+   * El reporte sin sus horas ni sus identificadores: un `generatedAt` que cae en «.999Z» o un id con «999» no es el dinero
+   * de la muestra. Los importes, las etiquetas y los folios se quedan.
+   */
+  const sinRuido = (reporte: unknown) =>
+    (typeof reporte === 'string' ? reporte : JSON.stringify(reporte))
+      .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, '<hora>')
+      .replace(/\bc[a-z0-9]{24}\b/g, '<id>');
+
+  it('el filtro de ruido no esconde un importe', () => {
+    const id = `c${'9'.repeat(24)}`;
+    const limpio = sinRuido({ id, at: '2026-12-27T02:35:09.999Z', total: 100 });
+    expect(limpio).not.toMatch(/999|1099/);
+    expect(sinRuido({ id, total: 999 })).toMatch(/999/);
+    expect(sinRuido({ total: '1099.00' })).toMatch(/1099/);
+  });
+
   it('dinero: tableros, reportes, clientes, estado de cuenta y liquidaciones solo cuentan la venta real', async () => {
     const { o, sample } = await seedSales();
     const id = o.org.id;
@@ -375,42 +392,40 @@ suite('Evento de muestra · candados en el servidor · contra Postgres', () => {
     expect(board.ordersToday).toBe(1);
     const byChannel = await admin.salesReport(id);
     expect(byChannel.map((c) => Number(c._sum.totalAmount))).toEqual([100]);
-    const byDay = JSON.stringify(await admin.salesByDay(id));
+    const byDay = sinRuido(await admin.salesByDay(id));
     expect(byDay).not.toMatch(/999|1099/);
-    const payouts = JSON.stringify(await admin.listPayouts(id));
+    const payouts = sinRuido(await admin.listPayouts(id));
     expect(payouts).not.toMatch(/999|1099/);
 
     const reporting = new ReportingService(db);
-    const realtime = JSON.stringify(await reporting.getRealtimeDashboard(id));
+    const realtime = sinRuido(await reporting.getRealtimeDashboard(id));
     expect(realtime).not.toMatch(/999|1099/);
-    const csv = (await reporting.exportSalesCsv(id)).csv;
+    const csv = sinRuido((await reporting.exportSalesCsv(id)).csv);
     expect(csv).toContain('100');
     expect(csv).not.toContain('999');
 
-    const customers = JSON.stringify(await new CustomersService(db).overview(id));
+    const customers = sinRuido(await new CustomersService(db).overview(id));
     expect(customers).not.toMatch(/999|1099/);
 
     const metrics = new MetricsService(db);
-    const executive = JSON.stringify(await metrics.executive({ organizationId: id }));
+    const executive = sinRuido(await metrics.executive({ organizationId: id }));
     expect(executive).not.toMatch(/999|1099/);
-    const settlements = JSON.stringify(await metrics.settlements({ organizationId: id }));
+    const settlements = sinRuido(await metrics.settlements({ organizationId: id }));
     expect(settlements).not.toMatch(/999|1099/);
     const today = await new TodayBoardService(db).board(id);
-    expect(JSON.stringify(today)).not.toMatch(/999|1099/);
+    expect(sinRuido(today)).not.toMatch(/999|1099/);
 
-    const promoter = JSON.stringify(await new AnalyticsService(db).getPromoterDashboard(id));
+    const promoter = sinRuido(await new AnalyticsService(db).getPromoterDashboard(id));
     expect(promoter).not.toMatch(/999|1099/);
 
-    const statement = JSON.stringify(
-      await new EventStatementService(db).build(sample.event.id, id)
-    );
+    const statement = sinRuido(await new EventStatementService(db).build(sample.event.id, id));
     expect(statement).not.toContain('999');
 
     // Conciliación suma lo cobrado para cuadrar con el banco: la muestra no es dinero.
     const payments = new PaymentService(db, {} as never, {} as never, {} as never);
     const report = await payments.reconciliationReport({ organizationId: id });
     expect(report.ordersScanned).toBe(1);
-    expect(JSON.stringify(report)).not.toMatch(/999|1099/);
+    expect(sinRuido(report)).not.toMatch(/999|1099/);
   });
 
   it('factura: una compra de muestra no se timbra', async () => {
