@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 08:38 UTC · claude-code (hilo de caja y publicación) · Prueba completa de la caja web nueva en GitHub
+
+- **Qué cambia (solo pruebas):** `tactil.yml` acepta `-f sistema=1`: compila la taquilla con el sistema único encendido, corre `sistema-unico.spec.ts` contra una API y una base desechables y sube las capturas. Cubre Vender, Cobrar y Listo en claro y oscuro, y una venta mixta completa, a 390, 844×390, 820, 1180 y 1536. Sin esa opción todo corre igual que antes.
+- **Verificación:** sin correr todavía; se lanza al subir esto.
+- **Paridad:** no aplica (pruebas de la caja web).
+
 ## 27-12-2026 08:29 UTC · claude-code (hilo de caja y publicación) · Caja web nueva: Cobrar con el teléfono acostado
 
 - **Qué cambia (apagado, sin publicar):** acostado y con «Tarjeta», el total quedaba tapado por las formas de pago; ahora se ve en su columna y el botón va justo debajo del total o del cambio. El aviso de apartado vencido, sin red, ya no promete apartar otra vez.

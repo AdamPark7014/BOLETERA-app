@@ -10,6 +10,7 @@
  *   TACTIL_EVENTO                 (opcional) slug de un evento con plano
  *   TACTIL_EVENTO_RENDER          (opcional) slug de un evento de un recinto con vista 3D ya renderizada
  *   TACTIL_EXIGIR=1               lo que en local se salta por falta de datos aquí falla (así corre CI)
+ *   TAQUILLA_SISTEMA_URL          (opcional) caja compilada con `SISTEMA_UNICO=1`; la usa `sistema-unico.spec.ts`
  *   TACTIL_TIENDA_GRANDE=1        exige la tienda «en grande»; sin esto, sus pruebas se saltan si está apagada
  *   TACTIL_WEB_GRANDE_URL         (opcional) tienda con el interruptor encendido, si es otra que `WEB_URL` (así corre CI)
  *   TACTIL_WEBKIT                 (opcional) ejecutable de WebKit cuando el que pide Playwright no está instalado
@@ -86,6 +87,21 @@ export default defineConfig({
       testMatch: /tienda-grande\.spec\.ts/,
       use: { ...iphone, viewport: { width: 440, height: 956 } },
     },
+    // La caja con el sistema único encendido, en claro y oscuro: solo cuando hay una compilada así.
+    ...(process.env.TAQUILLA_SISTEMA_URL
+      ? [
+          { ancho: 390, alto: 844, isMobile: true },
+          { ancho: 844, alto: 390, isMobile: true },
+          { ancho: 820, alto: 1180, isMobile: false },
+          { ancho: 1180, alto: 820, isMobile: false },
+          { ancho: 1536, alto: 864, isMobile: false },
+        ]
+      : []
+    ).map(({ ancho, alto, isMobile }) => ({
+      name: `sistema-${ancho}x${alto}`,
+      testMatch: /sistema-unico\.spec\.ts/,
+      use: { ...iphone, isMobile, viewport: { width: ancho, height: alto } },
+    })),
     // La caja sin red (venta en cola, corte con gerente) y el apartado renovable, en tablet acostada: ahí la caja
     // aparta antes de cobrar. Al final: cierra turnos.
     {
