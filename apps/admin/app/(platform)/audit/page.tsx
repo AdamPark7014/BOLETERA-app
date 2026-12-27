@@ -46,7 +46,7 @@ const PAGE_SIZES = ['80', '200', '500'] as const;
 type PageSize = (typeof PAGE_SIZES)[number];
 
 /** Los que se pintan de entrada; el resto se pide con «Ver más» para no dejar una página de trece pantallas. */
-const PRIMEROS = 25;
+const PRIMEROS = 20;
 const LIMIT_OPTIONS = PAGE_SIZES.map((value) => ({ value, label: `Últimas ${value}` }));
 
 /**
@@ -437,7 +437,10 @@ function AuditoriaBody() {
                       </td>
                       <td className={own.actor}>{actorOf(row)}</td>
                       <td>
-                        <span className={own.sobre}>{entityLabel(row.entityType)}</span>
+                        {/* «Registro» a secas no dice nada: sin tipo ni nombre conocidos, el renglón se queda limpio. */}
+                        {row.entityName || entityLabel(row.entityType) !== 'Registro' ? (
+                          <span className={own.sobre}>{entityLabel(row.entityType)}</span>
+                        ) : null}
                         {row.entityName ? (
                           <span className={own.code}> {row.entityName}</span>
                         ) : null}

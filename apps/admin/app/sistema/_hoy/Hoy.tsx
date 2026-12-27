@@ -205,7 +205,13 @@ function Decisiones({
         .map((a) => ({
           id: a.id,
           titulo: (a.title.split(' — ')[0] ?? a.title).trim(),
-          nombre: a.entityLabel || (a.title.split(' — ')[1] ?? a.title).trim(),
+          // En inventario la etiqueta es «zona — evento».
+          ...(a.domain === 'inventory' && a.entityLabel?.includes(' — ')
+            ? {
+                nombre: a.entityLabel.slice(0, a.entityLabel.indexOf(' — ')),
+                evento: a.entityLabel.slice(a.entityLabel.indexOf(' — ') + 3),
+              }
+            : { nombre: a.entityLabel || (a.title.split(' — ')[1] ?? a.title).trim() }),
           href: alertHref(a.entityType, a.entityId) ?? '/analytics',
           icono: a.domain === 'fraud' ? 'a_contracargos' : 'recintos',
         })),

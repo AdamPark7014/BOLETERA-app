@@ -55,7 +55,7 @@ export function Preventas({ lista, ahora }: { lista: Preventa[]; ahora: string }
                 titulo={e.titulo}
                 hue={e.hue}
                 // En tableta la tercera tarjeta ocupa el renglón entero.
-                sizes="(max-width: 1099px) 100vw, 25vw"
+                sizes="(max-width: 1099px) 100vw, 40vw"
               />
               <div className="cuerpo">
                 {e.muestra ? (

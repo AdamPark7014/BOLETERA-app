@@ -11,6 +11,8 @@ export type ItemNav = {
   texto: string;
   glifo: NombreGlifo;
   activo?: boolean;
+  /** Solo en la barra lateral de escritorio: ahí hay lugar; en teléfono y tableta se llega por «Más». */
+  soloLateral?: boolean;
 };
 
 export type Persona = {
@@ -81,6 +83,7 @@ export function Marco({
   pie?: ReactNode;
   children: ReactNode;
 }) {
+  const cortos = items.filter((item) => !item.soloLateral);
   const estilo = matiz == null ? undefined : ({ '--ev-h': String(matiz) } as CSSProperties);
   const yo = (
     <>
@@ -102,7 +105,7 @@ export function Marco({
       <nav className="riel marco-nav" aria-label="Navegación">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={PLACA_BT} alt="Black Ticket" width={56} height={40} />
-        {enlaces(items, Link, 'it')}
+        {enlaces(cortos, Link, 'it')}
         <div className="pie-nav">
           {extraNav}
           {persona.alTocar ? (
@@ -143,14 +146,17 @@ export function Marco({
           )}
         </div>
       </nav>
-      <main id="contenido-principal" tabIndex={-1}>
-        {children}
-      </main>
+      {/* Alrededor de una pantalla que ya trae su contenido solo va la barra: un segundo <main> repetía el id. */}
+      {children == null ? null : (
+        <main id="contenido-principal" tabIndex={-1}>
+          {children}
+        </main>
+      )}
       {pie}
       {sinBarra ? null : (
         <div className="tabz">
           <nav className="tabbar" aria-label="Navegación">
-            {enlaces(items, Link)}
+            {enlaces(cortos, Link)}
           </nav>
         </div>
       )}

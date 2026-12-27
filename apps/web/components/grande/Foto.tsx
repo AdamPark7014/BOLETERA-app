@@ -32,6 +32,7 @@ export function Foto({
   alt = '',
   prioridad = false,
   ancho = 900,
+  amplia,
   children,
 }: {
   foto: FotoDeEvento;
@@ -43,6 +44,8 @@ export function Foto({
   prioridad?: boolean;
   /** Ancho en píxeles al que se pide la imagen suelta. */
   ancho?: number;
+  /** `sizes` en monitor: ahí la caja pide más píxeles de los que trae la foto de tarjeta y se usa la apaisada. */
+  amplia?: string;
   children?: ReactNode;
 }) {
   const web = focoCss(foto, 'card');
@@ -58,7 +61,12 @@ export function Foto({
           foto={foto}
           alt={alt}
           prioridad={prioridad}
-          fuentes={[{ variante: 'card', sizes }]}
+          fuentes={[
+            ...(amplia
+              ? [{ variante: 'web' as const, media: '(min-width: 1900px)', sizes: amplia }]
+              : []),
+            { variante: 'card', sizes },
+          ]}
           legado={{ ancho, alto: Math.round(ancho * 0.75), sizes }}
         />
       )}

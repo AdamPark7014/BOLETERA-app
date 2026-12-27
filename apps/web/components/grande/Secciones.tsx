@@ -37,7 +37,7 @@ const desde = (t: {
     : t.cerrado
       ? 'Venta cerrada'
       : t.precio !== null
-        ? `desde ${precioCorto(t.precio, t.moneda)}`
+        ? `desde\u00a0${precioCorto(t.precio, t.moneda)}`
         : '';
 const juntar = (...partes: (string | null | undefined)[]) => partes.filter(Boolean).join(' · ');
 
@@ -156,9 +156,9 @@ export function MasComprados({ lista, calendario }: { lista: Tarjeta[]; calendar
                 sizes={
                   i === 0
                     ? '(max-width: 699px) 270vw, (max-width: 1099px) 150vw, 100vw'
-                    : '(max-width: 699px) 90px, (max-width: 1699px) 320px, 22vw'
+                    : '(max-width: 699px) 180px, (max-width: 1099px) 640px, 48vw'
                 }
-                ancho={i === 0 ? 1100 : 420}
+                ancho={i === 0 ? 1100 : 640}
               />
               {i === 0 ? (
                 <span className="num" aria-hidden="true">
@@ -202,7 +202,7 @@ export function Ciudades({
   ].slice(0, 10);
   return (
     <Seccion id="ciudades" titulo="Por ciudad" sub="Lo que viene a tu ciudad y a las de al lado.">
-      <div className="ciud" style={{ gridAutoFlow: 'dense' }}>
+      <div className="ciud" data-scroll-x style={{ gridAutoFlow: 'dense' }}>
         {orden.map((c) => {
           const tam = c === grande ? 'gg' : medianas.includes(c) ? 'g' : '';
           const foto = FOTO_CIUDAD[claveCiudad(c.nombre)];
@@ -337,7 +337,9 @@ export function Giras({ destacada, otras }: { destacada: Portada['destacada']; o
             <Foto
               foto={destacada.foto}
               titulo={destacada.nombre}
-              sizes="(max-width: 1099px) 100vw, 48vw"
+              // La foto cubre un hueco más alto que ella: se piden los píxeles del recorte, no los del ancho.
+              sizes="(max-width: 1099px) 130vw, 84vw"
+              amplia="84vw"
               ancho={1200}
             />
             <h3>{destacada.nombre}</h3>
@@ -357,12 +359,22 @@ export function Giras({ destacada, otras }: { destacada: Portada['destacada']; o
                 </span>
                 <div>
                   <h4>{f.ciudad}</h4>
-                  <p>{juntar(f.recinto, f.noches > 1 ? `${f.noches} noches` : '')}</p>
+                  <p>{juntar(f.recinto, f.noches > 1 ? `${f.noches}\u00a0noches` : '')}</p>
                   {f.estado === 'ultimos' ? <em className="quedan">Últimos lugares</em> : null}
                 </div>
                 <BotonFecha f={f} />
               </li>
             ))}
+            {destacada.fechas > 4 ? (
+              <li
+                className="todas"
+                data-sobran={destacada.fechas > destacada.lista.length || undefined}
+              >
+                <Link className="ver" href={destacada.href} prefetch={false}>
+                  Ver las {destacada.fechas} fechas <Ico id="flecha" />
+                </Link>
+              </li>
+            ) : null}
           </ul>
         </div>
       ) : null}
@@ -370,7 +382,12 @@ export function Giras({ destacada, otras }: { destacada: Portada['destacada']; o
         <div className="giras-mas">
           {otras.slice(0, 3).map((g) => (
             <Link key={g.clave} className="gm hov" href={g.href} prefetch={false}>
-              <Foto foto={g.foto} titulo={g.nombre} sizes="120px" ancho={260} />
+              <Foto
+                foto={g.foto}
+                titulo={g.nombre}
+                sizes="(min-width: 700px) and (max-width: 1099px) 420px, 160px"
+                ancho={420}
+              />
               <div>
                 <h3>{g.nombre}</h3>
                 <p>
@@ -437,29 +454,44 @@ export function Teatro({ lista }: { lista: Tarjeta[] }) {
 }
 
 export function Familia({ lista }: { lista: Tarjeta[] }) {
-  const [primero, ...resto] = aptoAlFrente(lista);
+  const [primero, ...otros] = aptoAlFrente(lista);
   if (!primero) return null;
+  // Ninguna foto da para ir en grande: la tarjeta lleva a la categoría con su foto fija, no un cartel vacío, y los
+  // eventos van completos en la lista.
+  const fija = primero.foto.tipo === 'ninguna' ? FOTO_CATEGORIA.FAMILY : undefined;
+  const resto = fija ? lista : otros;
   return (
     <section className="sec w" id="familia" aria-labelledby="familia-t">
       <div className="familia">
         <div className="fam-gr hov">
-          <Foto
-            foto={primero.foto}
-            titulo={primero.titulo}
-            hue={primero.hue}
-            sizes="(max-width: 1099px) 100vw, 56vw"
-            ancho={1200}
-          />
+          {fija ? (
+            <Fija foto={fija} sizes="(max-width: 699px) 160vw, (max-width: 1099px) 100vw, 70vw" />
+          ) : (
+            <Foto
+              foto={primero.foto}
+              titulo={primero.titulo}
+              hue={primero.hue}
+              sizes="(max-width: 1099px) 100vw, 56vw"
+              ancho={1200}
+            />
+          )}
           <h2 id="familia-t">Planes para toda la familia</h2>
           <p>
-            {primero.titulo} en {[primero.recinto, primero.ciudad].filter(Boolean).join(', ')}.{' '}
-            {primero.cuando}.
+            {fija
+              ? 'Circo, títeres y espectáculos para ir con niños.'
+              : `${primero.titulo} en ${[primero.recinto, primero.ciudad].filter(Boolean).join(', ')}. ${primero.cuando}.`}
           </p>
           <div className="acciones">
-            <Link className="btn btn-oro btn-gr" href={primero.href} prefetch={false}>
-              {primero.precio !== null && !primero.agotado
-                ? `Comprar desde ${precioCorto(primero.precio, primero.moneda)}`
-                : 'Ver evento'}
+            <Link
+              className="btn btn-oro btn-gr"
+              href={fija ? hrefCategoria('FAMILY') : primero.href}
+              prefetch={false}
+            >
+              {fija
+                ? 'Ver todo lo familiar'
+                : primero.precio !== null && !primero.agotado
+                  ? `Comprar desde ${precioCorto(primero.precio, primero.moneda)}`
+                  : 'Ver evento'}
             </Link>
           </div>
         </div>
@@ -470,7 +502,7 @@ export function Familia({ lista }: { lista: Tarjeta[] }) {
                 foto={e.foto}
                 titulo={e.titulo}
                 hue={e.hue}
-                sizes="(max-width: 699px) 130px, 300px"
+                sizes="(max-width: 699px) 200px, 420px"
                 ancho={420}
               />
               <div>

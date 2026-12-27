@@ -4,6 +4,7 @@
  * Ficha del evento del sistema único (dibujo su6-2-evento, pestaña Resumen). Las demás pestañas llevan a la
  * pantalla de siempre de cada sección, y «Más» junta lo que no cabe en las pestañas: ninguna se queda fuera.
  */
+import { partirNombre } from '@/lib/partir-nombre';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -273,6 +274,7 @@ function Resumen({
   const verVentas = vista === 'ventas' && puedeOrdenes;
   const verAcceso = vista === 'acceso' && puedeItem('puerta-evento');
   const resumen = !verVentas && !verAcceso;
+  const { nombre, gira } = partirNombre(titulo);
   const [todasLasZonas, setTodasLasZonas] = useState(false);
   const zonasVisibles = todasLasZonas ? zonas : zonas.slice(0, ZONAS_A_LA_VISTA);
 
@@ -307,9 +309,10 @@ function Resumen({
           </span>
           <h1
             id="ficha-titulo"
-            className={titulo.length > 60 ? 'muy-largo' : titulo.length > 32 ? 'largo' : undefined}
+            className={nombre.length > 90 ? 'muy-largo' : nombre.length > 32 ? 'largo' : undefined}
           >
-            {titulo}
+            {nombre}
+            {gira ? <span className="gira">{gira}</span> : null}
           </h1>
           <p>
             {[inicio ? fechaDe(inicio, zona) : '', readString(venue.name), faltan]
@@ -526,6 +529,7 @@ function Resumen({
             dias={venta.dias}
             capas={venta.capas}
             estado={venta.estado}
+            vendidos={vendidos}
             total={total}
             creado={readString(row.createdAt)}
             inicio={inicio}
@@ -1005,6 +1009,7 @@ function Ritmo({
   dias,
   capas,
   estado,
+  vendidos,
   total,
   creado,
   inicio,
@@ -1013,14 +1018,20 @@ function Ritmo({
   dias: readonly string[];
   capas: readonly { acumulado: readonly number[] }[];
   estado: 'cargando' | 'listo' | 'error';
+  /** El mismo número del anillo: la curva termina en él aunque haya boletos sin día de venta (cortesías). */
+  vendidos: number;
   total: number;
   creado: string | null;
   inicio: string | null;
   zona: string;
 }) {
   const curva = useMemo(
-    () => dias.map((_, i) => capas.reduce((s, c) => s + (c.acumulado[i] ?? 0), 0)),
-    [dias, capas]
+    () =>
+      dias.map((_, i) => {
+        const suma = capas.reduce((s, c) => s + (c.acumulado[i] ?? 0), 0);
+        return i === dias.length - 1 ? Math.max(suma, vendidos) : suma;
+      }),
+    [dias, capas, vendidos]
   );
   if (estado === 'cargando') {
     return <div className="card hueso ritmo-c" aria-busy="true" aria-label="Cargando ritmo" />;

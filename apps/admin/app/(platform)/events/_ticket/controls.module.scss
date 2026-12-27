@@ -32,6 +32,14 @@
   background: var(--text);
 }
 
+@media (hover: hover) {
+  .switch:hover::before,
+  .switchOn:hover::before {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(var(--tinte, 255, 255, 255), 0.1);
+  }
+}
+
 .knob {
   position: absolute;
   top: 14px;

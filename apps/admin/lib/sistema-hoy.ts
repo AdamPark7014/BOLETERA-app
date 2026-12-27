@@ -27,6 +27,8 @@ export type AlertaZona = {
   id: string;
   titulo: string;
   nombre: string;
+  /** El evento de la zona: sin él, «Agotado: General» no dice de cuál. */
+  evento?: string;
   href: string;
   icono?: Decision['icono'];
 };
@@ -127,7 +129,9 @@ export function armarDecisiones(entrada: {
   zonas: readonly AlertaZona[];
 }): { filas: Decision[]; total: number } {
   const { porReembolsar, reembolsos, sinRed, sinConfirmar, zonas } = entrada;
-  const filas: Decision[] = porReembolsar.filas.map((o) => ({
+  // Quien lleva más esperando su boleto va primero.
+  const cobradas = [...porReembolsar.filas].sort((a, b) => a.desde.localeCompare(b.desde));
+  const filas: Decision[] = cobradas.map((o) => ({
     clave: `sb-${o.id}`,
     tipo: 'sin_boletos',
     icono: 'a_sinboletos',
@@ -230,9 +234,9 @@ export function armarDecisiones(entrada: {
       icono: lista[0]!.icono ?? 'recintos',
       titulo: una ? `${titulo}: ${una.nombre}` : `${titulo} · ${lista.length}`,
       detalle: una
-        ? 'Revisar el evento'
+        ? una.evento || 'Revisar el evento'
         : nombres(
-            lista.map((z) => z.nombre),
+            lista.map((z) => (z.evento ? `${z.nombre} (${z.evento})` : z.nombre)),
             lista.length
           ),
       monto: null,

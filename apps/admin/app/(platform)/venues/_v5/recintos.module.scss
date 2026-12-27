@@ -283,6 +283,9 @@ a.cifra:focus-visible {
     gap: 12px 16px;
     padding: 16px;
   }
+  :global([data-marco-unico]) .fila:is(.cols1, .cols2, .cols3) {
+    grid-template-columns: 120px minmax(0, 1fr) auto;
+  }
   .miniatura {
     width: 120px;
     height: 80px;
@@ -295,6 +298,17 @@ a.cifra:focus-visible {
     padding: 12px 16px;
     border-radius: 12px;
     background: var(--v4-sunk);
+    // Panel nuevo: el aforo va al final del renglón, no en una caja por recinto.
+    :global([data-marco-unico]) & {
+      grid-column: 3;
+      grid-row: 1;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 0;
+      background: none;
+      text-align: right;
+    }
   }
   .dato {
     dt {

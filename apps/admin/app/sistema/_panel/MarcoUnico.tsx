@@ -7,7 +7,7 @@
  */
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BlackTicketRoot, V4Root } from '@boletera/ui';
 import { Glifo, Marco } from '@boletera/ui/src/sistema';
 import '@boletera/ui/src/styles/v4.scss';
@@ -15,6 +15,7 @@ import { atrasDe, pestanaDe } from '@/lib/sistema-atras';
 import { useSession } from '@/lib/use-session';
 import { TemaContext, useTituloVisible } from '../../(platform)/_v5/MarcoV5';
 import v5 from '../../(platform)/_v5/MarcoV5.module.scss';
+import { useBordesDeTira } from '../../(platform)/events/[id]/edit/componentes';
 import { useTemaV5 } from '../../(platform)/_v5/useTemaV5';
 import frame from '../../(platform)/events/_ticket/frame.module.scss';
 import { Buscador } from './Buscador';
@@ -47,6 +48,8 @@ export default function MarcoUnico({
   const { tema } = useTemaV5();
   const [buscando, setBuscando] = useState(false);
   const tituloVisible = useTituloVisible();
+  const tira = useRef<HTMLElement | null>(null);
+  const bordes = useBordesDeTira(tira, `${ruta}-${hermanas.length}`);
   // Dentro de un evento u otra ficha ya hay pestañas propias: las del módulo solo salen en sus listas.
   const enLista = hermanas.some((h) => h.href.split('?')[0] === ruta);
 
@@ -73,7 +76,7 @@ export default function MarcoUnico({
     <TemaContext.Provider value={tema}>
       <Marco
         tema={tema === 'dark' ? 'oscuro' : 'claro'}
-        items={navegacionDe(modulos, pestanaDe(ruta))}
+        items={navegacionDe(modulos, pestanaDe(ruta), ruta)}
         persona={personaDe(sesion.user, sesion.role)}
         Link={Link}
         clase={`panel ${s.soloNav}`}
@@ -117,7 +120,14 @@ export default function MarcoUnico({
           </button>
         </header>
         {hermanas.length > 1 && enLista ? (
-          <nav className={s.hermanas} aria-label="Pantallas de este módulo" data-scroll-x>
+          <nav
+            ref={tira}
+            className={s.hermanas}
+            aria-label="Pantallas de este módulo"
+            data-scroll-x
+            data-izq={bordes.izq ? '' : undefined}
+            data-der={bordes.der ? '' : undefined}
+          >
             {hermanas.map((h) => (
               <Link key={h.id} href={h.href} aria-current={h.id === actual ? 'page' : undefined}>
                 {h.label}

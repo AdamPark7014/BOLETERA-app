@@ -94,6 +94,7 @@ export function Semana({
                 titulo={primero.titulo}
                 hue={primero.hue}
                 sizes="(max-width: 1099px) 100vw, 52vw"
+                amplia="52vw"
                 ancho={1100}
               />
               {primero.muestra ? (

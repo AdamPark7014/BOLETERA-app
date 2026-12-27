@@ -183,6 +183,7 @@ export function Barra({
           <form
             className={busca ? 'hdr-busca abierta' : 'hdr-busca'}
             role="search"
+            aria-label="Buscar en la tienda"
             action="/buscar"
             onSubmit={buscar}
           >
@@ -279,6 +280,8 @@ export function Barra({
               type="button"
               className="hdr-ic hdr-menu"
               aria-label="Abrir menú"
+              aria-haspopup="dialog"
+              aria-controls="menu-tienda"
               aria-expanded={cajon}
               onClick={() => setCajon(true)}
             >
@@ -368,6 +371,7 @@ export function Barra({
       <div className={cajon ? 'cajon abierto' : 'cajon'}>
         <div className="cajon-velo" onClick={() => setCajon(false)} />
         <div
+          id="menu-tienda"
           className="cajon-pan"
           role="dialog"
           aria-modal="true"

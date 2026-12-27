@@ -53,7 +53,13 @@ function Tarjeta({ e, ahora }: { e: EventoApi; ahora: Date }) {
       data-agotado={t.agotado ? '' : undefined}
     >
       <div className="l-foto">
-        <Foto foto={t.foto} titulo={t.titulo} hue={t.hue} sizes="(max-width: 699px) 100vw, 420px" />
+        <Foto
+          foto={t.foto}
+          titulo={t.titulo}
+          hue={t.hue}
+          sizes="(max-width: 699px) 120vw, 860px"
+          ancho={1200}
+        />
         <span className="l-dia">
           <b>{t.diaNum}</b>
           <small>{t.mes}</small>

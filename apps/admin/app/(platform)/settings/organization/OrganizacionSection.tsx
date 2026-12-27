@@ -204,7 +204,7 @@ function InfoList({ title, items }: { title?: string; items: InfoItem[] }) {
 /** Sin cuenta de depósito no hay a dónde mandar las liquidaciones: se avisa en ámbar, con la salida a mano. */
 function DepositCallout({ canConfigure }: { canConfigure: boolean }) {
   return (
-    <div className={`${perfil.block}`}>
+    <div className={`${perfil.block} ${perfil.falta}`}>
       <h2 className={`${styles.panelTitle} ${perfil.blockTitle}`}>Cuenta de depósito</h2>
       <div className={perfil.callout} role="note">
         <svg

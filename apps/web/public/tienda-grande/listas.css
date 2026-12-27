@@ -3,7 +3,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.2rem 0.55rem;
+  gap: 0.25rem 0.5rem;
   color: var(--tx2);
   font-size: 0.875rem;
 }
@@ -11,8 +11,8 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 5px;
-  margin: 0 -5px;
+  padding: 0 6px;
+  margin: 0 -6px;
   color: var(--tx);
 }
 .btg .l-migas a:hover {
@@ -30,7 +30,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
-  padding-block: 0.6rem 2rem;
+  padding-block: 0.5rem 2rem;
 }
 .btg .l-hero-txt {
   min-width: 0;
@@ -41,7 +41,7 @@
 }
 .btg .l-hero h1 {
   font-size: var(--h-pag);
-  font-weight: 870;
+  font-weight: 800;
   text-transform: uppercase;
   font-stretch: 108%;
   line-height: 0.94;
@@ -50,8 +50,8 @@
 }
 .btg .l-bajada {
   color: var(--tx);
-  font-size: 1.125rem;
-  margin-top: 0.9rem;
+  font-size: 1rem;
+  margin-top: 1rem;
   max-width: 46ch;
 }
 .btg .l-hero-foto {
@@ -88,14 +88,14 @@
 .btg .l-acciones {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.7rem;
+  gap: 0.75rem;
   margin-top: 1.5rem;
 }
 .btg .l-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 1.3rem;
+  margin-top: 1.25rem;
 }
 .btg .l-chip {
   display: inline-flex;
@@ -125,7 +125,7 @@
   .btg .l-hero-in {
     grid-template-columns: minmax(0, 1fr) minmax(0, 48%);
     gap: clamp(24px, 3vw, 64px);
-    padding-block: 2rem 2.6rem;
+    padding-block: 2rem 2.5rem;
     align-items: stretch;
   }
   .btg .l-hero-foto,
@@ -152,7 +152,7 @@
   align-items: center;
   justify-content: center;
   min-width: 52px;
-  padding: 6px 8px;
+  padding: 4px 8px;
   border-radius: var(--r, 14px);
   background: rgba(8, 8, 10, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -161,7 +161,7 @@
 .btg .l-dia b {
   font-family: var(--d);
   font-size: 1.375rem;
-  font-weight: 850;
+  font-weight: 800;
 }
 .btg .l-dia small {
   color: var(--gold-hi);
@@ -169,7 +169,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  margin-top: 3px;
+  margin-top: 4px;
 }
 .btg .etq-amb {
   background: #ffb454;
@@ -211,15 +211,15 @@
 .btg .l-cuerpo {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.9rem 1rem 1rem;
+  gap: 0.25rem;
+  padding: 1rem 1rem 1rem;
   flex: 1;
 }
 .btg .l-cuerpo h3 {
   font-size: 1.375rem;
   font-weight: 800;
   line-height: 1.08;
-  margin: 0.2rem 0 0.25rem;
+  margin: 0.25rem 0 0.25rem;
 }
 .btg .l-cuerpo p {
   color: var(--tx);
@@ -228,7 +228,7 @@
 .btg .l-cat {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
   color: var(--gold);
   font-size: 0.75rem;
   font-weight: 700;
@@ -243,9 +243,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.5rem;
   margin-top: auto;
-  padding-top: 0.8rem;
+  padding-top: 0.75rem;
   color: var(--gold-hi);
   font-weight: 600;
   font-size: 0.875rem;
@@ -264,7 +264,7 @@
   font-size: 1.375rem;
   font-weight: 800;
   color: var(--ink);
-  margin-left: 0.2rem;
+  margin-left: 0.25rem;
 }
 .btg .l-rejilla {
   display: grid;
@@ -335,7 +335,7 @@
 .btg .l-hd-der {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.75rem;
 }
 .btg .l-volteo {
   display: inline-flex;
@@ -373,7 +373,7 @@
   );
 }
 .btg .l-grande > div {
-  padding: 1.3rem;
+  padding: 1.25rem;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -381,7 +381,7 @@
 }
 .btg .l-grande h3 {
   font-size: var(--h-tar);
-  font-weight: 860;
+  font-weight: 800;
   text-transform: uppercase;
 }
 .btg .l-grande p {
@@ -417,7 +417,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 10px;
+  gap: 12px;
   grid-template-columns: minmax(0, 1fr);
 }
 .btg .l-filas > li {
@@ -426,10 +426,10 @@
 .btg .l-fila {
   display: grid;
   grid-template-columns: 84px minmax(0, 1fr);
-  gap: 0.5rem 0.9rem;
+  gap: 0.5rem 1rem;
   align-items: center;
   height: 100%;
-  padding: 10px;
+  padding: 8px;
   border-radius: var(--r);
   background: var(--bg1);
   border: 1px solid var(--line);
@@ -453,7 +453,7 @@
   left: 4px;
   bottom: 4px;
   min-width: 40px;
-  padding: 3px 5px;
+  padding: 4px 4px;
 }
 .btg .l-mini .l-dia b {
   font-size: 1rem;
@@ -463,24 +463,24 @@
   margin-top: 1px;
 }
 .btg .l-info h3 {
-  font-size: 1.125rem;
-  font-weight: 780;
+  font-size: 1rem;
+  font-weight: 800;
   line-height: 1.12;
 }
 .btg .l-info p {
   color: var(--tx);
   font-size: 0.875rem;
-  margin-top: 0.2rem;
+  margin-top: 0.25rem;
 }
 .btg .l-info .etq {
-  margin-left: 0.4rem;
+  margin-left: 0.5rem;
 }
 .btg .l-fila .l-fin {
   grid-column: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.8rem;
+  gap: 0.75rem;
 }
 .btg .l-fila .l-fin .ic {
   width: 1.2rem;
@@ -502,7 +502,7 @@
     grid-column: auto;
     flex-direction: column;
     align-items: flex-end;
-    gap: 0.4rem;
+    gap: 0.5rem;
   }
 }
 @media (min-width: 1100px) {
@@ -518,7 +518,7 @@
 .btg .l-mas {
   display: flex;
   justify-content: center;
-  margin-top: 1.4rem;
+  margin-top: 1.5rem;
 }
 .btg .l-mas:empty {
   display: none;
@@ -527,13 +527,13 @@
   display: flex;
   gap: 0.5rem;
   border-bottom: 1px solid var(--line);
-  margin-bottom: 1.4rem;
+  margin-bottom: 1.5rem;
   overflow-x: auto;
   scrollbar-width: none;
 }
 .btg .l-tabs button {
   min-height: 52px;
-  padding: 0 1.1rem;
+  padding: 0 1rem;
   font-weight: 600;
   color: var(--tx);
   border-bottom: 3px solid transparent;
@@ -575,10 +575,10 @@
   flex: 1;
   flex-direction: column;
   gap: 0.25rem;
-  padding: 0.8rem 0.9rem 0.9rem;
+  padding: 0.75rem 1rem 1rem;
 }
 .btg .l-ar :is(h2, h3) {
-  font-size: 1.125rem;
+  font-size: 1rem;
   font-weight: 800;
   font-stretch: 100%;
   line-height: 1.15;
@@ -591,7 +591,7 @@
 }
 .btg .l-ar p.c {
   margin-top: auto;
-  padding-top: 0.35rem;
+  padding-top: 0.25rem;
   color: var(--gold-hi);
   font-weight: 600;
 }
@@ -639,14 +639,14 @@
   border: 1px solid var(--line);
   border-radius: var(--r2);
   background: radial-gradient(100% 90% at 50% 20%, #14141c, #0a0a0d);
-  padding: 10px 10px 4px;
+  padding: 8px 8px 4px;
   margin: 0;
   min-width: 0;
 }
 .btg .l-mapa p {
   color: var(--tx2);
   font-size: 0.875rem;
-  padding: 0.3rem 0.4rem 0.5rem;
+  padding: 0.25rem 0.5rem 0.5rem;
 }
 .btg .mx {
   display: block;
@@ -694,7 +694,7 @@
   overflow: hidden;
   display: flex;
   align-items: flex-end;
-  padding: 0.8rem 0.9rem;
+  padding: 0.75rem 1rem;
   isolation: isolate;
 }
 .btg .l-cd > .foto {
@@ -713,7 +713,7 @@
   display: block;
   font-family: var(--d);
   font-size: 1.375rem;
-  font-weight: 820;
+  font-weight: 800;
 }
 .btg .l-cd small {
   color: var(--ink);
@@ -742,7 +742,7 @@
 .btg .l-pasados li {
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr);
-  gap: 0.5rem 0.9rem;
+  gap: 0.5rem 1rem;
   align-items: center;
   padding: 12px;
   border-radius: var(--r);
@@ -755,24 +755,24 @@
 }
 .btg .l-fechas h3,
 .btg .l-pasados h3 {
-  font-size: 1.125rem;
-  font-weight: 780;
+  font-size: 1rem;
+  font-weight: 800;
 }
 .btg .l-fechas p,
 .btg .l-pasados p {
   color: var(--tx);
   font-size: 0.875rem;
-  margin-top: 0.15rem;
+  margin-top: 0.25rem;
 }
 .btg .l-fechas .etq {
-  margin: 0.2rem 0.4rem 0 0;
+  margin: 0.25rem 0.5rem 0 0;
 }
 .btg .l-fechas .l-fin {
   grid-column: 2;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 0.8rem;
+  gap: 0.75rem;
 }
 .btg .l-fechas .btn {
   min-width: 116px;
@@ -786,7 +786,7 @@
   }
   .btg .l-fechas .l-fin {
     grid-column: auto;
-    gap: 1.1rem;
+    gap: 1rem;
   }
 }
 .btg .l-pasados li {
@@ -827,7 +827,7 @@
 .btg .l-sobre p {
   color: var(--tx);
   max-width: 60ch;
-  margin-bottom: 0.8rem;
+  margin-bottom: 0.75rem;
 }
 .btg .l-sobre .l-entrada {
   font-size: 1.375rem;
@@ -862,13 +862,13 @@
   border: 1px solid var(--line);
   border-radius: var(--r2);
   background: radial-gradient(80% 70% at 50% 30%, #221d13 0%, #100f13 60%, #0b0b0d 100%);
-  padding: 14px;
+  padding: 12px;
 }
 .btg .l-modos,
 .btg .l-vistas {
   display: inline-flex;
   gap: 8px;
-  padding: 3px;
+  padding: 4px;
   border-radius: 999px;
   border: 1px solid var(--line2);
 }
@@ -877,10 +877,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
   min-height: 44px;
   min-width: 46px;
-  padding: 0 0.95rem;
+  padding: 0 1rem;
   border-radius: 999px;
   font-weight: 700;
   font-size: 0.875rem;
@@ -903,7 +903,7 @@
   display: grid;
   justify-items: center;
   gap: 0.5rem;
-  margin: 0.9rem 0 0;
+  margin: 1rem 0 0;
 }
 .btg .l-lienzo img {
   display: block;
@@ -923,7 +923,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.5rem;
-  margin-top: 0.6rem;
+  margin-top: 0.5rem;
 }
 .btg .l-zonas button {
   display: inline-flex;
@@ -949,7 +949,7 @@
   text-align: center;
   color: var(--tx2);
   font-size: 0.875rem;
-  margin-top: 0.7rem;
+  margin-top: 0.75rem;
 }
 .btg .l-servicios {
   display: grid;
@@ -959,9 +959,9 @@
 .btg .l-servicios > div {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.2rem 1rem;
+  gap: 0.25rem 1rem;
   align-content: start;
-  padding: 1.2rem;
+  padding: 1.25rem;
   border-radius: var(--r);
   background: var(--bg1);
   border: 1px solid var(--line);
@@ -972,8 +972,8 @@
   height: 2rem;
 }
 .btg .l-servicios h3 {
-  font-size: 1.125rem;
-  font-weight: 780;
+  font-size: 1rem;
+  font-weight: 800;
 }
 .btg .l-servicios p {
   color: var(--tx);
@@ -994,14 +994,14 @@
 }
 .btg .l-busq h1 {
   font-size: var(--h-pag);
-  font-weight: 840;
-  margin: 0.2rem 0 1.1rem;
+  font-weight: 800;
+  margin: 0.25rem 0 1rem;
 }
 .btg .l-campo {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
-  padding: 6px 6px 6px 1.1rem;
+  gap: 0.75rem;
+  padding: 4px 4px 4px 1rem;
   border-radius: 999px;
   border: 1px solid var(--line2);
   background: var(--bg1);
@@ -1022,7 +1022,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: clamp(16px, 2.2vw, 44px);
-  margin-top: 1.4rem;
+  margin-top: 1.5rem;
 }
 .btg .l-salida {
   min-width: 0;
@@ -1032,8 +1032,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem 1rem;
-  padding-bottom: 0.9rem;
+  gap: 0.5rem 1rem;
+  padding-bottom: 1rem;
   border-bottom: 1px solid var(--line);
 }
 .btg .l-cuenta {
@@ -1063,7 +1063,7 @@
 .btg .l-rango input {
   min-height: 46px;
   width: 100%;
-  padding: 0 0.9rem;
+  padding: 0 1rem;
   border-radius: var(--r, 14px);
   border: 1px solid var(--line2);
   background: var(--bg1);
@@ -1071,7 +1071,7 @@
 }
 .btg .l-orden select {
   appearance: none;
-  padding-right: 2.6rem;
+  padding-right: 2.5rem;
   background: var(--bg1)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e2b96a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
     no-repeat right 0.9rem center / 18px;
@@ -1083,7 +1083,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin: 0.9rem 0;
+  margin: 1rem 0;
 }
 .btg .l-activos:empty {
   margin: 0.5rem 0;
@@ -1093,7 +1093,7 @@
   align-items: center;
   gap: 0.5rem;
   min-height: 44px;
-  padding: 0 0.9rem;
+  padding: 0 1rem;
   border-radius: 999px;
   background: #221c10;
   border: 1px solid var(--gold-lo);
@@ -1117,7 +1117,7 @@
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.5rem;
   margin-top: 2rem;
 }
 .btg .l-pags button {
@@ -1151,7 +1151,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.8rem;
+  gap: 0.75rem;
 }
 .btg .l-vacio .ic {
   width: 3rem;
@@ -1181,18 +1181,18 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.6rem 0.8rem 0.6rem 1.2rem;
+  padding: 0.5rem 0.75rem 0.5rem 1.25rem;
   border-bottom: 1px solid var(--line);
-  font-size: 1.125rem;
+  font-size: 1rem;
 }
 .btg .l-f-cuerpo {
   overflow-y: auto;
-  padding: 0 1.2rem;
+  padding: 0 1.25rem;
   overscroll-behavior: contain;
 }
 .btg .l-f-pie {
   display: flex;
-  gap: 0.7rem;
+  gap: 0.75rem;
   padding: 0.8rem 1.2rem calc(0.8rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
 }
@@ -1215,7 +1215,7 @@
 }
 .btg .l-grupo summary h2 {
   font-size: 1rem;
-  font-weight: 780;
+  font-weight: 800;
 }
 .btg .l-grupo summary .ic {
   width: 1.1rem;
@@ -1228,15 +1228,15 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding-bottom: 0.9rem;
+  padding-bottom: 1rem;
 }
 .btg .l-op {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.5rem;
   min-height: 44px;
-  padding: 0 0.7rem;
+  padding: 0 0.75rem;
   border-radius: var(--r, 14px);
   text-align: left;
   color: var(--tx);
@@ -1264,7 +1264,7 @@
 .btg .l-subs {
   display: flex;
   flex-direction: column;
-  margin-left: 0.8rem;
+  margin-left: 0.75rem;
   padding-left: 0.5rem;
   border-left: 2px solid var(--gold-lo);
 }
@@ -1272,7 +1272,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0.5rem;
-  margin-top: 0.6rem;
+  margin-top: 0.5rem;
   font-size: 0.875rem;
   color: var(--tx2);
 }
@@ -1298,7 +1298,7 @@
   .btg .l-orden select {
     width: auto;
     min-width: 15.5rem;
-    padding-right: 2.2rem;
+    padding-right: 2.25rem;
   }
   .btg .l-vistas button span {
     display: inline;
@@ -1390,13 +1390,13 @@
   font-size: var(--h-tar);
 }
 .btg .l-grande > div {
-  padding-top: 2.2rem;
+  padding-top: 2.25rem;
 }
 .btg .l-ficha {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1px;
-  margin: 1.4rem 0 0;
+  margin: 1.5rem 0 0;
   background: var(--line);
   border: 1px solid var(--line);
   border-radius: var(--r);
@@ -1404,7 +1404,7 @@
 }
 .btg .l-ficha > div {
   background: var(--bg1);
-  padding: 0.9rem 1rem;
+  padding: 1rem 1rem;
 }
 .btg .l-ficha dt {
   color: var(--tx2);
@@ -1415,11 +1415,11 @@
 }
 .btg .l-ficha dd {
   margin: 0.25rem 0 0;
-  font-weight: 650;
+  font-weight: 600;
 }
 .btg .l-mapa .l-chips {
   justify-content: center;
-  margin: 0.3rem 0 0.2rem;
+  margin: 0.25rem 0 0.25rem;
 }
 .btg .l-chip[aria-pressed='true'] {
   background: var(--gold);
@@ -1462,7 +1462,7 @@
   .btg .l-hero-in {
     display: flex;
     flex-direction: column;
-    gap: 0.9rem;
+    gap: 1rem;
   }
   .btg .l-hero-txt {
     display: contents;
@@ -1488,14 +1488,14 @@
   }
   .btg .l-hero-txt > .l-chips,
   .btg .l-hero-txt > .l-acciones {
-    margin-top: 0.3rem;
+    margin-top: 0.25rem;
   }
 }
 @media (max-width: 699px) {
   .btg .pie-legal {
     border-top: 0;
     padding-top: 0;
-    margin-top: 1.2rem;
+    margin-top: 1.25rem;
   }
   .btg .l-acciones {
     width: 100%;
@@ -1541,13 +1541,13 @@
     justify-content: center;
     font-size: 0.75rem;
     letter-spacing: 0;
-    padding: 0 0.2rem;
+    padding: 0 0.25rem;
   }
   .btg .l-carril .l-cuerpo {
     min-width: 0;
   }
   .btg .l-carril .l-cuerpo h3 {
-    font-size: 1.125rem;
+    font-size: 1rem;
   }
   .btg .l-carril.ars.carril {
     grid-template-columns: repeat(2, minmax(0, 1fr));

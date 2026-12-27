@@ -1797,3 +1797,28 @@
 :global(html[data-tienda='grande'] body):has(.portadaEsq) :global([data-site-header]) {
   visibility: hidden;
 }
+
+// Tienda en grande: 12 · 14 · 16 · 24 · 32, sin tamaños intermedios. Con el interruptor apagado no cambia nada.
+:global(html[data-tienda='grande']) {
+  .dkResumen,
+  .barraTexto b {
+    font-size: 16px;
+  }
+
+  .recintoDatoTexto {
+    font-size: 16px !important;
+  }
+
+  .zonaPrecio {
+    @media (max-width: 720px) {
+      font-size: 16px;
+    }
+  }
+}
+
+// Tienda grande, sin plano: aire entre la cuenta de boletos y el botón (en laptop quedaban pegados).
+@media (min-width: 900px) {
+  :global(html[data-tienda='grande']) .dockSinMapa > .dkCta {
+    margin-top: 24px;
+  }
+}

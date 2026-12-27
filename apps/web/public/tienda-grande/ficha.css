@@ -16,7 +16,7 @@
 .bgc-carril {
   list-style: none;
   margin: 0;
-  padding: 2px 0 10px;
+  padding: 2px 0 8px;
   display: flex;
   gap: 12px;
   overflow-x: auto;
@@ -24,7 +24,9 @@
   scrollbar-width: thin;
 }
 .bgc-carril > li {
-  flex: none;
+  /* Todas del mismo ancho: antes lo daba el largo del nombre y las fotos quedaban escalonadas. */
+  flex: 0 0 clamp(148px, 42vw, 208px);
+  min-width: 0;
   scroll-snap-align: start;
 }
 
@@ -71,7 +73,7 @@
     linear-gradient(165deg, hsl(var(--ev-h), 40%, 17%), #0c0b0e 75%);
   color: #fbf6e8;
   font-family: var(--t-display, inherit);
-  font-size: 1.125rem;
+  font-size: 1rem;
   font-weight: 800;
   line-height: 1.1;
   text-transform: uppercase;
@@ -103,7 +105,7 @@ html[data-bt-tema='oscuro'] .bgc-agotado {
 .bgc-tarjeta {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   border-radius: var(--r, 14px);
 }
 .bgc-tarjeta:hover .bgc-marco img {
@@ -130,12 +132,12 @@ html[data-bt-tema='oscuro'] .bgc-agotado {
   z-index: 1;
   top: 10px;
   left: 10px;
-  padding: 4px 10px;
+  padding: 4px 8px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.72);
   color: #fff;
   font-size: 0.75rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .bgc-tx {
@@ -146,7 +148,7 @@ html[data-bt-tema='oscuro'] .bgc-agotado {
 }
 .bgc-tx > b {
   font-size: 1rem;
-  font-weight: 660;
+  font-weight: 700;
   line-height: 1.22;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -180,7 +182,7 @@ html[data-bt-tema='oscuro'] .bgc-agotado {
 .bgc-giraSub {
   display: block;
   font-size: 0.86em;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
   opacity: 0.78;
@@ -239,7 +241,7 @@ section.bgf-suelto > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 84px;
   min-height: 44px;
   padding: 0 16px;
@@ -248,7 +250,7 @@ section.bgf-suelto > button {
   background: transparent;
   color: #d8d4cb;
   font: inherit;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -277,7 +279,7 @@ section.bgf-suelto > button {
 }
 
 .bgf-cab {
-  margin-bottom: 22px;
+  margin-bottom: 20px;
 }
 
 .bgf-titulo {
@@ -301,7 +303,7 @@ section.bgf-suelto > button {
   min-height: 44px;
   margin-top: 8px;
   color: var(--tv-gold-ink);
-  font: 620 1rem/1 var(--tv-f-u);
+  font: 600 1rem/1 var(--tv-f-u);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -325,7 +327,7 @@ section.bgf-suelto > button {
   padding: 0;
   list-style: none;
   color: rgba(255, 255, 255, 0.68);
-  font: 500 0.875rem/1.2 var(--tv-f-u);
+  font: 400 0.875rem/1.2 var(--tv-f-u);
 }
 .bgf-ruta ol li + li::before {
   content: '/';
@@ -385,7 +387,7 @@ section.bgf-suelto > button {
   padding: 0 12px;
   border-bottom: 3px solid transparent;
   color: var(--tv-t3);
-  font: 620 0.875rem/1 var(--tv-f-u);
+  font: 600 0.875rem/1 var(--tv-f-u);
   white-space: nowrap;
 }
 .bgf-pestanas a:hover {
@@ -414,7 +416,7 @@ section.bgf-suelto > button {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 16px 18px;
+  padding: 16px 16px;
   border: 1px solid var(--tv-line);
   border-radius: var(--tv-r3);
   background: var(--tv-card);
@@ -430,7 +432,7 @@ section.bgf-suelto > button {
 }
 .bgf-fecha[aria-current='page'] {
   border: 2px solid var(--tv-gold-ink);
-  padding: 15px 17px;
+  padding: 16px 16px;
 }
 .bgf-fecha {
   position: relative;
@@ -472,7 +474,7 @@ section.bgf-suelto > button {
 }
 
 .bgf-fechaHora {
-  margin-top: 10px;
+  margin-top: 8px;
   font-size: 1rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -495,7 +497,7 @@ section.bgf-suelto > button {
 /* ------------------------------------------------------------------ sobre el show */
 .bgf-entradilla {
   max-width: 62ch;
-  margin: 0 0 22px;
+  margin: 0 0 20px;
   color: var(--tv-t1);
   font: 400 1rem/1.55 var(--tv-f-u);
   white-space: pre-line;
@@ -513,14 +515,14 @@ section.bgf-suelto > button {
   background: var(--tv-line);
 }
 .bgf-hechos > div {
-  padding: 16px 18px;
+  padding: 16px 16px;
   background: var(--tv-card);
 }
 .bgf-hechos .bgf-hechoIco {
   display: block;
   width: 28px;
   height: 28px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 .bgf-hechos dt {
   color: var(--tv-t3);
@@ -529,7 +531,7 @@ section.bgf-suelto > button {
   text-transform: uppercase;
 }
 .bgf-hechos dd {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   color: var(--tv-t1);
   font: 700 1rem/1.35 var(--tv-f-u);
 }
@@ -538,7 +540,7 @@ section.bgf-suelto > button {
 .bgf-escena {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 16px 14px;
+  gap: 16px 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -584,7 +586,7 @@ section.bgf-suelto > button {
   grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
   grid-template-rows: 1fr auto auto auto 1fr;
   column-gap: clamp(16px, 2.4vw, 32px);
-  padding: 14px;
+  padding: 12px;
   border: 1px solid var(--tv-line);
   border-radius: var(--tv-r3);
   background: var(--tv-card);
@@ -601,7 +603,7 @@ section.bgf-suelto > button {
 .bgf-escena[data-uno] .bgf-persona > span:last-child {
   grid-row: 4;
   display: block;
-  margin-top: 14px;
+  margin-top: 12px;
   color: var(--tv-gold-ink);
   font-size: 1rem;
   font-weight: 700;
@@ -623,7 +625,7 @@ section.bgf-suelto > button {
 /* ------------------------------------------------------------------ reglas */
 .bgf-reglas {
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 .bgf-reglas[data-edad] {
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr);
@@ -634,8 +636,8 @@ section.bgf-suelto > button {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 26px;
+  gap: 12px;
+  padding: 24px;
   border-radius: var(--tv-r3);
   border: 1px solid var(--tv-line);
   background: var(--tv-card);
@@ -649,7 +651,7 @@ section.bgf-suelto > button {
 .bgf-edad p {
   margin: 0;
   color: var(--tv-t1);
-  font: 500 1rem/1.45 var(--tv-f-u);
+  font: 400 1rem/1.45 var(--tv-f-u);
 }
 
 .bgf-politicas {
@@ -666,7 +668,7 @@ section.bgf-suelto > button {
 .bgf-politicas li {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr);
-  gap: 14px;
+  gap: 16px;
   align-items: center;
   color: var(--tv-t1);
   font: 400 1rem/1.45 var(--tv-f-u);
@@ -700,7 +702,7 @@ section.bgf-suelto > button {
   min-height: 56px;
   color: var(--tv-t1);
   font-size: 1rem;
-  font-weight: 620;
+  font-weight: 600;
   list-style: none;
   cursor: pointer;
 }
@@ -711,7 +713,7 @@ section.bgf-suelto > button {
   content: '+';
   color: var(--tv-gold-ink);
   font-size: 1.375rem;
-  font-weight: 500;
+  font-weight: 400;
 }
 .bgf-preguntas summary:focus-visible {
   outline: 2px solid var(--tv-gold-ink);
@@ -721,7 +723,7 @@ section.bgf-suelto > button {
   content: '−';
 }
 .bgf-preguntas p {
-  margin: 0 0 18px;
+  margin: 0 0 16px;
   color: var(--tv-t3);
   font-size: 1rem;
   line-height: 1.55;
@@ -731,7 +733,7 @@ section.bgf-suelto > button {
 .bgf-paradas {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 10px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -742,7 +744,7 @@ section.bgf-suelto > button {
   align-items: center;
   gap: 16px;
   min-height: 76px;
-  padding: 12px 18px;
+  padding: 12px 16px;
   border: 1px solid var(--tv-line);
   border-radius: var(--tv-r3);
   background: var(--tv-card);
@@ -808,7 +810,7 @@ section.bgf-suelto > button {
 .bgf-momentos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 14px;
+  gap: 16px;
   width: 100%;
   grid-column: 1/-1;
   margin: 0;
@@ -895,10 +897,10 @@ section.bgf-suelto > button {
 /* «Mira desde cada zona»: fichas de color y la vista real del visor desde una butaca. */
 .bgf-porZona {
   grid-column: 1/-1;
-  margin-top: 18px;
+  margin-top: 16px;
 }
 .bgf-porZona > p {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   font-weight: 700;
 }
 
@@ -933,7 +935,7 @@ section.bgf-suelto > button {
 }
 
 .bgf-porZonaVista {
-  margin: 14px 0 0;
+  margin: 12px 0 0;
   overflow: hidden;
   border-radius: var(--r, 14px);
   background: #050506;
@@ -946,7 +948,7 @@ section.bgf-suelto > button {
   color: #cfccd4;
 }
 .bgf-porZonaVista figcaption {
-  padding: 10px 14px;
+  padding: 8px 12px;
   color: #cfccd4;
   font-size: 0.875rem;
 }

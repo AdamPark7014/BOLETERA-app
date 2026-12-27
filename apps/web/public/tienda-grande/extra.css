@@ -167,7 +167,7 @@ html:has(.btg) body {
 
 .btg .sugerencias h5 {
   margin: 0;
-  padding: 10px 10px 2px;
+  padding: 8px 8px 2px;
   color: var(--gold);
   font-size: 0.75rem;
   font-weight: 700;
@@ -277,7 +277,7 @@ html:has(.btg) body {
 
 .btg .hdr-ciudad > ul small {
   color: var(--tx2);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 /* ------------------------------------------------------------ héroe */
@@ -441,7 +441,7 @@ html:has(.btg) body {
   aspect-ratio: 3 / 2;
   object-fit: cover;
   border-radius: var(--r1, 12px);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .btg .creditos span {
@@ -464,7 +464,7 @@ html:has(.btg) body {
 .btg .l-miga {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.5rem;
 }
 
 .btg .l-rango button {
@@ -475,7 +475,7 @@ html:has(.btg) body {
 .btg .l-cat em {
   font-style: normal;
   margin-left: auto;
-  padding: 0 0.45rem;
+  padding: 0 0.5rem;
   border: 1px dashed var(--line2);
   border-radius: 8px;
   color: var(--tx2);
@@ -570,10 +570,10 @@ html:has(.btg) body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
   min-height: 44px;
   min-width: 46px;
-  padding: 0 0.95rem;
+  padding: 0 1rem;
   border-radius: 999px;
   font-weight: 700;
   font-size: 0.875rem;
@@ -681,7 +681,7 @@ html:has(.btg) body {
   text-decoration: underline;
   text-underline-offset: 2px;
   display: inline-block;
-  padding-block: 0.3rem;
+  padding-block: 0.25rem;
 }
 
 /* Créditos de las fotos de eventos: solo texto, más juntos. */
@@ -692,7 +692,7 @@ html:has(.btg) body {
 .btg .creditos ul.obras {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   margin-top: 20px;
 }
 
@@ -756,7 +756,7 @@ html:has(.btg) body {
   position: relative;
   z-index: 1;
   margin: -1.5rem 0 0;
-  padding: 0 10px;
+  padding: 0 8px;
   font-size: 0.75rem;
   line-height: 1.35;
   text-align: right;
@@ -768,7 +768,7 @@ html:has(.btg) body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 2rem;
-  padding-block: 14px 30px;
+  padding-block: 12px 28px;
 }
 
 .btg .ev-txt {
@@ -783,12 +783,12 @@ html:has(.btg) body {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .btg .ev-hero h1 {
   font-size: var(--h-pag);
-  font-weight: 880;
+  font-weight: 800;
   text-transform: uppercase;
   line-height: 0.92;
   text-shadow: 0 6px 40px rgba(0, 0, 0, 0.5);
@@ -806,11 +806,11 @@ html:has(.btg) body {
   font-weight: 600;
   line-height: 1.1;
   color: var(--gold-hi);
-  margin-top: 0.6rem;
+  margin-top: 0.5rem;
 }
 
 .btg .ev-con {
-  margin-top: 0.4rem;
+  margin-top: 0.5rem;
   color: var(--tx);
 }
 
@@ -827,8 +827,8 @@ html:has(.btg) body {
 .btg .ev-enlaces {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 1.4rem;
-  margin: 0.9rem 0 0;
+  gap: 0 1.5rem;
+  margin: 1rem 0 0;
   padding: 0;
   list-style: none;
 }
@@ -836,7 +836,7 @@ html:has(.btg) body {
 .btg .ev-enlaces :is(a, button) {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.5rem;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -864,11 +864,11 @@ html:has(.btg) body {
   }
 
   .btg .ev-hero h1 {
-    font-size: clamp(4rem, 9vw, 6.6rem);
+    font-size: var(--h-pag);
   }
 
   .btg .ev-hero h1[data-largo] {
-    font-size: clamp(3rem, 6.6vw, 4.8rem);
+    font-size: var(--h-pag);
   }
 }
 
@@ -933,12 +933,12 @@ html:has(.btg) body {
   .btg .ev-hero h1 {
     /* Una palabra de once letras («OCURRENCIAS», unas 8.8 em) cabe entera en la columna: con más letra se partía.
        El tope va contra la columna porque en monitores anchos el «rem» crece. */
-    font-size: min(clamp(3.3rem, 4.8vw, 7rem), calc(var(--col) / 8.9));
+    font-size: var(--h-pag);
     max-width: 8.9em;
   }
 
   .btg .ev-hero h1[data-largo] {
-    font-size: min(clamp(3rem, 4.2vw, 6rem), calc(var(--col) / 8.9));
+    font-size: var(--h-pag);
     max-width: 16ch;
   }
 
@@ -948,7 +948,7 @@ html:has(.btg) body {
 
   .btg .ev-tarjeta {
     display: block;
-    padding: 1.4rem;
+    padding: 1.5rem;
     border: 1px solid rgba(246, 223, 164, 0.3);
     border-radius: var(--r2);
     background: rgba(12, 12, 15, 0.82);
@@ -965,7 +965,7 @@ html:has(.btg) body {
   }
 
   .btg .ev-tarjeta ul {
-    margin: 0.6rem 0 0;
+    margin: 0.5rem 0 0;
     padding: 0;
     list-style: none;
   }
@@ -973,7 +973,7 @@ html:has(.btg) body {
   .btg .ev-tarjeta li {
     display: flex;
     align-items: center;
-    gap: 0.7rem;
+    gap: 0.75rem;
     min-height: 46px;
     border-bottom: 1px solid var(--line);
   }
@@ -991,19 +991,19 @@ html:has(.btg) body {
   }
 
   .btg .ev-tarjeta li b {
-    font-size: 1.125rem;
+    font-size: 1rem;
     font-variant-numeric: tabular-nums;
   }
 
   .btg .ev-nota {
-    margin-top: 0.7rem;
+    margin-top: 0.75rem;
     font-size: 0.875rem;
     color: var(--tx2);
   }
 
   .btg .ev-tarjeta .btn {
     width: 100%;
-    margin-top: 0.9rem;
+    margin-top: 1rem;
   }
 }
 
@@ -1043,7 +1043,7 @@ html:has(.btg) body {
  */
 .btg .busca .campo label {
   justify-content: center;
-  padding-top: 6px;
+  padding-top: 4px;
 }
 
 .btg .busca .campo label small {
@@ -1052,7 +1052,7 @@ html:has(.btg) body {
 
 .btg .busca .campo label :is(input, select) {
   /* El renglón sube hacia su etiqueta sin que las cajas se encimen. */
-  padding-block: 0 6px;
+  padding-block: 0 4px;
 }
 
 /* 8 px entre objetivos vecinos. */
@@ -1154,7 +1154,7 @@ html:has(.btg) body {
   }
 
   .btg .ev-hero h1 {
-    font-size: 2.25rem;
+    font-size: var(--h-pag);
   }
 }
 
@@ -1164,7 +1164,7 @@ html:has(.btg) body {
     font-size: 1.75rem;
   }
 }
-@media (max-width: 389px) {
+@media (max-width: 429px) {
   .btg .hdr-ciudad .ciudad span {
     display: none;
   }
@@ -1323,11 +1323,7 @@ html:has(.btg) body {
   outline-offset: -1px;
 }
 
-/* Lo agotado no se confunde con lo que sí se puede comprar. */
-.btg .l-card[data-agotado] .foto,
-.btg .l-fila[data-agotado] .foto {
-  filter: grayscale(0.85) brightness(0.6);
-}
+/* Lo agotado lleva su etiqueta roja y el nombre en gris; la foto se queda como es. */
 .btg .l-card[data-agotado] h3,
 .btg .l-fila[data-agotado] h3 {
   color: var(--tx);
@@ -1336,7 +1332,7 @@ html:has(.btg) body {
 @media (max-width: 699px) {
   /* La gira cabe en una pantalla: foto baja y fechas compactas. */
   .btg .gira-foto {
-    min-height: 260px;
+    min-height: 190px;
   }
   .btg .gira .fechas li {
     min-height: 64px;
@@ -1366,22 +1362,23 @@ html:has(.btg) body {
     display: none;
   }
   .btg .l-busq[data-buscar] h1 {
-    margin: 0.6rem 0 0.8rem;
+    margin: 0.5rem 0 0.75rem;
   }
   .btg .l-res {
-    margin-top: 0.9rem;
+    margin-top: 1rem;
   }
   .btg .l-barra {
     gap: 8px;
-    padding-bottom: 0.7rem;
+    padding-bottom: 0.75rem;
   }
   .btg .l-barra .l-orden {
     order: 1;
-    flex: 1 1 0;
+    /* Con base 0 cabía en el renglón de la cuenta y el selector quedaba en 40 px, encimado. */
+    flex: 1 1 160px;
   }
   .btg .l-barra .l-orden select {
     min-height: 44px;
-    padding: 0 2.2rem 0 0.9rem;
+    padding: 0 2.25rem 0 1rem;
   }
   .btg .l-barra .l-cuenta {
     order: 2;
@@ -1391,7 +1388,7 @@ html:has(.btg) body {
     order: 3;
   }
   .btg .l-activos {
-    margin: 0.6rem 0;
+    margin: 0.5rem 0;
   }
 }
 
@@ -1404,7 +1401,7 @@ html:has(.btg) body {
 
 /* ------------------------------------------------------------ listados completos: artistas, recintos y ciudades */
 .btg .l-indice {
-  padding-bottom: 0.4rem;
+  padding-bottom: 0.5rem;
 }
 .btg .l-indice h1 {
   margin-bottom: 0;
@@ -1414,7 +1411,7 @@ html:has(.btg) body {
 }
 .btg .l-todos {
   list-style: none;
-  margin-top: 1.6rem;
+  margin-top: 1.5rem;
   padding-block: 0;
   display: grid;
   gap: var(--gap);
@@ -1429,7 +1426,7 @@ html:has(.btg) body {
 }
 .btg .l-indice-rec,
 .btg .l-indice-cd {
-  margin-top: 1.6rem;
+  margin-top: 1.5rem;
 }
 @media (min-width: 700px) {
   .btg .l-todos {
@@ -1443,7 +1440,7 @@ html:has(.btg) body {
 }
 @media (min-width: 1900px) {
   .btg .l-todos {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 .btg .l-chip[aria-current] small {
@@ -1465,7 +1462,7 @@ html:has(.btg) body {
   justify-content: space-between;
   gap: 1rem;
   min-height: 64px;
-  padding: 0.6rem 1rem;
+  padding: 0.5rem 1rem;
   border: 1px solid var(--line);
   border-radius: var(--r);
   background: var(--bg1);
@@ -1500,7 +1497,7 @@ html:has(.btg) body {
 /* ------------------------------------------------------------ ayuda */
 .btg .l-atajos {
   list-style: none;
-  margin: 1.4rem 0 0;
+  margin: 1.5rem 0 0;
   padding: 0;
   display: grid;
   gap: 8px;
@@ -1509,10 +1506,10 @@ html:has(.btg) body {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.9rem;
+  gap: 1rem;
   height: 100%;
   min-height: 72px;
-  padding: 0.8rem 1rem;
+  padding: 0.75rem 1rem;
   border: 1px solid var(--line);
   border-radius: var(--r);
   background: var(--bg1);
@@ -1562,7 +1559,7 @@ html:has(.btg) body {
   justify-content: space-between;
   gap: 1rem;
   min-height: 60px;
-  padding: 0.6rem 1rem;
+  padding: 0.5rem 1rem;
   cursor: pointer;
   list-style: none;
 }
@@ -1585,8 +1582,8 @@ html:has(.btg) body {
 }
 .btg .l-temas summary h2 {
   font-family: var(--t);
-  font-size: 1.125rem;
-  font-weight: 650;
+  font-size: 1rem;
+  font-weight: 600;
   font-stretch: 100%;
   letter-spacing: -0.01em;
   line-height: 1.3;
@@ -1611,18 +1608,18 @@ html:has(.btg) body {
   min-height: 44px;
 }
 .btg .l-contacto {
-  padding: 1.2rem;
+  padding: 1.25rem;
   border: 1px solid var(--gold-lo);
   border-radius: var(--r);
   background: #1a150c;
 }
 .btg .l-contacto h2 {
   font-size: var(--h-tar);
-  font-weight: 820;
+  font-weight: 800;
   line-height: 1.1;
 }
 .btg .l-contacto p {
-  margin-top: 0.6rem;
+  margin-top: 0.5rem;
   color: var(--tx);
 }
 .btg .l-contacto .btn {
@@ -1633,7 +1630,7 @@ html:has(.btg) body {
   display: flex;
   flex-wrap: wrap;
   gap: 0 1.5rem;
-  margin-top: 1.4rem;
+  margin-top: 1.5rem;
   color: var(--tx);
   font-size: 0.875rem;
 }
@@ -1661,8 +1658,8 @@ html:has(.btg) body {
 /* El nombre grande y la gira en su renglón, sin un «·» colgando al final. */
 .btg .estelar h3 small {
   display: block;
-  margin-top: 0.3rem;
-  font-size: 1.125rem;
+  margin-top: 0.25rem;
+  font-size: 1rem;
   font-weight: 600;
   font-stretch: 100%;
   letter-spacing: 0;
@@ -1675,11 +1672,11 @@ html:has(.btg) body {
   .btg .sec-hd:has(> .ver) {
     flex-wrap: nowrap;
     align-items: center;
-    gap: 0.8rem;
+    gap: 0.75rem;
   }
   .btg .sec-hd > .ver {
     flex: none;
-    padding-inline: 0.9rem;
+    padding-inline: 1rem;
     font-size: 0.875rem;
   }
   /* «Últimos lugares» cabe completo sobre la foto angosta. */
@@ -1690,5 +1687,537 @@ html:has(.btg) body {
     padding-inline: 0.25rem;
     letter-spacing: 0;
     text-align: center;
+  }
+}
+
+/* ------------------------------------------------------------ foto arriba, nombre abajo: nada de texto sobre la foto */
+.btg .cat,
+.btg .cd {
+  padding: 0;
+  justify-content: flex-start;
+  background: #131216;
+  border: 1px solid var(--line);
+}
+.btg .cat::after,
+.btg .cd::after {
+  content: none;
+}
+.btg .cat > .foto,
+.btg .cd > .foto {
+  position: relative;
+  inset: auto;
+  z-index: 0;
+  flex: 1;
+  min-height: 0;
+}
+.btg .cat h3,
+.btg .cd h3,
+.btg .cd.g h3,
+.btg .cd.gg h3 {
+  padding: 0.75rem 1rem 0;
+  letter-spacing: normal;
+  white-space: normal;
+}
+.btg .cat p,
+.btg .cd p {
+  margin: 0.25rem 0 0;
+  padding: 0 1rem 0.75rem;
+  color: var(--tx);
+  font-size: 0.875rem;
+}
+.btg .cat .subs {
+  margin-top: 0;
+  padding: 0 1rem 1rem;
+}
+.btg .cat > .ic {
+  z-index: 1;
+}
+
+/* Con el dedo no se toca el vecino. */
+.btg .nav {
+  gap: 8px;
+}
+.btg .nav > div > a {
+  padding-inline: 0.5rem;
+}
+@media (min-width: 700px) {
+  .btg .cal-rej {
+    gap: 8px;
+  }
+}
+
+/* «Ver las 11 fechas»: siempre en teléfono; en pantalla grande, solo si la lista no las enseña todas. */
+.btg .fechas .todas {
+  display: none;
+  justify-content: center;
+}
+.btg .fechas .todas[data-sobran] {
+  display: flex;
+}
+
+/* En el teléfono la portada enseña lo primero de cada lista; lo demás está en «Ver todo». */
+@media (max-width: 699px) {
+  .btg .lista > li:nth-child(n + 6),
+  .btg .rank > li:nth-child(n + 6),
+  .btg .fechas > li:nth-child(n + 4):not(.todas),
+  .btg .ult > li:nth-child(n + 5) {
+    display: none;
+  }
+  .btg .fechas .todas {
+    display: flex;
+  }
+
+  /* Las ciudades se deslizan, como recintos y artistas. */
+  .btg .ciud {
+    display: flex;
+    margin-inline: calc(-1 * var(--pad));
+    padding-inline: var(--pad);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--pad);
+    scrollbar-width: none;
+  }
+  .btg .ciud > .cd {
+    flex: 0 0 62%;
+    height: 220px;
+    scroll-snap-align: start;
+  }
+  .btg .cats.seis {
+    grid-template-rows: 250px 200px 200px 200px;
+  }
+  /* El teléfono de muestra sobra cuando ya se está en un teléfono. */
+  .btg .app > .cels {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------ recintos y etiquetas */
+.btg .rc .plano,
+.btg .l-plano {
+  background: #17151a;
+}
+.btg .l-carril .l-foto .etq {
+  text-transform: none;
+}
+.btg .l-fila .ejemplo {
+  margin-left: 0.5rem;
+}
+
+@media (max-width: 699px) {
+  .btg .sec-hd:has(> .l-hd-der) {
+    flex-wrap: nowrap;
+  }
+  .btg .sec-hd > .l-hd-der {
+    flex: none;
+  }
+  .btg .ay {
+    grid-template-columns: 48px minmax(0, 1fr);
+    padding: 1rem;
+  }
+  .btg .ay > .ic {
+    width: 48px;
+    height: 48px;
+    padding: 8px;
+  }
+  .btg .ay h3 {
+    font-size: 1rem;
+  }
+  .btg .ay p {
+    font-size: 0.875rem;
+    margin-top: 0.25rem;
+  }
+  .btg .rank li:first-child .pos {
+    min-height: 340px;
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1099px) {
+  .btg .lista > li:nth-child(n + 6),
+  .btg .fechas > li:nth-child(n + 6):not(.todas) {
+    display: none;
+  }
+  .btg .fechas .todas {
+    display: flex;
+  }
+  .btg .fam-lista {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+  /* La tercera preventa, sola en su renglón: foto a un lado, datos al otro. */
+  .btg .pre > :last-child:nth-child(odd) {
+    flex-direction: row;
+  }
+  .btg .pre > :last-child:nth-child(odd) > .foto {
+    flex: 1;
+    aspect-ratio: auto;
+  }
+  .btg .ciud {
+    grid-auto-rows: 170px;
+  }
+}
+
+@media (min-width: 1900px) {
+  .btg .cats {
+    grid-template-rows: repeat(2, 330px);
+  }
+  .btg .ciud {
+    grid-auto-rows: 190px;
+  }
+  .btg .rc .plano {
+    aspect-ratio: 16 / 7.5;
+  }
+}
+
+/* ------------------------------------------------------------ artistas y cartelera: igual, foto arriba y nombre abajo */
+.btg .ar {
+  aspect-ratio: auto;
+  padding: 0;
+  justify-content: flex-start;
+  background: #131216;
+  border: 1px solid var(--line);
+}
+.btg .ar::after,
+.btg .cartel .arte::after {
+  content: none;
+}
+.btg .ar > .foto,
+.btg .cartel .arte > .foto {
+  position: relative;
+  inset: auto;
+  z-index: 0;
+  aspect-ratio: 4 / 5;
+}
+.btg .ar h3 {
+  padding: 0.75rem 1rem 0;
+}
+.btg .ar p {
+  margin: auto 0 0;
+  padding: 0.25rem 1rem 1rem;
+}
+.btg .cartel {
+  background: #131216;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.btg .cartel .arte {
+  aspect-ratio: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  justify-content: flex-start;
+  text-align: left;
+}
+.btg .cartel .arte > span {
+  padding: 0.75rem 1rem 0;
+  margin-bottom: 0.25rem;
+  letter-spacing: 0.08em;
+}
+.btg .cartel .arte > h3 {
+  padding: 0 1rem;
+  min-height: 0;
+  line-height: 1.05;
+}
+.btg .cartel .info {
+  padding: 0.5rem 1rem 1rem;
+}
+
+/* Una foto oscura no se confunde con la tarjeta: filo de luz donde termina. */
+.btg .cat > .foto,
+.btg .cd > .foto,
+.btg .ar > .foto,
+.btg .cartel .arte > .foto,
+.btg .l-foto,
+.btg .l-ar > .foto,
+.btg .l-plano,
+.btg .rc .plano,
+.btg .gira-foto {
+  border-bottom: 1px solid rgb(255 255 255 / 20%);
+}
+.bgc-marco {
+  border: 1px solid rgb(255 255 255 / 20%);
+}
+
+/* El número del lugar va en su placa; la foto no lleva velo. */
+@media (min-width: 700px) {
+  .btg .rank li:nth-child(n + 2) .foto::after {
+    content: none;
+  }
+}
+
+/* Artistas: renglones completos de cinco. */
+@media (min-width: 1900px) {
+  .btg .l-todos {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Buscar: la última tarjeta sola en su renglón lo ocupa entero, con la foto a un lado. */
+@media (min-width: 1100px) and (max-width: 1699px) {
+  .btg .l-salida .l-rejilla > .l-card:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1099px) {
+  .btg .giras-mas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* Tres al lado no dejan sitio a la foto junto al nombre: la foto va arriba. */
+  .btg .gm {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0.5rem;
+  }
+  .btg .gm .foto {
+    width: 100%;
+    height: 96px;
+  }
+  .btg .gm > .ic {
+    display: none;
+  }
+  .btg .ult > li:nth-child(n + 5) {
+    display: none;
+  }
+}
+@media (min-width: 700px) and (max-width: 1099px) {
+  .btg .cartel .arte > .foto {
+    aspect-ratio: 1;
+  }
+}
+@media (min-width: 1900px) {
+  .btg .cartel .arte > .foto,
+  .btg .ar > .foto {
+    aspect-ratio: 1;
+  }
+}
+.btg .btn-vidrio:not(:disabled):active {
+  background: rgb(255 255 255 / 34%);
+}
+/* La letra de la gira junto al nombre: 14 px en toda la tienda. */
+.btg .bgc-giraSub,
+.bgc-tarjeta .bgc-giraSub {
+  font-size: 0.875rem;
+}
+@media (min-width: 1900px) {
+  .btg {
+    --sec: 108px;
+  }
+  /* Un renglón completo de cuatro. */
+  .btg .ult > li:nth-child(n + 5) {
+    display: none;
+  }
+}
+
+/* Los nombres se leen como se escriben: las mayúsculas quedan para la portada y los títulos cortos. */
+.btg .estelar h3,
+.btg .cartel .arte h3,
+.btg .l-cat,
+.btg .ev-hero h1[data-largo] {
+  text-transform: none;
+  letter-spacing: -0.01em;
+}
+.btg .l-cat {
+  letter-spacing: 0;
+}
+.btg :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+/* El borde de un campo se ve (3:1 contra el fondo). */
+.btg .hdr-buscar,
+.btg .l-campo,
+.btg .l-rango input,
+.btg .l-orden select {
+  border-color: #77737f;
+}
+/* Teléfono: «Mis boletos» ya está en la barra de abajo; repetido arriba apretaba la lupa contra el logo. */
+.btg .hdr-busca .hdr-ic {
+  flex: none;
+}
+@media (max-width: 699px) {
+  .btg.con-tabbar .hdr-ic.cuenta {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------ once pantallas (27-12) */
+
+/* Con el dedo, 8 px entre filtros. */
+@media (pointer: coarse) {
+  .btg .l-ops {
+    gap: 8px;
+  }
+}
+
+/* Un solo renglón junto al número uno: la foto llena la tarjeta en vez de dejar media vacía. */
+@media (min-width: 1100px) {
+  .btg .rank {
+    grid-template-columns: minmax(0, 1.6fr) repeat(var(--cols, 3), minmax(0, 1fr));
+  }
+  .btg .rank li:nth-child(n + 2) .foto {
+    flex: 1 0 auto;
+    min-height: clamp(140px, 11vw, 260px);
+    aspect-ratio: auto;
+  }
+  /* La foto de la gira termina donde empiezan sus fechas. */
+  .btg .gira-foto {
+    border-right: 1px solid rgb(255 255 255 / 24%);
+    border-bottom: 0;
+  }
+}
+
+/* Monitores: cuatro en un renglón, sin una sola abajo. */
+@media (min-width: 1900px) {
+  .btg .ult {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 699px) {
+  /* Al bajar, y en las páginas interiores, el encabezado es un renglón: «Categorías» ya está en la barra de abajo. */
+  .btg .hdr.solido .tira {
+    display: none;
+  }
+
+  /* Tarjetas que dejan ver la siguiente. */
+  .btg .l-rejilla > .l-card .l-foto .foto {
+    aspect-ratio: 2;
+  }
+  .btg .ar > .foto,
+  .btg .cartel .arte > .foto {
+    aspect-ratio: 1;
+  }
+  .btg .cartelera > .cartel .arte > .foto {
+    aspect-ratio: 6 / 5;
+  }
+  .btg .fam-gr {
+    min-height: 380px;
+  }
+  .btg .fam-gr::after {
+    background: linear-gradient(to top, rgba(6, 6, 8, 0.96) 45%, rgba(6, 6, 8, 0));
+  }
+  .btg .fam-gr p {
+    text-wrap: balance;
+  }
+  .btg .l-ar > .foto {
+    aspect-ratio: 5 / 4;
+  }
+  .btg .pre-c > .foto {
+    aspect-ratio: 3;
+  }
+  .btg .pre-c .cuerpo {
+    position: relative;
+    padding: 0.75rem 1rem 1rem;
+  }
+  /* «Ejemplo» va sobre la foto, con su fondo: no gasta un renglón. */
+  .btg .pre-c {
+    position: relative;
+  }
+  .btg .pre-c .cuerpo > .ejemplo {
+    position: absolute;
+    left: 1rem;
+    bottom: calc(100% + 8px);
+    background: #0c0c0f;
+  }
+  .btg .gira-foto {
+    min-height: 176px;
+  }
+  .btg .fechas > li:not(.todas) {
+    padding-block: 12px;
+  }
+  .btg .fechas > li:nth-child(n + 3):not(.todas) {
+    display: none;
+  }
+  .btg .pre-c .regresiva {
+    margin: 0;
+  }
+  .btg .app ul {
+    gap: 0.75rem;
+    margin: 1rem 0;
+  }
+  .btg .app .tiendas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .btg .app .tiendas > * {
+    min-width: 0;
+    padding-inline: 0.75rem;
+  }
+  .btg .app .tiendas small {
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+  }
+}
+
+/* Teléfono acostado: el título de la categoría al lado de su foto, a la vista desde que se abre. */
+@media (min-width: 600px) and (max-width: 1099px) and (max-height: 500px) {
+  .btg .l-hero-in {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 40%;
+    gap: 1.5rem;
+  }
+  .btg .l-hero-txt {
+    display: flex;
+    justify-content: flex-start;
+  }
+  .btg .l-hero-foto,
+  .btg .l-hero-plano {
+    order: 2;
+  }
+  .btg .l-hero-foto .foto {
+    height: 220px;
+  }
+  .btg .l-hero-txt > .kicker {
+    margin: 0 0 0.5rem;
+  }
+  .btg .l-hero-txt > p {
+    margin-top: 0.5rem;
+  }
+  .btg .l-hero-txt > .l-acciones {
+    margin-top: 1rem;
+  }
+  .btg .l-hero-txt > .l-chips {
+    align-self: stretch;
+    margin-top: 1rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .btg .l-hero-txt > .l-chips > * {
+    flex: none;
+  }
+}
+
+/* Teléfono angosto: «Artista, evento o recinto» y la cuenta de eventos caben enteros. */
+@media (max-width: 389px) {
+  .btg .gira-foto {
+    min-height: 136px;
+  }
+  .btg .l-busq .l-campo {
+    gap: 0.5rem;
+    padding-left: 0.75rem;
+  }
+  .btg .l-busq .l-campo .btn {
+    padding-inline: 1rem;
+    font-size: 0.875rem;
+  }
+  .btg .l-barra .l-cuenta {
+    font-size: 0.875rem;
+  }
+}
+
+/* Ningún título deja una palabra sola abajo. */
+.btg .fila h3,
+.btg .ay h3 {
+  text-wrap: balance;
+}
+
+/* Teléfono: el calendario empieza en la semana de hoy. */
+@media (max-width: 699px) {
+  .btg .cal-rej [data-ida] {
+    display: none;
   }
 }

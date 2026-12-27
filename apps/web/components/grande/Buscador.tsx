@@ -79,7 +79,14 @@ export function Buscador({
 
   return (
     <section className="busca w" id="buscador" aria-label="Buscar eventos">
-      <form ref={forma} role="search" autoComplete="off" action="/buscar" onSubmit={buscar}>
+      <form
+        ref={forma}
+        role="search"
+        aria-label="Encuentra tu evento"
+        autoComplete="off"
+        action="/buscar"
+        onSubmit={buscar}
+      >
         <div className="campo q">
           <Ico id="lupa" />
           <label>

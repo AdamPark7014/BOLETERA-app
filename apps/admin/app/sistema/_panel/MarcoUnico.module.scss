@@ -119,6 +119,11 @@
     letter-spacing: -0.02em;
     text-transform: none;
     text-wrap: balance;
+
+    @media (max-width: 599px) {
+      font-size: 28px;
+      line-height: 36px;
+    }
   }
 
   // Título y contenido, un solo ritmo: 24 px (las pantallas viejas dejaban 56).
@@ -137,9 +142,6 @@
 
 .lienzo.lienzo {
   // La misma letra, los mismos botones de píldora y los mismos campos que las pantallas con dibujo nuevo.
-  --font-ui: var(--font-geist, 'Geist'), system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-roboto: var(--font-geist, 'Geist');
-  --font-inter: var(--font-geist, 'Geist');
   --boton-radio: 999px;
   --campo-radio: 14px;
   --fondo-switch: transparent;
@@ -150,7 +152,13 @@
 }
 
 // Un solo fondo: el de la barra. El negro propio de las pantallas viejas se veía como un parche en oscuro.
+// La letra se cambia aquí y no en el lienzo: los tamaños (`--body-sm`, `--caption`…) se arman en este elemento, y con
+// el cambio más adentro se quedaban con la letra anterior.
 .pagina.pagina > :has(> .lienzo) {
+  --font-ui: var(--font-geist, 'Geist'), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-roboto: var(--font-geist, 'Geist');
+  --font-inter: var(--font-geist, 'Geist');
+
   background: transparent;
 }
 
@@ -175,6 +183,23 @@
     padding: 4px 8px;
     overflow-x: auto;
     scrollbar-width: none;
+
+    // El borde se desvanece solo donde quedan pestañas por ver.
+    &[data-der] {
+      mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+    }
+    &[data-izq] {
+      mask-image: linear-gradient(90deg, transparent, #000 48px);
+    }
+    &[data-izq][data-der] {
+      mask-image: linear-gradient(
+        90deg,
+        transparent,
+        #000 48px,
+        #000 calc(100% - 48px),
+        transparent
+      );
+    }
 
     a {
       display: inline-flex;
@@ -206,6 +231,12 @@
 @media (min-width: 600px) and (max-height: 500px) {
   .cuerpo.cuerpo {
     padding-left: 104px;
+  }
+
+  // Teléfono acostado: el mismo título de 24 px que Hoy, Eventos y Ventas.
+  .pagina h1:not(:global([data-evento] h1)) {
+    font-size: 24px;
+    line-height: 30px;
   }
 
   .barra {

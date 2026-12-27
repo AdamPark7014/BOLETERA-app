@@ -39,6 +39,12 @@
   flex: 0 0 auto;
   min-height: 48px;
 
+  // La compra pone la letra de sus botones en blanco: sobre el dorado casi no se leía.
+  .box & {
+    background: var(--bt-pro-gold-fill);
+    color: var(--bt-pro-on-gold);
+  }
+
   @include bt.phone {
     width: 100%;
   }

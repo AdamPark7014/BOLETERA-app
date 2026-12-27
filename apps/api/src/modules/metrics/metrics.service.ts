@@ -1142,7 +1142,7 @@ export class MetricsService {
         suggestedAction: 'Evalúa liberar holds o abrir inventario adicional.',
         entityType: 'offer',
         entityId: zone.offerId,
-        entityLabel: zone.tierName,
+        entityLabel: `${zone.tierName} — ${zone.eventTitle}`,
         metricValue: zone.remainingQuantity,
         threshold: zone.totalQuantity * 0.1,
         detectedAt: new Date().toISOString(),

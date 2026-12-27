@@ -100,14 +100,14 @@
 }
 
 /* Datos y verificación en el teléfono (revisor r4: «píldoras de ancho completo que parecen campos»): lista agrupada
-   con la etiqueta a la izquierda y el valor o la insignia a la derecha, en un renglón de 48 px. */
+   con la etiqueta a la izquierda y el valor o la insignia a la derecha, en un renglón de 56 px. */
 @media (max-width: 640px) {
   .infoRows.infoRows > li {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 12px;
-    min-height: 48px;
+    min-height: 56px;
 
     > :nth-child(2) {
       display: none;
@@ -168,4 +168,16 @@
 
 .calloutAction:hover {
   filter: brightness(0.92);
+}
+
+// Panel nuevo: si falta la cuenta donde se deposita, es lo primero que se ve.
+:global([data-marco-unico]) .page > div:has(> .falta) {
+  display: flex;
+  flex-direction: column;
+
+  > .falta {
+    order: -1;
+    margin-top: 0;
+    margin-bottom: 24px;
+  }
 }

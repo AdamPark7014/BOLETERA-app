@@ -73,6 +73,10 @@ export function HeroeFicha({
   const resto = zonas.length - FILAS;
   const aLaVenta = zonas.filter((z) => !z.agotada).map((z) => z.desde);
   const desde = aLaVenta.length ? precioCorto(Math.min(...aLaVenta), moneda) : null;
+  // Lo más barato que todavía se puede comprar va primero; lo agotado, al final.
+  const enOrden = [...zonas].sort(
+    (a, b) => Number(a.agotada) - Number(b.agotada) || a.desde - b.desde
+  );
   return (
     <div className={`btg btg-trozo ${fuentesInicio}`}>
       <section className="ev-hero" aria-labelledby="evento-title" data-bt-portada="">
@@ -147,7 +151,7 @@ export function HeroeFicha({
             <aside className="ev-tarjeta" aria-label="Precio final por zona">
               <p className="t-sub">Precio por boleto · {moneda}</p>
               <ul>
-                {zonas.slice(0, FILAS).map((z) => (
+                {enOrden.slice(0, FILAS).map((z) => (
                   <li key={z.clave}>
                     <i style={{ background: z.color }} aria-hidden="true" />
                     <span>{z.nombre}</span>

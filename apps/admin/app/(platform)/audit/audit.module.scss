@@ -105,9 +105,23 @@
   flex: 0 0 auto;
 }
 
+// Quién y qué hizo, en un renglón: el ancho que sobra es para «Sobre».
 .actor {
   max-width: 240px;
   overflow-wrap: anywhere;
+}
+
+@media (min-width: 1000px) {
+  .tabla :is(th, td):nth-child(-n + 3) {
+    width: 1%;
+    padding-right: 32px;
+    white-space: nowrap;
+  }
+
+  .tabla .actor {
+    white-space: normal;
+    min-width: 160px;
+  }
 }
 
 .mas {
@@ -117,6 +131,11 @@
 
 .abrir {
   display: none;
+}
+
+// Panel nuevo: la página ya separa sus bloques; el margen propio dejaba un hueco doble sobre la lista.
+:global([data-marco-unico]) .filters {
+  margin-bottom: 0;
 }
 
 // Teléfono: buscar a la vista y lo demás tras «Filtros»; cada movimiento, un renglón de lista y no una ficha de tabla.

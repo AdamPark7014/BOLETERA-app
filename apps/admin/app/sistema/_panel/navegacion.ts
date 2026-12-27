@@ -28,7 +28,23 @@ export function personaDe(
   };
 }
 
-export function navegacionDe(modulos: ReadonlySet<Modulo>, activa: Activa): ItemNav[] {
+/** Lo de cada semana, a un clic en la barra lateral de escritorio. */
+const LATERAL: readonly { href: string; texto: string; glifo: ItemNav['glifo']; modulo: Modulo }[] =
+  [
+    { href: '/crm', texto: 'Clientes', glifo: 'users-three', modulo: 'admin.compradores' },
+    { href: '/calendar', texto: 'Calendario', glifo: 'calendar-blank', modulo: 'admin.calendario' },
+    { href: '/venues', texto: 'Recintos', glifo: 'map-pin', modulo: 'admin.recintos' },
+    { href: '/reports', texto: 'Reportes', glifo: 'chart-bar', modulo: 'admin.reportes' },
+  ];
+
+export function navegacionDe(modulos: ReadonlySet<Modulo>, activa: Activa, ruta = ''): ItemNav[] {
+  const lateral = LATERAL.filter((l) => modulos.has(l.modulo)).map((l) => ({
+    href: l.href,
+    texto: l.texto,
+    glifo: l.glifo,
+    activo: ruta === l.href || ruta.startsWith(`${l.href}/`),
+    soloLateral: true,
+  }));
   return [
     ...(modulos.has('admin.hoy')
       ? [{ href: '/dashboard', texto: 'Hoy', glifo: 'house' as const, activo: activa === 'hoy' }]
@@ -56,6 +72,7 @@ export function navegacionDe(modulos: ReadonlySet<Modulo>, activa: Activa): Item
           },
         ]
       : []),
+    ...lateral,
     {
       href: '/dashboard?vista=mas',
       texto: 'Más',

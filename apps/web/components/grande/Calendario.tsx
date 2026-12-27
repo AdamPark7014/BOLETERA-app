@@ -114,6 +114,10 @@ export function Calendario({
     }
   }
   const total = elegido?.total ?? 0;
+  // Las semanas de este mes que ya pasaron: el teléfono no gasta pantalla en ellas.
+  const idas = datos.hoy.startsWith(mes.clave)
+    ? Math.floor((mes.huecos + Number(datos.hoy.slice(8, 10)) - 1) / 7) * 7
+    : 0;
 
   return (
     <section className="marfil" id="calendario" aria-labelledby="calendario-t">
@@ -155,7 +159,7 @@ export function Calendario({
                 </span>
               ))}
               {Array.from({ length: mes.huecos }, (_, i) => (
-                <span key={`h${i}`} />
+                <span key={`h${i}`} data-ida={i < idas ? '' : undefined} />
               ))}
               {Array.from({ length: mes.dias }, (_, i) => {
                 const k = claveDe(mes.clave, i + 1);
@@ -164,20 +168,21 @@ export function Calendario({
                   <button
                     key={k}
                     type="button"
+                    data-ida={mes.huecos + i < idas ? '' : undefined}
                     aria-pressed={k === dia}
                     disabled={!info?.total}
-                    aria-label={`${fechaLarga(k)}: ${info?.total ?? 0} funciones`}
+                    aria-label={`${i + 1} ${info?.total ?? 0} ${info?.total === 1 ? 'evento' : 'eventos'}, ${fechaLarga(k)}`}
                     onClick={() => {
                       setDia(k);
                       setTodos(false);
                     }}
                   >
-                    <b>{i + 1}</b>
+                    <b>{i + 1}</b>{' '}
                     {info?.total ? (
                       <>
                         <span className="pts">
-                          {Array.from({ length: Math.min(3, info.total) }, (_, j) => (
-                            <i key={j} />
+                          {info.categorias.slice(0, 3).map((c) => (
+                            <i key={c} className={`d-${categoriaDe(c).clase}`} />
                           ))}
                         </span>
                         <span className="noms">

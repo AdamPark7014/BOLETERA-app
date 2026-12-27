@@ -2107,3 +2107,11 @@ button.inmCtl,
     }
   }
 }
+
+// Tienda en grande: ahí `--bt-hdr` vale 0 porque el encabezado reserva su propio alto; la escena medía la pantalla
+// entera y «Continuar al pago» quedaba cortado abajo.
+@media (min-width: 721px) {
+  :global(html[data-tienda='grande']) .inm {
+    height: calc(100svh - 69px);
+  }
+}

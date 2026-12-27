@@ -404,7 +404,7 @@ export function TarjetasRecinto({
         <Link key={r.slug} className="l-rc hov" href={`/venues/${r.slug}`} prefetch={false}>
           <div className="l-plano">
             {/* eslint-disable-next-line @next/next/no-img-element -- render propio en webp */}
-            <img src={r.imagen} alt="" loading="lazy" decoding="async" />
+            <img src={r.imagen} alt="" width={960} height={600} loading="lazy" decoding="async" />
           </div>
           <div className="l-cuerpo">
             <Titulo>{r.name}</Titulo>

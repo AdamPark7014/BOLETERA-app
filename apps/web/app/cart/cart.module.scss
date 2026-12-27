@@ -438,8 +438,8 @@
 /* Tienda en grande: el mismo ancho, título y tarjetas que Buscar y la ficha; en pantallas anchas el resumen va al lado. */
 :global(html[data-tienda='grande']) {
   .page {
-    max-width: 2360px;
-    padding: 24px clamp(16px, 3.6vw, 96px) 96px;
+    max-width: 1440px;
+    padding: 24px clamp(16px, 3.6vw, 56px) 96px;
     gap: 24px;
   }
 

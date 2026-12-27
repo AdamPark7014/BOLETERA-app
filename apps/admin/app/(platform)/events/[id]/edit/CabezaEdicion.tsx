@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { eventTimeZone, zoneNote } from '@boletera/shared';
 import { V4Icon } from '@boletera/ui';
+import { partirNombre } from '@/lib/partir-nombre';
 import { EventoArte, matizDeEvento } from '../../../_listas/EventoArte';
 import { asRecord, formatWhen, readString, statusLabel } from '../../_ticket/read';
 import { tonoDeEstado } from '../../_v5/util';
@@ -28,6 +29,7 @@ export function CabezaEdicion({
   const row = asRecord(event);
   const venue = asRecord(row.venue);
   const titulo = readString(row.title) ?? 'Evento';
+  const { nombre, gira } = partirNombre(titulo);
   const zona = eventTimeZone({ timezone: readString(row.timezone), venue });
   const notaZona = zoneNote(zona);
   const cuando = `${formatWhen(row.startsAt, zona)}${notaZona ? ` · ${notaZona}` : ''}`;
@@ -78,7 +80,8 @@ export function CabezaEdicion({
           <div className={own.cabezaFila}>
             <h1 className={own.cabezaTitulo}>
               <span className={own.cabezaRotulo}>Editar evento</span>
-              {titulo}
+              {nombre}
+              {gira ? <span className={own.cabezaGira}>{gira}</span> : null}
             </h1>
             <span className={own.estado} data-tono={tonoDeEstado(estado)}>
               {readString(row.publishedAt) && row.status === 'SCHEDULED'

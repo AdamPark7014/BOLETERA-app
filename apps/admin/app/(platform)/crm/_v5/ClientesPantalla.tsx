@@ -376,8 +376,8 @@ function Contenido({
 
       <div className={panel.dos}>
         <Tarjeta
-          titulo="Órdenes por día"
-          nota={`${resumen.ordenes.toLocaleString('es-MX')} en ${periodoTexto}`}
+          titulo="Ventas por día"
+          nota={`${resumen.ordenes.toLocaleString('es-MX')} órdenes en ${periodoTexto}`}
           plana
         >
           {barras && datos.diario ? (

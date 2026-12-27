@@ -113,6 +113,42 @@ test('decisiones: primero lo cobrado sin boleto y los totales cuentan lo que no 
   assert.equal(pagos.monto, 150);
 });
 
+test('quien lleva más esperando su boleto va primero y el aviso dice de qué evento es', () => {
+  const orden = (id: string, desde: string) => ({
+    id,
+    quien: id,
+    evento: 'Jazz',
+    canal: 'WEB',
+    boletos: 1,
+    monto: 10,
+    desde,
+  });
+  const { filas } = armarDecisiones({
+    porReembolsar: {
+      total: 2,
+      filas: [orden('nueva', '2026-12-25T17:00:00Z'), orden('vieja', '2026-12-04T17:00:00Z')],
+    },
+    reembolsos: { filas: [], hayMas: false },
+    sinRed: 0,
+    sinConfirmar: NADA,
+    zonas: [
+      {
+        id: 'z1',
+        titulo: 'Agotado',
+        nombre: 'General',
+        evento: 'Clásico Regio',
+        href: '/events/e1',
+      },
+    ],
+  });
+  assert.deepEqual(
+    filas.map((f) => f.clave),
+    ['sb-vieja', 'sb-nueva', 'aviso-Agotado']
+  );
+  assert.equal(filas[2]!.titulo, 'Agotado: General');
+  assert.equal(filas[2]!.detalle, 'Clásico Regio');
+});
+
 test('sin nada pendiente, cero', () => {
   const r = armarDecisiones({
     porReembolsar: NADA,

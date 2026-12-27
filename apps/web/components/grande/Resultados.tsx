@@ -316,7 +316,12 @@ export async function Resultados({ filtros: f }: { filtros: Filtros }) {
       <section className="l-busq w" data-buscar="">
         <Migas partes={[{ texto: 'Resultados' }]} />
         <h1>{titulo(f)}</h1>
-        <form className="l-campo" role="search" action="/buscar">
+        <form
+          className="l-campo"
+          role="search"
+          aria-label="Buscar en los resultados"
+          action="/buscar"
+        >
           <Ico id="lupa" />
           {CLAVES.filter((k) => !['q', 'page'].includes(k) && f[k]).map((k) => (
             <input key={k} type="hidden" name={k} value={f[k]} />
@@ -367,6 +372,7 @@ export async function Resultados({ filtros: f }: { filtros: Filtros }) {
           ) : null}
         </div>
         {f.vista === 'mapa' ? <Mapa f={f} r={r} /> : null}
+        {r.items.length ? <h2 className="sr-only">Eventos encontrados</h2> : null}
         {r.items.length ? (
           vista === 'rejilla' ? (
             <Rejilla eventos={r.items} ahora={ahora} />
