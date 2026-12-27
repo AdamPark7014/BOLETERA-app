@@ -54,6 +54,7 @@ import {
   type PeriodoClientes,
   type ResumenClientes,
 } from './clientes';
+import { usePanelNuevo } from '../../../sistema/_panel/contexto';
 import s from './clientes.module.scss';
 
 const PAGINA = 25;
@@ -150,11 +151,16 @@ function Contenido({
   token: string;
 }) {
   const { resumen } = datos;
+  // Panel nuevo: solo clientes. La venta por día y las últimas órdenes ya están en Ventas y Reportes.
+  const nuevo = usePanelNuevo();
   const barras = useMemo(
     () => (datos.diario ? prepararBarras(datos.diario, claveDiaMx(new Date()) ?? '') : null),
     [datos.diario]
   );
-  const tareas = tareasDe(resumen);
+  const tareas = tareasDe(resumen).filter((t) => !nuevo || t.prioridad !== 'baja');
+  const segmentos = ORDEN_SEGMENTOS.filter(
+    (clave) => !nuevo || (resumen.segmentos.find((x) => x.clave === clave)?.cantidad ?? 0) > 0
+  );
   const maximo = Math.max(1, ...resumen.segmentos.map((x) => x.cantidad));
   const periodoTexto = PERIODOS_CLIENTES.find((p) => p.valor === dias)?.etiqueta ?? `${dias} días`;
   const sinClientes = resumen.clientes === 0;
@@ -192,14 +198,19 @@ function Contenido({
         columnas={4}
         etiqueta="Cifras de clientes"
         pie={
-          <Franja columnas={3}>
-            <FranjaCelda etiqueta="Frecuentes" valor={resumen.frecuentes.toLocaleString('es-MX')} />
-            <FranjaCelda
-              etiqueta="Órdenes completadas"
-              valor={resumen.ordenes.toLocaleString('es-MX')}
-            />
-            <FranjaCelda etiqueta="Gasto total" valor={pesos(resumen.gasto)} />
-          </Franja>
+          nuevo ? undefined : (
+            <Franja columnas={3}>
+              <FranjaCelda
+                etiqueta="Frecuentes"
+                valor={resumen.frecuentes.toLocaleString('es-MX')}
+              />
+              <FranjaCelda
+                etiqueta="Órdenes completadas"
+                valor={resumen.ordenes.toLocaleString('es-MX')}
+              />
+              <FranjaCelda etiqueta="Gasto total" valor={pesos(resumen.gasto)} />
+            </Franja>
+          )
         }
       >
         <Cifra
@@ -228,7 +239,7 @@ function Contenido({
           onAbrir={() => irACartera('lapsing')}
         />
       </Cifras>
-      {resumen.ordenesDeMostrador > 0 ? (
+      {resumen.ordenesDeMostrador > 0 && !nuevo ? (
         <p className={panel.nota}>
           {resumen.ordenesDeMostrador.toLocaleString('es-MX')} de las órdenes del periodo son ventas
           de mostrador sin correo: cuentan en las ventas, no como clientes.
@@ -252,7 +263,7 @@ function Contenido({
           <div className={panel.dos}>
             <Tarjeta titulo="Segmentos" nota="Elige uno para filtrar la cartera" plana>
               <ul className={s.segmentos}>
-                {ORDEN_SEGMENTOS.map((clave) => {
+                {segmentos.map((clave) => {
                   const fila = resumen.segmentos.find((x) => x.clave === clave);
                   const info = SEGMENTOS[clave];
                   return (
@@ -370,78 +381,85 @@ function Contenido({
             </Tarjeta>
           </div>
 
-          <Cartera token={token} segmento={segmento} onSegmento={onSegmento} />
+          <Cartera
+            token={token}
+            segmento={segmento}
+            onSegmento={onSegmento}
+            porPagina={nuevo ? 10 : PAGINA}
+          />
         </>
       )}
 
-      <div className={panel.dos}>
-        <Tarjeta
-          titulo="Ventas por día"
-          nota={`${resumen.ordenes.toLocaleString('es-MX')} órdenes en ${periodoTexto}`}
-          plana
-        >
-          {barras && datos.diario ? (
-            <div className={s.grafica}>
-              <BarrasDia
-                datos={barras}
-                etiqueta={`Venta de los últimos ${dias === 365 ? 90 : dias} días`}
-                total={pesosDeCentavos(centavos(datos.diario.totals.amount))}
-              />
-            </div>
-          ) : (
-            <V4State icon="receipt" title="La gráfica no cargó">
-              Pulsa Actualizar para intentarlo de nuevo.
-            </V4State>
-          )}
-          <dl className={s.demanda}>
-            <div>
-              <dt>En lista de espera</dt>
-              <dd>{resumen.listaDeEspera.toLocaleString('es-MX')}</dd>
-            </div>
-            <div>
-              <dt>Órdenes del periodo</dt>
-              <dd>{resumen.ordenes.toLocaleString('es-MX')}</dd>
-            </div>
-            <div>
-              <dt>Ingreso del periodo</dt>
-              <dd>{pesos(resumen.gasto)}</dd>
-            </div>
-          </dl>
-        </Tarjeta>
-        <Tarjeta
-          titulo="Actividad reciente"
-          accion={
-            <V4Link as={Link} href="/orders">
-              Ver órdenes
-            </V4Link>
-          }
-          plana
-        >
-          {datos.actividad && datos.actividad.length > 0 ? (
-            <ul className={s.actividad}>
-              {datos.actividad.map((o) => {
-                const estado = (
-                  o.devolucion ? DEVUELTA : orderStatusMeta(o.status)
-                ).label.toLowerCase();
-                return (
-                  <li key={o.id} className={s.actividadFila}>
-                    <strong>
-                      {o.buyerName ?? o.buyerEmail ?? 'Comprador sin nombre'} compró · {estado}
-                    </strong>
-                    <span>
-                      {o.eventTitle} · {haceCuanto(o.createdAt)} · {pesos(o.total)}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <V4State icon="receipt" title="Sin actividad que mostrar">
-              Las últimas órdenes aparecerán aquí.
-            </V4State>
-          )}
-        </Tarjeta>
-      </div>
+      {nuevo ? null : (
+        <div className={panel.dos}>
+          <Tarjeta
+            titulo="Ventas por día"
+            nota={`${resumen.ordenes.toLocaleString('es-MX')} órdenes en ${periodoTexto}`}
+            plana
+          >
+            {barras && datos.diario ? (
+              <div className={s.grafica}>
+                <BarrasDia
+                  datos={barras}
+                  etiqueta={`Venta de los últimos ${dias === 365 ? 90 : dias} días`}
+                  total={pesosDeCentavos(centavos(datos.diario.totals.amount))}
+                />
+              </div>
+            ) : (
+              <V4State icon="receipt" title="La gráfica no cargó">
+                Pulsa Actualizar para intentarlo de nuevo.
+              </V4State>
+            )}
+            <dl className={s.demanda}>
+              <div>
+                <dt>En lista de espera</dt>
+                <dd>{resumen.listaDeEspera.toLocaleString('es-MX')}</dd>
+              </div>
+              <div>
+                <dt>Órdenes del periodo</dt>
+                <dd>{resumen.ordenes.toLocaleString('es-MX')}</dd>
+              </div>
+              <div>
+                <dt>Ingreso del periodo</dt>
+                <dd>{pesos(resumen.gasto)}</dd>
+              </div>
+            </dl>
+          </Tarjeta>
+          <Tarjeta
+            titulo="Actividad reciente"
+            accion={
+              <V4Link as={Link} href="/orders">
+                Ver órdenes
+              </V4Link>
+            }
+            plana
+          >
+            {datos.actividad && datos.actividad.length > 0 ? (
+              <ul className={s.actividad}>
+                {datos.actividad.map((o) => {
+                  const estado = (
+                    o.devolucion ? DEVUELTA : orderStatusMeta(o.status)
+                  ).label.toLowerCase();
+                  return (
+                    <li key={o.id} className={s.actividadFila}>
+                      <strong>
+                        {o.buyerName ?? o.buyerEmail ?? 'Comprador sin nombre'} compró · {estado}
+                      </strong>
+                      <span>
+                        {o.eventTitle} · {haceCuanto(o.createdAt)} · {pesos(o.total)}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <V4State icon="receipt" title="Sin actividad que mostrar">
+                Las últimas órdenes aparecerán aquí.
+              </V4State>
+            )}
+          </Tarjeta>
+        </div>
+      )}
 
       <p className={s.enlaceAvanzado}>
         <V4Link as={Link} href="/crm/avanzado">
@@ -458,10 +476,12 @@ function Cartera({
   token,
   segmento,
   onSegmento,
+  porPagina,
 }: {
   token: string;
   segmento: ClaveSegmento | '';
   onSegmento: (s: ClaveSegmento | '') => void;
+  porPagina: number;
 }) {
   const [busqueda, setBusqueda] = useState('');
   const q = useRetraso(busqueda.trim(), 300);
@@ -483,7 +503,7 @@ function Cartera({
     let vivo = true;
     setCargando(true);
     setError(null);
-    const p = new URLSearchParams({ page: String(pagina), limit: String(PAGINA) });
+    const p = new URLSearchParams({ page: String(pagina), limit: String(porPagina) });
     if (q) p.set('search', q);
     if (segmento) p.set('segment', segmento);
     if (canal) p.set('channel', canal);
@@ -505,7 +525,7 @@ function Cartera({
     return () => {
       vivo = false;
     };
-  }, [token, q, segmento, canal, pagina, intento]);
+  }, [token, q, segmento, canal, pagina, intento, porPagina]);
 
   const abrir = useCallback(
     (c: Cliente) => {
@@ -702,7 +722,7 @@ function Cartera({
                 disabled={cargando}
                 onClick={() => setPagina((p) => p + 1)}
               >
-                {cargando ? 'Cargando' : `Mostrar ${Math.min(PAGINA, total - filas.length)} más`}
+                {cargando ? 'Cargando' : `Mostrar ${Math.min(porPagina, total - filas.length)} más`}
               </V4Button>
             </div>
           ) : null}

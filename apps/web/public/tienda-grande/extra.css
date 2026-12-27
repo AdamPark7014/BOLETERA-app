@@ -853,10 +853,6 @@ html:has(.btg) body {
   color: var(--gold-hi);
 }
 
-.btg .ev-tarjeta {
-  display: none;
-}
-
 @media (min-width: 721px) {
   .btg .ev-hero > .foto {
     aspect-ratio: 16 / 9;
@@ -872,7 +868,7 @@ html:has(.btg) body {
   }
 }
 
-/* Escritorio: la foto llena el encabezado; el texto a la izquierda y los precios a la derecha. */
+/* Escritorio: la foto llena el encabezado; el texto a la izquierda. */
 @media (min-width: 1100px) {
   .btg .ev-hero {
     display: flex;
@@ -918,7 +914,6 @@ html:has(.btg) body {
   }
 
   .btg .ev-in {
-    grid-template-columns: minmax(0, 1fr) clamp(320px, 24vw, 500px);
     align-items: end;
     gap: 3rem;
     padding-block: 72px 44px;
@@ -940,70 +935,6 @@ html:has(.btg) body {
   .btg .ev-hero h1[data-largo] {
     font-size: var(--h-pag);
     max-width: 16ch;
-  }
-
-  .btg .ev-al-plano {
-    display: none;
-  }
-
-  .btg .ev-tarjeta {
-    display: block;
-    padding: 1.5rem;
-    border: 1px solid rgba(246, 223, 164, 0.3);
-    border-radius: var(--r2);
-    background: rgba(12, 12, 15, 0.82);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-  }
-
-  .btg .ev-tarjeta .t-sub {
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--gold);
-  }
-
-  .btg .ev-tarjeta ul {
-    margin: 0.5rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .btg .ev-tarjeta li {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    min-height: 46px;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .btg .ev-tarjeta li i {
-    flex: none;
-    width: 0.7rem;
-    height: 0.7rem;
-    border-radius: 3px;
-  }
-
-  .btg .ev-tarjeta li span {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .btg .ev-tarjeta li b {
-    font-size: 1rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .btg .ev-nota {
-    margin-top: 0.75rem;
-    font-size: 0.875rem;
-    color: var(--tx2);
-  }
-
-  .btg .ev-tarjeta .btn {
-    width: 100%;
-    margin-top: 1rem;
   }
 }
 
@@ -1290,11 +1221,6 @@ html:has(.btg) body {
 .btg .ev-hero .acciones .ev-desde small {
   display: block;
   font-size: 0.875rem;
-}
-@media (min-width: 1100px) {
-  .btg .ev-hero .acciones .ev-desde {
-    display: none;
-  }
 }
 
 /* ------------------------------------------------------------ causas comunes del capataz (27-12) */
@@ -2254,5 +2180,52 @@ html:has(.btg) body {
   .btg .gira-foto p {
     grid-column: 2;
     grid-row: 3;
+  }
+}
+
+/* ------------------------------------------------------------ portada en el teléfono */
+
+/* Envuelve lo que en el teléfono no sale: tiene su propia página (recintos, artistas, ciudades, categorías). */
+.btg .solo-ancho {
+  display: contents;
+}
+@media (max-width: 720px) {
+  .btg .solo-ancho,
+  .btg .solo-ancho-enlace {
+    display: none;
+  }
+  /* El buscador es un renglón; ciudad, fecha y categoría se afinan en los resultados. */
+  .btg .busca form {
+    grid-template-columns: minmax(0, 1fr) 52px;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 999px;
+  }
+  .btg .busca .campo {
+    min-height: 52px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+  }
+  .btg .busca .campo:not(.q),
+  .btg .busca .campo small,
+  .btg .busca .campo.q > .ic {
+    display: none;
+  }
+  .btg .busca .campo label {
+    padding-top: 0;
+  }
+  .btg .busca .campo label input {
+    padding-block: 0;
+  }
+  .btg .busca .btn {
+    min-height: 52px;
+    width: 52px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 0;
+  }
+  .btg .busca .btn .ic {
+    margin: 0;
   }
 }

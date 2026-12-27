@@ -155,6 +155,7 @@ export function EventPurchaseClient({
   vistaEjemplo = null,
   pantalla,
   grande = false,
+  boletos = null,
 }: {
   eventId: string;
   eventTitle?: string;
@@ -188,6 +189,8 @@ export function EventPurchaseClient({
   pantalla?: PantallaEscenario;
   /** Tienda «en grande» (con `TIENDA_GRANDE`): el plano pulido. Sin esto, el de siempre. */
   grande?: boolean;
+  /** Cuántos boletos eligió ya en la ficha (eventos sin plano). */
+  boletos?: number | null;
 }) {
   const router = useRouter();
   const addToCart = useCartStore((s) => s.addItem);
@@ -267,7 +270,7 @@ export function EventPurchaseClient({
   }, []);
   const [loading, setLoading] = useState(false);
   const [buyMode, setBuyMode] = useState<'map' | 'best' | 'ga'>(hasSeatMap ? 'map' : 'ga');
-  const [qty, setQty] = useState(() => cantidadInicial(focusZone));
+  const [qty, setQty] = useState(() => boletos ?? cantidadInicial(focusZone));
   /** Último error de reserva ya traducido a algo accionable. */
   const [holdError, setHoldError] = useState<InventoryError | null>(null);
   /** Código de preventa: el campo se abre a pedido o cuando la fase lo exige. */

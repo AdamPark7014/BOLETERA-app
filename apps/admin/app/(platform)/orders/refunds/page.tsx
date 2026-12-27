@@ -42,6 +42,9 @@ type RefundRow = {
   buyerName: string | null;
   buyerEmail: string | null;
   eventTitle: string | null;
+  /** Referencia del cobro en el banco: con ella se busca en su portal. */
+  cobro: string | null;
+  cobrado: number | null;
 };
 
 function readRefund(raw: unknown): RefundRow | null {
@@ -63,6 +66,8 @@ function readRefund(raw: unknown): RefundRow | null {
     buyerName: readString(order.buyerName),
     buyerEmail: readString(order.buyerEmail),
     eventTitle: readString(asRecord(order.event).title),
+    cobro: readString(order.gatewayReference),
+    cobrado: readNumber(order.chargedAmount),
   };
 }
 
@@ -162,6 +167,24 @@ function ColaBody() {
   );
 }
 
+function Copiar({ texto }: { texto: string }) {
+  const [listo, setListo] = useState(false);
+  return (
+    <button
+      type="button"
+      className={bt.copiar}
+      onClick={() =>
+        void navigator.clipboard?.writeText(texto).then(
+          () => setListo(true),
+          () => setListo(false)
+        )
+      }
+    >
+      {listo ? 'Copiada' : 'Copiar'}
+    </button>
+  );
+}
+
 function QueueView({
   token,
   rows,
@@ -176,6 +199,8 @@ function QueueView({
   const [openId, setOpenId] = useState<string | null>(rows[0]?.id ?? null);
   const [references, setReferences] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  // Cerrar el reembolso libera los lugares y no se deshace: se confirma con el monto.
+  const [seguro, setSeguro] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -288,6 +313,22 @@ function QueueView({
                       <p className={bt.pairLabel}>Solicitado</p>
                       <p className={bt.pairValue}>{formatWhen(refund.requestedAt)}</p>
                     </div>
+                    {refund.cobro ? (
+                      <div className={bt.pair}>
+                        <p className={bt.pairLabel}>Referencia del cobro</p>
+                        <p className={bt.pairValue}>
+                          {refund.cobro} <Copiar texto={refund.cobro} />
+                        </p>
+                      </div>
+                    ) : null}
+                    {refund.cobrado != null && refund.cobrado !== refund.amount ? (
+                      <div className={bt.pair}>
+                        <p className={bt.pairLabel}>Se cobró</p>
+                        <p className={bt.pairValue}>
+                          {formatMoney(refund.cobrado, refund.currency)}
+                        </p>
+                      </div>
+                    ) : null}
                     {refund.status !== 'PENDING' ? (
                       <div className={bt.pair}>
                         <p className={bt.pairLabel}>Estado</p>
@@ -318,9 +359,29 @@ function QueueView({
                     }
                   />
                   <div className={bt.actions}>
-                    <TicketButton disabled={busy !== null} onClick={() => void complete(refund)}>
-                      {busy === refund.id ? 'Registrando' : 'Ya lo devolví'}
-                    </TicketButton>
+                    {seguro === refund.id ? (
+                      <>
+                        <TicketButton
+                          disabled={busy !== null}
+                          onClick={() => void complete(refund)}
+                        >
+                          {busy === refund.id
+                            ? 'Registrando'
+                            : `Sí, devolví ${formatMoney(refund.amount, refund.currency)}`}
+                        </TicketButton>
+                        <TicketButton
+                          variant="ghost"
+                          disabled={busy !== null}
+                          onClick={() => setSeguro(null)}
+                        >
+                          Todavía no
+                        </TicketButton>
+                      </>
+                    ) : (
+                      <TicketButton disabled={busy !== null} onClick={() => setSeguro(refund.id)}>
+                        Ya lo devolví
+                      </TicketButton>
+                    )}
                   </div>
                 </div>
               ) : null}

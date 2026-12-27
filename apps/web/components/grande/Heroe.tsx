@@ -178,7 +178,11 @@ export function Heroe({ diapositivas }: { diapositivas: Diapositiva[] }) {
                         : 'Comprar boletos'}{' '}
                     <Ico id="flecha" />
                   </Link>
-                  <Link className="btn btn-vidrio btn-gr" href={d.hrefFechas} prefetch={false}>
+                  <Link
+                    className="btn btn-vidrio btn-gr solo-ancho-enlace"
+                    href={d.hrefFechas}
+                    prefetch={false}
+                  >
                     Ver fechas
                   </Link>
                 </div>

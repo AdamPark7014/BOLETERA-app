@@ -21,6 +21,7 @@ import frame from '../../(platform)/events/_ticket/frame.module.scss';
 import { Buscador } from './Buscador';
 import s from './MarcoUnico.module.scss';
 import { useModulos } from './modulos';
+import { EnPanelNuevo } from './contexto';
 import { navegacionDe, personaDe } from './navegacion';
 import './panel.scss';
 
@@ -93,61 +94,63 @@ export default function MarcoUnico({
       >
         {null}
       </Marco>
-      <V4Root
-        theme={tema}
-        className={`${v5.marco} ${s.cuerpo}`}
-        data-marco-v5=""
-        data-marco-unico=""
-      >
-        <header className={s.barra}>
-          <Link href={atrasDe(ruta, seccion)} className={s.circulo} aria-label="Atrás">
-            <Glifo nombre="caret-left" peso="bold" tam={20} />
-          </Link>
-          <p
-            className={tituloVisible ? `${s.titulo} ${s.tituloOn}` : s.titulo}
-            aria-hidden={tituloVisible ? undefined : true}
-          >
-            {titulo}
-          </p>
-          <button
-            type="button"
-            className={s.circulo}
-            aria-label="Buscar"
-            aria-haspopup="dialog"
-            onClick={() => setBuscando(true)}
-          >
-            <Glifo nombre="magnifying-glass" tam={20} />
-          </button>
-        </header>
-        {hermanas.length > 1 && enLista ? (
-          <nav
-            ref={tira}
-            className={s.hermanas}
-            aria-label="Pantallas de este módulo"
-            data-scroll-x
-            data-izq={bordes.izq ? '' : undefined}
-            data-der={bordes.der ? '' : undefined}
-          >
-            {hermanas.map((h) => (
-              <Link key={h.id} href={h.href} aria-current={h.id === actual ? 'page' : undefined}>
-                {h.label}
-              </Link>
-            ))}
-          </nav>
-        ) : null}
-        <div id="contenido-frame" className={s.pagina}>
-          {nueva ? (
-            children
-          ) : (
-            <BlackTicketRoot
-              density="admin"
-              className={tema === 'dark' ? frame.root : `${frame.root} ${frame.claro}`}
+      <EnPanelNuevo.Provider value>
+        <V4Root
+          theme={tema}
+          className={`${v5.marco} ${s.cuerpo}`}
+          data-marco-v5=""
+          data-marco-unico=""
+        >
+          <header className={s.barra}>
+            <Link href={atrasDe(ruta, seccion)} className={s.circulo} aria-label="Atrás">
+              <Glifo nombre="caret-left" peso="bold" tam={20} />
+            </Link>
+            <p
+              className={tituloVisible ? `${s.titulo} ${s.tituloOn}` : s.titulo}
+              aria-hidden={tituloVisible ? undefined : true}
             >
-              <div className={`${frame.canvas} ${s.lienzo}`}>{children}</div>
-            </BlackTicketRoot>
-          )}
-        </div>
-      </V4Root>
+              {titulo}
+            </p>
+            <button
+              type="button"
+              className={s.circulo}
+              aria-label="Buscar"
+              aria-haspopup="dialog"
+              onClick={() => setBuscando(true)}
+            >
+              <Glifo nombre="magnifying-glass" tam={20} />
+            </button>
+          </header>
+          {hermanas.length > 1 && enLista ? (
+            <nav
+              ref={tira}
+              className={s.hermanas}
+              aria-label="Pantallas de este módulo"
+              data-scroll-x
+              data-izq={bordes.izq ? '' : undefined}
+              data-der={bordes.der ? '' : undefined}
+            >
+              {hermanas.map((h) => (
+                <Link key={h.id} href={h.href} aria-current={h.id === actual ? 'page' : undefined}>
+                  {h.label}
+                </Link>
+              ))}
+            </nav>
+          ) : null}
+          <div id="contenido-frame" className={s.pagina}>
+            {nueva ? (
+              children
+            ) : (
+              <BlackTicketRoot
+                density="admin"
+                className={tema === 'dark' ? frame.root : `${frame.root} ${frame.claro}`}
+              >
+                <div className={`${frame.canvas} ${s.lienzo}`}>{children}</div>
+              </BlackTicketRoot>
+            )}
+          </div>
+        </V4Root>
+      </EnPanelNuevo.Provider>
     </TemaContext.Provider>
   );
 }

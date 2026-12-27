@@ -860,6 +860,13 @@ function EditBody() {
                       onChange={(e) => setField('venueId', e.target.value)}
                     >
                       <option value="">Elegir recinto</option>
+                      {/* Si la lista no cargó, el recinto guardado sigue a la vista: no parece vacío. */}
+                      {form.venueId && !venueChoices.some((v) => v.value === form.venueId) ? (
+                        <option value={form.venueId}>
+                          {(evento.venue as { name?: string } | undefined)?.name ??
+                            'Recinto actual'}
+                        </option>
+                      ) : null}
                       {venueChoices.map((venue) => (
                         <option key={venue.value} value={venue.value}>
                           {venue.hint ? `${venue.label} · ${venue.hint}` : venue.label}

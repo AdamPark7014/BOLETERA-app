@@ -10,6 +10,9 @@ import { formatCount } from '../../events/_ticket/read';
 import { CreateVenuePanel } from '../_components/CreateVenuePanel';
 import { failMessage, mainLayout, readVenue, type Venue } from '../_lib/ficha';
 import { MiniPlano } from './MiniPlano';
+import { Buscador } from '../../_listas/Panel';
+import { ListaFiltro } from '../../_listas/ListaFiltro';
+import { usePanelNuevo } from '../../../sistema/_panel/contexto';
 import s from './recintos.module.scss';
 
 const ESTADO_PLANO: Record<string, { texto: string; tono: 'ok' | 'aviso' | 'quieto' }> = {
@@ -29,6 +32,8 @@ function nombrePlano(name: string | null): string | null {
   return limpio || null;
 }
 
+const sinAcentos = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 function plural(n: number, uno: string, varios: string): string {
   return `${formatCount(n)} ${n === 1 ? uno : varios}`;
 }
@@ -42,6 +47,10 @@ export function ListaRecintos() {
   const [fallo, setFallo] = useState<string | null>(null);
   const [intento, setIntento] = useState(0);
   const [creando, setCreando] = useState(false);
+  // Panel nuevo: buscar y elegir ciudad en vez de recorrer la lista; las cifras van en el subtítulo.
+  const nuevo = usePanelNuevo();
+  const [busca, setBusca] = useState('');
+  const [ciudad, setCiudad] = useState('');
 
   useEffect(() => {
     if (!token || !puedeVer) return;
@@ -107,6 +116,15 @@ export function ListaRecintos() {
   }
   if (venues === null) return <Cargando />;
 
+  const listaCiudades = [...new Set(venues.map((v) => (v.city ?? '').trim()).filter(Boolean))].sort(
+    (a, b) => a.localeCompare(b, 'es-MX')
+  );
+  const aguja = sinAcentos(busca.trim());
+  const visibles = venues.filter(
+    (v) =>
+      (!ciudad || (v.city ?? '').trim() === ciudad) &&
+      (!aguja || sinAcentos(`${v.name} ${v.city ?? ''}`).includes(aguja))
+  );
   const columnas =
     resumen.hayAccesibles && resumen.hayBloqueos
       ? s.cols3
@@ -122,7 +140,7 @@ export function ListaRecintos() {
           <p className={s.sub}>
             {venues.length === 0
               ? 'Todavía no hay recintos.'
-              : `${plural(venues.length, 'recinto', 'recintos')} · ${plural(resumen.ciudades, 'ciudad', 'ciudades')}`}
+              : `${plural(venues.length, 'recinto', 'recintos')} · ${plural(resumen.ciudades, 'ciudad', 'ciudades')}${nuevo ? ` · ${formatCount(resumen.aforo)} lugares` : ''}`}
           </p>
         </div>
         {puedeEditar && !creando ? (
@@ -157,37 +175,68 @@ export function ListaRecintos() {
         </V4State>
       ) : (
         <>
-          <ul className={s.cifras} aria-label="Resumen de recintos">
-            <li>
-              <a href="#lista-recintos" className={s.cifra}>
-                <span className={s.cifraEt}>Recintos</span>
-                <span className={s.cifraValor}>{formatCount(venues.length)}</span>
-                <span className={s.cifraNota}>
-                  {plural(resumen.ciudades, 'ciudad', 'ciudades')}
-                </span>
-              </a>
-            </li>
-            <li>
-              <Link href="/reports/egress" className={s.cifra}>
-                <span className={s.cifraEt}>Aforo combinado</span>
-                <span className={s.cifraValor}>{formatCount(resumen.aforo)}</span>
-                <span className={s.cifraNota}>butacas y lugares</span>
-              </Link>
-            </li>
-            <li>
-              <Link href="/calendar" className={s.cifra}>
-                <span className={s.cifraEt}>Fechas bloqueadas</span>
-                <span className={s.cifraValor}>{formatCount(resumen.fechas)}</span>
-                <span className={s.cifraNota}>
-                  {resumen.conFechas > 0
-                    ? `en ${plural(resumen.conFechas, 'recinto', 'recintos')}`
-                    : 'ninguna por ahora'}
-                </span>
-              </Link>
-            </li>
-          </ul>
+          {nuevo ? (
+            <div className={s.barra}>
+              <Buscador
+                valor={busca}
+                onChange={setBusca}
+                etiqueta="Buscar recintos por nombre o ciudad"
+                placeholder="Recinto o ciudad"
+              />
+              <ListaFiltro
+                etiqueta="Ciudad"
+                icono="map-pin"
+                valor={ciudad}
+                opciones={[
+                  { value: '', label: 'Todas las ciudades' },
+                  ...listaCiudades.map((c) => ({ value: c, label: c })),
+                ]}
+                onChange={setCiudad}
+              />
+            </div>
+          ) : (
+            <ul className={s.cifras} aria-label="Resumen de recintos">
+              <li>
+                <a href="#lista-recintos" className={s.cifra}>
+                  <span className={s.cifraEt}>Recintos</span>
+                  <span className={s.cifraValor}>{formatCount(venues.length)}</span>
+                  <span className={s.cifraNota}>
+                    {plural(resumen.ciudades, 'ciudad', 'ciudades')}
+                  </span>
+                </a>
+              </li>
+              <li>
+                <Link href="/reports/egress" className={s.cifra}>
+                  <span className={s.cifraEt}>Aforo combinado</span>
+                  <span className={s.cifraValor}>{formatCount(resumen.aforo)}</span>
+                  <span className={s.cifraNota}>butacas y lugares</span>
+                </Link>
+              </li>
+              <li>
+                <Link href="/calendar" className={s.cifra}>
+                  <span className={s.cifraEt}>Fechas bloqueadas</span>
+                  <span className={s.cifraValor}>{formatCount(resumen.fechas)}</span>
+                  <span className={s.cifraNota}>
+                    {resumen.conFechas > 0
+                      ? `en ${plural(resumen.conFechas, 'recinto', 'recintos')}`
+                      : 'ninguna por ahora'}
+                  </span>
+                </Link>
+              </li>
+            </ul>
+          )}
 
-          <ul id="lista-recintos" className={s.lista} aria-label="Recintos">
+          {visibles.length === 0 ? (
+            <V4State title="Ningún recinto coincide" icon="map-trifold">
+              Prueba con otro nombre o con todas las ciudades.
+            </V4State>
+          ) : null}
+          <ul
+            id="lista-recintos"
+            className={`${s.lista} ${nuevo ? s.compacta : ''}`}
+            hidden={visibles.length === 0}
+            aria-label="Recintos"
+          >
             <li className={`${s.encabezado} ${columnas}`} aria-hidden="true">
               <span />
               <span>Recinto</span>
@@ -196,7 +245,7 @@ export function ListaRecintos() {
               {resumen.hayBloqueos ? <span>Bloqueos</span> : null}
               <span />
             </li>
-            {venues.map((venue) => (
+            {visibles.map((venue) => (
               <FilaRecinto
                 key={venue.id}
                 venue={venue}
@@ -235,6 +284,7 @@ function FilaRecinto({
   const lugar = [venue.city, venue.state].filter(Boolean).join(', ') || 'Sin ciudad';
   const tipo = conPlano ? nombrePlano(plano?.name ?? null) : null;
   const fechas = venue.blackouts.length;
+  const nuevo = usePanelNuevo();
   return (
     <li className={`${s.fila} ${columnas}`}>
       <div className={`${s.miniatura} ${conPlano ? '' : s.miniaturaVacia}`} aria-hidden="true">
@@ -263,9 +313,9 @@ function FilaRecinto({
         </Link>
         <span className={s.lugar}>
           {lugar}
-          {tipo ? ` · ${tipo}` : conPlano ? '' : ' · cupo declarado'}
+          {nuevo ? '' : tipo ? ` · ${tipo}` : conPlano ? '' : ' · cupo declarado'}
         </span>
-        {estado ? (
+        {nuevo && estado?.tono === 'ok' ? null : estado ? (
           <span className={s.estado} data-tono={estado.tono}>
             {estado.texto}
           </span>
@@ -307,9 +357,12 @@ function FilaRecinto({
         ) : (
           <span />
         )}
-        <V4Button as={Link} href={`/venues/${venue.id}`} variant="ghost">
-          Abrir ficha
-        </V4Button>
+        {/* Panel nuevo: todo el renglón abre la ficha. */}
+        {nuevo ? null : (
+          <V4Button as={Link} href={`/venues/${venue.id}`} variant="ghost">
+            Abrir ficha
+          </V4Button>
+        )}
       </div>
     </li>
   );

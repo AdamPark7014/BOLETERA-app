@@ -3,6 +3,12 @@
 // con `?zone=` en el enlace).
 
 export const BOLETOS_SUGERIDOS = 2;
+export const BOLETOS_MAXIMOS = 8;
+
+/** Cuántos boletos se pueden pedir de una zona: el tope por compra o los que queden. */
+export function topeDeBoletos(libres: number | null | undefined): number {
+  return libres == null ? BOLETOS_MAXIMOS : Math.max(1, Math.min(BOLETOS_MAXIMOS, libres));
+}
 
 export type ModoDeCompra = 'map' | 'best' | 'ga';
 

@@ -25,6 +25,8 @@ import { Segment, SheetSelect } from '../events/_ticket/controls';
 import styles from '../events/_ticket/frame.module.scss';
 import { formatCount, formatWhen } from '../events/_ticket/read';
 import { actionLabel, entityLabel } from './_lib/labels';
+import { usePanelNuevo } from '../../sistema/_panel/contexto';
+import { ListaAgrupada } from './ListaAgrupada';
 import own from './audit.module.scss';
 
 type AuditRow = {
@@ -140,6 +142,7 @@ export default function AuditPage() {
 
 function AuditoriaBody() {
   const session = useSession();
+  const nuevo = usePanelNuevo();
   const [rows, setRows] = useState<AuditRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
@@ -351,17 +354,19 @@ function AuditoriaBody() {
               }}
             />
           </div>
-          <div className={own.fixed}>
-            <p className={own.label}>Filas a traer</p>
-            <div className={own.seg}>
-              <Segment
-                label="Filas a traer"
-                value={limit}
-                options={LIMIT_OPTIONS}
-                onChange={setLimit}
-              />
+          {nuevo ? null : (
+            <div className={own.fixed}>
+              <p className={own.label}>Filas a traer</p>
+              <div className={own.seg}>
+                <Segment
+                  label="Filas a traer"
+                  value={limit}
+                  options={LIMIT_OPTIONS}
+                  onChange={setLimit}
+                />
+              </div>
             </div>
-          </div>
+          )}
         </div>
         <div className={`${own.line} ${own.cuenta}`}>
           <p className={styles.tertiary}>
@@ -394,7 +399,9 @@ function AuditoriaBody() {
           <p className={styles.quiet}>
             {rows.length === 0
               ? 'Aquí quedarán los cambios de precios, reembolsos, accesos y equipo.'
-              : 'Amplía el rango, trae más filas o quita un filtro.'}
+              : nuevo
+                ? 'Amplía el rango o quita un filtro.'
+                : 'Amplía el rango, trae más filas o quita un filtro.'}
           </p>
           {anyFilter ? (
             <TicketButton variant="ghost" onClick={clearFilters}>
@@ -402,6 +409,33 @@ function AuditoriaBody() {
             </TicketButton>
           ) : null}
         </div>
+      ) : nuevo ? (
+        <>
+          <ListaAgrupada
+            hoy={dayKeyInZone(new Date(), PLATFORM_TIMEZONE)}
+            movimientos={filtered.map((row) => ({
+              id: row.id,
+              cuando: row.createdAt,
+              dia: dayKeyInZone(new Date(row.createdAt), PLATFORM_TIMEZONE),
+              accion: labelOf(row.action),
+              alerta: NOTABLE_BY_VALUE.get(row.action)?.severity === 'alert',
+              quien: actorOf(row),
+              // Sin folio ni nombre, el tipo a secas («Apartado») no dice nada.
+              sobre: row.entityName ?? '',
+            }))}
+          />
+          {rows.length >= Number(limit) && limit !== '500' ? (
+            <div className={own.mas}>
+              <TicketButton
+                variant="secondary"
+                disabled={loading}
+                onClick={() => setLimit(limit === '80' ? '200' : '500')}
+              >
+                {loading ? 'Cargando' : 'Ver más antiguos'}
+              </TicketButton>
+            </div>
+          ) : null}
+        </>
       ) : (
         <>
           <div className={`${styles.tableWrap} ${own.tabla}`} data-scroll-x>

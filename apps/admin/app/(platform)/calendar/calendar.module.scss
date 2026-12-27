@@ -244,3 +244,124 @@
     display: block;
   }
 }
+
+// Panel nuevo: el mes en una tarjeta, con el día abierto al lado (laptop) o debajo (teléfono y tableta).
+:global([data-marco-unico]) {
+  .grid {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--ink-raised);
+  }
+  .weekday {
+    border-right: 0;
+    text-align: center;
+  }
+  .cell {
+    border-right: 0;
+    background: transparent;
+  }
+  .cell:hover {
+    background: var(--ink-overlay);
+  }
+  .dayNumber {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+  }
+  .today .dayNumber {
+    box-shadow: inset 0 0 0 1.5px var(--gold);
+  }
+  .selected {
+    background: transparent;
+    box-shadow: none;
+    .dayNumber {
+      background: var(--text);
+      color: var(--ink-raised);
+    }
+  }
+  .count {
+    gap: 3px;
+    justify-content: center;
+    i {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--gold);
+    }
+  }
+  .item {
+    line-height: 18px;
+  }
+  .diaTitulo {
+    margin: 0 0 4px;
+    font: 600 16px/24px var(--font-text, inherit);
+    &::first-letter {
+      text-transform: uppercase;
+    }
+  }
+  .diaLista {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    li + li {
+      border-top: 1px solid var(--line);
+    }
+  }
+  .diaEvento {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px 0;
+    color: var(--text);
+    font: var(--body-sm);
+    text-decoration: none;
+    time {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    > span {
+      display: grid;
+      gap: 2px;
+      > span,
+      small {
+        color: var(--text-secondary);
+        font: inherit;
+      }
+    }
+    &:hover b {
+      text-decoration: underline;
+    }
+    &:focus-visible {
+      outline: 1.5px solid var(--focus);
+      outline-offset: 2px;
+    }
+  }
+  .dia {
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--ink-raised);
+  }
+  @media (max-width: 800px) {
+    .count {
+      display: flex;
+    }
+    .cell {
+      align-items: center;
+    }
+    .dia {
+      margin-top: 12px;
+    }
+  }
+  @media (min-width: 1200px) {
+    .mes:has(.dia) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      gap: 20px;
+      align-items: start;
+    }
+  }
+}

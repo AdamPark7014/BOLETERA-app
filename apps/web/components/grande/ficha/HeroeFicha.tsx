@@ -14,11 +14,9 @@ export type ZonaPrecio = {
   color: string;
 };
 
-const FILAS = 6;
-
 /**
  * El encabezado de la ficha «en grande», como la maqueta aprobada: la foto a todo lo ancho, el nombre enorme, lo que
- * hay que saber y la tabla de precios por zona. En teléfono y tableta la foto va entera arriba y el texto debajo.
+ * hay que saber y un solo botón: las zonas y sus precios van una vez, justo debajo. En teléfono y tableta la foto va entera arriba y el texto debajo.
  */
 export function HeroeFicha({
   ficha,
@@ -70,13 +68,8 @@ export function HeroeFicha({
 }) {
   const varias = ficha.funciones.length > 1;
   const fechas = textoFechas(varias ? ficha.funciones : [startsAt], zona);
-  const resto = zonas.length - FILAS;
   const aLaVenta = zonas.filter((z) => !z.agotada).map((z) => z.desde);
   const desde = aLaVenta.length ? precioCorto(Math.min(...aLaVenta), moneda) : null;
-  // Lo más barato que todavía se puede comprar va primero; lo agotado, al final.
-  const enOrden = [...zonas].sort(
-    (a, b) => Number(a.agotada) - Number(b.agotada) || a.desde - b.desde
-  );
   return (
     <div className={`btg btg-trozo ${fuentesInicio}`}>
       <section className="ev-hero" aria-labelledby="evento-title" data-bt-portada="">
@@ -137,40 +130,10 @@ export function HeroeFicha({
                     {conPlano ? 'Elegir lugares' : 'Elegir boletos'}
                   </button>
                 )}
-                {conPlano ? (
-                  <a className="btn btn-vidrio btn-gr ev-al-plano" href="#elegir">
-                    <Ico id="cubo" />
-                    Ver plano y precios
-                  </a>
-                ) : null}
               </div>
             ) : null}
             {children}
           </div>
-          {zonas.length ? (
-            <aside className="ev-tarjeta" aria-label="Precio final por zona">
-              <p className="t-sub">Precio por boleto · {moneda}</p>
-              <ul>
-                {enOrden.slice(0, FILAS).map((z) => (
-                  <li key={z.clave}>
-                    <i style={{ background: z.color }} aria-hidden="true" />
-                    <span>{z.nombre}</span>
-                    <b>{z.agotada ? 'Agotada' : precioCorto(z.desde, moneda)}</b>
-                  </li>
-                ))}
-              </ul>
-              <p className="ev-nota">
-                {resto > 0 ? `Y ${resto} ${resto === 1 ? 'zona' : 'zonas'} más. ` : ''}
-                Precio final con cargos e IVA.
-              </p>
-              {compra ? (
-                <a className="btn btn-linea" href="#elegir">
-                  {conPlano ? 'Ver plano y lugares' : 'Ver zonas y lugares'}
-                  <Ico id="flecha" />
-                </a>
-              ) : null}
-            </aside>
-          ) : null}
         </div>
       </section>
     </div>

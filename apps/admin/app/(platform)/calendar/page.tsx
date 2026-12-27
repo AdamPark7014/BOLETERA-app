@@ -27,6 +27,8 @@ import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { Segment, SheetSelect } from '../events/_ticket/controls';
 import styles from '../events/_ticket/frame.module.scss';
 import { formatCount, formatInZone } from '../events/_ticket/read';
+import { partirNombre } from '@/lib/partir-nombre';
+import { usePanelNuevo } from '../../sistema/_panel/contexto';
 import local from './calendar.module.scss';
 
 type CalendarView = 'month' | 'week' | 'timeline';
@@ -212,7 +214,8 @@ function CalendarContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const nuevo = usePanelNuevo();
+  const [tocado, setSelectedDate] = useState<string | null>(null);
 
   const viewParam = searchParams.get('view');
   const view: CalendarView = viewParam === 'week' || viewParam === 'timeline' ? viewParam : 'month';
@@ -355,8 +358,14 @@ function CalendarContent() {
 
   const monthCells = useMemo(() => {
     const gridStart = startOfWeek(new Date(anchor.getFullYear(), anchor.getMonth(), 1));
-    return Array.from({ length: 42 }, (_, index) => addDays(gridStart, index));
-  }, [anchor]);
+    const dias = Array.from({ length: 42 }, (_, index) => addDays(gridStart, index));
+    // Panel nuevo: sin la semana final que ya es toda del mes siguiente.
+    return nuevo
+      ? dias.filter(
+          (_, i) => dias[i - (i % 7)]! <= new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0)
+        )
+      : dias;
+  }, [anchor, nuevo]);
   const weekDays = useMemo(
     () => Array.from({ length: 7 }, (_, index) => addDays(startOfWeek(anchor), index)),
     [anchor]
@@ -369,7 +378,16 @@ function CalendarContent() {
   const venues = new Set(visibleEvents.map((event) => event.venue).filter(Boolean)).size;
   const activeFilters = Number(Boolean(statusFilter)) + Number(Boolean(venueFilter));
   const today = todayKey();
-  const perCell = density === 'compact' ? 2 : 4;
+  const perCell = nuevo || density === 'compact' ? 2 : 4;
+  // Panel nuevo: siempre hay un día abierto (el tocado, hoy o el primero con eventos).
+  const conEventos = Array.from(eventsByDay.keys()).sort();
+  const selectedDate =
+    tocado ??
+    (nuevo && view === 'month'
+      ? today >= monthStart && today <= monthEnd
+        ? today
+        : (conEventos[0] ?? null)
+      : null);
   const selectedEvents = selectedDate ? (eventsByDay.get(selectedDate) ?? []) : [];
 
   const retry = () => {
@@ -425,15 +443,17 @@ function CalendarContent() {
               onChange={(value) => updateUrl({ venue: value || null })}
             />
           </div>
-          <div className={local.densidad}>
-            <p className={local.filterLabel}>Densidad</p>
-            <Segment
-              label="Densidad de eventos"
-              value={density}
-              options={DENSITY_OPTIONS}
-              onChange={(value) => updateUrl({ density: value === 'comfortable' ? null : value })}
-            />
-          </div>
+          {nuevo ? null : (
+            <div className={local.densidad}>
+              <p className={local.filterLabel}>Densidad</p>
+              <Segment
+                label="Densidad de eventos"
+                value={density}
+                options={DENSITY_OPTIONS}
+                onChange={(value) => updateUrl({ density: value === 'comfortable' ? null : value })}
+              />
+            </div>
+          )}
         </div>
         {activeFilters > 0 ? (
           <div>
@@ -468,7 +488,7 @@ function CalendarContent() {
               {eventsByDay.size === 1 ? '1 día' : `${formatCount(eventsByDay.size)} días`}
               {' · '}
               {venues === 1 ? '1 recinto' : `${formatCount(venues)} recintos`}
-              {capacity > 0 ? ` · ${formatCount(capacity)} lugares` : ''}
+              {capacity > 0 && !nuevo ? ` · ${formatCount(capacity)} lugares` : ''}
             </p>
           ) : null}
 
@@ -482,69 +502,84 @@ function CalendarContent() {
             </div>
           ) : null}
 
-          {visibleEvents.length > 0 && view === 'month' ? (
-            <div
-              className={`${local.grid} ${local.block} ${density === 'compact' ? local.compact : ''}`}
-              role="grid"
-              aria-label={`Calendario de ${formatRangeTitle(view, anchor)}`}
-            >
-              <div className={local.renglon} role="row">
-                {WEEKDAYS.map((day) => (
-                  <div key={day} className={local.weekday} role="columnheader">
-                    {day}
+          <div className={local.mes}>
+            {visibleEvents.length > 0 && view === 'month' ? (
+              <div
+                className={`${local.grid} ${local.block} ${density === 'compact' ? local.compact : ''}`}
+                role="grid"
+                aria-label={`Calendario de ${formatRangeTitle(view, anchor)}`}
+              >
+                <div className={local.renglon} role="row">
+                  {WEEKDAYS.map((day) => (
+                    <div key={day} className={local.weekday} role="columnheader">
+                      {day}
+                    </div>
+                  ))}
+                </div>
+                {semanas(monthCells).map((semana) => (
+                  <div key={localIso(semana[0]!)} className={local.renglon} role="row">
+                    {semana.map((day) => {
+                      const date = localIso(day);
+                      const events = eventsByDay.get(date) ?? [];
+                      const classes = [
+                        local.cell,
+                        day.getMonth() !== anchor.getMonth() ? local.outside : '',
+                        date === today ? local.today : '',
+                        selectedDate === date ? local.selected : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ');
+                      return (
+                        <button
+                          key={date}
+                          type="button"
+                          role="gridcell"
+                          aria-selected={selectedDate === date}
+                          className={classes}
+                          onClick={() =>
+                            setSelectedDate(selectedDate === date && !nuevo ? null : date)
+                          }
+                        >
+                          <span className={local.oculto}>
+                            {uiDayLabel(day)},{' '}
+                            {events.length === 1 ? '1 evento' : `${events.length} eventos`}
+                          </span>
+                          <span className={local.dayNumber} aria-hidden="true">
+                            {day.getDate()}
+                          </span>
+                          {events.length > 0 ? (
+                            <span className={local.count} aria-hidden="true">
+                              {nuevo
+                                ? events.slice(0, 3).map((e) => <i key={e.id} />)
+                                : events.length}
+                            </span>
+                          ) : null}
+                          {events.slice(0, perCell).map((event) => (
+                            <span key={event.id} className={local.item}>
+                              {event.startTime ? <time>{event.startTime} </time> : null}
+                              {nuevo ? partirNombre(event.title).nombre : event.title}
+                            </span>
+                          ))}
+                          {events.length > perCell ? (
+                            <span className={local.item}>+{events.length - perCell} más</span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
                   </div>
                 ))}
               </div>
-              {semanas(monthCells).map((semana) => (
-                <div key={localIso(semana[0]!)} className={local.renglon} role="row">
-                  {semana.map((day) => {
-                    const date = localIso(day);
-                    const events = eventsByDay.get(date) ?? [];
-                    const classes = [
-                      local.cell,
-                      day.getMonth() !== anchor.getMonth() ? local.outside : '',
-                      date === today ? local.today : '',
-                      selectedDate === date ? local.selected : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ');
-                    return (
-                      <button
-                        key={date}
-                        type="button"
-                        role="gridcell"
-                        aria-selected={selectedDate === date}
-                        className={classes}
-                        onClick={() => setSelectedDate(selectedDate === date ? null : date)}
-                      >
-                        <span className={local.oculto}>
-                          {uiDayLabel(day)},{' '}
-                          {events.length === 1 ? '1 evento' : `${events.length} eventos`}
-                        </span>
-                        <span className={local.dayNumber} aria-hidden="true">
-                          {day.getDate()}
-                        </span>
-                        {events.length > 0 ? (
-                          <span className={local.count} aria-hidden="true">
-                            {events.length}
-                          </span>
-                        ) : null}
-                        {events.slice(0, perCell).map((event) => (
-                          <span key={event.id} className={local.item}>
-                            {event.startTime ? <time>{event.startTime} </time> : null}
-                            {event.title}
-                          </span>
-                        ))}
-                        {events.length > perCell ? (
-                          <span className={local.item}>+{events.length - perCell} más</span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          ) : null}
+            ) : null}
+            {view === 'month' && selectedDate ? (
+              <div className={`${local.block} ${local.dia}`}>
+                {nuevo ? (
+                  <Dia date={selectedDate} esHoy={selectedDate === today} events={selectedEvents} />
+                ) : (
+                  <DayRows date={selectedDate} events={selectedEvents} density="comfortable" />
+                )}
+              </div>
+            ) : null}
+          </div>
 
           {visibleEvents.length > 0 && view === 'week' ? (
             <div
@@ -579,12 +614,6 @@ function CalendarContent() {
                 ))}
             </div>
           ) : null}
-
-          {view === 'month' && selectedDate ? (
-            <div className={local.block}>
-              <DayRows date={selectedDate} events={selectedEvents} density="comfortable" />
-            </div>
-          ) : null}
         </>
       )}
 
@@ -594,6 +623,37 @@ function CalendarContent() {
         </Link>
         <TicketButton onClick={() => router.push('/events/new')}>Programar evento</TicketButton>
       </div>
+    </section>
+  );
+}
+
+/** El día abierto del panel nuevo: hora, artista, gira y recinto; todo el renglón abre el evento. */
+function Dia({ date, esHoy, events }: { date: string; esHoy: boolean; events: CalendarItem[] }) {
+  return (
+    <section aria-label={longDay(date)}>
+      <h2 className={local.diaTitulo}>
+        {esHoy ? 'Hoy, ' : ''}
+        {longDay(date).replace(/ de \d{4}$/, '')}
+      </h2>
+      {events.length === 0 ? <p className={styles.tertiary}>Sin eventos este día.</p> : null}
+      <ul className={local.diaLista}>
+        {events.map((event) => {
+          const { nombre, gira } = partirNombre(event.title);
+          return (
+            <li key={event.id}>
+              <Link href={`/events/${event.id}`} className={local.diaEvento}>
+                <time>{event.startTime || 'Sin hora'}</time>
+                <span>
+                  <b>{nombre}</b>
+                  {gira ? <span>{gira}</span> : null}
+                  <span>{event.venue || 'Recinto por confirmar'}</span>
+                  <small>{statusLabel(event.status)}</small>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

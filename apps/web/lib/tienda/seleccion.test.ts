@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   cantidadAlElegirZona,
   cantidadInicial,
+  topeDeBoletos,
   haySeleccion,
   textoContinuar,
 } from './seleccion.ts';
@@ -47,4 +48,11 @@ test('el botón dice lo que falta', () => {
   assert.equal(textoContinuar({ ...base, calculando: true }), 'Calculando…');
   assert.equal(textoContinuar({ ...base, apartando: true }), 'Apartando…');
   assert.equal(textoContinuar({ ...base, avisoSinJuntos: true }), 'Revisa el aviso');
+});
+
+test('el tope de boletos es el de la compra o lo que quede en la zona', () => {
+  assert.equal(topeDeBoletos(null), 8);
+  assert.equal(topeDeBoletos(373), 8);
+  assert.equal(topeDeBoletos(2), 2);
+  assert.equal(topeDeBoletos(1), 1);
 });

@@ -50,12 +50,12 @@ export function CobrosExternos({
   const cobros = useQuery({
     queryKey: clave,
     queryFn: async () => {
-      const [filas, todo] = await Promise.all([
+      const [filas, lista] = await Promise.all([
         adminApi<Cobro[]>('/admin/cobros-por-devolver', token),
-        adminApi<{ count: number }>('/admin/orders/por-devolver', token),
+        // La misma cuenta que «Hoy» y Ventas, y la misma lista que abre el botón.
+        adminApi<{ total?: number }>('/admin/orders?status=PENDING_REFUND&limit=1', token),
       ]);
-      // El total de la campana junta las dos cosas: lo que no está en esta lista son órdenes y ventas de caja.
-      return { filas, ordenes: Math.max(0, todo.count - filas.length) };
+      return { filas, ordenes: lista.total ?? 0 };
     },
   });
   const [abierto, setAbierto] = useState<string | null>(null);
@@ -130,10 +130,16 @@ export function CobrosExternos({
     <div className={bt.block}>
       <h2 className={styles.rowTitle}>Cobrado sin entregar</h2>
       {ordenes > 0 ? (
-        <Link href="/orders?estado=PENDING_REFUND" className={bt.link}>
-          {ordenes === 1
-            ? 'Ver 1 venta de boletos por devolver'
-            : `Ver ${formatCount(ordenes)} ventas de boletos por devolver`}
+        <Link href="/orders?estado=PENDING_REFUND" className={bt.renglonLiga}>
+          <span>
+            <b>
+              {ordenes === 1
+                ? '1 compra cobrada sin boletos'
+                : `${formatCount(ordenes)} compras cobradas sin boletos`}
+            </b>
+            <span>Entrega los boletos o devuelve el dinero.</span>
+          </span>
+          <span>Ver</span>
         </Link>
       ) : null}
       {filas.map((c) => {

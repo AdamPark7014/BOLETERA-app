@@ -27,6 +27,7 @@ import { fechaConAnio, horaCorta } from '@/lib/tienda/fechas';
 import { zonaValida } from '@/lib/tienda/zona';
 import { imagenRecinto } from '@/lib/tienda/portada';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
+import { BOLETOS_SUGERIDOS, topeDeBoletos } from '@/lib/tienda/seleccion';
 import { ShareEventButton } from './ShareEventButton';
 import t from '@/components/tienda/tienda.module.scss';
 import s6 from '@/components/tienda/tienda6.module.scss';
@@ -175,7 +176,7 @@ export type EventFichaProps = {
   /** Etiqueta de cupo del API: «Últimos 12», «Disponible»… */
   stockLabel: string;
   /** Abre «Elegir lugares»: con una zona ya elegida, o directo en 3D. */
-  onComprar: (zona?: string | null, en3d?: boolean) => void;
+  onComprar: (zona?: string | null, en3d?: boolean, boletos?: number | null) => void;
 };
 
 export function EventFicha(p: EventFichaProps) {
@@ -252,6 +253,26 @@ export function EventFicha(p: EventFichaProps) {
       .map((x) => x.clave)
   );
   const hayExtras = muchasZonas;
+  // Tienda en grande sin plano: aquí mismo se eligen zona y cantidad; la pantalla que sigue ya trae el total.
+  const aqui = Boolean(p.grande) && !conMapa;
+  const [zonaElegida, setZonaElegida] = useState<string | null>(null);
+  const [boletos, setBoletos] = useState(BOLETOS_SUGERIDOS);
+  const vendibles = filas.filter((x) => !x.r.agotada);
+  const elegida =
+    vendibles.find((x) => x.clave === zonaElegida) ??
+    (vendibles.length === 1 ? vendibles[0] : undefined);
+  const tope = topeDeBoletos(elegida?.oferta.remainingQuantity);
+  const cuantos = Math.min(boletos, tope);
+  const irAZonas = () =>
+    document.getElementById('elegir')?.scrollIntoView({
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  const seguir = () => {
+    if (!aqui) onComprar(null, false);
+    else if (elegida) onComprar(elegida.oferta.zone, false, cuantos);
+    else irAZonas();
+  };
   // Qué significa cada color del plano: «libre» y su precio.
   const leyenda = leyendaDePrecios(offers, tonos);
 
@@ -483,7 +504,7 @@ export function EventFicha(p: EventFichaProps) {
             moneda={p.currency}
             compra={canBuy}
             accionesRef={accionesRef}
-            onElegir={() => onComprar(null, false)}
+            onElegir={aqui ? irAZonas : () => onComprar(null, false)}
             conPlano={conMapa}
           >
             {proximamente}
@@ -846,8 +867,11 @@ export function EventFicha(p: EventFichaProps) {
                         type="button"
                         className={f.zona}
                         disabled={r.agotada}
+                        aria-pressed={aqui ? elegida?.clave === clave : undefined}
                         style={{ '--z': color } as CSSProperties}
-                        onClick={() => onComprar(oferta.zone, false)}
+                        onClick={() =>
+                          aqui ? setZonaElegida(clave) : onComprar(oferta.zone, false)
+                        }
                       >
                         <span className={f.zonaNombre}>
                           <i aria-hidden="true" />
@@ -903,7 +927,42 @@ export function EventFicha(p: EventFichaProps) {
               ) : null}
 
               <div className={f.dkCta} ref={conMapa ? undefined : ctaRef}>
-                {conMapa ? null : (
+                {aqui ? (
+                  <div className={g.eleccion}>
+                    {elegida ? (
+                      <div className={g.contador} role="group" aria-label="Cuántos boletos">
+                        <button
+                          type="button"
+                          aria-label="Quitar un boleto"
+                          disabled={cuantos <= 1}
+                          onClick={() => setBoletos(cuantos - 1)}
+                        >
+                          −
+                        </button>
+                        <span aria-live="polite">
+                          <b>{cuantos}</b> {cuantos === 1 ? 'boleto' : 'boletos'}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={cuantos >= tope ? `Máximo ${tope}` : 'Agregar un boleto'}
+                          disabled={cuantos >= tope}
+                          onClick={() => setBoletos(cuantos + 1)}
+                        >
+                          +
+                        </button>
+                      </div>
+                    ) : null}
+                    <button
+                      type="button"
+                      className={`${s6.btn} ${s6.oro} ${s6.gr}`}
+                      disabled={!elegida}
+                      onClick={seguir}
+                    >
+                      {elegida ? 'Continuar' : 'Elige una zona'}
+                      {elegida ? <Flecha /> : null}
+                    </button>
+                  </div>
+                ) : conMapa ? null : (
                   <button
                     type="button"
                     className={`${s6.btn} ${s6.oro} ${s6.gr}`}
@@ -953,7 +1012,7 @@ export function EventFicha(p: EventFichaProps) {
                       Cómo llegar
                     </a>
                   ) : null}
-                  {canBuy && conMapa ? (
+                  {canBuy && conMapa && !grande ? (
                     <button
                       type="button"
                       className={`${t.btn} ${t.champ}`}
@@ -1135,15 +1194,24 @@ export function EventFicha(p: EventFichaProps) {
                 )}
               </span>
               <span className={f.barraPrecio}>
-                <small>{anunciado > 0 ? 'desde · precio final' : 'Elige tu zona'}</small>
-                {anunciado > 0 ? <b>{precio(anunciado)}</b> : null}
+                {aqui && elegida ? (
+                  <>
+                    <small>precio final por boleto</small>
+                    <b>{precio(elegida.r.desde)}</b>
+                  </>
+                ) : (
+                  <>
+                    <small>{anunciado > 0 ? 'desde · precio final' : 'Elige tu zona'}</small>
+                    {anunciado > 0 ? <b>{precio(anunciado)}</b> : null}
+                  </>
+                )}
               </span>
-              <button
-                type="button"
-                className={`${s6.btn} ${s6.oro}`}
-                onClick={() => onComprar(null, false)}
-              >
-                Elegir lugares
+              <button type="button" className={`${s6.btn} ${s6.oro}`} onClick={seguir}>
+                {aqui && elegida
+                  ? `Continuar con ${cuantos}`
+                  : aqui
+                    ? 'Elegir boletos'
+                    : 'Elegir lugares'}
                 <span className={t.srOnly}> y comprar boletos</span>
                 <Flecha />
               </button>

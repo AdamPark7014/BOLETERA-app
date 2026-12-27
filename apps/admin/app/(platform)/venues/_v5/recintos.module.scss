@@ -442,3 +442,74 @@ a.cifra:focus-visible {
     margin-block: -12px;
   }
 }
+
+// Panel nuevo: buscador arriba y un renglón por recinto, que abre la ficha entero.
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.compacta {
+  .encabezado {
+    display: none;
+  }
+  .fila {
+    position: relative;
+    &:hover {
+      background: var(--v4-sunk);
+    }
+  }
+  .nombre::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .acciones {
+    position: relative;
+    z-index: 1;
+  }
+}
+@media (min-width: 721px) {
+  .compacta.compacta .fila:is(.cols1, .cols2, .cols3) {
+    grid-template-columns: 96px minmax(0, 1fr) auto auto;
+    gap: 24px;
+    padding: 12px 20px;
+  }
+  .compacta {
+    .miniatura {
+      width: 96px;
+      height: 64px;
+    }
+    .datos.datos {
+      display: flex;
+      grid-column: 3;
+      grid-row: 1;
+      gap: 24px;
+      padding: 0;
+      background: none;
+      text-align: right;
+    }
+    .dato {
+      grid-template-columns: auto auto;
+      align-items: baseline;
+      gap: 6px;
+      dt {
+        position: static;
+        width: auto;
+        height: auto;
+        margin: 0;
+        clip-path: none;
+        font: 400 14px/1.2 var(--v4-f-text);
+        color: var(--v4-tx-3);
+      }
+      dd {
+        min-width: 56px;
+        font-size: 16px;
+      }
+    }
+    .acciones {
+      grid-column: 4;
+      grid-row: 1;
+    }
+  }
+}

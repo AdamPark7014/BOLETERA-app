@@ -117,6 +117,7 @@ export function EventStage({
   );
   // La zona tocada en la ficha llega elegida al paso de lugares (revisión r14).
   const [pickedZone, setPickedZone] = useState<string | null>(null);
+  const [boletos, setBoletos] = useState<number | null>(null);
   // «Explorar en 3D» desde la ficha abre la compra con el recinto ya en 3D (antes el 3D solo se veía tras
   // «Comprar boletos» y nadie lo encontraba).
   const [open3d, setOpen3d] = useState(abrir3d);
@@ -133,9 +134,10 @@ export function EventStage({
     if (u.href !== window.location.href) window.history.pushState(null, '', u);
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
-  const goBuy = (zone: string | null = null, in3d = false) => {
+  const goBuy = (zone: string | null = null, in3d = false, cuantos: number | null = null) => {
     if (grande) precargarPantalla();
     setPickedZone(zone);
+    setBoletos(cuantos);
     setOpen3d(in3d);
     cambiarPaso('zona');
   };
@@ -203,6 +205,7 @@ export function EventStage({
             onVolver={() => cambiarPaso('ficha')}
             pantalla={pantalla}
             grande={Boolean(grande)}
+            boletos={boletos}
             vistaEjemplo={
               ejemplo?.asiento ? { src: ejemplo.asiento, alt: ejemplo.asientoAlt } : null
             }

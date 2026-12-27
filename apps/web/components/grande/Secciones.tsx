@@ -133,7 +133,7 @@ export function MasComprados({ lista, calendario }: { lista: Tarjeta[]; calendar
       sub="Por boletos vendidos en la tienda."
       lado={
         calendario ? (
-          <a className="ver" href="#calendario">
+          <a className="ver solo-ancho-enlace" href="#calendario">
             Ver calendario
           </a>
         ) : null
@@ -688,7 +688,7 @@ export function Ayuda() {
         </Link>
       }
     >
-      <div className="ayuda">
+      <div className="ayuda solo-ancho-enlace">
         {PUNTOS.map(([i, t, p]) => (
           <div key={t} className="ay">
             <Ico id={i} />

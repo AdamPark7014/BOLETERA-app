@@ -402,7 +402,7 @@ export function Barra({
             </Link>
           ))}
           {hay('calendario') ? (
-            <Link href={ancla('calendario')}>
+            <Link href={ancla('calendario')} className="solo-ancho-enlace">
               <Ico id="cal" />
               <span>Calendario</span>
             </Link>
@@ -412,7 +412,7 @@ export function Barra({
             <span>Todos los eventos</span>
           </Link>
           {hay('recintos') ? (
-            <Link href={ancla('recintos')}>
+            <Link href="/venues" prefetch={false}>
               <Ico id="cubo" />
               <span>Recintos en 3D</span>
             </Link>

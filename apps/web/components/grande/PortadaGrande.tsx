@@ -9,7 +9,7 @@ import { Calendario } from './Calendario';
 import { opcionesDeFecha } from './fechas-opciones';
 import { Heroe, type Diapositiva } from './Heroe';
 import type { NombreIcono } from './iconos';
-import { categoriaDe, hrefBuscar, enOrdenDeMenu } from './nombres';
+import { categoriaDe, hrefBuscar, hrefCategoria, enOrdenDeMenu } from './nombres';
 import { Pie } from './Pie';
 import { columnasDePie } from './pie-columnas';
 import { Preventas } from './Preventas';
@@ -109,7 +109,13 @@ export function PortadaGrande({
     ] as [string, string, NombreIcono][]
   )
     .filter(([id]) => hay(id))
-    .map(([id, texto, icono]) => ({ id, texto, icono, href: `#${id}` }));
+    // Estas dos secciones no salen en el teléfono: su atajo va a la página completa.
+    .map(([id, texto, icono]) => ({
+      id,
+      texto,
+      icono,
+      href: id === 'familia' ? hrefCategoria('FAMILY') : id === 'recintos' ? '/venues' : `#${id}`,
+    }));
   // «Este fin de semana», como en la maqueta, pero con los resultados ya filtrados por esos dos días.
   const finde = fechas[0];
   if (finde && atajos[0]?.id === 'semana')
@@ -163,24 +169,32 @@ export function PortadaGrande({
           <MasComprados lista={p.masComprados} calendario={Boolean(p.calendario)} />
         ) : null}
         {p.preventas.length ? <Preventas lista={p.preventas} ahora={ahora.toISOString()} /> : null}
-        {p.calendario ? (
-          <Calendario
-            key={ciudad ?? 'todo'}
-            datos={p.calendario}
-            ciudad={ciudad}
-            categorias={enOrdenDeMenu(p.categorias).map((c) => c.clave)}
-          />
-        ) : null}
-        {p.ciudades.length >= 2 ? (
-          <Ciudades lista={p.ciudades} propia={p.ciudadPropia} elegida={Boolean(ciudad)} />
-        ) : null}
-        {p.recintos.length ? <Recintos lista={p.recintos} /> : null}
-        {p.artistas.length ? <Artistas lista={p.artistas} /> : null}
+        <div className="solo-ancho">
+          {p.calendario ? (
+            <Calendario
+              key={ciudad ?? 'todo'}
+              datos={p.calendario}
+              ciudad={ciudad}
+              categorias={enOrdenDeMenu(p.categorias).map((c) => c.clave)}
+            />
+          ) : null}
+          {p.ciudades.length >= 2 ? (
+            <Ciudades lista={p.ciudades} propia={p.ciudadPropia} elegida={Boolean(ciudad)} />
+          ) : null}
+          {p.recintos.length ? <Recintos lista={p.recintos} /> : null}
+          {p.artistas.length ? <Artistas lista={p.artistas} /> : null}
+        </div>
         {giras ? <Giras destacada={p.destacada} otras={p.giras} /> : null}
-        {p.teatro.length ? <Teatro lista={p.teatro} /> : null}
-        {p.familia.length ? <Familia lista={p.familia} /> : null}
+        <div className="solo-ancho">
+          {p.teatro.length ? <Teatro lista={p.teatro} /> : null}
+          {p.familia.length ? <Familia lista={p.familia} /> : null}
+        </div>
         {p.ultimos.length ? <Ultimos lista={p.ultimos} /> : null}
-        {p.hero.length >= 2 ? <App eventos={p.hero} /> : null}
+        {p.hero.length >= 2 ? (
+          <div className="solo-ancho">
+            <App eventos={p.hero} />
+          </div>
+        ) : null}
         <Ayuda />
       </main>
       <Pie
