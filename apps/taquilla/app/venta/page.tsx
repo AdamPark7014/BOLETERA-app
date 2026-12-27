@@ -194,6 +194,42 @@ function pedirDevolucion(
   marcarSinGuardar(devolucion.id);
   addRefund(devolucion);
 }
+
+/** La tarjeta de la venta anterior quedó cobrada y el servidor no la registró: se pide devolver y queda anotada. */
+function pedirTarjetaAnterior(
+  monto: number,
+  clave: string | null,
+  anterior: IntentoDeVenta | null
+) {
+  const devolucion: PendingRefund = {
+    id: clave ?? crypto.randomUUID(),
+    publicId: null,
+    amount: monto,
+    cash: 0,
+    card: monto,
+    currency: 'MXN',
+    origin: 'SERVER',
+    createdAt: new Date().toISOString(),
+  };
+  if (!SISTEMA) {
+    addRefund(devolucion);
+    return;
+  }
+  pedirDevolucion(devolucion, {
+    evento: 'Venta anterior',
+    lugares: 'Venta sin registrar',
+    boletos: 0,
+    conocida: false,
+    cobro: {
+      clientSaleId: devolucion.id,
+      eventId: '',
+      offerId: '',
+      terminalId: getTerminalId() ?? '',
+      sessionId: anterior?.enviado?.sessionId ?? getSessionId() ?? '',
+      cashierId: getCashierId(),
+    },
+  });
+}
 const VENTA_CAMBIO =
   'La venta cambió mientras se revisaba. No se tocó la terminal: revísala y vuelve a confirmar.';
 const VentaSistema =
@@ -1401,16 +1437,7 @@ function VentaFlow() {
     let intento = arranque.intento;
     if (arranque.devolver > 0) {
       // La venta anterior dejó la tarjeta cobrada y el servidor no la registró: ese dinero se devuelve, no se pierde.
-      addRefund({
-        id: arranque.claveAnterior ?? crypto.randomUUID(),
-        publicId: null,
-        amount: arranque.devolver,
-        cash: 0,
-        card: arranque.devolver,
-        currency: 'MXN',
-        origin: 'SERVER',
-        createdAt: new Date().toISOString(),
-      });
+      pedirTarjetaAnterior(arranque.devolver, arranque.claveAnterior, intentoRef.current);
       showToast(
         `La tarjeta ya había cobrado ${money(arranque.devolver)} de la venta anterior: quedó en devoluciones pendientes.`
       );
@@ -1753,7 +1780,22 @@ function VentaFlow() {
           ? cobradoSinBoleto(intento, intent, conflict, new Date().toISOString())
           : null;
         if (sinBoleto) {
-          addRefund(sinBoleto);
+          pedirDevolucion(sinBoleto, {
+            evento: event ? `${whenLabel(event)} · ${event.title}` : 'Venta',
+            lugares: vistaRef.current?.lugares ?? '',
+            boletos: ticketCount,
+            recibido: intent.cash?.received,
+            cambio: intent.cash?.change,
+            conocida: false,
+            cobro: {
+              clientSaleId: intento.clientSaleId,
+              eventId,
+              offerId: offer.id,
+              terminalId: getTerminalId() ?? '',
+              sessionId: intent.sessionId ?? getSessionId() ?? '',
+              cashierId: getCashierId(),
+            },
+          });
           fijarIntento(siguienteIntento(intento, 'POR_DEVOLVER', nuevaClave));
           dropSale();
           return;
@@ -1983,20 +2025,36 @@ function VentaFlow() {
       queueMicrotask(() => chargeRef.current?.focus());
       return;
     }
-    addRefund(
-      pendingRefundFromCancel(
-        owed,
-        intent.sale.tender,
-        intent.sale.cardAmount,
-        conflict.currency,
-        crypto.randomUUID(),
-        new Date().toISOString()
-      )
+    const devolucion = pendingRefundFromCancel(
+      owed,
+      intent.sale.tender,
+      intent.sale.cardAmount,
+      conflict.currency,
+      crypto.randomUUID(),
+      new Date().toISOString()
     );
+    if (SISTEMA) {
+      pedirDevolucion(devolucion, {
+        evento: event ? `${whenLabel(event)} · ${event.title}` : 'Venta',
+        lugares: vistaRef.current?.lugares ?? '',
+        boletos: ticketCount,
+        recibido: intent.cash?.received,
+        cambio: intent.cash?.change,
+        conocida: false,
+        cobro: {
+          clientSaleId: intent.clientSaleId,
+          eventId: eventId ?? '',
+          offerId: offer?.id ?? '',
+          terminalId: getTerminalId() ?? '',
+          sessionId: intent.sessionId ?? getSessionId() ?? '',
+          cashierId: getCashierId(),
+        },
+      });
+    } else addRefund(devolucion);
     // Lo cobrado ya quedó para devolver: la venta terminó.
     fijarIntento(null);
     dropSale();
-  }, [totalAsk, dropSale, fijarIntento]);
+  }, [totalAsk, dropSale, fijarIntento, event, ticketCount, eventId, offer]);
 
   // Con la terminal ya cobrada y el total por decidir, cerrar la pestaña dejaría un cobro sin dueño.
   const askHoldsTerminal = totalAsk != null && totalAsk.prompt.refundOnCancel != null;
@@ -3050,16 +3108,7 @@ function VentaFlow() {
     }
     if (arranque.devolver > 0) {
       // La venta anterior dejó la tarjeta cobrada y el servidor no la registró: ese dinero se devuelve.
-      addRefund({
-        id: arranque.claveAnterior ?? crypto.randomUUID(),
-        publicId: null,
-        amount: arranque.devolver,
-        cash: 0,
-        card: arranque.devolver,
-        currency: 'MXN',
-        origin: 'SERVER',
-        createdAt: new Date().toISOString(),
-      });
+      pedirTarjetaAnterior(arranque.devolver, arranque.claveAnterior, intentoRef.current);
     }
     fijarIntento(arranque.intento);
     const { terminalId, sessionId } = requirePosSession();

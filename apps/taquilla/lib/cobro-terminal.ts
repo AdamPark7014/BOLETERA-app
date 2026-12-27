@@ -332,6 +332,8 @@ export function congeladaDeDevolucion(
     boletos: number;
     recibido?: number;
     cambio?: number;
+    /** `false`: el servidor no guardó nada con esta clave; se anota al devolver. */
+    conocida?: boolean;
   }
 ): VentaCongelada {
   return {
@@ -350,7 +352,7 @@ export function congeladaDeDevolucion(
     evento: venta.evento,
     lugares: venta.lugares,
     boletos: venta.boletos,
-    conocida: true,
+    conocida: venta.conocida ?? true,
   };
 }
 

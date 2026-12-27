@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 06:38 UTC · claude-code (hilo de caja y publicación) · Caja web nueva: todo cobro con tarjeta por devolver queda anotado
+
+- **Qué cambia (solo con el sistema único, que sigue apagado):** cuatro devoluciones de tarjeta se guardaban solo como aviso en el equipo: la tarjeta de una venta anterior sin registrar (al cobrar y al abrir la terminal), el total que cambió con la terminal ya cobrada y «Cancelar y devolver». Ahora pasan por `pedirDevolucion`: detienen el corte hasta resolverse y, al marcarlas devueltas, se registran en el servidor. La caja de hoy no cambia.
+- **Sin tocar el API:** `/taquilla/ventas/:clave/devolver` ya acepta una venta que no conoce; va con `conocida: false`.
+- **Pruebas:** 171 de la taquilla sobre una copia limpia de main. Una revisa que en la venta no quede ninguna devolución suelta. No se probó en pantalla.
+
 ## 27-12-2026 06:35 UTC · claude-code (hilo de caja y publicación) · Robot de iPhone: vuelve a elegir «Efectivo» y toca una zona con asientos
 
 - **Qué cambia (solo el robot, la app no):** elige siempre la forma de pago dentro de la hoja; en «Gala en el Foro» toca Mezanine, que sí tiene asientos numerados; en la hoja de cierre teclea un dígito para ver la diferencia y el PIN, sin cerrar.

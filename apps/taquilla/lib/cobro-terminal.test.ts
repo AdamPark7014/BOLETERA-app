@@ -716,3 +716,32 @@ test('lo que contesta el servidor al devolver', () => {
   assert.equal(de({ status: 500 }), 'SIN_RED');
   assert.equal(de({ status: 404 }), 'SIN_RED');
 });
+
+test('un cobro que el servidor nunca guardó se anota al devolver, y toda devolución de la caja nueva queda anotada', () => {
+  const v = congeladaDeDevolucion(
+    { amount: 900, cash: 0, card: 900, currency: 'MXN', createdAt: '2026-12-27T07:00:00.000Z' },
+    {
+      cobro: { ...venta('t').cobro, clientSaleId: 't' },
+      evento: 'Venta anterior',
+      lugares: 'Venta sin registrar',
+      boletos: 0,
+      conocida: false,
+    }
+  );
+  assert.deepEqual([v.estado, v.forma, v.tarjeta, v.conocida], ['SIN_BOLETO', 'CARD', 900, false]);
+  // Detiene el corte aunque el servidor no la tenga.
+  assert.deepEqual(
+    pendientesDelCorte([v], []).map((x) => x.id),
+    ['t']
+  );
+  const caja = readFileSync(new URL('../app/venta/page.tsx', import.meta.url), 'utf8');
+  const sueltas = [...caja.matchAll(/^.*\baddRefund\(.*$/gm)].map((m) => m[0].trim());
+  assert.deepEqual(sueltas, [
+    'addRefund(devolucionDe(v, devolucion.createdAt));',
+    'addRefund(devolucion);',
+    'addRefund(devolucion);',
+    '} else addRefund(devolucion);',
+    '} else addRefund(plan.refund);',
+    '} else addRefund(devolucion);',
+  ]);
+});

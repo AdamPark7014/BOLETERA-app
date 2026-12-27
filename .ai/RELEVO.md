@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 06:38 UTC (caja):** caja web nueva (apagada): los cobros con tarjeta por devolver ya quedan anotados y detienen el corte. Antes de encenderla faltan precio por forma de pago, aviso de apartado vencido, mixto, venta sin red y corte a ciegas v2.
 > **27-12 06:35 UTC (caja):** robot de iPhone corregido, sin compilar aún: lo compila su propia corrida de capturas de taquilla. Siguen en cola esa y la de Android con letra 1.3 (52063059960).
 > **27-12 05:43 UTC (app móvil):** sexta tanda en Android y iPhone (encabezados y pies que se funden, selector en noche, acostado, letra 2.0). Compila y pasa pruebas; sin capturas. Sigue: capturas y calificar. Detalle en BITACORA.md.
 > **27-12 05:30 UTC (caja):** Android con letra 1.3 cierra el turno y cuadra. Sigue: subir el arreglo del robot de iPhone (52062322979) y repetir su recorrido hasta el Corte; ver en Android «Últimas ventas» y la elección de asiento en teléfono.
