@@ -543,11 +543,10 @@ extension BoletosView {
                 opciones: V4BoletosLogica.pestanas(proximos: partes.proximos.count, pasados: partes.anteriores.count),
                 seleccion: $pestanaV4, alto: 50)
             if visibles.isEmpty {
-                Text(enPasados ? "Todavía no hay eventos pasados." : "No tienes boletos de eventos que vengan.")
-                    .font(V4Rol.cuerpo.font)
-                    .foregroundStyle(c.tx2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.vertical, V4Espacio.s3)
+                V4CuentaVacio(
+                    clave: "boletos", glifo: "ticket", color: c.goldText,
+                    titulo: enPasados ? "Sin eventos pasados" : "Sin eventos próximos",
+                    detalle: enPasados ? "Aquí quedan los boletos de lo que ya viste." : "Aquí verás los boletos de lo que viene.")
             } else {
                 tarjetasV4(visibles, pasado: enPasados, ahora: Date())
             }

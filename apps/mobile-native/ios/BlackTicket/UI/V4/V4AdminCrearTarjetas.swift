@@ -260,8 +260,8 @@ struct V4AdminBorradorFecha: View {
                     error: errorFin, origen: V4AdminCrearLogica.origen(b, ["endDate", "end"]), marcador: "Sin fin")
                 V4AdminCampoFecha(
                     titulo: "Abre la venta", texto: modelo.enlace(\.abreVenta), zonaId: zona, opcional: true,
-                    error: errorVenta, ayuda: "Vacío = se vende en cuanto publiques.",
-                    origen: V4AdminCrearLogica.origen(b, ["salesStart", "saleStart", "onSaleAt"]), marcador: "Sin definir")
+                    error: errorVenta,
+                    origen: V4AdminCrearLogica.origen(b, ["salesStart", "saleStart", "onSaleAt"]), marcador: "Al publicar")
             }
             if ancho {
                 LazyVGrid(columns: columnas, alignment: .leading, spacing: V4Espacio.s4) { fechas }
@@ -594,7 +594,7 @@ struct V4AdminBorradorExtras: View {
                     .font(V4Rol.fuerte.font)
                     .foregroundStyle(c.tx)
                     .accessibilityAddTraits(.isHeader)
-                Text("Si el mismo evento se repite otro día, agrégalo aquí y se crea una función por fecha.")
+                Text("El mismo evento en otro día u otra hora.")
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx2)
                     .fixedSize(horizontal: false, vertical: true)

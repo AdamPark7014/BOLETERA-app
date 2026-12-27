@@ -60,10 +60,6 @@ struct V4AdminCrearElegir: View {
                 tarjetaIA
                 tarjetaPasos
             }
-            Text("Siempre se crea como borrador: nadie lo ve hasta que lo publiques.")
-                .font(V4Rol.meta.font)
-                .foregroundStyle(piel.v4.tx3)
-                .fixedSize(horizontal: false, vertical: true)
         } pie: {
             EmptyView()
         }
@@ -320,7 +316,7 @@ struct V4AdminCrearIA: View {
                 V4AdminAvisoCaja(lineas: [aviso], tono: .aviso)
             }
             tarjetaDeLaFrase
-            Text("Di el artista o el nombre, el día, el recinto y los precios. Lo que no digas lo pregunto después.")
+            Text("Artista o nombre, día, recinto y precios.")
                 .font(V4Rol.meta.font)
                 .foregroundStyle(c.tx2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -764,7 +760,7 @@ struct V4AdminCrearListo: View {
             VStack(alignment: .leading, spacing: V4Espacio.s4) {
                 lista(c)
                 avisosDelAlta(hecho)
-                Text("Falta publicarlo para que la gente lo vea y compre. Antes reviso que no falte nada.")
+                Text("Nadie lo ve hasta que lo publiques.")
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx2)
                     .fixedSize(horizontal: false, vertical: true)

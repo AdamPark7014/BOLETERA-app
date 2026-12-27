@@ -182,7 +182,10 @@ struct RecintoView: View {
     // MARK: Piezas
 
     private func foto(_ r: RecintoPublico) -> some View {
-        V4Arte(url: Configuracion.urlImagen(r.imagen), glifo: "map-pin")
+        // Sin foto propia, el arte de su próximo evento: nunca una franja de color vacía.
+        let propia: String? = (r.imagen?.isEmpty ?? true) ? nil : r.imagen
+        let deEvento: String? = r.eventos.lazy.compactMap { $0.image }.first { !$0.isEmpty }
+        return V4Arte(url: Configuracion.urlImagen(propia ?? deEvento), glifo: "map-pin")
             .accessibilityHidden(true)
     }
 

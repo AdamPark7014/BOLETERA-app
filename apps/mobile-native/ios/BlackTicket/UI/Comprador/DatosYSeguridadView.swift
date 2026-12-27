@@ -150,7 +150,7 @@ struct DatosYSeguridadView: View {
         VStack(alignment: .leading, spacing: V4Espacio.s3) {
             V4Tarjeta(relleno: 0) {
                 VStack(spacing: 0) {
-                    FilaDeSeguridad(glifo: "lock", titulo: "Contraseña", detalle: "Cambiarla o crear una") {
+                    FilaDeSeguridad(glifo: "lock", titulo: "Contraseña", detalle: "Cambiarla o crear una", modulo: "seguridad") {
                         aviso = nil
                         verContrasena = true
                     }
@@ -240,17 +240,23 @@ private struct FilaDeSeguridad: View {
     let detalle: String
     var peligro: Bool = false
     var cargando: Bool = false
+    /// Clave del ícono 3D; sin ella, el glifo en su cuadro.
+    var modulo: String? = nil
     let alTocar: () -> Void
 
     var body: some View {
         let c: V4Colores = piel.v4
         Button(action: alTocar) {
             HStack(spacing: V4Espacio.s3) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: V4Radio.sm, style: .continuous).fill(peligro ? c.badBg : c.bg2)
-                    V4Glifo(glifo, .relleno, tam: 20).foregroundStyle(peligro ? c.bad : c.tx)
+                if let modulo {
+                    V4IconoModulo(modulo, lado: 40)
+                } else {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: V4Radio.sm, style: .continuous).fill(peligro ? c.badBg : c.bg2)
+                        V4Glifo(glifo, .relleno, tam: 20).foregroundStyle(peligro ? c.bad : c.tx)
+                    }
+                    .frame(width: 40, height: 40)
                 }
-                .frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(titulo)
                         .font(V4Rol.fuerte.font)

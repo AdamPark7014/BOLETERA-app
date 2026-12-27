@@ -18,8 +18,10 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Letra grande:** opciones de una palabra que encogen en vez de partirse, datos del evento apilados y desglose del precio en un renglón cuando cabe.
 - **Vacíos con ícono 3D** en Buscar, Boletos y Facturación; la página del recinto usa el arte de su próximo evento si no tiene foto.
 - **Verificación:** probado como parche sin subir, compilación y pruebas unitarias en verde (52051298450). **Los arreglos de tableta no se han visto en capturas.** Capturas revisadas de la tanda anterior: teléfono 52044438536, tableta 52044443288 (salvo 11 de taquilla) y letra 1.3 52044447245 (taquilla en parte).
-- **Falta:** la parte de iPhone de esta tanda (esperando máquina en 52049186479), capturas nuevas, tableta vertical, teléfono horizontal, letra 2.0 y calificar. Nada publicado.
-- **Paridad:** Web no aplica · API no aplica · Android hecho, sin capturas · iOS en prueba.
+- **iPhone:** vacíos con ícono 3D en Boletos, filas de Contraseña y sesiones con su ícono, textos más cortos en Crear evento y arte del próximo evento en la página del recinto. Parche en verde (52049186479), sin capturas.
+- **CI:** `c7da88f2` en verde (52051818096).
+- **Falta:** capturas nuevas (corriendo en las dos), tableta vertical, teléfono horizontal, letra 2.0 y calificar. Nada publicado.
+- **Paridad:** Web no aplica · API no aplica · Android hecho, sin capturas · iOS hecho, sin capturas.
 
 ## 27-12-2026 03:40 UTC · claude-code (hilo de caja y publicación) · Publicado `40d5eee0`, caja de Android comprobada y cobro con letra grande
 
