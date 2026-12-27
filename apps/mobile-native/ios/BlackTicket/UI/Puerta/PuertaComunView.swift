@@ -504,7 +504,8 @@ struct ListaFuncionesPuertaView: View {
                     EstadoVacioPuertaView(
                         icono: "calendar.badge.exclamationmark",
                         titulo: "No hay funciones para escanear",
-                        detalle: "Cuando tu organización tenga una función a la venta, aparece aquí."
+                        detalle: "Cuando tu organización tenga una función a la venta, aparece aquí.",
+                        modulo: "calendario"
                     )
                     V4Boton(titulo: "Actualizar", estilo: .secundario) { Task { await modelo.cargarFunciones() } }
                         .frame(maxWidth: 280)

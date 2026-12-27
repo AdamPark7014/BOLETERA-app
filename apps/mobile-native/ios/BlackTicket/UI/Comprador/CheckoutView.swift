@@ -124,6 +124,8 @@ struct CheckoutView: View {
             .padding(.top, usaV4 ? V4Espacio.s1 : 0)
             .padding(.bottom, usaV4 ? V4Espacio.s6 : Esp.l)
         }
+        // Al entrar el pago la pantalla empieza arriba: quien leía la referencia abajo tiene que ver «¡Listo!».
+        .id(modelo.fase == .pagado)
     }
 
     private var dosColumnas: some View {

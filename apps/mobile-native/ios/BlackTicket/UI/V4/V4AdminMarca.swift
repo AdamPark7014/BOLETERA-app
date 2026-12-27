@@ -118,7 +118,7 @@ private struct MarcaEditor: View {
     // MARK: Campos
 
     @ViewBuilder private var campos: some View {
-        let faltas: [String: String] = OrgMarca.faltas(f)
+        let faltas: [String: String] = OrgMarca.faltas(f, direccionGuardada: m.tema.subdominio)
         identidad(faltas)
         portada(faltas)
         datos(faltas)
@@ -163,7 +163,7 @@ private struct MarcaEditor: View {
 
     private func intentar() {
         intento = true
-        if let primera = OrgMarca.faltas(f).values.sorted().first {
+        if let primera = OrgMarca.faltas(f, direccionGuardada: m.tema.subdominio).values.sorted().first {
             // El campo puede haber quedado fuera de la vista: el pie lo dice.
             accion.error = primera
             return

@@ -162,7 +162,7 @@ internal fun V4FechasPantalla(
                                 V4Estado(
                                     V4Gl.CalendarPlusFill, "Una sola fecha",
                                     "${ev.titulo} · ${FechaLocal.etiqueta(ev.inicioLocal).ifBlank { "Sin fecha" }}",
-                                    modulo = "recordatorios",
+                                    modulo = "agregar_calendario",
                                 )
                             } else {
                                 ListaDeFechas(s) { f -> aviso = null; abierta = f }

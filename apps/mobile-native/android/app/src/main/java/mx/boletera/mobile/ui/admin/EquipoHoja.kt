@@ -73,7 +73,15 @@ internal fun HojaEquipo(
     // El correo escrito vive aquí arriba para que cerrar la hoja a medias pregunte antes de tirarlo.
     var correoNuevo by remember { mutableStateOf("") }
 
-    HojaDeGestion("Equipo", null, onCerrar, conCambios = vista == VistaDeEquipo.Invitar && correoNuevo.isNotBlank()) {
+    val conPie = gestiona && organizacion != null && vista == VistaDeEquipo.Lista
+    HojaDeGestion(
+        "Equipo", null, onCerrar,
+        conCambios = vista == VistaDeEquipo.Invitar && correoNuevo.isNotBlank(),
+        // Fijo abajo: con un equipo largo no hay que llegar al final para invitar.
+        fija = if (!conPie) null else ({
+            BotonBT("Invitar a una persona", { accion.limpiar(); vista = VistaDeEquipo.Invitar }, icono = Ph.Plus)
+        }),
+    ) {
         if (organizacion == null) {
             Texto("Tu cuenta no tiene una organización: no hay equipo que mostrar.", color = piel.tintaSuave)
             return@HojaDeGestion
@@ -87,7 +95,6 @@ internal fun HojaEquipo(
                 VistaDeEquipo.Lista -> ListaDeEquipo(
                     equipo, invitaciones, accion, gestiona,
                     onPersona = { accion.limpiar(); vista = VistaDeEquipo.Persona(it) },
-                    onInvitar = { accion.limpiar(); vista = VistaDeEquipo.Invitar },
                     onRevocar = { id ->
                         alcance.launch { if (accion.correr("Invitación cancelada.") { ops.revocarInvitacion(id) }) carga.cargar() }
                     },
@@ -114,7 +121,7 @@ internal fun HojaEquipo(
                 is VistaDeEquipo.Persona -> {
                     val m = equipo.firstOrNull { it.id == v.id }
                     if (m == null) {
-                        ListaDeEquipo(equipo, invitaciones, accion, gestiona, { vista = VistaDeEquipo.Persona(it) }, { vista = VistaDeEquipo.Invitar }, {})
+                        ListaDeEquipo(equipo, invitaciones, accion, gestiona, { vista = VistaDeEquipo.Persona(it) }, {})
                     } else {
                         DetalleDePersona(
                             m = m,
@@ -142,7 +149,6 @@ private fun ListaDeEquipo(
     accion: AccionEnHoja,
     gestiona: Boolean,
     onPersona: (String) -> Unit,
-    onInvitar: () -> Unit,
     onRevocar: (String) -> Unit,
 ) {
     val piel = LocalPiel.current
@@ -172,8 +178,7 @@ private fun ListaDeEquipo(
         filas = baja.map { filaDePersona(it, onPersona) },
     )
     MensajesDeAccion(accion)
-    if (gestiona) BotonBT("Invitar a una persona", onInvitar, icono = Ph.Plus)
-    else Texto(EQUIPO_SOLO_LECTURA, tam = 14.sp, color = piel.tintaSuave)
+    if (!gestiona) Texto(EQUIPO_SOLO_LECTURA, tam = 14.sp, color = piel.tintaSuave)
     revocando?.let { inv ->
         ConfirmacionBT(
             titulo = "¿Cancelar la invitación de ${inv.correo}?",

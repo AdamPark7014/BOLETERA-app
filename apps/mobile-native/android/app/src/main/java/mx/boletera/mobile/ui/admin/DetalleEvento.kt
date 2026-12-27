@@ -150,7 +150,7 @@ internal fun EventoDetalle(
     }
     // La barra aparece cuando la foto ya casi sube del todo: con la cabecera a la vista no hay barra.
     val conBarra by remember(sangrado, barraPx) {
-        derivedStateOf { sangrado && (lista.firstVisibleItemIndex > 0 || (cabeceraAltoPx > 0 && cabeceraAbajoPx <= 1.2f * barraPx)) }
+        derivedStateOf { sangrado && (lista.firstVisibleItemIndex > 0 || (cabeceraAltoPx > 0 && cabeceraAbajoPx <= 1.7f * barraPx)) }
     }
     // Entra o sale completa: ligada al dedo se quedaba a medias, gris y con el nombre ilegible, si la lista se detenía ahí.
     val fraccionDeBarra by animateFloatAsState(if (conBarra) 1f else 0f, tween(180), label = "barra-del-evento")

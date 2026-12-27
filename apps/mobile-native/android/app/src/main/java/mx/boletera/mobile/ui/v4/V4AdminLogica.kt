@@ -148,6 +148,23 @@ internal fun v4ClaveDeModuloDeFila(titulo: String): String? {
     }
 }
 
+/** El ícono 3D de cada fila de «Editar evento», los mismos que iPhone y que «Gestionar»; null = el tile de color (Cancelar). */
+internal fun v4ModuloDeEdicion(titulo: String): String? = when (titulo) {
+    "Datos" -> "eventos"
+    "Fechas" -> "agregar_calendario"
+    "Horarios" -> "a_atorados"
+    "Políticas" -> "seguridad"
+    "Arte del evento" -> "arte"
+    "Mapa del recinto" -> "recintos"
+    "Zonas y precios" -> "cupones"
+    "Fases de venta" -> "boletos"
+    "Tipos de comprador" -> "compradores"
+    "Canales de venta" -> "taquilla"
+    "Artistas" -> "musica"
+    "Duplicar evento" -> "calendario"
+    else -> null
+}
+
 /** El matiz (0 a 360) de las iniciales de cada rol del equipo: el mismo rol, el mismo color en toda la lista. */
 internal fun v4MatizDeRol(rol: String): Float = when (rol.uppercase(java.util.Locale.ROOT)) {
     "SUPER_ADMIN", "ADMIN" -> 12f

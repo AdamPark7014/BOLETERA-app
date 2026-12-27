@@ -186,8 +186,10 @@ struct V4EventoCabecera: View {
                 stops: [
                     .init(color: V4Negro.marca.opacity(0.60), location: 0),
                     .init(color: V4Negro.marca.opacity(0), location: 0.22),
-                    .init(color: V4Negro.marca.opacity(0), location: 0.42),
-                    .init(color: V4Negro.marca.opacity(0.85), location: 0.76),
+                    .init(color: V4Negro.marca.opacity(0), location: 0.36),
+                    // Donde va la categoría: sobre un arte claro (naranja, blanco) el champaña no se leía.
+                    .init(color: V4Negro.marca.opacity(0.62), location: 0.58),
+                    .init(color: V4Negro.marca.opacity(0.88), location: 0.76),
                     .init(color: V4Negro.marca, location: 1),
                 ],
                 startPoint: .top, endPoint: .bottom)

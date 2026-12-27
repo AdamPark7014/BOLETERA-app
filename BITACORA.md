@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12 01:20 UTC · claude-code (app móvil) · Segunda tanda de detalles en Android y iPhone
+
+- **Marca y tienda:** la dirección que la tienda ya tiene no se marca como error; antes impedía guardar cualquier otro cambio. Con prueba en Android.
+- **Compra:** al entrar el pago la pantalla sube sola a «¡Listo!». La categoría del evento se lee sobre un arte claro.
+- **Administrador:** íconos 3D en Editar evento, calendario en Fechas, buscador v4 en Artistas, «Invitar a una persona» fijo abajo en Equipo, la barra del evento entra antes.
+- **Pantallas vacías con ícono 3D:** Entregar (Android), Buscar y funciones de Puerta, CLABE de Reventa (iPhone).
+- **Caminata de taquilla:** Entregar y lugar exacto buscan lo que hoy hay en pantalla.
+- **Verificado antes de subir:** lint móvil, tokens y py_compile. El envío anterior (`e031f006`) quedó en verde en CI, Android 52032385616 e iPhone 52032388580.
+- **Pendiente:** compilar este envío, repetir capturas, tableta, horizontal, letra grande y calificar. Nada publicado.
+
 ## 27-12-2026 00:35 UTC · claude-code (hilo de la app móvil) · Defectos vistos en las capturas, corregidos en Android y iPhone
 
 - **Android:** la cabecera de la ficha del evento (comprador y administrador) entra o sale completa; antes se quedaba gris a medio desplazar. El administrador toma el tema oscuro en todas sus pantallas; el vacío de Reembolsos usa el estado nuevo; la ciudad sale como «CDMX» en la lista de eventos; Reventa sin subtítulo cuando no hay evento.

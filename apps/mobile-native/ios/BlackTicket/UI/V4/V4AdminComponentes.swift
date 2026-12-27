@@ -382,6 +382,8 @@ struct V4AdminMensaje: View {
     let titulo: String
     var detalle: String? = nil
     var tono: V4TonoChip = .neutro
+    /// Clave del ícono 3D de la sección; sin ella, el glifo en su círculo.
+    var modulo: String? = nil
     var accionTitulo: String? = nil
     var accion: (() -> Void)? = nil
 
@@ -390,10 +392,14 @@ struct V4AdminMensaje: View {
         let fondo: Color = tono == .malo ? c.badBg : (tono == .aviso ? c.warnBg : c.bg2)
         let letra: Color = tono == .malo ? c.bad : (tono == .aviso ? c.warn : c.tx2)
         VStack(spacing: V4Espacio.s3) {
-            V4Glifo(glifo, .relleno, tam: 28)
-                .foregroundStyle(letra)
-                .frame(width: 64, height: 64)
-                .background(Circle().fill(fondo))
+            if let modulo {
+                V4IconoModulo(modulo, lado: 64)
+            } else {
+                V4Glifo(glifo, .relleno, tam: 28)
+                    .foregroundStyle(letra)
+                    .frame(width: 64, height: 64)
+                    .background(Circle().fill(fondo))
+            }
             Text(titulo)
                 .font(Font.custom(V4Fuente.anchoSemibold, size: 18, relativeTo: .headline))
                 .foregroundStyle(c.tx)
@@ -781,6 +787,8 @@ struct V4AdminFila: View {
     var detalle: String? = nil
     var aviso: String? = nil
     var peligro = false
+    /// Clave del ícono 3D; sin ella, el tile de color con el glifo.
+    var modulo: String? = nil
     var identificador: String = ""
     var accion: (() -> Void)? = nil
 
@@ -812,7 +820,11 @@ struct V4AdminFila: View {
     private var contenido: some View {
         let c: V4Colores = piel.v4
         return HStack(spacing: V4Espacio.s3) {
-            V4AdminTile(glifo: glifo, color: color, lado: 44)
+            if let modulo {
+                V4IconoModulo(modulo, lado: 44)
+            } else {
+                V4AdminTile(glifo: glifo, color: color, lado: 44)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(titulo)
                     .font(V4Rol.fuerte.font)

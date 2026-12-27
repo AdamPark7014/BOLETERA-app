@@ -160,7 +160,7 @@ struct ReventaClabeTarjeta: View {
         if v4 {
             let c: V4Colores = piel.v4
             HStack(spacing: V4Espacio.s3) {
-                V4IconoDeAccion(clave: "clabe", glifo: "bank", color: V4Oro.c600, lado: 56)
+                V4IconoModulo("spei", lado: 56)
                 VStack(alignment: .leading, spacing: V4Espacio.s1) {
                     Text("CLABE para depósito")
                         .v4(.cifraS)

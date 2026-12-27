@@ -122,7 +122,8 @@ struct PuertaBuscarView: View {
         return EstadoVacioPuertaView(
             icono: "magnifyingglass",
             titulo: faltan ? "Escribe una letra más" : "Busca un boleto",
-            detalle: "Escribe al menos 2 letras del nombre, el correo o el código del boleto."
+            detalle: "Escribe al menos 2 letras del nombre, el correo o el código del boleto.",
+            modulo: "buscar"
         )
         .accessibilityIdentifier("puerta.buscar.ayuda")
     }
@@ -132,7 +133,8 @@ struct PuertaBuscarView: View {
             EstadoVacioPuertaView(
                 icono: "person.crop.circle.badge.questionmark",
                 titulo: "No encontramos boletos",
-                detalle: "Revisa cómo escribiste el nombre o prueba con el correo o el código."
+                detalle: "Revisa cómo escribiste el nombre o prueba con el correo o el código.",
+                modulo: "boletos"
             )
             .accessibilityIdentifier("puerta.buscar.sinResultados")
             Spacer(minLength: 0)

@@ -245,6 +245,7 @@ private struct AdminEvEditarContenido: View {
                     V4AdminFila(
                         glifo: item.element.glifo, color: item.element.color, titulo: item.element.titulo,
                         detalle: item.element.detalle, aviso: item.element.aviso, peligro: item.element.peligro,
+                        modulo: AdminEvEditarContenido.modulos[item.element.clave],
                         identificador: "admin-editar-" + item.element.clave,
                         accion: alTocar(item.element.hoja, editable: item.element.editable))
                 }
@@ -296,6 +297,13 @@ private struct AdminEvEditarContenido: View {
     }
 
     // MARK: Filas
+
+    /// El ícono 3D de cada fila, los mismos que Android y que «Gestionar». «Cancelar evento» se queda rojo y plano.
+    private static let modulos: [String: String] = [
+        "datos": "eventos", "fechas": "agregar_calendario", "horarios": "a_atorados", "politicas": "seguridad", "arte": "arte",
+        "mapa": "recintos", "zonas": "cupones", "fases": "boletos", "tipos": "compradores", "canales": "taquilla",
+        "artistas": "musica", "duplicar": "calendario",
+    ]
 
     private struct FilaDeEdicion {
         let clave: String

@@ -92,6 +92,14 @@ class AdminMarcaTest {
     }
 
     @Test
+    fun `la direccion que ya tiene la tienda no estorba aunque hoy este reservada`() {
+        val f = formaDeMarca(marca()).copy(subdominio = "demo")
+        assertNotNull(validarMarca(f)["subdominio"])
+        assertNotNull(validarMarca(f, "otra")["subdominio"])
+        assertNull(validarMarca(f, "demo")["subdominio"])
+    }
+
+    @Test
     fun `cada campo malo dice por que`() {
         val base = formaDeMarca(marca())
         assertNotNull(validarMarca(base.copy(color = "rojo"))["color"])

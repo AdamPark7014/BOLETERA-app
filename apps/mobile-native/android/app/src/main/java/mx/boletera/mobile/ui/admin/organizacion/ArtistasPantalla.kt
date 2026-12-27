@@ -65,6 +65,7 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.v4.V4CampoBusqueda
 import mx.boletera.mobile.ui.v4.V4Estado
 import mx.boletera.mobile.ui.v4.V4Gl
 
@@ -106,7 +107,7 @@ internal fun ArtistasPantalla(
                 if (todos.isEmpty()) {
                     V4Estado(glifo = V4Gl.Ticket, titulo = "Todavía no hay artistas", detalle = "Los que agregues salen en el cartel de tus eventos.", modulo = "musica")
                 } else {
-                    CampoBT(busqueda, { busqueda = it }, "Buscar por nombre o género", relleno = false, iconoInicial = Ph.MagnifyingGlass)
+                    V4CampoBusqueda(busqueda, { busqueda = it }, "Buscar por nombre o género")
                     val vistos = filtrarArtistas(todos, busqueda)
                     if (vistos.isEmpty()) Texto("Ningún artista se llama así.", color = piel.tintaSuave)
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radio.Tarjeta)).background(piel.superficie)) {

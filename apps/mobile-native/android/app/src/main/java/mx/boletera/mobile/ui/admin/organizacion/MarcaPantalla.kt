@@ -138,7 +138,7 @@ private fun MarcaEditor(
     var f by remember(m) { mutableStateOf(formaDeMarca(m)) }
     var intentado by remember(m) { mutableStateOf(false) }
     var confirmaDireccion by remember(m) { mutableStateOf(false) }
-    val errores = validarMarca(f)
+    val errores = validarMarca(f, m.tema.subdominio)
     val cambios = cambiosDeMarca(m, f)
     // Solo avisa si ya había una dirección que se va a cambiar o quitar: la primera vez no rompe ningún enlace.
     val cambiaLaDireccion = !m.tema.subdominio.isNullOrBlank() && f.subdominio.trim().lowercase() != m.tema.subdominio

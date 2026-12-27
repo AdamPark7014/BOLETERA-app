@@ -10,8 +10,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -42,6 +40,7 @@ import mx.boletera.mobile.ui.v4.V4Avatar
 import mx.boletera.mobile.ui.v4.lugaresDeEntrega
 import mx.boletera.mobile.ui.v4.esFilaGeneral
 import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4Estado
 import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4GlEquipo
 import mx.boletera.mobile.ui.v4.V4Icono
@@ -164,12 +163,11 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
             // Desplazable: con letra 2.0 o el teléfono acostado el mensaje no se corta por el borde de abajo (TQ-A4-17).
             // Con aire para la barra de gestos: el título ya no queda cortado por ella al acostar el teléfono (A6-TAQUILLA-14).
             null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-                EstadoVacio(
-                    Icons.Outlined.Inventory2,
+                V4Estado(
+                    V4Gl.LupaRegular,
                     "Busca la orden del cliente",
                     "Escribe su folio, su correo o su nombre, o toca la cámara para escanear su boleto.",
-                    piel.tintaSuave,
-                    modifier = Modifier.padding(vertical = 0.dp),
+                    modulo = "entregar",
                 )
             }
             CargaPersonal.Cargando -> EstadoCargando(
@@ -186,8 +184,8 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                 if (visibles.isEmpty()) {
                     // Desplazable: en horizontal (216 dp libres) el mensaje y el botón no se cortan (TQ-G6).
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        EstadoVacio(
-                            Ph.MagnifyingGlass,
+                        V4Estado(
+                            V4Gl.LupaRegular,
                             when {
                                 r.datos.isNotEmpty() -> "Ninguna es de esta función"
                                 vm.verPorEntregar -> PorEntregar.VACIO_TITULO
@@ -198,8 +196,7 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                                 vm.verPorEntregar -> PorEntregar.VACIO_TEXTO
                                 else -> "Revisa el folio o el correo, o prueba con el nombre."
                             },
-                            piel.tintaSuave,
-                            modifier = Modifier.padding(vertical = 8.dp),
+                            modulo = if (r.datos.isEmpty() && !vm.verPorEntregar) "buscar" else "entregar",
                         )
                         if (r.datos.isNotEmpty()) {
                             // La única salida es un botón de verdad, no una palabra en negrita dentro de un aviso.

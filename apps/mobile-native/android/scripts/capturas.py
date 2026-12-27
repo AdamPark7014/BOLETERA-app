@@ -2093,8 +2093,13 @@ def taquilla(p: Pantalla) -> None:
         time.sleep(1)
         p.tocar_si_hay("Exacto", exacto=True)
         time.sleep(1)
+        desde = time.time()
         if not p.tocar(re.compile(r"Confirmar cobro"), t=10):
-            raise RuntimeError("no vi «Confirmar cobro $…»")
+            # Se anota como falla aunque llegue tarde: cuánto tardó dice si es una petición lenta o un total que nunca se calcula.
+            foto = p.pantallazo()
+            if not p.tocar(re.compile(r"Confirmar cobro"), t=45):
+                raise RuntimeError("no vi «Confirmar cobro $…» en 55 s después de pasar de Mixto a Efectivo")
+            p.omitir("cobro-mixto-a-efectivo", f"el total tardó {time.time() - desde:.0f} s en volver al pasar de Mixto a Efectivo", foto)
         p.captura("taquilla-exito", ["COBRADO", "Nueva venta", "Cobrado", "Folio"], t=60, extra_espera=1)
         p.bajar(0.5)
         p.captura("taquilla-exito-abajo", ["Nueva venta", "Enviar boletos al cliente", "Entregar boletos", "Folio"], t=10)
@@ -2127,7 +2132,7 @@ def taquilla(p: Pantalla) -> None:
         # Entregar abre con «Por entregar · N» (nuevo), sin tener que buscar.
         p.captura("entregar", ["Por entregar", "No hay nada por entregar", "Busca la orden del cliente", "Buscar orden"], t=15)
         p.bajar(0.5)
-        p.captura("entregar-por-entregar-abajo", ["Por entregar", "ORD-", "Actualizar la lista"], t=8)
+        p.captura("entregar-por-entregar-abajo", ["Por entregar", "Siguen", "Entregados", "ORD-"], t=8)
         p.al_inicio(max_pasos=3)
         campos = p.campos()
         if campos:
@@ -2195,7 +2200,8 @@ def taquilla(p: Pantalla) -> None:
                 p.esperar_que_no("Conectando con la caja", t=40)
                 p.captura("vender-gala", ["Gala en el Foro", "Elige una zona", "Quedan"], t=30, ymax=0.4)
                 p.volcar()
-                zona = p.buscar(["Quedan", "Disponible"], ymin=0.25, ymax=0.8, clic=None)
+                # Una zona numerada: la primera de la lista es la pista general, que no tiene lugar exacto.
+                zona = p.buscar("Mezanine", ymin=0.25, ymax=0.8, clic=None) or p.buscar(["Quedan", "Disponible"], ymin=0.25, ymax=0.8, clic=None)
                 if zona:
                     p.tocar_nodo(zona[0])
                     time.sleep(1.2)

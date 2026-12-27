@@ -144,14 +144,16 @@ enum OrgMarca {
         return "+52 \(String(d[2..<5])) \(String(d[5..<8])) \(String(d[8...]))"
     }
 
-    static func faltas(_ f: OrgMarcaEscrita) -> [String: String] {
+    /// `direccionGuardada`: la que ya tiene la tienda no se revisa (no se manda si no cambia); si no, una organización con un nombre
+    /// hoy reservado no podía guardar ni el color.
+    static func faltas(_ f: OrgMarcaEscrita, direccionGuardada: String = "") -> [String: String] {
         var e: [String: String] = [:]
         if color(f.color) == nil { e["color"] = "El color va como #RRGGBB, por ejemplo #B3261E." }
         let logo: String = MiOrganizacion.limpio(f.logo)
         let logoBien: Bool = logo.range(of: "^(https://[^\\s\"'<>]+|/[^/\\s\"'<>][^\\s\"'<>]*)$", options: .regularExpression) != nil
         if !logo.isEmpty && (logo.count > 1000 || !logoBien) { e["logo"] = "El logo va como un enlace que empiece con https://." }
         let sub: String = MiOrganizacion.limpio(f.subdominio).lowercased()
-        if !sub.isEmpty {
+        if !sub.isEmpty && sub != direccionGuardada {
             if !MiOrganizacion.coincide(sub, "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$") {
                 e["subdominio"] = "De 3 a 40 letras minúsculas, números o guiones, sin empezar ni terminar en guion."
             } else if reservados.contains(sub) {

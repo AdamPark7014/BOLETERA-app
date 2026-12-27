@@ -162,15 +162,18 @@ fun whatsappLegible(digitos: String): String {
     return if (d.isBlank()) "" else "+$d"
 }
 
-/** Errores por campo; vacío = se puede guardar. */
-fun validarMarca(f: FormaDeMarca): Map<String, String> = buildMap {
+/**
+ * Errores por campo; vacío = se puede guardar. `direccionGuardada`: la que ya tiene la tienda no se revisa (no se manda si no cambia);
+ * si no, una organización con un nombre hoy reservado no podía guardar ni el color.
+ */
+fun validarMarca(f: FormaDeMarca, direccionGuardada: String? = null): Map<String, String> = buildMap {
     if (normalizarColor(f.color) == null) put("color", "El color va como #RRGGBB, por ejemplo #B3261E.")
     val logo = f.logo.trim()
     if (logo.isNotEmpty() && !(logo.length <= 1000 && (Regex("^https://[^\\s\"'<>]+$").matches(logo) || Regex("^/[^/\\s\"'<>][^\\s\"'<>]*$").matches(logo)))) {
         put("logo", "El logo va como un enlace que empiece con https://.")
     }
     val sub = f.subdominio.trim().lowercase()
-    if (sub.isNotEmpty()) {
+    if (sub.isNotEmpty() && sub != direccionGuardada) {
         if (!FORMA_DE_SUBDOMINIO.matches(sub)) put("subdominio", "De 3 a 40 letras minúsculas, números o guiones; sin empezar ni terminar en guion.")
         else if (sub in SUBDOMINIOS_RESERVADOS) put("subdominio", "Ese nombre está reservado: elige otro.")
     }

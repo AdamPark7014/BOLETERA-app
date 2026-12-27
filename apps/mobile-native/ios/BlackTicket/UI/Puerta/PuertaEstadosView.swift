@@ -77,6 +77,8 @@ struct EstadoVacioPuertaView: View {
     let titulo: String
     var detalle: String? = nil
     var color: Color = ColoresPuerta.buscar
+    /// Clave del ícono 3D; sin ella, el símbolo del sistema.
+    var modulo: String? = nil
 
     private var alturaBaja: Bool { claseVertical == .compact }
 
@@ -84,11 +86,15 @@ struct EstadoVacioPuertaView: View {
         EstadoVacioPuertaR9.enFila(alturaBaja: alturaBaja, escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra))
     }
 
-    private func simbolo(_ puntos: CGFloat) -> some View {
-        Image(systemName: icono)
-            .font(.system(size: puntos, weight: .semibold))
-            .foregroundStyle(color)
-            .accessibilityHidden(true)
+    @ViewBuilder private func simbolo(_ puntos: CGFloat) -> some View {
+        if let modulo {
+            V4IconoModulo(modulo, lado: puntos * 1.8)
+        } else {
+            Image(systemName: icono)
+                .font(.system(size: puntos, weight: .semibold))
+                .foregroundStyle(color)
+                .accessibilityHidden(true)
+        }
     }
 
     private var tituloDelEstado: some View {

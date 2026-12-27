@@ -308,8 +308,10 @@ private fun V4CabeceraDeArte(event: CatalogEvent, alto: Dp, ahora: Long) {
                 Brush.verticalGradient(
                     0f to V4Negro.copy(alpha = 0.60f),
                     0.22f to V4Negro.copy(alpha = 0f),
-                    0.42f to V4Negro.copy(alpha = 0f),
-                    0.76f to V4Negro.copy(alpha = 0.85f),
+                    0.36f to V4Negro.copy(alpha = 0f),
+                    // Donde va la categoría: sobre un arte claro (naranja, blanco) el champaña no se leía.
+                    0.58f to V4Negro.copy(alpha = 0.62f),
+                    0.76f to V4Negro.copy(alpha = 0.88f),
                     1f to V4Negro,
                 ),
             ),

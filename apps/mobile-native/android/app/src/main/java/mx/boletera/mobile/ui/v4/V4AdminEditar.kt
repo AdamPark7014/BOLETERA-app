@@ -417,8 +417,12 @@ private fun FilaDeEdicionV4(f: FilaDeEdicion) {
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        V4TileDeGlifo(f.glifo, f.color, tam = 44.dp)
-        Spacer(Modifier.width(12.dp))
+        val modulo = v4ModuloDeEdicion(f.titulo)
+        // La imagen del módulo ocupa ~83 % de su lienzo: a 52 dp se ve de 44, igual que el tile de color.
+        Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+            if (modulo != null) V4IconoModulo(modulo, tam = 52.dp) else V4TileDeGlifo(f.glifo, f.color, tam = 44.dp)
+        }
+        Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(f.titulo, color = if (f.peligro) c.bad else c.tx, style = V4Letra.Strong.copy(fontSize = 18.sp, lineHeight = 23.sp))
             if (!f.detalle.isNullOrBlank()) Text(f.detalle, color = c.tx3, style = V4Letra.Meta)

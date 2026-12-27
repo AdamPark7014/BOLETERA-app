@@ -147,6 +147,9 @@ internal fun V4CompraScreen(
     val pagado = estado == EstadoDePedido.PAGADO
     val malo = estado == EstadoDePedido.RECHAZADO || estado == EstadoDePedido.VENCIDO
     val matiz = rememberMatizDelEvento(arte, imagen)
+    val desplazado = rememberScrollState()
+    // Quien leía la referencia abajo tiene que ver «¡Listo!» cuando el pago entra: la pantalla sube sola.
+    LaunchedEffect(pagado) { if (pagado) desplazado.animateScrollTo(0) }
     V4Tema(matiz = matiz, ancho = v4AnchoDeLectura()) {
         val c = LocalV4.current
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -154,7 +157,7 @@ internal fun V4CompraScreen(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(desplazado)
                     .padding(horizontal = V4Dim.Pad, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
