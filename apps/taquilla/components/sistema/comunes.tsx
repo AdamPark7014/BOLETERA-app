@@ -44,7 +44,9 @@ export function Avisos({ m }: { m: ModeloVenta }) {
           <span>
             <b>El apartado venció</b>
             <span>
-              Los lugares ya no están apartados. Revísalos: al confirmar se apartan otra vez.
+              {m.sinRed
+                ? 'Los lugares ya no están apartados y sin red no se pueden apartar otra vez.'
+                : 'Los lugares ya no están apartados. Revísalos: al confirmar se apartan otra vez.'}
             </span>
           </span>
         </p>

@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 08:29 UTC · claude-code (hilo de caja y publicación) · Caja web nueva: Cobrar con el teléfono acostado
+
+- **Qué cambia (apagado, sin publicar):** acostado y con «Tarjeta», el total quedaba tapado por las formas de pago; ahora se ve en su columna y el botón va justo debajo del total o del cambio. El aviso de apartado vencido, sin red, ya no promete apartar otra vez.
+- **Verificación:** 171 de 171 pruebas de taquilla; visto con datos de muestra a 844×390 en efectivo, tarjeta y mixto.
+- **Falta antes de encender la caja:** una venta mixta completa contra la API y calificar. La venta en efectivo sin red ya se guarda y se sube después; el corte a ciegas es un ajuste aparte, apagado, y no lo impide.
+- **Paridad:** Web hecho (apagado) · API, Android y iOS no aplica (diseño de la caja web).
+
 ## 27-12-2026 08:23 UTC · claude-code (hilo de caja y publicación) · Caja web nueva: pago mixto, apartado vencido y precio por forma de pago
 
 - **Qué cambia (interruptor apagado, sin publicar):** «Mixto» ya se puede usar en la pantalla Cobrar nueva; antes decía «Pronto». Se elige o escribe la parte en efectivo y con cuánto paga; junto al total sale cuánto va en efectivo y cuánto en la terminal, y el cambio es solo de la parte en efectivo. El reparto, el ensayo y el registro ya existían.
