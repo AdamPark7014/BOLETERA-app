@@ -84,6 +84,16 @@ final class AdminTabletaV4Tests: XCTestCase {
         XCTAssertEqual(AdminTabletaV4.anchoColumnaDerechaHoy(anchoUtil: 880), 320)
     }
 
+    /// Con el iPhone acostado, las cinco secciones del admin caben sin el logo: «Más» quedaba fuera de la vista.
+    func testElRielAcostadoMuestraTodasLasSecciones() {
+        let alto: CGFloat = 402 - 21 - V4RielMedidas.margenSuperior(acostado: true) - V4RielMedidas.margenInferior(acostado: true)
+        XCTAssertTrue(V4RielMedidas.compacto(acostado: true, alto: alto, secciones: 5))
+        XCTAssertFalse(V4RielMedidas.compacto(acostado: true, alto: alto, secciones: 4))
+        XCTAssertFalse(V4RielMedidas.compacto(acostado: false, alto: 700, secciones: 5))
+        let sinLogo: CGFloat = V4Espacio.s2 * 2 + 5 * V4RielMedidas.alturaDeItem(acostado: true) + 5 * V4Espacio.s1
+        XCTAssertLessThanOrEqual(sinLogo, alto)
+    }
+
     func testTopesDeColumna() {
         XCTAssertEqual(AdminTabletaV4.anchoDeColumna(modo: .telefono), 720)
         XCTAssertGreaterThan(AdminTabletaV4.anchoDeColumna(modo: .vertical), 700)

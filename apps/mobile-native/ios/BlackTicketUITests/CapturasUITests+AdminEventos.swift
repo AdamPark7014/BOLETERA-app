@@ -707,7 +707,7 @@ extension CapturasUITests {
         capturarAlFinal("recintos-abajo", maximo: 4, avisar: false)
         subirAlInicio(4)
         capturarArmadoDelMapa()
-        if tocarTexto("Foro Central", espera: 5) {
+        if tocarTextoConDesplazamiento("Foro Central", intentos: 6) {
             pausa(4)
             capturar("recinto-detalle")
             capturarAlFinal("recinto-detalle-abajo", maximo: 6, avisar: false)

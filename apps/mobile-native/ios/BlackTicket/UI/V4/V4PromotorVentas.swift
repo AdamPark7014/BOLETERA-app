@@ -213,7 +213,7 @@ struct V4PromotorAvance: View {
                 .accessibilityHidden(true)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
-                    etiquetaIngreso
+                    etiquetaIngreso.fixedSize(horizontal: true, vertical: false)
                     Spacer(minLength: V4Espacio.s2)
                     montoIngreso
                 }
@@ -240,7 +240,6 @@ struct V4PromotorAvance: View {
         Text("Ingreso de boletos")
             .font(V4Rol.etiqueta.font)
             .foregroundStyle(piel.v4.tx3)
-            .fixedSize(horizontal: true, vertical: false)
     }
 
     private var montoIngreso: some View {

@@ -1275,21 +1275,24 @@ extension BoletoDetalleView {
                                 .foregroundStyle(c.onInk)
                                 .frame(width: 48, height: 48)
                                 .background(RoundedRectangle(cornerRadius: V4Radio.sm, style: .continuous).fill(c.ink))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(BoletoLegible.titulo(numero: indice + 1, de: lista.count))
-                                    .font(V4Rol.fuerte.font)
-                                    .foregroundStyle(c.tx)
-                                Text(detalle)
-                                    .font(V4Rol.meta.font)
-                                    .foregroundStyle(c.tx2)
-                                    .lineLimit(2)
+                            // En la columna angosta del teléfono acostado el titular baja a su renglón: al lado partía «Boleto 1 / de 2».
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: V4Espacio.s3) {
+                                    datosDeFila(BoletoLegible.titulo(numero: indice + 1, de: lista.count), detalle, c).lineLimit(1)
+                                    Spacer(minLength: V4Espacio.s2)
+                                    Text(titular(de: boleto))
+                                        .font(V4Rol.meta.font)
+                                        .foregroundStyle(c.tx3)
+                                        .lineLimit(1)
+                                }
+                                VStack(alignment: .leading, spacing: 2) {
+                                    datosDeFila(BoletoLegible.titulo(numero: indice + 1, de: lista.count), detalle, c).lineLimit(2)
+                                    Text(titular(de: boleto))
+                                        .font(V4Rol.meta.font)
+                                        .foregroundStyle(c.tx3)
+                                        .lineLimit(2)
+                                }
                             }
-                            Spacer(minLength: V4Espacio.s2)
-                            Text(titular(de: boleto))
-                                .font(V4Rol.meta.font)
-                                .foregroundStyle(c.tx3)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
                         }
                         .padding(V4Espacio.s2)
                         .frame(maxWidth: .infinity, minHeight: V4Espacio.toque + V4Espacio.s2, alignment: .leading)
@@ -1305,6 +1308,13 @@ extension BoletoDetalleView {
                     .accessibilityAddTraits(elegido ? .isSelected : [])
                 }
             }
+        }
+    }
+
+    private func datosDeFila(_ titulo: String, _ detalle: String, _ c: V4Colores) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(titulo).font(V4Rol.fuerte.font).foregroundStyle(c.tx)
+            Text(detalle).font(V4Rol.meta.font).foregroundStyle(c.tx2)
         }
     }
 

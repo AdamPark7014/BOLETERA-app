@@ -2954,7 +2954,9 @@ final class CapturasUITests: XCTestCase {
         guard irAMas() else { return false }
         subirAlInicio(2)
         let modulo = app.buttons.matching(NSPredicate(format: "label == %@", nombre)).firstMatch
-        guard modulo.waitForExistence(timeout: 6), desplazarHasta(modulo, maximo: 4) else { return false }
+        // Con letra grande la cuadrícula mide varias pantallas y lo de abajo todavía no existe: se baja hasta encontrarlo.
+        if !modulo.waitForExistence(timeout: 4) { deslizarArriba() }
+        guard desplazarHasta(modulo, maximo: 12) else { return false }
         tocarVisible(modulo)
         pausa(1.5)
         return true

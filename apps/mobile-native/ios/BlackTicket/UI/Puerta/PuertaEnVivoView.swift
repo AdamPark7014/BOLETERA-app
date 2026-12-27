@@ -96,7 +96,7 @@ struct PuertaEnVivoView: View {
     /// números son distintos, PU3-14) y cuándo se actualizaron. Un solo pie, en dos renglones cortos.
     @ViewBuilder private func pieActualizado(_ datos: PuertaEnVivo) -> some View {
         VStack(spacing: 2) {
-            Text("Conteo de todo el evento · todas las puertas")
+            V4TextoConPunto("Conteo de todo el evento · todas las puertas")
             if Formato.fecha(datos.actualizado) != nil {
                 Text("Actualizado a las \(V4Hora.a24(PuertaFormatos.unificarHoras(Formato.hora(iso: datos.actualizado))))")
             }
@@ -369,19 +369,18 @@ private struct FilaPuertaPuerta: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
-        return HStack(alignment: .center, spacing: V4Espacio.s4) {
+        return V4FilaAdaptable(espacio: V4Espacio.s4) {
             if !Adaptable.esLetraGrande(tamanoDeLetra) {
                 V4IconoModulo("puerta", lado: 44)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(esMia ? fila.nombre + " · Tu puerta" : fila.nombre)
+                V4TextoConPunto(esMia ? fila.nombre + " · Tu puerta" : fila.nombre)
                     .font(V4Taq.nombre(18))
                     .foregroundStyle(esMia ? c.goldText : c.tx)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(fila.detalle)
+                V4Renglones(fila.detalle.components(separatedBy: " · "))
                     .font(V4Taq.texto(16))
                     .foregroundStyle(c.tx2)
-                    .fixedSize(horizontal: false, vertical: true)
                 if fila.rebotes > 0 {
                     Text(PuertaTextosV2.rebotes(fila.rebotes))
                         .font(V4Taq.texto(16))
@@ -390,7 +389,7 @@ private struct FilaPuertaPuerta: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 0) {
+            VStack(alignment: Adaptable.esLetraGrande(tamanoDeLetra) ? .leading : .trailing, spacing: 0) {
                 Text(Formato.entero(fila.entraron))
                     .font(V4Taq.cifra(24))
                     .foregroundStyle(c.tx)

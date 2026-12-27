@@ -16,6 +16,8 @@ struct BlackTicketApp: App {
         WindowGroup {
             RootView()
                 .environment(sesion)
+                // Hasta 235 % de letra (la norma pide 200 %): más allá las palabras ya no caben en el ancho de un teléfono.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         }
     }
 

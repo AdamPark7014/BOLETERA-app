@@ -74,12 +74,13 @@ struct V4PantallaTitulo: View {
         VStack(alignment: .leading, spacing: V4Espacio.s3) {
             V4BotonRedondo(glifo: "caret-left", etiqueta: "Volver", peso: .negrita, lado: 44, accion: alVolver)
             VStack(alignment: .leading, spacing: V4Espacio.s2) {
-                Text(titulo)
-                    .v4(.display)
-                    .foregroundStyle(c.tx)
-                    .v4Lineas(2)
-                    .minimumScaleFactor(0.8)
-                    .accessibilityAddTraits(.isHeader)
+                V4TextoEntero(titulo) { (t: Text) in
+                    t.v4(.display)
+                        .foregroundStyle(c.tx)
+                        .v4Lineas(2)
+                        .minimumScaleFactor(0.8)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 if !subtitulo.isEmpty {
                     Text(subtitulo)
                         .font(V4Rol.cuerpo.font)

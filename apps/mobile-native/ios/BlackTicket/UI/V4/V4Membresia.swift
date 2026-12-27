@@ -441,6 +441,7 @@ struct V4MembresiaPagoView: View {
         .scrollIndicators(.hidden)
         .refreshable { await revisar() }
         .background(piel.v4.bg.ignoresSafeArea())
+        .v4ScrimBarraEstado()
         .ocultaBarraInferior()
         .toolbar(.hidden, for: .navigationBar)
         .background { HabilitarGestoDeVolver() }

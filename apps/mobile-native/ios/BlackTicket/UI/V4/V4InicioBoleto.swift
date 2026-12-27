@@ -430,7 +430,18 @@ struct V4TarjetaConBoleto: View {
         HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
             V4Glifo(glifo, .regular, tam: 18)
                 .foregroundStyle(Color.white.opacity(0.72))
-            Text(texto)
+            Group {
+                // «mié 30 dic · 20:00»: si no cabe en un renglón (teléfono acostado), la hora baja entera y el punto no cuelga.
+                if let punto = texto.range(of: " · ", options: .backwards) {
+                    ViewThatFits(in: .horizontal) {
+                        Text(texto)
+                        Text(texto.replacingCharacters(in: punto, with: "\n"))
+                    }
+                    .accessibilityLabel(texto)
+                } else {
+                    Text(texto)
+                }
+            }
                 .font(fuerte ? V4Rol.fuerte.font : V4Rol.cuerpo.font)
                 .foregroundStyle(Color.white.opacity(fuerte ? 1 : 0.85))
                 .lineLimit(letraGrande ? 3 : 2)

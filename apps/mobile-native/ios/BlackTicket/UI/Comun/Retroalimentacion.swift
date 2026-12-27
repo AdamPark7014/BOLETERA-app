@@ -182,6 +182,7 @@ struct InterruptorBT: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(titulo).font(Tipo.cuerpo).foregroundStyle(piel.tinta)
                 Text(detalle).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .tint(piel.v4.ok)

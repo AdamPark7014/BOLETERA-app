@@ -145,7 +145,7 @@ struct V4Boton: View {
                 } else if let glifo {
                     V4Glifo(glifo, .relleno, tam: 20)
                 }
-                Text(titulo.sinPuntoAlInicio)
+                V4TextoConPunto(titulo)
             }
         }
         .buttonStyle(V4EstiloDeBoton(estilo: estilo, alto: alto, ancho: ancho))
@@ -228,6 +228,68 @@ struct V4FilaAdaptable<Contenido: View>: View {
     }
 }
 
+/// «Entendido · siguiente»: con letra de accesibilidad, si no cabe en un renglón, el último dato baja al siguiente y el punto no queda
+/// colgando al final. Con letra normal es el texto de siempre.
+struct V4TextoConPunto: View {
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
+    let texto: String
+
+    init(_ texto: String) { self.texto = texto }
+
+    var body: some View {
+        if Adaptable.esLetraGrande(tamanoDeLetra), let punto = texto.range(of: " · ", options: .backwards) {
+            ViewThatFits(in: .horizontal) {
+                Text(texto).lineLimit(1)
+                Text(texto.replacingCharacters(in: punto, with: "\n").sinPuntoAlInicio)
+            }
+            .accessibilityLabel(texto)
+        } else {
+            Text(texto.sinPuntoAlInicio)
+        }
+    }
+}
+
+/// Un texto que no parte ninguna palabra: con letra de accesibilidad, si la palabra más larga no cabe en el ancho, baja de tamaño lo
+/// justo («identificaci / ón» pasa a leerse entero). Con letra normal es el texto tal cual.
+struct V4TextoEntero<Contenido: View>: View {
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
+    let texto: String
+    let pintar: (Text) -> Contenido
+
+    init(_ texto: String, @ViewBuilder pintar: @escaping (Text) -> Contenido) {
+        self.texto = texto
+        self.pintar = pintar
+    }
+
+    var body: some View {
+        if Adaptable.esLetraGrande(tamanoDeLetra) {
+            ViewThatFits(in: .horizontal) {
+                candidato(.accessibility5)
+                candidato(.accessibility1)
+                candidato(.xLarge)
+                candidato(.medium)
+            }
+        } else {
+            pintar(Text(texto))
+        }
+    }
+
+    /// Lo que se mide es la palabra más larga; lo que se ve es el texto completo, en los renglones que haga falta.
+    private func candidato(_ tope: DynamicTypeSize) -> some View {
+        ZStack {
+            pintar(Text(texto.palabraMasLarga))
+                .lineLimit(1)
+                .fixedSize()
+                .hidden()
+                .accessibilityHidden(true)
+            pintar(Text(texto))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(idealWidth: 0)
+        }
+        .dynamicTypeSize(min(tamanoDeLetra, tope))
+    }
+}
+
 private struct V4Lineas: ViewModifier {
     @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let maximo: Int
@@ -243,6 +305,12 @@ extension View {
 }
 
 extension String {
+    /// La palabra con más letras: la que decide si un texto cabe sin partirse. Cuenta como corte cualquier espacio normal o salto.
+    var palabraMasLarga: String {
+        let palabras: [Substring] = split(whereSeparator: { (l: Character) -> Bool in l == " " || l == "\n" })
+        return palabras.max(by: { (a: Substring, b: Substring) -> Bool in a.count < b.count }).map(String.init) ?? self
+    }
+
     /// Al partirse en renglones, ninguno empieza con el punto medio («Comprar · 1 boleto»).
     var sinPuntoAlInicio: String { replacingOccurrences(of: " · ", with: "\u{00A0}· ") }
 
@@ -422,12 +490,14 @@ struct V4TituloSeccion: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
-        HStack(alignment: .firstTextBaseline) {
-            Text(titulo)
-                .v4(.seccion)
-                .foregroundStyle(c.tx)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: V4Espacio.s3)
+        V4FilaAdaptable(alineacion: .firstTextBaseline, espacio: 0) {
+            V4TextoEntero(titulo) { (t: Text) in
+                t.v4(.seccion)
+                    .foregroundStyle(c.tx)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.trailing, accion == nil ? 0 : V4Espacio.s3)
             if let accionTitulo, let accion {
                 Button {
                     accion()

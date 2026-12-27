@@ -382,7 +382,14 @@ struct BarraDeshacerPuertaView: View {
     @Environment(\.piel) var piel
     @Environment(\.dynamicTypeSize) var tamanoDeLetra
 
+    /// Va encima de la cámara unos segundos: con letra enorme tapaba el visor y su texto se cortaba.
     var body: some View {
+        contenido
+            .fixedSize(horizontal: false, vertical: true)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    @ViewBuilder private var contenido: some View {
         if let aviso = modelo.avisoDeshacer {
             tarjeta {
                 Text(aviso)

@@ -228,15 +228,16 @@ enum CorreoPerfilR8 {
     /// El espacio de ancho cero que deja cortar el renglón después de la arroba.
     static let cortePosible: String = "\u{200B}"
 
-    /// El correo tal como se dibuja: con un corte posible justo después de la arroba (una sola).
+    /// El correo tal como se dibuja: puede cortarse después de la arroba y antes de cada punto del dominio, nunca a media palabra.
     static func paraMostrar(_ correo: String) -> String {
         guard let arroba = correo.firstIndex(of: "@") else { return correo }
         let despues: String.Index = correo.index(after: arroba)
-        return String(correo[..<despues]) + cortePosible + String(correo[despues...])
+        return String(correo[..<despues]) + cortePosible
+            + String(correo[despues...]).replacingOccurrences(of: ".", with: cortePosible + ".")
     }
 
-    /// Renglones del correo: uno con letra normal, dos con letra grande.
+    /// Renglones del correo: uno con letra normal, hasta cuatro con letra grande.
     static func renglones(letraGrande: Bool) -> Int {
-        letraGrande ? 2 : 1
+        letraGrande ? 4 : 1
     }
 }

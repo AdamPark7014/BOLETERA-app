@@ -199,16 +199,17 @@ struct V4AdminHoyView: View {
         let c: V4Colores = piel.v4
         return HStack(alignment: .center, spacing: V4Espacio.s3) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(saludo)
-                    .v4(.titulo)
-                    .foregroundStyle(c.tx)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-                    .accessibilityAddTraits(.isHeader)
+                V4TextoEntero(saludo) { (t: Text) in
+                    t.v4(.titulo)
+                        .foregroundStyle(c.tx)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 Text(AdminComparacion.conMayuscula(Formato.fechaLargaMx(Date())))
                     .font(V4Rol.etiqueta.font)
                     .foregroundStyle(c.tx2)
-                    .lineLimit(1)
+                    .v4Lineas(1)
                     .minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -511,13 +512,14 @@ struct V4AdminSeccionConAccion: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
-        HStack(alignment: .center, spacing: V4Espacio.s3) {
-            Text(titulo)
-                .v4(.seccion)
-                .foregroundStyle(c.tx)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
+        V4FilaAdaptable {
+            V4TextoEntero(titulo) { (t: Text) in
+                t.v4(.seccion)
+                    .foregroundStyle(c.tx)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if let accion {
                 Button {
                     Haptica.toque(.light)
@@ -1279,7 +1281,7 @@ private struct V4AdminFilaDeEvento: View {
         let c: V4Colores = piel.v4
         let etiqueta: AdminEtiquetaEvento? = AdminEtiquetaDeEvento.para(ficha: ficha)
         let tono: V4TonoChip = etiqueta.map { (e: AdminEtiquetaEvento) -> V4TonoChip in V4AdminListaEventos.tonoDeEstado(e) } ?? .neutro
-        return HStack(alignment: .center, spacing: 14) {
+        return V4FilaAdaptable(espacio: 14) {
             V4Arte(
                 V4AdminLogica.fuenteDeArte(arte: ficha.artwork, imagen: ficha.imagen, variante: "poster", ancho: 66, escala: escala),
                 glifo: V4Modulo.glifoDelEvento(icono: ficha.artwork?.icono, categoria: nil))
@@ -1287,12 +1289,13 @@ private struct V4AdminFilaDeEvento: View {
                 .frame(width: 66, height: 78)
                 .clipShape(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(ficha.titulo)
-                        .font(V4Rol.fuerte.font)
-                        .foregroundStyle(c.tx)
-                        .v4Lineas(2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                V4FilaAdaptable(alineacion: .firstTextBaseline, espacio: 10) {
+                    V4TextoEntero(ficha.titulo) { (t: Text) in
+                        t.font(V4Rol.fuerte.font)
+                            .foregroundStyle(c.tx)
+                            .v4Lineas(2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     if let vendidos = ficha.vendidos, let capacidad = ficha.capacidad, capacidad > 0 {
                         Text("\(Formato.pct(parte: vendidos, total: capacidad)) %")
                             .v4(.cifraS)

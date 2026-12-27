@@ -20,6 +20,16 @@ enum V4RielMedidas {
     /// Alto de cada sección: 72 en tablet, 58 en teléfono acostado.
     static func alturaDeItem(acostado: Bool) -> CGFloat { acostado ? 58 : 72 }
 
+    /// Teléfono acostado con más secciones de las que caben junto al logo (el admin trae cinco): se quita el logo y se cierra el aire.
+    /// Si no, la última («Más») quedaba fuera de la vista y nada decía que el riel se desliza. Tolera 24 pt: es aire del pie.
+    static func compacto(acostado: Bool, alto: CGFloat, secciones: Int) -> Bool {
+        guard acostado else { return false }
+        let logo: CGFloat = V4Espacio.s2 + 40 + V4Espacio.s3
+        let n = CGFloat(secciones)
+        let ocupa: CGFloat = V4Espacio.s4 * 2 + logo + n * alturaDeItem(acostado: true) + (n + 1) * V4Espacio.s2
+        return ocupa - 24 > alto
+    }
+
     /// Aire entre el riel y el borde de la ventana, y entre el riel y el contenido.
     static let aire: CGFloat = 16
 

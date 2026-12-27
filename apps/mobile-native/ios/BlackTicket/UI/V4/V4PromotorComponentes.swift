@@ -507,6 +507,7 @@ private struct V4PromotorCuerpoAccion: View {
 
 /// La cara de un botón de acción: el glifo (o el girador) y el texto, en un renglón y a su ancho natural.
 struct V4PromotorEtiquetaAccion: View {
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let texto: String
     let glifo: String
     var cargando = false
@@ -522,9 +523,11 @@ struct V4PromotorEtiquetaAccion: View {
             }
             Text(texto)
                 .font(V4Rol.promotorBoton.font)
-                .lineLimit(1)
+                .v4Lineas(1)
+                .multilineTextAlignment(.center)
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .padding(.vertical, Adaptable.esLetraGrande(tamanoDeLetra) ? V4Espacio.s2 : 0)
+        .fixedSize(horizontal: !Adaptable.esLetraGrande(tamanoDeLetra), vertical: false)
     }
 }
 

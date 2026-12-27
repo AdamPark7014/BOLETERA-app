@@ -268,8 +268,21 @@ extension CapturasUITests {
         ]
         for (chip, nombre) in chips {
             subirAlInicio(2)
-            let candidatos = app.buttons.matching(NSPredicate(format: "label == %@", chip)).allElementsBoundByIndex
-            guard let boton = candidatos.first(where: { (c: XCUIElement) -> Bool in c.exists && c.tocable && c.frame.minY < 380 }) else {
+            func chipALaVista() -> XCUIElement? {
+                app.buttons.matching(NSPredicate(format: "label == %@", chip)).allElementsBoundByIndex
+                    .first(where: { (c: XCUIElement) -> Bool in c.exists && c.tocable && c.frame.minY < 380 })
+            }
+            var encontrado: XCUIElement? = chipALaVista()
+            // Con letra grande la fila de secciones no cabe: se desliza de lado sobre un chip que sí se ve.
+            let vecinos: [String] = chip == "Resumen" ? ["Conciliación", "Cuentas"] : ["Cuentas", "Resumen"]
+            for vecino in vecinos where encontrado == nil {
+                let apoyo = app.buttons.matching(NSPredicate(format: "label == %@", vecino)).firstMatch
+                guard apoyo.exists, apoyo.tocable else { continue }
+                if chip == "Resumen" { apoyo.swipeRight() } else { apoyo.swipeLeft() }
+                pausa(0.8)
+                encontrado = chipALaVista()
+            }
+            guard let boton = encontrado else {
                 omitir("\(nombre): no se encontró el chip «\(chip)» de Reportes a la vista")
                 continue
             }

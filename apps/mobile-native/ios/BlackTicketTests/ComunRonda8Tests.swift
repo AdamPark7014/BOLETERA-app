@@ -235,12 +235,12 @@ final class ComunR8HojaAccesibilidadTests: XCTestCase {
 /// PU7-08, TQ7-04, COMP-R7-03: el correo del perfil con letra grande.
 final class ComunR8CorreoPerfilTests: XCTestCase {
 
-    func testElCorreoPuedeCortarseDespuesDeLaArrobaYNoCambiaDeOtraForma() {
-        let original = "scanner@ci.example.com"
+    func testElCorreoPuedeCortarseEnLaArrobaYEnLosPuntosDelDominioYNoCambiaDeOtraForma() {
+        let original = "ana.scanner@ci.example.com"
         let mostrado = CorreoPerfilR8.paraMostrar(original)
-        XCTAssertTrue(mostrado.contains("@" + CorreoPerfilR8.cortePosible + "ci.example.com"))
+        let corte = CorreoPerfilR8.cortePosible
+        XCTAssertEqual(mostrado, "ana.scanner@" + corte + "ci" + corte + ".example" + corte + ".com")
         XCTAssertEqual(mostrado.replacingOccurrences(of: CorreoPerfilR8.cortePosible, with: ""), original)
-        XCTAssertEqual(mostrado.components(separatedBy: CorreoPerfilR8.cortePosible).count, 2, "un solo corte")
     }
 
     func testUnTextoSinArrobaQuedaIgual() {
@@ -248,8 +248,14 @@ final class ComunR8CorreoPerfilTests: XCTestCase {
         XCTAssertEqual(CorreoPerfilR8.paraMostrar(""), "")
     }
 
-    func testElCorreoOcupaUnRenglonConLetraNormalYDosConLetraGrande() {
+    func testElCorreoOcupaUnRenglonConLetraNormalYHastaCuatroConLetraGrande() {
         XCTAssertEqual(CorreoPerfilR8.renglones(letraGrande: false), 1)
-        XCTAssertEqual(CorreoPerfilR8.renglones(letraGrande: true), 2)
+        XCTAssertEqual(CorreoPerfilR8.renglones(letraGrande: true), 4)
+    }
+
+    func testLaPalabraMasLargaDecideSiUnTextoCabe() {
+        XCTAssertEqual("Pide su identificación".palabraMasLarga, "identificación")
+        XCTAssertEqual("Hoy".palabraMasLarga, "Hoy")
+        XCTAssertEqual("".palabraMasLarga, "")
     }
 }

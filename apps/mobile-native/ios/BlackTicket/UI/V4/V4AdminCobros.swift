@@ -245,6 +245,7 @@ private struct CobrosFila: View {
         let topes: String = piezas.dropFirst().joined(separator: " · ")
         let abajo: String = [detalle ?? "", topes.prefix(1).uppercased() + String(topes.dropFirst())]
             .filter { (s: String) -> Bool in !s.isEmpty }.joined(separator: "\n")
+            .replacingOccurrences(of: "ín $", with: "ín\u{00A0}$").replacingOccurrences(of: "áx $", with: "áx\u{00A0}$").sinPuntoAlInicio
         let apilada: Bool = Adaptable.esLetraGrande(tamanoLetra)
         return HStack(spacing: V4Espacio.s3) {
             VStack(alignment: .leading, spacing: 2) {

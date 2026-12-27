@@ -370,13 +370,13 @@ struct V4EventoInfo: View {
             Text(titulo)
                 .font(Font.custom(V4Fuente.anchoSemibold, size: 17, relativeTo: .headline))
                 .foregroundStyle(c.tx)
-                .lineLimit(2)
+                .v4Lineas(2)
                 .multilineTextAlignment(.leading)
             if !detalle.isEmpty {
                 Text(detalle)
                     .font(Font.custom(V4Fuente.regular, size: 15, relativeTo: .subheadline))
                     .foregroundStyle(c.tx2)
-                    .lineLimit(2)
+                    .v4Lineas(2)
                     .multilineTextAlignment(.leading)
             }
         }
@@ -778,7 +778,8 @@ struct V4EventoBarraAccion: View {
                     accion(c)
                 }
             }
-            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+            // La hoja del mapa en reposo mide siempre lo mismo: ahí la letra crece hasta donde cabe el botón entero.
+            .dynamicTypeSize(...(embebida ? DynamicTypeSize.accessibility1 : DynamicTypeSize.accessibility3))
             .padding(embebida ? 0 : V4Espacio.s4)
             .background {
                 if !embebida {
@@ -906,7 +907,10 @@ struct V4EventoBarraAccion: View {
         let lugares: String? = modelo.asientosElegidos.isEmpty ? nil : SeleccionAsientos.resumen(modelo.asientosElegidos)
         let apoyo: String = CompradorLogica.apoyoDeCompra(cantidad: cantidad, zona: zonaRotulo, asientos: lugares)
         let lineaApoyo: String = TextoBarraMapa.linea(cantidad: cantidad, zona: zonaRotulo, asientos: modelo.asientosElegidos)
-        if embebida {
+        if embebida, Adaptable.esLetraGrande(tamanoDeLetra) {
+            // Con letra grande el total va dentro del botón: arriba de él quedaba tapado por el asa de la hoja.
+            comprar(ancho: true, titulo: "Comprar · " + PrecioFicha.texto(total))
+        } else if embebida {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: V4Espacio.s3) {
                     totalYApoyo(total: total, lineaApoyo: lineaApoyo, apoyo: apoyo, c)

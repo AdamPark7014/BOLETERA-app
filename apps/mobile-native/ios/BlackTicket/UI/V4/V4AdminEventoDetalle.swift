@@ -893,11 +893,11 @@ struct V4AdminTarjetaVendidos: View {
     var body: some View {
         let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous)
         VStack(alignment: .leading, spacing: V4Espacio.s4) {
-            HStack(alignment: .center, spacing: V4Espacio.s2) {
+            V4FilaAdaptable(espacio: V4Espacio.s2) {
                 Text("Boletos vendidos")
                     .font(V4Rol.etiqueta.font)
                     .foregroundStyle(Color.white.opacity(0.78))
-                Spacer(minLength: V4Espacio.s2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if let chip {
                     V4Chip(texto: chip.texto, tono: chip.tono)
                 }

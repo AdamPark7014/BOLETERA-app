@@ -190,7 +190,7 @@ struct PerfilEquipoView<Extra: View>: View {
                 let linea = [nombreDeRol(usuario?.role), usuario?.organizationName ?? ""]
                     .filter { !$0.isEmpty }.joined(separator: " · ")
                 if !linea.isEmpty {
-                    Text(linea).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave).lineLimit(2)
+                    V4TextoConPunto(linea).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave).v4Lineas(2)
                         .padding(.top, Esp.mini)
                 }
             }
@@ -268,7 +268,7 @@ struct PerfilEquipoView<Extra: View>: View {
             .filter { !$0.isEmpty }.joined(separator: " · ")
         let datos: some View = VStack(alignment: .leading, spacing: 2) {
             Text(usuario?.nombreCompleto ?? "Tu cuenta")
-                .font(V4Taq.nombre(22)).foregroundStyle(piel.tinta).lineLimit(2)
+                .font(V4Taq.nombre(22)).foregroundStyle(piel.tinta).v4Lineas(2)
                 .fixedSize(horizontal: false, vertical: true)
             if let correo = usuario?.email {
                 Text(CorreoPerfilR8.paraMostrar(correo))
@@ -277,7 +277,7 @@ struct PerfilEquipoView<Extra: View>: View {
                     .accessibilityLabel(correo)
             }
             if !esComprador && !linea.isEmpty {
-                Text(linea).font(V4Taq.texto(16)).foregroundStyle(piel.tintaSuave).lineLimit(2)
+                V4TextoConPunto(linea).font(V4Taq.texto(16)).foregroundStyle(piel.tintaSuave).v4Lineas(2)
             }
         }
         if Adaptable.esLetraGrande(tamanoLetra) {
@@ -435,7 +435,7 @@ struct PerfilEquipoView<Extra: View>: View {
                     Text(cifra.valor).font(Tipo.grande).monospacedDigit().foregroundStyle(piel.tinta).lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Text(cifra.etiqueta).font(piel.tipoEtiqueta).foregroundStyle(piel.tintaSuave)
-                        .multilineTextAlignment(.center).lineLimit(2)
+                        .multilineTextAlignment(.center).lineLimit(3)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, Esp.m)

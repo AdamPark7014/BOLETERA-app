@@ -88,8 +88,9 @@ struct V4PrimeraVezView: View {
 
     private var pie: some View {
         let c: V4Colores = piel.v4
-        return HStack(spacing: V4Espacio.s3) {
-            V4Boton(titulo: "Ahora no", estilo: .tonal, ancho: false) {
+        let grande: Bool = Adaptable.esLetraGrande(tamano)
+        return V4FilaAdaptable {
+            V4Boton(titulo: "Ahora no", estilo: .tonal, ancho: grande) {
                 GustosModelo.compartido.cambiar { (g: V4Gustos) -> V4Gustos in
                     var r: V4Gustos = g
                     r.preguntado = true
@@ -97,7 +98,7 @@ struct V4PrimeraVezView: View {
                 }
                 cerrar()
             }
-            .fixedSize(horizontal: true, vertical: false)
+            .fixedSize(horizontal: !grande, vertical: false)
             .accessibilityIdentifier("gustos.ahora-no")
             V4Boton(titulo: elegidos.isEmpty ? "Ver eventos" : "Ver mis eventos · \(elegidos.count)") {
                 let ofrecidos: [String] = gustos.map { (g: V4GustoConFoto) -> String in g.nombre }
@@ -407,6 +408,11 @@ struct V4SeccionParaTi: View {
     }
 }
 
+private struct V4AltoDePorQue: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 /// «Lo ves porque»: los motivos reales y dos botones, más o menos como este.
 @MainActor
 struct V4HojaPorQue: View {
@@ -414,6 +420,9 @@ struct V4HojaPorQue: View {
     @Environment(\.displayScale) private var escala
     @Environment(\.dismiss) private var cerrar
     let item: V4ParaTi
+    /// Lo que miden los motivos: la hoja mide eso más los dos botones. En el iPad la media altura cortaba el segundo motivo.
+    @State private var altoMedido: CGFloat = 220
+    private static let altoDeLosBotones: CGFloat = 170
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -441,6 +450,14 @@ struct V4HojaPorQue: View {
             .padding(.horizontal, V4Espacio.margen)
             .padding(.top, V4Espacio.s8)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                GeometryReader { (g: GeometryProxy) in
+                    Color.clear.preference(key: V4AltoDePorQue.self, value: g.size.height)
+                }
+            )
+        }
+        .onPreferenceChange(V4AltoDePorQue.self) { (alto: CGFloat) in
+            if alto > 0 { altoMedido = alto }
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -453,7 +470,7 @@ struct V4HojaPorQue: View {
             .background(c.card)
         }
         .background(c.card.ignoresSafeArea())
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.height(altoMedido + Self.altoDeLosBotones), .large])
         .presentationDragIndicator(.visible)
     }
 

@@ -125,10 +125,11 @@ struct V4MapaCabecera: View {
                     .minimumScaleFactor(0.8)
                     .accessibilityAddTraits(.isHeader)
                 if !subtitulo.isEmpty {
-                    Text(subtitulo)
+                    Text(subtitulo.sinPuntoAlInicio)
                         .font(V4Rol.cuerpo.font)
                         .foregroundStyle(c.tx2)
                         .v4Lineas(1)
+                        .accessibilityLabel(subtitulo)
                 }
             }
         }

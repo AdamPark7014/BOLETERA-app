@@ -104,7 +104,7 @@ struct DatosYSeguridadView: View {
                 .foregroundStyle(c.tx2)
                 .accessibilityHidden(true)
             HStack(spacing: V4Espacio.s2) {
-                Text(direccion)
+                Text(CorreoPerfilR8.paraMostrar(direccion))
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx2)
                     .fixedSize(horizontal: false, vertical: true)

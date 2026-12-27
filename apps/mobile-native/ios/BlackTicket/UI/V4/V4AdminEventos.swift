@@ -452,7 +452,7 @@ struct V4AdminEventoTarjeta: View {
         let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous)
         Button(action: accion) {
             VStack(alignment: .leading, spacing: V4Espacio.s3) {
-                HStack(alignment: .top, spacing: V4Espacio.s3) {
+                V4FilaAdaptable(alineacion: .top) {
                     V4AdminCartel(
                         arte: evento.artwork, imagen: evento.imagen, iso: evento.inicia,
                         ancho: apilada ? 64 : (ancha ? 104 : 84), radio: V4Radio.sm)
@@ -527,7 +527,7 @@ struct V4AdminEventoTarjeta: View {
                 .font(Font.custom(V4Fuente.semibold, size: 17, relativeTo: .headline))
                 .foregroundStyle(c.tx)
                 .multilineTextAlignment(.leading)
-                .lineLimit(3)
+                .v4Lineas(3)
             if !cuando.isEmpty {
                 Text(cuando)
                     .font(V4Rol.meta.font)
@@ -542,7 +542,7 @@ struct V4AdminEventoTarjeta: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
-            HStack(spacing: V4Espacio.s2) {
+            V4FilaAdaptable(espacio: V4Espacio.s2) {
                 if let etiqueta, let texto = textoDelEstado {
                     chipDeEstado(texto, V4AdminListaEventos.tonoDeEstado(etiqueta))
                 }

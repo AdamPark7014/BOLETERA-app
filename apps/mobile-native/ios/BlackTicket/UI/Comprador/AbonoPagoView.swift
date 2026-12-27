@@ -41,6 +41,7 @@ struct AbonoPagoView: View {
         .scrollIndicators(.hidden)
         .refreshable { await modelo.refrescarPago(api: sesion.comprador, publicId: publicId) }
         .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
+        .v4ScrimBarraEstado(activo: usaV4)
         .ocultaBarraInferior()
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)

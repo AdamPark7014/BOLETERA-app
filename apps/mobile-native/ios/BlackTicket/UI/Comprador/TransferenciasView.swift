@@ -72,6 +72,7 @@ struct TransferenciasView: View {
         .scrollIndicators(.hidden)
         .refreshable { await modelo.cargar(sesion.cuenta) }
         .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
+        .v4ScrimBarraEstado(activo: usaV4)
         .ocultaBarraInferior()
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)

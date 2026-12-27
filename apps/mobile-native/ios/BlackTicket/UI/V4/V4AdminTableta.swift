@@ -22,24 +22,27 @@ struct V4AdminRiel: View {
     var body: some View {
         let c: V4Colores = piel.v4
         let anchoTarjeta: CGFloat = V4RielMedidas.ancho(acostado: acostado)
+        let compacto: Bool = V4RielMedidas.compacto(acostado: acostado, alto: alto, secciones: items.count)
         let lado: CGFloat = V4RielMedidas.alturaDeItem(acostado: acostado)
         let radio: CGFloat = V4RielMedidas.radio(acostado: acostado)
         ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: V4Espacio.s2) {
-                LogoMarca(lado: acostado ? 40 : 56)
-                    .shadow(color: Color.black.opacity(0.18), radius: 6, x: 0, y: 4)
-                    .padding(.top, V4Espacio.s2)
-                    .padding(.bottom, V4Espacio.s3)
-                    .accessibilityHidden(true)
+            VStack(spacing: compacto ? V4Espacio.s1 : V4Espacio.s2) {
+                if !compacto {
+                    LogoMarca(lado: acostado ? 40 : 56)
+                        .shadow(color: Color.black.opacity(0.18), radius: 6, x: 0, y: 4)
+                        .padding(.top, V4Espacio.s2)
+                        .padding(.bottom, V4Espacio.s3)
+                        .accessibilityHidden(true)
+                }
                 ForEach(items) { (item: ItemPestana) in
                     boton(item, lado: lado, c)
                 }
-                Spacer(minLength: V4Espacio.s4)
+                Spacer(minLength: compacto ? 0 : V4Espacio.s4)
                 if !acostado, tienePerfil {
                     avatar(c)
                 }
             }
-            .padding(.vertical, V4Espacio.s4)
+            .padding(.vertical, compacto ? V4Espacio.s2 : V4Espacio.s4)
             .frame(width: anchoTarjeta)
             .frame(minHeight: alto)
         }

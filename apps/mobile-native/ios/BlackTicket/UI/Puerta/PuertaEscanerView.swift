@@ -155,7 +155,7 @@ struct PuertaEscanerView: View {
                     // con la mitad de la pantalla vacía.
                     VStack(spacing: 0) {
                         lienzo(.ipad)
-                            .frame(height: geo.size.height * 0.6)
+                            .frame(height: geo.size.height * 0.54)
                             .clipped()
                         PanelLateralPuertaView(modelo: modelo) { controlesIpad }
                     }
@@ -978,6 +978,8 @@ struct PanelLateralPuertaView<Controles: View>: View {
                 cifra(modelo.resumen.salidas, "Salidas", ColoresPuerta.letra(.ambar, piel))
                 cifra(modelo.resumen.rechazos, "Rechazos", ColoresPuerta.letra(.rojo, piel))
             }
+            // Con «Deshacer» a la vista el alto se acorta: cede la lista, que se desplaza; las cifras no se encogen.
+            .layoutPriority(1)
             Text("Últimos escaneos")
                 .font(Tipo.subtitulo)
                 .foregroundStyle(piel.tinta)

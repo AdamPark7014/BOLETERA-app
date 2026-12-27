@@ -326,7 +326,7 @@ struct V4AdminCrearIA: View {
                     modelo.textoIa = AdminEvCrearReglas.ejemploParaIA
                 }
             }
-            HStack(spacing: V4Espacio.s3) {
+            V4FilaAdaptable {
                 V4AdminBotonConGlifo(titulo: "Dictar", glifo: "microphone", estilo: .secundario) { empezarDictado() }
                 V4AdminBotonConGlifo(
                     titulo: modelo.cartelVista == nil ? "Subir cartel" : "Cambiar cartel", glifo: "cloud-arrow-up",

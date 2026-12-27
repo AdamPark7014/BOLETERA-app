@@ -743,8 +743,8 @@ struct V4AdminVentasContenido: View {
                             .foregroundStyle(c.tx)
                     }
                     V4AdminBarraAvance(avance: e.avance, color: color)
-                    HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
-                        Text("\(Formato.entero(e.vendidos)) de \(Formato.entero(e.capacidad)) · \(Formato.pesos(e.ingresos))")
+                    V4FilaAdaptable(alineacion: .firstTextBaseline, espacio: V4Espacio.s2) {
+                        V4Renglones(["\(Formato.entero(e.vendidos)) de \(Formato.entero(e.capacidad))", Formato.pesos(e.ingresos)])
                             .font(V4Rol.meta.font)
                             .foregroundStyle(c.tx3)
                             .monospacedDigit()

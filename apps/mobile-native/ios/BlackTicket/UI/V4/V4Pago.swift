@@ -372,6 +372,9 @@ struct V4PagoComprador: View {
                         Text(iniciales)
                             .font(Font.custom(V4Fuente.anchoSemibold, size: 20, relativeTo: .headline))
                             .foregroundStyle(c.onInk)
+                            .lineLimit(1)
+                            // El círculo no crece: las iniciales tampoco, o se vuelven «…».
+                            .dynamicTypeSize(...DynamicTypeSize.xLarge)
                     }
                 }
                 .frame(width: 56, height: 56)
@@ -383,7 +386,8 @@ struct V4PagoComprador: View {
                         .lineLimit(grande ? nil : 1)
                         .minimumScaleFactor(grande ? 1 : 0.8)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(modelo.correo)
+                    Text(CorreoPerfilR8.paraMostrar(modelo.correo))
+                        .accessibilityLabel(modelo.correo)
                         .font(V4Rol.cuerpo.font)
                         .foregroundStyle(c.tx2)
                         .lineLimit(grande ? nil : 1)

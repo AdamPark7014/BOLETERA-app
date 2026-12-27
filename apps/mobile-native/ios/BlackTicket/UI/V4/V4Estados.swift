@@ -38,13 +38,14 @@ struct V4EstadoPantalla: View {
         VStack(spacing: V4Espacio.s4) {
             V4IconoDeAccion(clave: clave, glifo: glifo, color: color, lado: 88)
                 .padding(.bottom, V4Espacio.s2)
-            Text(titulo)
-                .v4(.titulo)
-                .foregroundStyle(c.tx)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .minimumScaleFactor(0.8)
-                .accessibilityAddTraits(.isHeader)
+            V4TextoEntero(titulo) { (t: Text) in
+                t.v4(.titulo)
+                    .foregroundStyle(c.tx)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .minimumScaleFactor(0.8)
+                    .accessibilityAddTraits(.isHeader)
+            }
             if let detalle, !detalle.isEmpty {
                 Text(detalle.sinPalabraSola)
                     .accessibilityLabel(detalle)

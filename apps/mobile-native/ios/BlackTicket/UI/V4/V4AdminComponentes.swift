@@ -219,13 +219,48 @@ struct V4AdminPagina<Contenido: View>: View {
 /// El título de una pestaña («Eventos», «Órdenes», «Reportes») con sus botones a la derecha.
 struct V4AdminTitulo<Acciones: View>: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let titulo: String
     var identificador: String = ""
     @ViewBuilder var acciones: () -> Acciones
 
     var body: some View {
+        if Adaptable.esLetraGrande(tamanoDeLetra) {
+            // Con letra grande el título y sus botones ya no caben juntos: los botones bajan en vez de salirse por la derecha.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: V4Espacio.s3) {
+                    tituloGrande.fixedSize()
+                    Spacer(minLength: V4Espacio.s2)
+                    acciones()
+                }
+                VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                    tituloGrande
+                    HStack(spacing: V4Espacio.s3) { acciones() }
+                }
+                VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                    tituloGrande
+                    acciones()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            enUnRenglon
+        }
+    }
+
+    private var tituloGrande: some View {
+        Text(titulo)
+            .v4(.titulo)
+            .foregroundStyle(piel.v4.tx)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier(identificador)
+    }
+
+    private var enUnRenglon: some View {
         let c: V4Colores = piel.v4
-        HStack(alignment: .center, spacing: V4Espacio.s3) {
+        return HStack(alignment: .center, spacing: V4Espacio.s3) {
             Text(titulo)
                 .v4(.titulo)
                 .foregroundStyle(c.tx)
@@ -250,11 +285,24 @@ struct V4AdminTituloSeccion: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
+        V4FilaAdaptable(alineacion: .firstTextBaseline, espacio: V4Espacio.s2) {
+            tituloYConteo(c)
+            if let detalle, !detalle.isEmpty {
+                Text(detalle)
+                    .font(V4Rol.etiqueta.font)
+                    .foregroundStyle(c.tx3)
+                    .v4Lineas(1)
+            }
+        }
+    }
+
+    private func tituloYConteo(_ c: V4Colores) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s3) {
-            Text(titulo)
-                .v4(.seccion)
-                .foregroundStyle(c.tx)
-                .accessibilityAddTraits(.isHeader)
+            V4TextoEntero(titulo) { (t: Text) in
+                t.v4(.seccion)
+                    .foregroundStyle(c.tx)
+                    .accessibilityAddTraits(.isHeader)
+            }
             if let conteo, !conteo.isEmpty {
                 Text(conteo)
                     .font(V4Rol.etiqueta.font)
@@ -265,13 +313,7 @@ struct V4AdminTituloSeccion: View {
                     .background(Capsule(style: .continuous).fill(c.bg2))
                     .accessibilityLabel(conteo)
             }
-            Spacer(minLength: V4Espacio.s2)
-            if let detalle, !detalle.isEmpty {
-                Text(detalle)
-                    .font(V4Rol.etiqueta.font)
-                    .foregroundStyle(c.tx3)
-                    .lineLimit(1)
-            }
+            Spacer(minLength: 0)
         }
     }
 }
@@ -297,13 +339,13 @@ struct V4AdminVariacion: View {
             Text(comparacion.map { (cmp: String) -> String in "\(texto) \(cmp)" } ?? texto)
                 .font(V4Rol.etiqueta.font)
                 .monospacedDigit()
-                .lineLimit(1)
+                .v4Lineas(1)
                 .minimumScaleFactor(0.8)
         }
         .foregroundStyle(letra)
         .padding(.horizontal, V4Espacio.s3)
         .frame(minHeight: 28)
-        .background(Capsule(style: .continuous).fill(fondo))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(fondo))
         .accessibilityElement(children: .combine)
     }
 }

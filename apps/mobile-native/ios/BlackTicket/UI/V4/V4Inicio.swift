@@ -499,7 +499,7 @@ struct V4FilaEvento: View {
             Text("desde " + PrecioFicha.texto(evento.minPriceAllIn))
                 .v4(.cifraS)
                 .foregroundStyle(c.tx)
-                .lineLimit(1)
+                .v4Lineas(1)
                 .minimumScaleFactor(0.7)
         }
     }

@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 19:18 UTC · claude-code (hilo de la app móvil) · Duodécima tanda: iPhone y iPad con letra muy grande y acostados
+
+- **Revisado a ojo:** iPhone con letra grande (73), iPad de pie (149) e iPhone acostado (92).
+- **Letra:** la app crece hasta el tercer tamaño de accesibilidad (235 %). Ninguna palabra se parte y el « · » no queda colgando.
+- **iPhone acostado:** el administrador no veía «Más»; con cinco secciones el riel quita el logo y caben todas, con su prueba. En la lista de boletos de una compra el titular baja a su renglón. En Inicio, la hora baja entera.
+- **iPad:** en la puerta las cifras no se encogen cuando sale «Deshacer» y los últimos escaneos tienen más alto; la hoja «Lo ves porque» mide lo que ocupa.
+- **Robot de capturas:** encuentra más pantallas del administrador con letra grande.
+- **Aparte, en el commit siguiente:** el riel de promotor, puerta y taquilla pasa a la tarjeta flotante del comprador y del admin (iPad y iPhone acostado). Lo decidió el coordinador; **Adam todavía no lo aprueba**. Para quitarlo, `git revert` de ese commit.
+- **Verificación:** los dos commits juntos compilan y pasan sus pruebas en GitHub (52146712258).
+- **Falta:** ver el riel y los arreglos en capturas nuevas y calificar por pantalla. Nada publicado.
+- **Paridad:** Web no aplica · API no aplica · Android hecho (afed404c) · iOS hecho, sin capturas nuevas.
+
 ## 27-12-2026 18:54 UTC · claude-code (hilo de caja y publicación) · Vender y Cobrar, última medida (apagado)
 
 - **Notas de `aa53e141`** (corrida 52152032804, 15 de 15): teléfono 7.2, tableta 9.5, computadora 9.5. Todo lo grave son las tres excepciones que decide Adam.

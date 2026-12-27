@@ -367,14 +367,15 @@ struct VeredictoPuertaView: View {
                 TarjetaPuertaBuena(puerta: puertaBuena, colores: col)
                     .padding(.top, Esp.s)
             } else if let detalle = a.detalle {
-                Text(PuertaFormatos.delAparato(V4Hora.a24(detalle), aparato: TextosSalida.aparatoActual()))
+                V4TextoEntero(PuertaFormatos.delAparato(V4Hora.a24(detalle), aparato: TextosSalida.aparatoActual())) { (t: Text) in
                     // Lo que se lee a un metro: la orden de PIDE ID (28), el motivo de un rechazo o aviso (22). En un pase el detalle
                     // es de apoyo (17).
-                    .font(Font.custom(a.familia == .pase ? V4Fuente.medium : V4Fuente.semibold, size: tamanoDelDetalle(a.familia), relativeTo: .body))
-                    .foregroundStyle(col.letra.opacity(a.familia == .pase ? 0.9 : 1))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Esp.s)
+                    t.font(Font.custom(a.familia == .pase ? V4Fuente.medium : V4Fuente.semibold, size: tamanoDelDetalle(a.familia), relativeTo: .body))
+                        .foregroundStyle(col.letra.opacity(a.familia == .pase ? 0.9 : 1))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, Esp.s)
             }
             if let textoConsejo = V4PuertaTextos.consejo(puertaBuena: puertaBuena, consejo: a.consejo) {
                 Text(PuertaFormatos.delAparato(V4Hora.a24(textoConsejo), aparato: TextosSalida.aparatoActual()))
@@ -440,7 +441,7 @@ private struct ChipDeVeredictoV2: View {
     let color: Color
 
     var body: some View {
-        Text(texto)
+        V4TextoConPunto(texto)
             .font(Font.custom(V4Fuente.semibold, size: 15, relativeTo: .subheadline))
             .foregroundStyle(color)
             .multilineTextAlignment(.center)
@@ -513,7 +514,7 @@ private struct BotonDeVeredicto: View {
     private var claro: Bool { familia == .pase || familia == .pideId }
 
     var body: some View {
-        Text(texto.sinPuntoAlInicio)
+        V4TextoConPunto(texto)
             .font(Font.custom(V4Fuente.semibold, size: 18, relativeTo: .body))
             .foregroundStyle(claro ? V4Oro.c200 : colores.fondo)
             .multilineTextAlignment(.center)
