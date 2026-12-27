@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 15:28 UTC · claude-code (hilo de caja y publicación) · Entregar, Buscar, Puerta y Corte calificadas (apagado)
+
+- **Calificación de `592cd2db`** (corrida 52125395157, 15 de 15): teléfono 8.6, tableta 8.2, computadora 8.2. Es la primera que vale: las anteriores contaban la página de Corte que no existía.
+- **Arreglos en `caja-sistema.scss`:** título del aviso rojo y etiqueta «Cobrada» con contraste de 7:1; lista del desglose sin huecos de 4 px; precio y etiqueta con los mismos bordes; sin una venta abierta, la lista de Buscar y Entregar usa todo el ancho.
+- **Vista previa** con ese CSS sobre las páginas guardadas, antes de alinear precio y etiqueta: 9.9, 9.7 y 9.7. Falta la nota de la corrida real.
+
 ## 27-12-2026 15:11 UTC · claude-code (hilo tienda y panel) · Segunda medición y sus correcciones
 
 - Commit `feb3a5ee`. Todo sigue apagado (`TIENDA_GRANDE`, `SISTEMA_UNICO`); no se desplegó nada.

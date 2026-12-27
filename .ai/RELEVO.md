@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 15:28 UTC (caja):** Entregar, Buscar, Puerta y Corte de la caja nueva (apagada): 8.6/8.2/8.2 y sus arreglos; en vista previa 9.9/9.7/9.7. Detalle en BITACORA.md.
 > **27-12 14:49 UTC (caja):** Corte de la caja nueva (apagada): hora del turno corregida y conteo legible en teléfono y tableta. Falta su calificación. Detalle en BITACORA.md.
 > **27-12 14:12 UTC (caja):** la caja nueva ya tiene su pantalla de Corte (apagada; misma lógica de cierre). Falta verla en capturas y calificarla. Detalle en BITACORA.md.
 > **27-12 13:58 UTC (app móvil):** décima tanda completa en main, Android y iPhone/iPad, compila y pasa pruebas. Sigue: repetir capturas, accesibilidad, sin señal y vacías, y calificar por pantalla. Detalle en BITACORA.md.

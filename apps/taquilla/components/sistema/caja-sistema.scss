@@ -136,6 +136,26 @@
     overflow-wrap: anywhere;
   }
 
+  // El rojo sobre rosa se lee a 4.7:1; el título va en tinta y el rojo queda en el ícono y el fondo.
+  .aviso.mal b {
+    color: var(--tx);
+  }
+
+  // Precio y etiqueta comparten sus dos bordes: sueltos, quedaban a 2 px uno del otro.
+  .lista .fila .q {
+    align-items: stretch;
+    text-align: right;
+
+    > .pill {
+      justify-content: center;
+    }
+  }
+
+  // En oscuro, la etiqueta verde de la venta elegida bajaba de 7:1.
+  .fila .pill.ok {
+    color: color-mix(in srgb, var(--ok) 82%, var(--tx));
+  }
+
   // Teléfono: el aviso a todo lo ancho y su botón abajo; a un lado, el texto se partía en seis renglones.
   @media (max-width: 599px) {
     .aviso:has(> .btn) {
@@ -614,6 +634,11 @@
     }
   }
 
+  // Sin una venta abierta no hay segunda columna: la lista usa todo el ancho en vez de dejar un hueco.
+  .dos:not(:has(> :nth-child(2))) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   @media (min-width: 1000px) {
     .dos.puerta {
       grid-template-columns: minmax(0, 1fr) 400px;
@@ -798,6 +823,7 @@
   .desglose dl {
     display: flex;
     flex-direction: column;
+    gap: 0;
 
     > div {
       display: flex;
