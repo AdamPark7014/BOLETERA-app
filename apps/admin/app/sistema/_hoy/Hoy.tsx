@@ -111,6 +111,7 @@ export function Hoy({
           role={role}
           modulos={modulos}
           avisos={datos.alerts.data?.alerts ?? []}
+          avisosEnCamino={datos.alerts.isLoading}
           onListo={alListo}
         />
         <Canales datos={datos} clave={clave} />
@@ -144,12 +145,14 @@ function Decisiones({
   role,
   modulos,
   avisos,
+  avisosEnCamino,
   onListo,
 }: {
   token: string | null;
   role: string | null;
   modulos: ReadonlySet<Modulo>;
   avisos: NonNullable<Datos['alerts']['data']>['alerts'];
+  avisosEnCamino: boolean;
   onListo: () => void;
 }) {
   const [todas, setTodas] = useState(false);
@@ -253,8 +256,18 @@ function Decisiones({
       }),
     [porReembolsar.data, reembolsos.data, sinRed, sinConfirmar.data, zonas, eventos, cuenta.data]
   );
+  // Lo que se suma a la lista (cuenta, cartelera, zonas) también se espera: si llega después, la empuja y cambia cuál va
+  // primero justo cuando se va a tocar. Con tope: una respuesta lenta no deja la pantalla en blanco.
+  const [yaEspero, setYaEspero] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setYaEspero(true), 4000);
+    return () => window.clearTimeout(t);
+  }, []);
+  const enCamino = cuenta.isLoading || (verEventos && cartelera.isLoading) || avisosEnCamino;
   const cargando =
-    opciones.enabled && (porReembolsar.isPending || reembolsos.isPending || sinConfirmar.isPending);
+    (opciones.enabled &&
+      (porReembolsar.isPending || reembolsos.isPending || sinConfirmar.isPending)) ||
+    (enCamino && !yaEspero);
   const fallo = porReembolsar.isError || reembolsos.isError || sinConfirmar.isError;
 
   useEffect(() => {
