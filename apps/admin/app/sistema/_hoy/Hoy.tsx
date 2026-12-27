@@ -231,7 +231,12 @@ function Decisiones({
               }
             : { nombre: a.entityLabel || (a.title.split(' — ')[1] ?? a.title).trim() }),
           href: alertHref(a.entityType, a.entityId) ?? '/analytics',
-          icono: a.domain === 'fraud' ? 'a_contracargos' : 'recintos',
+          icono:
+            a.domain === 'fraud'
+              ? 'a_contracargos'
+              : a.domain === 'inventory'
+                ? 'boletos'
+                : 'recintos',
         })),
     [avisos]
   );
@@ -272,7 +277,7 @@ function Decisiones({
               : `${total} cosas esperan tu decisión`}
         </h2>
         {filas.length > 4 ? (
-          <button type="button" className="liga" onClick={() => setTodas((v) => !v)}>
+          <button type="button" className="liga todas" onClick={() => setTodas((v) => !v)}>
             {todas ? 'Ver menos' : `Ver las ${total}`}
           </button>
         ) : null}

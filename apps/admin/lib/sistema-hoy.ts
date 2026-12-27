@@ -52,6 +52,8 @@ export type Decision = {
     | 'a_atorados'
     | 'a_contracargos'
     | 'recintos'
+    | 'eventos'
+    | 'boletos'
     | 'liquidaciones';
   titulo: string;
   detalle: string;
@@ -222,7 +224,7 @@ export function armarDecisiones(entrada: {
     filas.push({
       clave: 'hoy-sin-vender',
       tipo: 'aviso',
-      icono: 'recintos',
+      icono: 'eventos',
       titulo: uno
         ? `${uno.title} es hoy y no ha vendido`
         : `${sinVender.length} eventos de hoy no han vendido`,

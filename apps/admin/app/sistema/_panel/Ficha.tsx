@@ -841,7 +841,12 @@ function usePendientes({
       .slice(0, 3)) {
       out.push({
         clave: `alerta-${a.id}`,
-        icono: a.domain === 'fraud' ? 'a_contracargos' : 'recintos',
+        icono:
+          a.domain === 'fraud'
+            ? 'a_contracargos'
+            : a.domain === 'inventory'
+              ? 'boletos'
+              : 'reportes',
         titulo: (a.title.split(' — ')[0] ?? a.title).trim(),
         detalle: a.suggestedAction ?? '',
         monto: null,
@@ -868,7 +873,7 @@ function usePendientes({
     if (top) {
       out.push({
         clave: 'precio',
-        icono: 'recintos',
+        icono: 'cupones',
         titulo: 'Recomendación de precio',
         detalle: `${top.name || top.zone}: de ${dinero(top.currentPrice)} a ${dinero(top.recommendedPrice)}`,
         monto: null,
