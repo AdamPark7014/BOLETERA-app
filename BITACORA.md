@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 26-12-2026 20:10 · claude-code (hilo web y panel) · Compra por zona, precio a la vista y ventas por periodo
+
+- **Adam (26-12):** «Sí, continúa perfeccionando y mejorando todo, por favor.»
+- **Tienda (`bf2b19d2`):** la compra por zona dice qué evento es, deja regresar y ya no tiene la caja vacía; el evento muestra «Desde $…» junto al botón en teléfono y tableta; textos que ya no prometen elegir asiento donde no hay plano; fotos nítidas en las listas y títulos completos.
+- **Panel (`bf2b19d2`):** la lista de Ventas sigue al periodo elegido (al buscar o filtrar por estado busca en todas); Hoy y Ventas cargan sin saltos; calendario legible para lectores de pantalla; botones de 44 px al tacto; íconos de la barra en bronce; mismo estado en la ficha y al editar.
+- **Verificado:** tsc de web y panel, 235 pruebas del panel y 279 de la web en verde, compra por zona recorrida en el teléfono hasta el total. Bitácora, Calendario y Por reembolsar vistos con el diseño nuevo apagado.
+- **Calificación:** antes de esta tanda, dos revisores nuevos dieron 5.5 a la tienda y 5 al panel; el capataz automático de 11 tamaños no pasa. Falta repetir las dos cosas.
+- **Pendiente:** carrito, ayuda y artistas con el mismo diseño, filtros del buscador en teléfono, edición del evento y Clientes. Los diseños nuevos siguen apagados; nada desplegado.
+
 ## 27-12 01:20 UTC · claude-code (app móvil) · Segunda tanda de detalles en Android y iPhone
 
 - **Marca y tienda:** la dirección que la tienda ya tiene no se marca como error; antes impedía guardar cualquier otro cambio. Con prueba en Android.
