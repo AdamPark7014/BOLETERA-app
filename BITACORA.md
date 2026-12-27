@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 09:38 UTC · claude-code (hilo de caja y publicación) · Caja web nueva: prueba completa en verde y página en blanco en estudio
+
+- **Resultado (52086881420):** las 15 pruebas pasan; una venta mixta con el teléfono acostado abrió en blanco y pasó al repetir. Repetida 25 veces (52088495846): 24 bien y 1 con «WebKit encountered an internal error» al cargar la venta justo después de entrar.
+- **Causa probable, sin confirmar:** la primera entrada instala el service worker y la prueba carga otra página mientras este toma el control. La prueba ahora espera a que lo tome; se mide con 60 repeticiones.
+- **Qué cambia en la caja:** el service worker ya no guarda una página de error como la que se abre sin señal. Aplica también a la caja de hoy, cuando se publique.
+- **Paridad:** Web hecho, sin publicar · API, Android y iOS no aplica.
+
 ## 27-12-2026 09:17 UTC · claude-code (hilo de caja y publicación) · Caja web nueva: 14 de 15 pruebas completas; dos arreglos más
 
 - **Resultado (52085195831):** vender, cobrar en efectivo y venta mixta pasan en todos los tamaños menos uno: con el teléfono acostado, «Ya cobré» seguía cortado porque el ícono no se ocultaba. Corregido.

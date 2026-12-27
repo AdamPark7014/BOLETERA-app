@@ -50,8 +50,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE).then((c) => c.put('/', clone));
+          // Una página de error no se guarda: sin señal, la caja abriría con ella.
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE).then((c) => c.put('/', clone));
+          }
           return res;
         })
         .catch(() => caches.match('/').then((cached) => cached || Response.error()))

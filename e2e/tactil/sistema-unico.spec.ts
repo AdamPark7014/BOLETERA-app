@@ -42,6 +42,9 @@ async function entrar(page: Page) {
   await expect(seguir.or(dentro).first()).toBeVisible({ timeout: 60_000 });
   if (await seguir.isVisible()) await seguir.tap();
   await expect(dentro).toBeVisible({ timeout: 60_000 });
+  // La primera entrada instala el service worker, que toma la página al activarse. Cargar otra página justo en ese
+  // momento hacía fallar a WebKit («internal error» o página en blanco, 1 de cada 25).
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller));
 }
 
 /** Lo que se revisa en cada paso: nada de lado y cada botón se alcanza y se puede tocar con el dedo. */
