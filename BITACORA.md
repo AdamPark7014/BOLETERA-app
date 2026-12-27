@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 05:15 UTC · claude-code (hilo de caja y publicación) · Dos pruebas del API fallaban de 23:00 a 24:00 de México
+
+- **Qué pasó:** el CI de `4e6e2ffe` salió en rojo a las 05:01 UTC. `liberar-boleto.db` y `ticket-holder.db` creaban la función «dentro de una hora», que a esa hora ya es mañana, y la lista de la puerta solo trae claves el día del evento.
+- **Arreglo:** solo en las pruebas: la función es dentro de una hora, pero siempre hoy en México. El API no cambia.
+- **Verificación:** 31 de 31 en verde en 52060979854, corrida a las 23:14 de México, dentro de la hora que fallaba.
+
 ## 27-12-2026 04:49 UTC · claude-code (hilo de caja y publicación) · Recorrido de Android: el robot encuentra el teclado del cierre con letra grande
 
 - **Visto con letra 1.3 (52054608285, sobre `88b2d356`):** Vender se desvanece antes de la barra de cobro; la hoja de cierre cabe entera; al contar por billetes salen «Faltan» y el PIN sin mover las filas.

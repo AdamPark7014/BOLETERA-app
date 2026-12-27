@@ -22,6 +22,18 @@ jest.setTimeout(60_000);
 
 const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
+/**
+ * Dentro de una hora, pero siempre HOY en México: la lista de la puerta solo trae claves el día del evento, y «dentro de una hora» es
+ * mañana si la prueba corre entre las 23:00 y las 24:00 (así falló el CI el 27-12 a las 05:01 UTC).
+ */
+function dentroDeUnaHoraPeroHoy(): Date {
+  const DIA = 86_400_000;
+  const MEXICO = 6 * 3_600_000; // UTC-6 todo el año
+  const ahora = Date.now();
+  const finDeHoy = Math.floor((ahora - MEXICO) / DIA) * DIA + DIA + MEXICO - 1_000;
+  return new Date(Math.min(ahora + 3_600_000, finDeHoy));
+}
+
 function anything() {
   return new Proxy({} as Record<string, unknown>, {
     get: (target, prop: string) => {
@@ -118,7 +130,7 @@ suite('Liberar un boleto: el QR de antes deja de abrir · contra Postgres', () =
         venueId: venue.id,
         title: `Evento ${slug}`,
         // Hoy: la lista de la puerta trae claves.
-        startsAt: new Date(Date.now() + 60 * 60_000),
+        startsAt: dentroDeUnaHoraPeroHoy(),
         timezone: 'America/Mexico_City',
         totalCapacity: 10,
       },

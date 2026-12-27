@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 05:15 UTC (API, solo pruebas):** el CI rojo de `4e6e2ffe` era por la hora (23:00 a 24:00 de México); corregido en dos pruebas con base. Siguen las capturas de taquilla: Android letra 1.3 (52058970353) e iPhone (52055678526).
 > **27-12 04:49 UTC (caja):** el robot de Android ya ubica el teclado del cierre con letra grande; falta ver el turno cerrado así y las capturas de taquilla de iPhone (52055678526). Detalle en BITACORA.md.
 > **27-12 04:17 UTC (caja):** iPhone: «Cobrar» ya no lo tapa la barra y la terminal no queda debajo del reloj; el recorrido de taquilla debe llegar al Corte. Sigue: capturas de taquilla en iPhone. Detalle en BITACORA.md.
 > **27-12 04:06 UTC (caja):** el teclado del cierre de Android ya no se mueve con letra grande; caja vista con letra 1.3 y tableta. Sigue: captura del cierre, y en iPhone la barra que tapaba «Cobrar» (52051239014) y el Corte. Detalle en BITACORA.md.
