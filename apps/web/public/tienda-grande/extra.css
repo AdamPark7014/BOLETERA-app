@@ -2278,26 +2278,26 @@ main[data-vacio]:has(~ .bgc-sigue) {
 
 /* Recintos en teléfono: renglones con foto chica, para ver cinco de un vistazo y no uno. */
 @media (max-width: 699px) {
-  .btg .l-indice-rec .l-recintos {
+  .btg .l-recintos {
     gap: 12px;
   }
-  .btg .l-indice-rec .l-rc {
+  .btg .l-recintos .l-rc {
     flex-direction: row;
     min-height: 112px;
   }
-  .btg .l-indice-rec .l-rc .l-plano {
+  .btg .l-recintos .l-rc .l-plano {
     flex: 0 0 120px;
     height: auto;
   }
-  .btg .l-indice-rec .l-rc .l-plano img {
+  .btg .l-recintos .l-rc .l-plano img {
     height: 100%;
     min-height: 112px;
   }
-  .btg .l-indice-rec .l-cuerpo {
+  .btg .l-recintos .l-cuerpo {
     min-width: 0;
     padding: 12px 16px;
   }
-  .btg .l-indice-rec .l-cuerpo :is(h2, h3) {
+  .btg .l-recintos .l-cuerpo :is(h2, h3) {
     margin: 0;
     font-size: 1.125rem;
   }
@@ -2323,4 +2323,50 @@ main[data-vacio]:has(~ .bgc-sigue) {
 /* El carrito ya trae Archivo: sus sugerencias usan la misma, sin bajar la letra dos veces. */
 .bgc-sigue .btg {
   --d: var(--font-archivo), system-ui, sans-serif;
+}
+
+/* Teléfono: el primer evento va con foto grande y los demás en renglón, para comparar varios sin tanto bajar. */
+@media (max-width: 559px) {
+  .btg .l-rejilla > .l-card:has(.l-dia) ~ .l-card:has(.l-dia) {
+    flex-direction: row;
+  }
+  .btg .l-rejilla > .l-card:has(.l-dia) ~ .l-card:has(.l-dia) .l-foto {
+    flex: 0 0 116px;
+  }
+  .btg .l-rejilla > .l-card:has(.l-dia) ~ .l-card:has(.l-dia) .l-foto .foto {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+  .btg .l-rejilla > .l-card:has(.l-dia) ~ .l-card:has(.l-dia) .l-cuerpo {
+    flex: 1;
+    min-width: 0;
+    padding: 12px;
+  }
+  /* El estado («Últimos lugares») baja al pie de la foto: arriba está la fecha. */
+  .btg .l-rejilla > .l-card:has(.l-dia) ~ .l-card:has(.l-dia) .l-foto .etq {
+    inset: auto 8px 8px;
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+/* En ventana angosta la cuadrícula se ve como lista y su botón no sale: el de lista queda marcado. */
+@media (max-width: 699px) {
+  .btg .l-vistas:has(.v-rejilla[aria-current]) .v-lista {
+    background: var(--gold);
+    color: #1a1205;
+  }
+  .btg .l-vistas:has(.v-rejilla[aria-current]) .v-lista .ic {
+    filter: brightness(0.2) saturate(1.4);
+  }
+}
+
+/* «Regional mexicano» y «Ejemplo» caben en el mismo renglón de la tarjeta angosta: ahí el ícono sobra. */
+@media (max-width: 559px) {
+  .btg .l-card .l-cat:has(em) {
+    gap: 6px;
+  }
+  .btg .l-card .l-foto + .l-cuerpo .l-cat:has(em) .ic {
+    display: none;
+  }
 }

@@ -76,7 +76,9 @@ function Tarjeta({ e, ahora }: { e: EventoApi; ahora: Date }) {
           <Nombre titulo={t.titulo} />
         </h3>
         <p>
-          {t.fechas > 1 ? `${t.cuando} · ${t.fechas} funciones` : `${t.cuando} · ${t.hora}\u00a0h`}
+          {t.fechas > 1
+            ? `${t.cuando} · ${t.fechas}\u00a0funciones`
+            : `${t.cuando} · ${t.hora}\u00a0h`}
         </p>
         <p>{[t.recinto, ciudadCorta(t.ciudad)].filter(Boolean).join(', ')}</p>
         <div className="l-pie">

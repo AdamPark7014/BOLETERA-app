@@ -472,10 +472,10 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
     { ...mes2!, texto: mes2!.texto.split(' ')[0]! },
   ];
   const [todo, recintos, ...porPeriodo] = await Promise.all([
-    leer<RespuestaBusqueda>(buscar({ city: ciudad }, 8)),
+    leer<RespuestaBusqueda>(buscar({ city: ciudad }, 24)),
     intentar<RecintoApi[]>(`/discovery/venues?city=${encodeURIComponent(ciudad)}`),
     ...periodos.map((p) =>
-      intentar<RespuestaBusqueda>(buscar({ city: ciudad, from: p.desde, to: p.hasta }, 8))
+      intentar<RespuestaBusqueda>(buscar({ city: ciudad, from: p.desde, to: p.hasta }, 24))
     ),
   ]);
   const categorias = ordenarCategorias(
@@ -492,7 +492,7 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
       .sort((a, b) => b.cuenta - a.cuenta)
       .slice(0, 3)
       .map((c) =>
-        intentar<RespuestaBusqueda>(buscar({ city: ciudad, category: c.clave }, 10)).then((r) => ({
+        intentar<RespuestaBusqueda>(buscar({ city: ciudad, category: c.clave }, 40)).then((r) => ({
           c,
           r,
         }))
@@ -512,7 +512,16 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
       href: hrefCon({ city: ciudad }, { from: p.desde, to: p.hasta }),
     })),
     { clave: 'todo', texto: 'Todo', r: todo, href: hrefTodo },
-  ].filter((t) => t.r?.items.length);
+  ]
+    .filter((t) => t.r?.items.length)
+    .map((t) => ({ ...t, items: unaPorGira(t.r!.items, new Set(), 8) }));
+  // Lo que ya se ve en la primera pestaña no se repite en las tiras de abajo.
+  const vistas = new Set<string>();
+  unaPorGira(tramos[0]?.items ?? [], vistas, 8);
+  const tiras = porCategoria.map(({ c, r }) => ({
+    c,
+    items: unaPorGira(r?.items ?? [], vistas, 10, 3),
+  }));
 
   return (
     <PaginaGrande ciudad={ciudad} muestra={todo.items.some((e) => e.isSample)}>
@@ -551,10 +560,10 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
               texto: t.texto,
               contenido: (
                 <>
-                  <Rejilla eventos={t.r!.items} ahora={ahora} cuatro />
+                  <Rejilla eventos={t.items} ahora={ahora} cuatro />
                   {/* En teléfono la rejilla enseña cuatro: el enlace sale también con cinco a ocho. */}
-                  {t.r!.total > 4 ? (
-                    <p className={t.r!.total > 8 ? 'l-mas' : 'l-mas solo-tel'}>
+                  {t.r!.total > Math.min(4, t.items.length) ? (
+                    <p className={t.r!.total > t.items.length ? 'l-mas' : 'l-mas solo-tel'}>
                       <Ver href={t.href} texto={`Ver los ${numero(t.r!.total)}`} />
                     </p>
                   ) : null}
@@ -564,8 +573,8 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
           />
         </Bloque>
       ) : null}
-      {porCategoria.map(({ c, r }) =>
-        r?.items.length ? (
+      {tiras.map(({ c, items }) =>
+        items.length ? (
           <Bloque
             key={c.clave}
             titulo={`${categoriaDe(c.clave).nombre} en ${ciudad}`}
@@ -581,7 +590,7 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
               </div>
             }
           >
-            <Carril id={`cat-${c.clave}`} eventos={r.items} ahora={ahora} />
+            <Carril id={`cat-${c.clave}`} eventos={items} ahora={ahora} />
           </Bloque>
         ) : null
       )}

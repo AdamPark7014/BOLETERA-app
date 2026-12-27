@@ -129,7 +129,7 @@ export async function IndiceArtistas({ genero }: { genero?: string }) {
                       {unirConPunto([
                         a.genre ?? '',
                         ciudades.length > 2
-                          ? `${ciudades.length} ciudades`
+                          ? `${ciudades.length}\u00a0ciudades`
                           : ciudades.map(ciudadCorta).join(' y '),
                       ])}
                     </p>
