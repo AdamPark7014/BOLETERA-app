@@ -623,7 +623,7 @@ private fun SelectorEvento(evento: EventoLista, indice: Int, total: Int, margen:
             Spacer(Modifier.width(Esp.M))
             Column(Modifier.weight(1f)) {
                 Text(evento.titulo, color = c.tx, style = V4Letra.Strong.copy(fontSize = 17.sp, lineHeight = 23.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (cuando.isNotBlank()) Text(cuando, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (cuando.isNotBlank()) Text(cuando, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (puedeCambiar) {
                     Text("$indice de $total eventos", color = c.goldText, style = V4Letra.LabelStrong.copy(fontFeatureSettings = "tnum"), maxLines = 1)
                 }

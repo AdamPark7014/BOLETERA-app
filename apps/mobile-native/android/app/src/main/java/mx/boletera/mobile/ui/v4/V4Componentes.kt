@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -51,6 +52,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -58,7 +60,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.ui.comun.animacionesActivas
 
@@ -156,8 +161,40 @@ fun V4Boton(
             Spacer(Modifier.width(8.dp))
         }
         // Hasta cuatro renglones: con letra grande «Comprar · 2 boletos · $1,562.40» crece de alto y el precio no se corta.
-        Text(texto, color = letra, style = V4Letra.Strong, maxLines = 4, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        V4TextoCenido(texto, letra, V4Letra.Strong)
     }
+}
+
+/**
+ * Texto centrado que mide lo que ocupa su renglón más largo: al partirse en dos, un texto normal se queda con todo el ancho y el ícono
+ * de al lado sale lejos, pegado a la orilla del botón.
+ */
+@Composable
+internal fun V4TextoCenido(texto: String, color: Color, estilo: TextStyle, modifier: Modifier = Modifier) {
+    val renglon = remember { intArrayOf(0) }
+    Text(
+        texto,
+        color = color,
+        style = estilo,
+        maxLines = 4,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+        onTextLayout = { r ->
+            renglon[0] = kotlin.math.ceil((0 until r.lineCount).maxOf { r.getLineRight(it) - r.getLineLeft(it) }).toInt()
+        },
+        modifier = modifier.layout { medible, limites ->
+            val m = medible.measure(limites)
+            val ancho = if (renglon[0] in 1 until m.width) renglon[0].coerceAtLeast(limites.minWidth) else m.width
+            layout(ancho, m.height) { m.place((ancho - m.width) / 2, 0) }
+        },
+    )
+}
+
+/** Letra con tope para lo que vive en un cuadro de medida fija (la fecha sobre un cartel, la cifra dentro de un anillo). */
+@Composable
+internal fun V4LetraTopada(tope: Float = 1.2f, contenido: @Composable () -> Unit) {
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(tope)), content = contenido)
 }
 
 /**
@@ -514,13 +551,15 @@ fun V4Estado(
         V4Tono.Info -> c.infoBg to c.info
         V4Tono.Neutro -> c.bg2 to c.tx2
     }
+    // Teléfono acostado: dibujo chico y menos aire, para que el botón quede a la vista.
+    val bajo = LocalConfiguration.current.screenHeightDp < 480
     Column(
-        modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = 32.dp),
+        modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = if (bajo) 12.dp else 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (bajo) 6.dp else 12.dp),
     ) {
         if (modulo != null) {
-            V4IconoModulo(modulo, tam = 88.dp)
+            V4IconoModulo(modulo, tam = if (bajo) 56.dp else 88.dp)
         } else {
             Box(Modifier.size(64.dp).clip(CircleShape).background(fondo), contentAlignment = Alignment.Center) {
                 V4Icono(glifo, tinte, tam = 28.dp)

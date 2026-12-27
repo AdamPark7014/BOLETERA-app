@@ -146,9 +146,10 @@ fun FilaBT(
                     checked = interruptor,
                     onCheckedChange = null,
                     colors = SwitchDefaults.colors(
-                        checkedTrackColor = piel.acento,
-                        checkedThumbColor = piel.sobreAcento,
-                        checkedBorderColor = piel.acento,
+                        // Encendido es verde en toda la app, no el acento de cada perfil.
+                        checkedTrackColor = mx.boletera.mobile.ui.v4.LocalV4.current.ok,
+                        checkedThumbColor = Color.White,
+                        checkedBorderColor = mx.boletera.mobile.ui.v4.LocalV4.current.ok,
                         uncheckedTrackColor = piel.fondo,
                         uncheckedThumbColor = piel.tintaSuave,
                         uncheckedBorderColor = piel.tintaSuave,

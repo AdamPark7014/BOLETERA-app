@@ -791,7 +791,7 @@ private fun ColumnScope.V4HojaConZona(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     V4Icono(V4Gl.Wheelchair, c.goldText, tam = 20.dp)
-                    Text("Necesito un lugar accesible", color = c.goldText, style = V4Letra.Strong, textAlign = TextAlign.Center)
+                    V4TextoCenido("Necesito un lugar accesible", c.goldText, V4Letra.Strong)
                 }
             }
             Box(

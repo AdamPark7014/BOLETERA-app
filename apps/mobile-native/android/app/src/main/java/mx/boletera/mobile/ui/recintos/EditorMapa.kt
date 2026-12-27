@@ -659,12 +659,18 @@ internal fun TarjetaPropuesta(vm: EditorVM, p: Propuesta, conBotones: Boolean = 
 /** «Descartar» y usar la propuesta. */
 @Composable
 private fun BotonesDePropuesta(vm: EditorVM, p: Propuesta) {
+    val usar = when (p) { is Propuesta.Plano -> "Usar este mapa"; is Propuesta.Nuevo -> "Usar y guardar"; is Propuesta.Edicion -> "Aplicar al mapa" }
+    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) {
+        // Con letra grande no caben lado a lado sin quedar de distinta altura: uno sobre otro, el principal primero.
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BotonRec(usar, vm::aplicarPropuesta, modifier = Modifier.fillMaxWidth())
+            BotonRec("Descartar", vm::descartarPropuesta, modifier = Modifier.fillMaxWidth(), estilo = V4EstiloBoton.Secundario)
+        }
+        return
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         BotonRec("Descartar", vm::descartarPropuesta, modifier = Modifier.weight(1f), estilo = V4EstiloBoton.Secundario)
-        BotonRec(
-            when (p) { is Propuesta.Plano -> "Usar este mapa"; is Propuesta.Nuevo -> "Usar y guardar"; is Propuesta.Edicion -> "Aplicar al mapa" },
-            vm::aplicarPropuesta, modifier = Modifier.weight(1f),
-        )
+        BotonRec(usar, vm::aplicarPropuesta, modifier = Modifier.weight(1f))
     }
 }
 

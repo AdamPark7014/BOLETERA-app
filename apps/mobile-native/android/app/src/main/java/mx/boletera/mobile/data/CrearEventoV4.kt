@@ -44,10 +44,10 @@ fun etiquetaDelEstadoDelMapa(tieneMapa: Boolean, estado: String?): String = when
     else -> "Con mapa"
 }
 
-/** «5 zonas · 5,634»: lo que quedó guardado en el evento. */
+/** «5 zonas · 5,634 lugares»: lo que quedó guardado en el evento. */
 fun resumenDeZonasCreadas(zonas: Int, cupo: Int): String {
     val z = if (zonas == 1) "1 zona" else "$zonas zonas"
-    return if (cupo > 0) "$z · ${FormatoEquipo.entero(cupo)}" else z
+    return if (cupo > 0) "$z · ${textoDeCupoDeZona(cupo)}" else z
 }
 
 /** «409 lugares» o «Sin cupo» en la fila de una zona recogida. */

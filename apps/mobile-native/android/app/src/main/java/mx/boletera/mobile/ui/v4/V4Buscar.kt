@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -589,7 +590,8 @@ private fun V4FraseTocable(
 private fun V4Populares(populares: List<String>, onElegir: (String) -> Unit) {
     val c = LocalV4.current
     val forma = RoundedCornerShape(50)
-    LazyRow(contentPadding = PaddingValues(horizontal = V4Dim.Pad), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val corre = rememberLazyListState()
+    LazyRow(Modifier.v4OrillasDeFila(corre), corre, contentPadding = PaddingValues(horizontal = V4Dim.Pad), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(populares, key = { it }) { texto ->
             Box(
                 Modifier
@@ -609,7 +611,10 @@ private fun V4Populares(populares: List<String>, onElegir: (String) -> Unit) {
 @Composable
 private fun V4CategoriasParaBuscar(ids: List<String>, onElegir: (String) -> Unit) {
     val c = LocalV4.current
+    val corre = rememberLazyListState()
     LazyRow(
+        Modifier.v4OrillasDeFila(corre),
+        corre,
         contentPadding = PaddingValues(horizontal = V4Dim.Pad),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -689,7 +694,10 @@ private fun V4BarraDeFiltros(
 ) {
     val c = LocalV4.current
     val forma = RoundedCornerShape(50)
+    val corre = rememberLazyListState()
     LazyRow(
+        Modifier.v4OrillasDeFila(corre),
+        corre,
         contentPadding = PaddingValues(horizontal = V4Dim.Pad),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,

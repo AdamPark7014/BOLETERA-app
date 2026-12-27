@@ -506,7 +506,8 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
                 foco.clearFocus()
                 vm.buscar()
             },
-            placeholder = "Nombre, correo o código",
+            // Con letra grande la frase completa no cabe en el campo y se cortaba.
+            placeholder = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) "Nombre o código" else "Nombre, correo o código",
             modifier = m,
         )
     }
@@ -620,7 +621,7 @@ private fun UltimosEscaneosDeBuscar(vm: PuertaViewModel) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(renglon.titulo, color = color, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(renglon.principal, color = c.tx, style = V4Letra.Body.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(renglon.principal, color = c.tx, style = V4Letra.Body.copy(fontSize = 15.sp), maxLines = 4, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(horaDeHistorial(r.ms, ahora, zonaDelRecinto), color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 2, textAlign = TextAlign.End)

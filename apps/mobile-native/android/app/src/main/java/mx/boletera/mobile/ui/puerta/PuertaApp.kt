@@ -795,9 +795,23 @@ private fun TarjetaFuncionDestacada(funcion: PosFuncion, onClick: () -> Unit) {
     val c = LocalV4.current
     val momento = momentoDeFuncion(funcion.inicio, zona = funcion.zona)
     val detalle = listOfNotNull(fechaCorta24ConNota(funcion.inicio, funcion.zona).takeIf { it.isNotBlank() }, funcion.recinto?.takeIf { it.isNotBlank() }).joinToString(" · ")
+    // Acostado, el botón va a la derecha: debajo del cartel quedaba fuera de la pantalla.
+    val acostado = LocalConfiguration.current.screenHeightDp < 480
+    // El toque es de toda la tarjeta; esto solo dice qué pasa al tocarla.
+    val boton: @Composable (Modifier) -> Unit = { m ->
+        Row(
+            m.heightIn(min = 52.dp).background(c.ink, RoundedCornerShape(50)).padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Text("Escanear esta función", color = c.onInk, style = V4Letra.Strong, maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+            Spacer(Modifier.width(8.dp))
+            V4Icono(V4Gl.CaretRight, c.onInk, tam = 20.dp, descripcion = "Elegir esta función")
+        }
+    }
     V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, onClick = onClick, relleno = PaddingValues(16.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
-            PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = 96.dp, color = V4Oro.C400, conFecha = true, zona = funcion.zona)
+        Row(verticalAlignment = if (acostado) Alignment.CenterVertically else Alignment.Top) {
+            PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = if (acostado) 72.dp else 96.dp, color = V4Oro.C400, conFecha = true, zona = funcion.zona)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 momento.etiqueta?.let {
@@ -815,17 +829,14 @@ private fun TarjetaFuncionDestacada(funcion: PosFuncion, onClick: () -> Unit) {
                     Text(detalle, color = c.tx2, style = V4Letra.Meta, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
             }
+            if (acostado) {
+                Spacer(Modifier.width(16.dp))
+                boton(Modifier.widthIn(max = 250.dp))
+            }
         }
-        Spacer(Modifier.height(14.dp))
-        // El toque es de toda la tarjeta; esto solo dice qué pasa al tocarla.
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 52.dp).background(c.ink, RoundedCornerShape(50)).padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Text("Escanear esta función", color = c.onInk, style = V4Letra.Strong, maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
-            Spacer(Modifier.width(8.dp))
-            V4Icono(V4Gl.CaretRight, c.onInk, tam = 20.dp, descripcion = "Elegir esta función")
+        if (!acostado) {
+            Spacer(Modifier.height(14.dp))
+            boton(Modifier.fillMaxWidth())
         }
     }
 }

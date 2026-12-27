@@ -184,7 +184,7 @@ internal fun EventoDetalle(
                     volverFijo = sangrado,
                     volverA = volverA,
                     onVolver = onVolver,
-                    modifier = (if (sangrado) Modifier else Modifier.padding(horizontal = 12.dp))
+                    modifier = (if (sangrado) Modifier else Modifier.padding(horizontal = V4Dim.Pad))
                         .onSizeChanged { cabeceraAltoPx = it.height },
                     sangrado = sangrado,
                 )

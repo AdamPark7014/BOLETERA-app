@@ -221,7 +221,8 @@ private fun V4PestanasSubrayadas(etiquetas: List<String>, activa: Int, onElegir:
     val c = LocalV4.current
     Box(modifier.fillMaxWidth()) {
         V4Linea(Modifier.align(Alignment.BottomCenter))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        val corre = rememberScrollState()
+        Row(Modifier.fillMaxWidth().v4OrillasDeFila(corre).horizontalScroll(corre), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             etiquetas.forEachIndexed { i, e ->
                 val elegida = i == activa
                 Column(

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -1175,10 +1176,10 @@ private fun V4BoletoAcostado(
                     V4CeldasDelBoleto(actual, apretadas = true)
                     V4TitularDelBoleto(titular, cambiarTitular)
                     // Las tres acciones juntas en un renglón (icono arriba, texto abajo): caben sin desplazar la columna.
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        V4AccionEnTarjeta("Transferir", V4Gl.PaperPlaneTiltFill, vigente, Modifier.weight(1f)) { onTransferir(actual) }
-                        V4AccionEnTarjeta("Poner en reventa", V4Gl.TagFill, vigente, Modifier.weight(1f)) { onVender(actual) }
-                        V4AccionEnTarjeta("Más", V4Gl.DotsThree, true, Modifier.weight(1f), onMas)
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        V4AccionEnTarjeta("Transferir", V4Gl.PaperPlaneTiltFill, vigente, Modifier.weight(1f).fillMaxHeight()) { onTransferir(actual) }
+                        V4AccionEnTarjeta("Poner en reventa", V4Gl.TagFill, vigente, Modifier.weight(1f).fillMaxHeight()) { onVender(actual) }
+                        V4AccionEnTarjeta("Más", V4Gl.DotsThree, true, Modifier.weight(1f).fillMaxHeight(), onMas)
                     }
                 }
             }

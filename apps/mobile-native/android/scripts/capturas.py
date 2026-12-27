@@ -44,7 +44,7 @@ HOME = {
     # Si hay un boleto de un evento en menos de 48 h, la app abre en «Boletos» y no en «Inicio».
     "comprador": ["¿Qué te gusta ver?", "Buscar eventos", "Todas las ciudades", "Próximos eventos", "Más para ti", "Esta semana", "Mostrar QR", "Aún no tienes boletos", "Todavía no hay boletos aquí", "Reventa de boletos"],
     "admin": ["Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
-    "gerente": ["Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
+    "gerente": ["Función de hoy", "Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
     "finanzas": ["Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
     "promotor": ["Ingreso de boletos", "Cobrado por órdenes", "Ventas por día", "Aún no tienes eventos", "Hola, Promotora", "Promotor · "],
     "taquilla": ["Fondo de caja", "Abrir turno", "Abrir con $", "Retomaste", "Conectando con el servidor"],
@@ -367,7 +367,7 @@ def ida_y_vuelta_a_la_ficha(p: Pantalla, prefijo: str = "") -> None:
         return
     p.captura(prefijo + "inicio-ficha", ["Elegir lugares", "Elige tu lugar", "Elegir boletos", "Añadir al calendario"], t=40, extra_espera=1.5)
     p.atras()
-    p.captura(prefijo + "inicio-regreso-de-la-ficha", ["Todas las ciudades"], t=15, extra_espera=1)
+    p.captura(prefijo + "inicio-regreso-de-la-ficha", ["Todas las ciudades", "Abrir QR", "DESTACADO"], t=15, extra_espera=1)
 
 
 def tocar_titulo(p: Pantalla, titulo: str) -> bool:
@@ -549,6 +549,8 @@ def comprador(p: Pantalla) -> None:
             if not p.tocar_si_hay("Este mes", exacto=True):
                 p.tocar_si_hay("Cualquier fecha", exacto=True)
             time.sleep(0.8)
+            if os.environ.get("PANTALLA") == "telefono-h":
+                p.bajar(0.4)
             p.captura("buscar-filtro-precio", ["Cualquier precio", "Hasta $500"], t=10)
             p.tocar_si_hay("Hasta $500", exacto=True)
             time.sleep(0.8)
@@ -740,7 +742,9 @@ def comprador(p: Pantalla) -> None:
         p.volcar()
         # Con letra grande la barra «Elige una zona» ocupa hasta un tercio de la pantalla: una fila bajo la barra no se puede tocar.
         fila = p.buscar("General", ymin=0.2, ymax=0.7) or p.buscar("VIP", ymin=0.2, ymax=0.7)
-        if not fila:
+        for _ in range(6 if os.environ.get("PANTALLA") == "telefono-h" else 1):
+            if fila:
+                break
             p.bajar(0.4)
             p.volcar()
             fila = p.buscar("General", ymin=0.2, ymax=0.7) or p.buscar("VIP", ymin=0.2, ymax=0.7)
@@ -1000,7 +1004,7 @@ def cruces_sistema_app(p: Pantalla) -> None:
                     volver_al_inicio(p, "comprador")
                     pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30)
                     time.sleep(2)
-                    p.captura(f"cruce-tel-{sistema}-app-{app}-inicio", ["Buscar eventos", "Todas las ciudades"], t=20)
+                    p.captura(f"cruce-tel-{sistema}-app-{app}-inicio", ["Buscar eventos", "Todas las ciudades", "Abrir QR"], t=20)
                     pestana(p, "Buscar", ["Búsquedas populares", "rock este sábado", "Borrar lo escrito"], t=15)
                     # Buscar conserva lo último que se escribió: se borra para volver a su portada.
                     p.volcar()
@@ -1168,13 +1172,13 @@ def compra(p: Pantalla) -> None:
             abrir_evento_por_busqueda(p, "concierto", "Concierto de Prueba 2026")
         else:
             p.tocar_nodo(n)
-        p.captura("compra-ficha", ["Elige tu zona", "Este evento no tiene mapa"], t=40, extra_espera=1.5)
+        p.captura("compra-ficha", ["Elige tu zona", "Elige una zona", "Este evento no tiene mapa"], t=40, extra_espera=1.5)
         p.volcar()
         # La barra «Elige una zona» tapa hasta un tercio de la pantalla con letra grande: la fila se busca por encima de ella.
         if os.environ.get("PANTALLA") in ("telefono-h", "tablet-h"):
             p.x_scroll = 0.72
         fila = p.buscar("General", ymin=0.2, ymax=0.7) or []
-        for _ in range(4):
+        for _ in range(8 if os.environ.get("PANTALLA") == "telefono-h" else 4):
             if fila:
                 break
             p.bajar(0.4)
@@ -1548,16 +1552,17 @@ def admin(p: Pantalla) -> None:
             if abrir_gestionar(p, alto_chips) and p.tocar("Editar evento", t=15):
                 # Maquetas 50 y 51: tarjeta del evento, publicación con su anillo, filas de «Evento», «Venta» y «Más».
                 p.captura("editar-evento", ["Revisar y publicar", "Ver la revisión", "Publicación", "Revisión del evento"], t=30, extra_espera=1.5)
-                p.bajar(0.6)
-                p.bajar(0.6)
+                for _ in range(5 if poco else 2):
+                    p.bajar(0.6)
                 p.captura("editar-evento-abajo", ["Duplicar evento", "Cancelar evento", "Canales de venta", "Tipos de comprador"], t=10)
                 p.al_inicio()
                 # Fechas del evento: la lista, una fecha y «Agregar fechas». Solo se mira.
                 # La fila vive en «Gestionar», una pantalla antes.
                 p.atras()
                 time.sleep(1.5)
-                al_centro()
-                p.buscar_bajando("Fechas", max_pasos=3, exacto=True, ymin=0.2, ymax=0.85)
+                abrir_gestionar(p, alto_chips)
+                en_detalle()
+                p.buscar_bajando("Fechas", max_pasos=8 if poco else 3, exacto=True, ymin=0.2, ymax=0.85)
                 p.volcar()
                 if p.tocar_si_hay("Fechas", exacto=True):
                     p.captura("fechas", ["Agregar fechas"], t=25, extra_espera=1.5)
@@ -1577,7 +1582,11 @@ def admin(p: Pantalla) -> None:
                     p.al_inicio()
                 else:
                     p.omitir("fechas", "no vi la fila «Fechas»", p.pantallazo())
-                p.buscar_bajando(["Revisar y publicar"], max_pasos=3, ymin=0.2, ymax=0.85)
+                abrir_gestionar(p, alto_chips)
+                p.tocar("Editar evento", t=10)
+                time.sleep(1.5)
+                al_centro()
+                p.buscar_bajando(["Revisar y publicar", "Ver la revisión"], max_pasos=4 if poco else 3, ymin=0.2, ymax=0.88)
                 # Maqueta 52: la hoja de la lista de comprobación.
                 p.volcar()
                 if p.tocar_si_hay("Revisar y publicar") or p.tocar_si_hay("Ver la revisión"):
@@ -1679,7 +1688,9 @@ def admin(p: Pantalla) -> None:
         filas = p.buscar("Cargo por servicio", ymin=0.12, ymax=0.88)
         if filas:
             p.tocar_nodo(filas[-1])
-            p.captura("cobros-concepto", ["Cómo se cobra"], t=10, extra_espera=1.5)
+            if ph:
+                p.bajar(0.4)
+            p.captura("cobros-concepto", ["Cómo se cobra", "Dónde aplica"], t=10, extra_espera=1.5)
             p.atras()
             time.sleep(1)
         if p.buscar_bajando("Cambiar tasas", ymin=0.12, ymax=0.88, exacto=True) is not None:
@@ -1719,7 +1730,7 @@ def admin(p: Pantalla) -> None:
         abrir_modulo(p, "Artistas")
         p.captura("artistas", ["Buscar por nombre o género", "Todavía no hay artistas", "Nuevo artista"], t=30, extra_espera=1.5)
         if p.tocar_si_hay("Banda de Prueba", exacto=True):
-            p.captura("artistas-ficha", ["Biografía"], t=10, extra_espera=1.5)
+            p.captura("artistas-ficha", ["Biografía", "Guardar cambios"], t=10, extra_espera=1.5)
             p.atras()
             time.sleep(1)
         p.atras()
@@ -1935,14 +1946,14 @@ def reportes_y_perfil(p: Pantalla, rec, en_barra: bool) -> None:
         else:
             abrir_modulo(p, "Reportes")
         time.sleep(1.5)
-        p.captura("reportes", ["Por canal", "Ventas netas", "Ocupación por evento"], t=20)
+        p.captura("reportes", ["Por canal", "Ventas netas", "Ventas brutas", "Ocupación por evento"], t=20)
         p.al_final()
         p.captura("reportes-abajo", ["Embudo de venta", "Exportar CSV", "Ocupación por evento"], t=10)
         p.al_inicio()
     with Paso(p, "mas", rec):
         rec()
         abrir_mas(p)
-        p.captura("mas", ["Tu cuenta y ajustes"], t=10)
+        p.captura("mas", ["Tu cuenta y ajustes", "Comisiones e IVA", "Reembolsos"], t=10)
     with Paso(p, "perfil", rec):
         abrir_modulo(p, "Tu cuenta y ajustes")
         p.esperar(["Cambiar de perfil", "Mi cuenta"], t=20)

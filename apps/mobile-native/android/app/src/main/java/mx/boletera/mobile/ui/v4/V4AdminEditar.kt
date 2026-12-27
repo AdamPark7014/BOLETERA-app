@@ -313,7 +313,7 @@ private fun TarjetaDePublicacion(ev: EventoEditable, estado: EstadoCarga<ListaDe
                 tam = 76.dp,
                 grosor = 8.dp,
             ) {
-                Text(lista?.let { v4TextoDelAnillo(it) } ?: "–", color = Color.White, style = V4Letra.FigS, maxLines = 1)
+                V4LetraTopada { Text(lista?.let { v4TextoDelAnillo(it) } ?: "–", color = Color.White, style = V4Letra.FigS, maxLines = 1) }
             }
         }
         val textos: @Composable (Modifier) -> Unit = { m ->

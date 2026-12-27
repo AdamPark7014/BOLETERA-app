@@ -235,13 +235,15 @@ private fun V4SinGuardados(onExplorar: () -> Unit) {
     val c = LocalV4.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val alto = maxHeight
+        // Teléfono acostado: dibujo chico y menos aire, para que «Ver eventos» quede a la vista.
+        val bajo = alto < 360.dp
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = alto).padding(horizontal = 40.dp, vertical = 24.dp),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = alto).padding(horizontal = 40.dp, vertical = if (bajo) 8.dp else 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            V4IconoModulo("guardados", tam = 88.dp)
-            Spacer(Modifier.height(24.dp))
+            V4IconoModulo("guardados", tam = if (bajo) 56.dp else 88.dp)
+            Spacer(Modifier.height(if (bajo) 8.dp else 24.dp))
             Text(
                 "Aún no guardas eventos",
                 color = c.tx,
@@ -255,9 +257,9 @@ private fun V4SinGuardados(onExplorar: () -> Unit) {
                 color = c.tx3,
                 style = V4Letra.Body,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 290.dp),
+                modifier = Modifier.widthIn(max = if (bajo) 460.dp else 290.dp),
             )
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(if (bajo) 12.dp else 28.dp))
             V4Boton("Ver eventos", onExplorar, anchoCompleto = false)
         }
     }

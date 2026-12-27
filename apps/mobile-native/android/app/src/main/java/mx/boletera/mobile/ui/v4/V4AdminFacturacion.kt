@@ -160,7 +160,7 @@ internal fun V4FacturacionPantalla(
                                 e.aviso?.let { V4AvisoDeActualizacion(it, e.actualizadoMs) }
                                 val lista: @Composable (Modifier) -> Unit = { m -> Comprobantes(e.dato.comprobantes, m) { abierto = it } }
                                 when {
-                                    e.dato.perfil == null && e.dato.comprobantes.isEmpty() && !dosColumnas -> V4Estado(
+                                    e.dato.perfil == null && e.dato.comprobantes.isEmpty() && (!dosColumnas || soloLectura) -> V4Estado(
                                         glifo = V4Gl.Receipt, titulo = "Faltan tus datos fiscales", detalle = if (soloLectura) "Los captura un administrador." else "Con ellos se emiten las facturas de tus boletos.",
                                         modifier = ancho, boton = if (soloLectura) null else "Agregar datos fiscales", onBoton = { editaDatos = true }, modulo = "ordenes",
                                     )

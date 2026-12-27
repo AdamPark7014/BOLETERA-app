@@ -174,7 +174,7 @@ private fun V4FilaDeGrupo(f: DatosFila, conLinea: Boolean) {
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(role = if (f.interruptor != null) Role.Switch else Role.Button, onClick = onClick) else Modifier),
     ) {
-        if (conLinea) V4Linea(Modifier.padding(start = if (conAdorno) 68.dp else 16.dp))
+        if (conLinea) V4Linea(Modifier.padding(start = if (conAdorno) 74.dp else 16.dp))
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -183,16 +183,16 @@ private fun V4FilaDeGrupo(f: DatosFila, conLinea: Boolean) {
                 conIniciales -> {
                     // Una persona: sus iniciales en un círculo del color de su rol (nunca el mismo dibujo para todos).
                     V4AvatarIniciales(f.iniciales.orEmpty(), f.matiz ?: v4MatizDe(f.titulo), tam = 44.dp)
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(14.dp))
                 }
                 claveV5 != null -> {
                     V4IconoModulo(claveV5, tam = 48.dp)
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(10.dp))
                 }
                 f.icono != null -> {
                     // En la misma casilla de 48 que los íconos 3D: antes quedaba 4 dp a la izquierda de ellos.
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { V4TileDeIcono(f.icono, color) }
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(10.dp))
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -257,7 +257,7 @@ internal fun V4FilaConTile(
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
     ) {
-        if (conLinea) V4Linea(Modifier.padding(start = 68.dp))
+        if (conLinea) V4Linea(Modifier.padding(start = 74.dp))
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -265,10 +265,10 @@ internal fun V4FilaConTile(
             // La imagen del módulo ocupa ~83 % de su lienzo: a 48 dp se ve de 40, igual que el tile de color.
             if (hayImagen) {
                 V4IconoModulo(claveDeModulo, tam = 48.dp)
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(10.dp))
             } else {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { V4TileDeGlifo(glifo, color) }
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(10.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(titulo, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)

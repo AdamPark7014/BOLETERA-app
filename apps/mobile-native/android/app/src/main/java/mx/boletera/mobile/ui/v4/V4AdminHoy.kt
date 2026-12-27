@@ -217,7 +217,7 @@ private fun HoyContenido(
                         if (salidas.onVerEventos == null && !llevaCuentas && atrasados.isNotEmpty()) {
                             NecesitanUnEmpujon(atrasados.mapNotNull { id -> vistos.firstOrNull { it.id == id } }, ahora, salidas.onVerReportes)
                         }
-                        ProximosEventos(if (funcionArriba) vistos.drop(1) else vistos, ahora, conFoto = !funcionArriba, salidas)
+                        ProximosEventos(if (funcionArriba) vistos.drop(1) else vistos, ahora, conFoto = !funcionArriba && (salidas.onVerEventos != null || vistos.firstOrNull()?.imagen != null), salidas)
                     }
                 }
             }

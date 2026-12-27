@@ -191,6 +191,26 @@ internal fun Modifier.v4OrillasDeLista(estado: androidx.compose.foundation.lazy.
     }
 }
 
+/** La orilla de una fila que corre de lado: se apaga hacia donde falta por ver, sin cortar una ficha en seco. */
+@Composable
+internal fun Modifier.v4OrillasDeFila(estado: androidx.compose.foundation.gestures.ScrollableState): Modifier {
+    val fondo = LocalV4.current.bg
+    return drawWithContent {
+        drawContent()
+        val ancho = 32.dp.toPx().coerceAtMost(size.width / 2f)
+        if (estado.canScrollBackward) {
+            drawRect(Brush.horizontalGradient(listOf(fondo, fondo.copy(alpha = 0f)), startX = 0f, endX = ancho), size = Size(ancho, size.height))
+        }
+        if (estado.canScrollForward) {
+            drawRect(
+                Brush.horizontalGradient(listOf(fondo.copy(alpha = 0f), fondo), startX = size.width - ancho, endX = size.width),
+                topLeft = Offset(size.width - ancho, 0f),
+                size = Size(ancho, size.height),
+            )
+        }
+    }
+}
+
 /** Solo la orilla de abajo de una lista, para las que ya traen su velo bajo la barra de estado. */
 @Composable
 internal fun Modifier.v4OrillaDeAbajo(estado: androidx.compose.foundation.lazy.LazyListState): Modifier {

@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 12:30 UTC · claude-code (hilo de la app móvil) · Décima tanda, parte de Android: 21 detalles vistos en 831 capturas
+
+- **Revisado a ojo:** 831 capturas de Android (acostado, tableta vertical y horizontal, letra 2.0).
+- **Admin:** al volver de «Editar evento» o de Ventas la ficha sigue en la misma pestaña; interruptores en verde en toda la app; «5 zonas · 5,634 lugares»; «Faltan tus datos fiscales» también en dos columnas; quien no puede abrir eventos ve renglones, no una portada vacía; filas de recintos y ajustes con más aire.
+- **Letra grande y pantalla baja:** botones, anillos y cuadros de fecha ya no parten la palabra; las pantallas vacías se compactan; la propuesta del editor de mapa apila sus botones.
+- **Boleto, buscar y reportes:** las tres acciones miden lo mismo; las filas que se deslizan de lado se desvanecen en la orilla. **Puerta:** tarjeta de la función con el botón a la derecha en pantalla acostada; historial completo.
+- **Robot de capturas:** arreglado en acostado, letra 2.0 y gerente.
+- **Verificación:** compila y pasa sus pruebas en GitHub (52101684306); capturas nuevas pendientes.
+- **Falta:** la parte de iPhone de esta tanda (en prueba), capturas de accesibilidad y estados, y calificar por pantalla. Nada publicado.
+- **Paridad:** Web no aplica · API no aplica · Android hecho, sin capturas nuevas · iOS en prueba, sube aparte.
+
 ## 27-12-2026 12:28 UTC · claude-code (hilo de caja y publicación) · caja nueva, cuarta ronda, y se suman Entregar, Buscar, Puerta y Corte
 
 - **Cuarta ronda** (52105752067, 15 de 15): tableta 9.4, computadora 9.2, teléfono 7.1. En Vender y Cobrar solo quedan las tres excepciones que decide Adam.

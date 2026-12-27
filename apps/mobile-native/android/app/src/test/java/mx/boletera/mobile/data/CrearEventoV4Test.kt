@@ -57,7 +57,7 @@ class CrearEventoV4Test {
 
     @Test
     fun `el resumen de zonas y de cupo`() {
-        assertEquals("5 zonas · 5,634", resumenDeZonasCreadas(5, 5634))
+        assertEquals("5 zonas · 5,634 lugares", resumenDeZonasCreadas(5, 5634))
         assertEquals("1 zona", resumenDeZonasCreadas(1, 0))
         assertEquals("409 lugares", textoDeCupoDeZona(409))
         assertEquals("1 lugar", textoDeCupoDeZona(1))

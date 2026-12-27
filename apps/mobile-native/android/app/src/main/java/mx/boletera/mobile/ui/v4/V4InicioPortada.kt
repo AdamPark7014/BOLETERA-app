@@ -453,7 +453,7 @@ internal fun <T> V4RenglonDeCarteles(renglon: List<T>, porRenglon: Int, cartel: 
 
 /** «5 mar» en un cuadro claro sobre la foto. */
 @Composable
-internal fun V4CuadroDeFecha(fecha: Pair<String, String>, modifier: Modifier = Modifier) {
+internal fun V4CuadroDeFecha(fecha: Pair<String, String>, modifier: Modifier = Modifier) = V4LetraTopada {
     Column(
         modifier
             .width(50.dp)

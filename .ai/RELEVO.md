@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 12:30 UTC (app móvil):** décima tanda de Android en main (21 detalles de 831 capturas, compila en verde); la de iPhone está en prueba y sube aparte. Sigue: capturas nuevas y calificar. Detalle en BITACORA.md.
 > **27-12 12:28 UTC (caja):** caja nueva (apagada): tableta 9.4, computadora 9.2, teléfono 7.1 en Vender y Cobrar; sigue calificar Entregar, Buscar, Puerta y Corte. Detalle en BITACORA.md.
 > **27-12 12:04 UTC (caja):** caja nueva (apagada) con letra de 18 y menú con color, decisión del coordinador que Adam puede cambiar; cómo volver atrás está en BITACORA.md. Falta medir la cuarta ronda.
 > **27-12 11:45 UTC (caja):** taquilla del iPhone, «Elegir asientos» ya no queda bajo la barra; pruebas en verde, faltan capturas. Detalle en BITACORA.md.

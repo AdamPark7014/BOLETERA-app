@@ -516,7 +516,7 @@ internal fun V4PosterConFecha(
                 modifier = Modifier.align(Alignment.Center).padding(bottom = 14.dp),
             )
         }
-        if (diaMes != null) {
+        if (diaMes != null) V4LetraTopada {
             Row(
                 Modifier
                     .align(Alignment.BottomCenter)

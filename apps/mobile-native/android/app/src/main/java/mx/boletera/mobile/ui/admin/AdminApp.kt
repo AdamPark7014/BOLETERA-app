@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -354,6 +355,16 @@ private fun AdminRaiz(
         return
     }
 
+    // Al volver de «Editar evento» o de Ventas la ficha sigue en la pestaña donde estaba («Gestionar»); al cerrarla, se olvida.
+    val fichas = rememberSaveableStateHolder()
+    var fichaPrevia by remember { mutableStateOf(detalle) }
+    LaunchedEffect(detalle, pestana) {
+        // Con una lista de ventas abierta desde la ficha, `detalle` se apaga y regresa: ahí no se olvida nada.
+        if (pestana == PESTANA_ORDENES) return@LaunchedEffect
+        fichaPrevia?.takeIf { it != detalle }?.let { fichas.removeState(it) }
+        fichaPrevia = detalle
+    }
+
     /** El detalle de un evento, a pantalla completa o en el panel de la derecha. */
     val detalleDe: @Composable (String, Boolean) -> Unit = { abierto, mostrarVolver ->
         val resumen = rememberCarga(abierto, REFRESCO_MS, alSinSesion) { admin.resumen(abierto) }
@@ -482,7 +493,7 @@ private fun AdminRaiz(
                             Box(Modifier.width(1.dp).fillMaxHeight().background(piel.borde))
                             Box(Modifier.weight(1f).fillMaxHeight()) {
                                 if (abierto != null) {
-                                    Centrado { detalleDe(abierto, false) }
+                                    Centrado { fichas.SaveableStateProvider(abierto) { detalleDe(abierto, false) } }
                                 } else {
                                     // Solo se ve con la lista vacía: con eventos, el panel ya trae el primero.
                                     V4Piel {
@@ -498,7 +509,7 @@ private fun AdminRaiz(
                             }
                         }
                     } else if (abierto != null) {
-                        Centrado { detalleDe(abierto, true) }
+                        Centrado { fichas.SaveableStateProvider(abierto) { detalleDe(abierto, true) } }
                     } else if (pestana == PESTANA_ORDENES && seccionActualOrdenes == SeccionDeOrdenes.ORDENES && conRiel && configuracion.screenWidthDp >= 780 && configuracion.screenHeightDp >= 600) {
                         // Tableta: la lista de órdenes y la orden elegida lado a lado, sin el tope de 720 dp.
                         OrdenesPantalla(
