@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 20:09 UTC · claude-code (hilo de la tienda y el panel) · Un solo camino de compra, listas compactas y mismo encabezado en el panel
+
+- **Tienda nueva (apagada), `7c2aea76`, `9fdc6420`, `6d0bf56f`:** en la ficha queda un solo botón dorado bajo los precios (antes había tres caminos), la foto baja de alto en escritorio y las zonas llevan flecha; las páginas de categoría y de ciudad no repiten una gira entre «Lo que viene» y las tiras de abajo (`unaPorGira`, con prueba); en teléfono los eventos y recintos van en renglón.
+- **Precios, `e03b07c8` (también en el panel actual):** con varias zonas elegidas «Pedir aprobación» aplicaba el precio en vez de pedir la aprobación. Ahora cada botón hace lo que dice (`lib/accion-precio.ts`, con prueba).
+- **Panel nuevo (apagado), `67c214e0`, `56002cd1`, `01a2f8c0`:** «Atrasado» solo en la última semana y primero la función de hoy o mañana sin ventas; ícono por tipo de aviso; las pestañas del módulo van en el renglón de Buscar, sin flecha cuando el módulo ya está en la barra, sin pestañas que llevan a otro módulo, y el periodo elegido se marca igual que en Hoy.
+- **Verificación local:** tipos limpios, panel 247 pruebas y tienda 281, sin fallas; visto en 360, 390, 430, 820, 844, 1180, 1366 y 1920. CI y Táctil: en la corrida de este envío.
+- **Paridad:** Web hecho · API no aplica · Android e iOS no aplica (cambios de la tienda y el panel web apagados; las apps traen su propio diseño).
+- **Falta:** volver a calificar todos los anchos con el capataz y con revisores nuevos. Nada publicado ni encendido.
+
 ## 27-12-2026 19:32 UTC · claude-code (hilo de la app móvil) · Android con letra grande, segunda vuelta
 
 - **Revisado a ojo:** las 72 capturas que cambiaron en Android (letra al doble y teléfono acostado) después de afed404c.
