@@ -76,6 +76,21 @@ internal fun MasV4(
                 }
             }
             modulos.chunked(columnas).forEach { fila ->
+                // En dos columnas, el último que queda solo ocupa todo el ancho: no deja un hueco a su lado.
+                if (columnas == 2 && fila.size == 1) {
+                    val m = fila.first()
+                    V4Tarjeta(Modifier.fillMaxWidth(), onClick = m.onClick, relleno = PaddingValues(16.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            V4IconoModulo(m.icono, tam = 52.dp)
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(m.nombre, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (m.dato != null) Text(m.dato, color = c.tx2, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    return@forEach
+                }
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     fila.forEach { m ->
                         V4Tarjeta(Modifier.weight(1f).fillMaxHeight(), onClick = m.onClick, relleno = PaddingValues(16.dp)) {

@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.runtime.Composable
@@ -44,6 +42,7 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.v4Desplazable
 
 // ───────────────────────── Liquidaciones (solo lectura) ─────────────────────────
 
@@ -67,7 +66,7 @@ internal fun LiquidacionesPantalla(
     }
     PullTodo(refrescando = carga.refrescando, alJalar = { alcance.launch { carga.cargar(conIndicador = true) } }, modifier = Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = Esp.L),
+            Modifier.fillMaxSize().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = Esp.L),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             CargaVista(
@@ -187,7 +186,7 @@ internal fun ConciliacionPantalla(
     }
     PullTodo(refrescando = carga.refrescando, alJalar = { alcance.launch { carga.cargar(conIndicador = true) } }, modifier = Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = Esp.L),
+            Modifier.fillMaxSize().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = Esp.L),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             CargaVista(

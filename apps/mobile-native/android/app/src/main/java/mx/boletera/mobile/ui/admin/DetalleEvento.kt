@@ -35,6 +35,7 @@ import mx.boletera.mobile.data.AdminFechaZona
 import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.InternoEvento
+import mx.boletera.mobile.data.PuntoDeSerie
 import mx.boletera.mobile.data.ResumenEvento
 import mx.boletera.mobile.data.Riesgo
 import mx.boletera.mobile.data.RitmoEvento
@@ -50,6 +51,8 @@ import mx.boletera.mobile.ui.v4.V4Negro
 import mx.boletera.mobile.ui.v4.V4Oro
 import mx.boletera.mobile.ui.v4.V4AvisoDeActualizacion
 import mx.boletera.mobile.ui.v4.V4BarraPlegadaDeEvento
+import mx.boletera.mobile.ui.v4.V4BarrasDeDias
+import mx.boletera.mobile.ui.v4.ultimosDiasDeVentas
 import mx.boletera.mobile.ui.v4.V4BotonIcono
 import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4CabeceraDeEvento
@@ -503,12 +506,12 @@ private fun FilaZona(z: ZonaResumen, conIngreso: Boolean, modifier: Modifier = M
 @Composable
 private fun SeccionDias(r: ResumenEvento) {
     TituloSeccion("Ventas por día")
-    VentasPorDia(r, V4Oro.C500, Modifier.padding(top = Esp.S))
+    VentasPorDia(r, Modifier.padding(top = Esp.S))
 }
 
 /** Las ventas de los últimos días: barras de dinero por día y la lista de los 7 días más recientes con venta. */
 @Composable
-internal fun VentasPorDia(r: ResumenEvento, color: Color, modifier: Modifier = Modifier) {
+internal fun VentasPorDia(r: ResumenEvento, modifier: Modifier = Modifier) {
     val piel = LocalPiel.current
     Column(modifier) {
         val conVenta = r.dias.filter { it.boletos > 0 || it.ingreso > 0.0 }
@@ -518,20 +521,11 @@ internal fun VentasPorDia(r: ResumenEvento, color: Color, modifier: Modifier = M
             Carta {
                 // Con uno o dos días de venta una gráfica es relleno (un bloque lleno y la misma fecha en los dos extremos): solo
                 // las filas con el número (capataz r3, P3-G3). Desde tres días, la gráfica.
-                if (usaBarrasPorDia(conVenta.size)) {
-                    val ultimos = r.dias.takeLast(30)
-                    MiniBarras(
-                        valores = ultimos.map { it.ingreso },
-                        color = color,
-                        pista = piel.borde,
-                        modifier = Modifier.height(64.dp),
-                        destacarUltima = true,
-                    )
-                    Spacer(Modifier.height(Esp.S))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Texto(FormatoEquipo.diaCorto(ultimos.first().dia), tam = 12.sp, color = piel.tintaSuave, tabular = true)
-                        Texto(FormatoEquipo.diaCorto(ultimos.last().dia), tam = 12.sp, color = piel.tintaSuave, tabular = true)
-                    }
+                // Siete días de calendario: el que no vendió se ve vacío, no se salta (el API solo manda los días con venta).
+                val ahora = System.currentTimeMillis()
+                val semana = remember(r.dias, ahora / 3_600_000L) { ultimosDiasDeVentas(r.dias, ahora) }
+                if (usaBarrasPorDia(semana.count { it.ingreso > 0.0 })) {
+                    V4BarrasDeDias(semana.map { PuntoDeSerie(it.dia, it.ingreso, it.boletos) })
                     Spacer(Modifier.height(Esp.S))
                     Divisor()
                 }

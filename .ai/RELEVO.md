@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 02:45 UTC (app móvil):** tercera tanda en Android y iPhone (listas con desvanecido, ventas por día de siete días, 3D con barras oscuras, «Más» sin huecos). Compila y pasa pruebas en las dos. Sigue: capturas de teléfono, tableta y letra grande, taquilla en iPhone y calificar. Detalle en BITACORA.md.
 > **27-12 01:20 UTC (app móvil):** segunda tanda de detalles en Android y iPhone (Marca, compra, Equipo, Editar evento, pantallas vacías). `e031f006` en verde en las dos. Falta: compilar este envío, repetir capturas, tableta, horizontal, letra grande y calificar. Detalle en BITACORA.md.
 
 > **26-12 (app móvil):** Marca, Artistas, Promotores y Abonos en iPhone, y condiciones de reembolso en Android y iPhone. Las seis pantallas nuevas ya compilan en las dos (Android 52018303402, iPhone 52017907955). Falta: compilar este envío, capturas y calificar. Sin subir a pruebas internas. Detalle en BITACORA.md.

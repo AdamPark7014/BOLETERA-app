@@ -24,10 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -168,7 +166,7 @@ fun V4AjustesScreen(onVolver: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             V4PantallaTitulo("Ajustes", "", onVolver, Modifier.padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 20.dp))
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 28.dp),
+                Modifier.fillMaxSize().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -335,7 +333,7 @@ fun V4AcercaDeScreen(onVolver: () -> Unit, onLicencias: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             V4PantallaTitulo("Acerca de", "", onVolver, Modifier.padding(horizontal = V4Dim.Pad, vertical = 8.dp))
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 28.dp),
+                Modifier.fillMaxSize().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec),
             ) {
                 Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -380,7 +378,7 @@ fun V4LicenciasScreen(onVolver: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             V4PantallaTitulo("Licencias", "", { if (abierta != null) abierta = null else onVolver() }, Modifier.padding(horizontal = V4Dim.Pad, vertical = 8.dp))
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 28.dp),
+                Modifier.fillMaxSize().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 val i = abierta

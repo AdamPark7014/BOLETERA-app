@@ -172,7 +172,7 @@ struct V4AdminReportesView: View {
         return VStack(alignment: .leading, spacing: V4Espacio.s3) {
             HStack(spacing: V4Espacio.s3) {
                 if let alAtras {
-                    V4BotonRedondo(glifo: "arrow-left", etiqueta: "Atrás", accion: alAtras)
+                    V4BotonRedondo(glifo: "caret-left", etiqueta: "Atrás", accion: alAtras)
                 }
                 V4AdminTitulo(titulo: "Reportes", identificador: "admin.reportes.titulo") {
                     organizacion

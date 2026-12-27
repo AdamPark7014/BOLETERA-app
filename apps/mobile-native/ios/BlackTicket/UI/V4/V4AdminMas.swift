@@ -29,6 +29,11 @@ struct V4AdminMasView: View {
         return Array(repeating: GridItem(.flexible(), spacing: V4Espacio.s3, alignment: .top), count: cuantas)
     }
 
+    /// En dos columnas, el último que queda solo ocupa todo el ancho: no deja un hueco a su lado.
+    private var ultimoSolo: ModuloDeMas? {
+        columnas.count == 2 && modulos.count % 2 == 1 ? modulos.last : nil
+    }
+
     private func limpio(_ texto: String?) -> String? {
         let t: String = (texto ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return t.isEmpty ? nil : t
@@ -37,8 +42,11 @@ struct V4AdminMasView: View {
     var body: some View {
         V4AdminPagina(espacio: V4Espacio.s4) {
             identidad
-            LazyVGrid(columns: columnas, spacing: V4Espacio.s3) {
-                ForEach(modulos) { (m: ModuloDeMas) in tarjeta(m) }
+            VStack(spacing: V4Espacio.s3) {
+                LazyVGrid(columns: columnas, spacing: V4Espacio.s3) {
+                    ForEach(ultimoSolo == nil ? modulos : Array(modulos.dropLast())) { (m: ModuloDeMas) in tarjeta(m) }
+                }
+                if let ultimo = ultimoSolo { tarjeta(ultimo, enFila: true) }
             }
             V4Tarjeta(relleno: 0) {
                 VStack(spacing: 0) {
@@ -79,23 +87,27 @@ struct V4AdminMasView: View {
         .padding(.bottom, V4Espacio.s1)
     }
 
-    private func tarjeta(_ m: ModuloDeMas) -> some View {
+    private func tarjeta(_ m: ModuloDeMas, enFila: Bool = false) -> some View {
         let c: V4Colores = piel.v4
+        let acomodo: AnyLayout = enFila
+            ? AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: V4Espacio.s3))
         return Button {
             Haptica.toque(.light)
             m.abrir()
         } label: {
             V4Tarjeta(relleno: V4Espacio.s4) {
-                VStack(alignment: .leading, spacing: 0) {
+                acomodo {
                     V4IconoModulo(m.icono, lado: 52)
-                    Spacer(minLength: V4Espacio.s3)
-                    Text(m.nombre).font(V4Rol.fuerte.font).foregroundStyle(c.tx).lineLimit(2)
-                    if let dato = m.dato {
-                        Text(dato).font(V4Rol.meta.font).foregroundStyle(c.tx2).lineLimit(2)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(m.nombre).font(V4Rol.fuerte.font).foregroundStyle(c.tx).lineLimit(2)
+                        if let dato = m.dato {
+                            Text(dato).font(V4Rol.meta.font).foregroundStyle(c.tx2).lineLimit(2)
+                        }
                     }
                 }
                 .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, minHeight: 106, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: enFila ? 52 : 106, alignment: .leading)
             }
             .contentShape(Rectangle())
         }
@@ -138,7 +150,7 @@ struct V4AdminCuentaView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: V4Espacio.s3) {
-                V4BotonRedondo(glifo: "arrow-left", etiqueta: "Atrás", accion: alAtras)
+                V4BotonRedondo(glifo: "caret-left", etiqueta: "Atrás", accion: alAtras)
                 Text("Tu cuenta")
                     .v4(.seccion)
                     .foregroundStyle(piel.v4.tx)

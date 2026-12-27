@@ -7,9 +7,7 @@ import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Mail
@@ -51,6 +49,7 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.escribirCorreo
 import mx.boletera.mobile.ui.v4.V4AdminGl
+import mx.boletera.mobile.ui.v4.v4Desplazable
 import mx.boletera.mobile.ui.v4.V4Boton
 import mx.boletera.mobile.ui.v4.V4EstiloBoton
 import mx.boletera.mobile.ui.v4.V4Gl
@@ -415,7 +414,7 @@ internal fun DetalleOrden(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .v4Desplazable()
                     .padding(horizontal = Esp.Margen)
                     .padding(bottom = Esp.M),
                 verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp),

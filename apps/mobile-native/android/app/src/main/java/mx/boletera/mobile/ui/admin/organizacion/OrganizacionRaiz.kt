@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +36,7 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.barrasYTeclado
 import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.v4Desplazable
 import mx.boletera.mobile.ui.v4.V4BarraAdmin
 
 /**
@@ -157,7 +156,7 @@ internal fun PantallaDeOrganizacion(
                 Modifier
                     .widthIn(max = ANCHO_MAXIMO_CONTENIDO_DP.dp)
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .v4Desplazable()
                     .padding(horizontal = V4Dim.Pad, vertical = Esp.S),
                 verticalArrangement = Arrangement.spacedBy(Esp.M),
             ) {

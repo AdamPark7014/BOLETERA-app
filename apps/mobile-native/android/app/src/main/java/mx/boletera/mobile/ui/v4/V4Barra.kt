@@ -1,6 +1,7 @@
 package mx.boletera.mobile.ui.v4
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +25,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -38,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -158,6 +162,34 @@ fun V4BarraInferior(
             }
         }
     }
+}
+
+/**
+ * Columna que se desplaza sin cortes en seco: lo que sube bajo el título se desvanece (solo cuando ya se movió) y lo que falta por
+ * ver se apaga en la orilla de abajo (solo cuando hay más).
+ */
+@Composable
+internal fun Modifier.v4Desplazable(estado: ScrollState = rememberScrollState()): Modifier {
+    val fondo = LocalV4.current.bg
+    return drawWithContent {
+        drawContent()
+        val alto = 24.dp.toPx().coerceAtMost(size.height / 2f)
+        val arriba = (estado.value / alto).coerceIn(0f, 1f)
+        if (arriba > 0f) {
+            drawRect(
+                Brush.verticalGradient(listOf(fondo.copy(alpha = arriba), fondo.copy(alpha = 0f)), startY = 0f, endY = alto),
+                size = Size(size.width, alto),
+            )
+        }
+        val abajo = ((estado.maxValue - estado.value) / alto).coerceIn(0f, 1f)
+        if (abajo > 0f) {
+            drawRect(
+                Brush.verticalGradient(listOf(fondo.copy(alpha = 0f), fondo.copy(alpha = abajo)), startY = size.height - alto, endY = size.height),
+                topLeft = Offset(0f, size.height - alto),
+                size = Size(size.width, alto),
+            )
+        }
+    }.verticalScroll(estado)
 }
 
 /** Lo que pasa por debajo se desvanece antes de llegar a la barra, en vez de cortarse en línea recta. No recibe toques. */

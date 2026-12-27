@@ -76,7 +76,7 @@ struct V4SinJuntosHoja: View {
         }
         .background(c.bg.ignoresSafeArea())
         .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.hidden)
+        .presentationDragIndicator(.visible)
         // Hay que decidir: los lugares siguen apartados mientras tanto.
         .interactiveDismissDisabled()
     }

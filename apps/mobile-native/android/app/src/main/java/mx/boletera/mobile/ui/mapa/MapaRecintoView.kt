@@ -132,7 +132,8 @@ internal class ControlMapa(
         private set
     var reducido = false
 
-    private var encuadreCam: Camara? = null
+    /** Observado: de aquí sale `enVistaGeneral`, que decide qué rótulos se ven; al girar puede cambiar sin que se mueva la cámara. */
+    private var encuadreCam by mutableStateOf<Camara?>(null)
     private var escMin = 1f
     private var escMax = 1f
     private var trabajo: Job? = null

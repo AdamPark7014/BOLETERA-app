@@ -95,7 +95,7 @@ struct V4AdminBarraEdicion: View {
                 .padding(.horizontal, 56)
                 .accessibilityAddTraits(.isHeader)
             HStack {
-                V4BotonRedondo(glifo: "arrow-left", etiqueta: "Atrás", peso: .negrita, lado: 44, accion: alAtras)
+                V4BotonRedondo(glifo: "caret-left", etiqueta: "Atrás", peso: .negrita, lado: 44, accion: alAtras)
                 Spacer(minLength: 0)
             }
         }

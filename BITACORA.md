@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 02:45 UTC · claude-code (hilo de la app móvil) · Tercera tanda: listas sin cortes secos y ventas por día completas
+
+- **Android:** `v4Desplazable` (V4Barra.kt) desvanece arriba y abajo lo que se desplaza en las pantallas del panel; «Ventas por día» de un evento enseña los siete días de calendario, también los que no vendieron; el 3D del recinto lleva margen e íconos de barra oscuros; en «Más» el último módulo suelto ocupa todo el ancho; el encuadre del plano ya es estado observado.
+- **iPhone:** misma regla en «Más», una sola flecha de regreso en todo el panel y manija visible en «No hay lugares juntos».
+- **Verificación:** probado como parche sin subir, compilación y pruebas unitarias en verde en Android (52039528044) y iPhone (52039533074).
+- **Capturas:** taquilla en Android con el arreglo del total (52039551588): cobra en efectivo, entrega y cierra turno. iPhone (52023454548): 208 capturas; la corrida se cortó a los 135 minutos y taquilla quedó casi sin recorrer.
+- **Falta:** capturas de teléfono, tableta y letra grande en Android, taquilla en iPhone y calificar. Nada publicado.
+
 ## 26-12-2026 20:10 · claude-code (hilo web y panel) · Compra por zona, precio a la vista y ventas por periodo
 
 - **Adam (26-12):** «Sí, continúa perfeccionando y mejorando todo, por favor.»

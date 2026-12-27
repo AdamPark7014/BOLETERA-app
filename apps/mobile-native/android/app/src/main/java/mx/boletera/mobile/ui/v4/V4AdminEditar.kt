@@ -21,10 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -135,7 +133,7 @@ internal fun V4EditarEventoPantalla(
                 Column(
                     Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .v4Desplazable()
                         .padding(horizontal = V4Dim.Pad)
                         .padding(top = 8.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -496,7 +494,7 @@ internal fun V4HojaAlta(
                     Modifier
                         .weight(1f, fill = false)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
+                        .v4Desplazable()
                         .padding(horizontal = V4Dim.Pad)
                         .padding(top = 8.dp, bottom = if (pie == null) 24.dp else 12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),

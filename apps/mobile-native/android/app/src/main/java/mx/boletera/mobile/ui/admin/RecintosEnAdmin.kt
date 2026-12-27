@@ -16,8 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import mx.boletera.mobile.data.ApiClient
 import mx.boletera.mobile.data.SessionStore
-import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.recintos.RecintosRaiz
+import mx.boletera.mobile.ui.v4.V4BarrasDelSistema
+import mx.boletera.mobile.ui.v4.V4Negro
 import mx.boletera.mobile.ui.visor3d.DatosVisor3D
 import mx.boletera.mobile.ui.visor3d.Visor3D
 import mx.boletera.mobile.ui.visor3d.calidadDelTelefono
@@ -51,8 +52,9 @@ internal fun RecintosEnAdmin(
         visor?.let { (_, json) ->
             BackHandler { visor = null }
             // El visor pinta de borde a borde: sin esto sus botones de arriba quedaban debajo de la barra de estado y los de
-            // abajo debajo de la barra de gestos. El fondo es el de la app, no negro, para que el margen no se vea como un hueco.
-            Box(Modifier.fillMaxSize().background(LocalPiel.current.fondo).statusBarsPadding().navigationBarsPadding()) {
+            // abajo debajo de la barra de gestos. La sala es oscura: el margen y los íconos de la barra también, para que no quede una franja clara.
+            V4BarrasDelSistema(oscuro = true)
+            Box(Modifier.fillMaxSize().background(V4Negro).statusBarsPadding().navigationBarsPadding()) {
                 val contexto = LocalContext.current
                 Visor3D(
                     // Estilo realista por el interruptor único (`EstiloVisor3D.REALISTA`) y calidad según el teléfono.
