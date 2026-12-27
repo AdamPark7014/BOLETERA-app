@@ -185,5 +185,7 @@ test('Mixto: parte en efectivo y parte en la terminal, con su cambio, en una sol
   expect(parte('CARD')).toBe(Number(reparto[1]!.replace(/[^0-9.]/g, '')));
   await expect(page.locator('.hecho .cambio')).toContainText('$50.00');
   await expect(page.locator('.hecho')).toContainText('Efectivo $50.00');
+  const cabecera = (await page.locator('.cab .tx p').first().boundingBox())!;
+  expect(cabecera.height, 'el folio no se parte palabra por palabra').toBeLessThanOrEqual(44);
   await revisar(page, '3-listo', carpeta);
 });

@@ -1478,6 +1478,17 @@
     }
   }
 
+  // Tableta de pie: el folio conserva su renglón y la caja baja al siguiente, como en Cobrar.
+  @media (min-width: 600px) and (max-width: 999px) and (min-height: 501px) {
+    &.p-hecho .cab {
+      flex-wrap: wrap;
+    }
+
+    &.p-hecho .cab .tx {
+      flex-basis: 220px;
+    }
+  }
+
   @media (max-width: 599px) {
     &.p-hecho > main {
       padding-bottom: 112px;

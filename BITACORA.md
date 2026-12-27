@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 09:17 UTC · claude-code (hilo de caja y publicación) · Caja web nueva: 14 de 15 pruebas completas; dos arreglos más
+
+- **Resultado (52085195831):** vender, cobrar en efectivo y venta mixta pasan en todos los tamaños menos uno: con el teléfono acostado, «Ya cobré» seguía cortado porque el ícono no se ocultaba. Corregido.
+- **Visto en las capturas:** en tableta de pie, «Listo» partía el folio de una venta mixta palabra por palabra; ahora dice «folio · Mixto» y el reparto queda en el recibo. La prueba ya lo revisa.
+- **Verificación:** 171 de 171 pruebas de taquilla. Falta la tercera corrida de `tactil.yml -f sistema=1`.
+- **Paridad:** Web hecho (apagado) · API, Android y iOS no aplica (diseño de la caja web).
+
 ## 27-12-2026 09:02 UTC · claude-code (hilo de caja y publicación) · Caja web nueva: la venta mixta completa funciona; arreglos de lo que enseñó
 
 - **Resultado de la primera corrida (52082589889):** vender y cobrar en efectivo pasa en claro y oscuro a 390, 820, 1180 y 1536. La venta mixta llega hasta «Listo» contra la API de prueba: $1,200 = $50 en efectivo (recibe $100, cambio $50) y $1,150 en la terminal. La prueba quedó en rojo porque leía el reparto en el lugar equivocado del envío; corregida.

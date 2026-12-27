@@ -22,7 +22,12 @@ export function Hecho({ m, caja }: { m: ModeloVenta; caja: Caja }) {
       <header className="cab">
         <div className="tx">
           <h1>Listo</h1>
-          <p>{r ? `${r.receiptNumber} · ${paymentLabel(r)}` : (m.folio ?? 'Venta registrada')}</p>
+          {/* El reparto de un mixto va en el recibo: aquí partía la cabecera en una columna de una palabra. */}
+          <p>
+            {r
+              ? `${r.receiptNumber} · ${paymentLabel(r).split(' · ')[0]}`
+              : (m.folio ?? 'Venta registrada')}
+          </p>
         </div>
         <Pasos paso={4} />
         <div className="acc">
