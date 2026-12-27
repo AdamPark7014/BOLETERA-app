@@ -171,9 +171,6 @@ function Contenido({
     [datos.diario]
   );
   const tareas = tareasDe(resumen).filter((t) => !nuevo || t.prioridad !== 'baja');
-  const segmentos = ORDEN_SEGMENTOS.filter(
-    (clave) => !nuevo || (resumen.segmentos.find((x) => x.clave === clave)?.cantidad ?? 0) > 0
-  );
   const maximo = Math.max(1, ...resumen.segmentos.map((x) => x.cantidad));
   const periodoTexto = PERIODOS_CLIENTES.find((p) => p.valor === dias)?.etiqueta ?? `${dias} días`;
   const sinClientes = resumen.clientes === 0;
@@ -187,6 +184,66 @@ function Contenido({
     onSegmento(segmento === clave ? '' : clave);
     document.getElementById('cartera')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+
+  const queHacer = (
+    <Tarjeta titulo="Qué hacer" plana>
+      {tareas.length === 0 ? (
+        <V4State icon="check-circle" title="Nada urgente por ahora">
+          Cuando haya clientes por reactivar o con riesgo, aparecerán aquí.
+        </V4State>
+      ) : (
+        <ul className={s.tareas}>
+          {tareas.map((t) => (
+            <li key={t.clave} className={s.tarea}>
+              <V4Tag
+                tone={t.prioridad === 'alta' ? 'bad' : t.prioridad === 'media' ? 'warn' : 'neutral'}
+              >
+                Prioridad {t.prioridad}
+              </V4Tag>
+              <strong>{t.titulo}</strong>
+              <p>{t.frase}</p>
+              {t.segmento ? (
+                <button
+                  type="button"
+                  className={panel.accionTexto}
+                  onClick={() => elegirSegmento(t.segmento!)}
+                >
+                  Ver en la cartera
+                </button>
+              ) : t.clave === 'espera' ? (
+                <Link href="/waitlist" className={`${panel.accionTexto} ${s.soloUnico}`}>
+                  Ver la lista de espera
+                </Link>
+              ) : t.clave === 'riesgo' ? (
+                <button
+                  type="button"
+                  className={`${panel.accionTexto} ${s.soloUnico}`}
+                  onClick={() => irACartera('lapsing')}
+                >
+                  Ver en la cartera
+                </button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Tarjeta>
+  );
+  const mejores = (
+    <Tarjeta titulo={nuevo ? 'Los que más gastan' : 'Los que más compran'} plana>
+      <ul className={s.personas}>
+        {resumen.mejores.map((c) => (
+          <li key={c.email} className={s.personaFila}>
+            <Persona
+              nombre={c.nombre}
+              apoyo={`${c.ordenes.toLocaleString('es-MX')} ${c.ordenes === 1 ? 'orden' : 'órdenes'} · ${nuevo ? haceTiempo(c.ultima) : SEGMENTOS[c.segmento].nombre}`}
+            />
+            <span className={s.importe}>{pesos(c.gasto)}</span>
+          </li>
+        ))}
+      </ul>
+    </Tarjeta>
+  );
 
   return (
     <div className={panel.pila}>
@@ -271,12 +328,26 @@ function Contenido({
             Cuando alguien compre con su correo, aparecerá aquí con su historial.
           </V4State>
         </Tarjeta>
+      ) : nuevo ? (
+        <div className={s.clientes}>
+          <Cartera
+            token={token}
+            segmento={segmento}
+            onSegmento={onSegmento}
+            porPagina={10}
+            segmentos={resumen}
+          />
+          <div className={s.lado}>
+            {tareas.length ? queHacer : null}
+            {mejores}
+          </div>
+        </div>
       ) : (
         <>
           <div className={panel.dos}>
             <Tarjeta titulo="Segmentos" nota="Elige uno para filtrar la cartera" plana>
               <ul className={s.segmentos}>
-                {segmentos.map((clave) => {
+                {ORDEN_SEGMENTOS.map((clave) => {
                   const fila = resumen.segmentos.find((x) => x.clave === clave);
                   const info = SEGMENTOS[clave];
                   return (
@@ -307,54 +378,7 @@ function Contenido({
                 })}
               </ul>
             </Tarjeta>
-            <Tarjeta titulo="Qué hacer" plana>
-              {tareas.length === 0 ? (
-                <V4State icon="check-circle" title="Nada urgente por ahora">
-                  Cuando haya clientes por reactivar o con riesgo, aparecerán aquí.
-                </V4State>
-              ) : (
-                <ul className={s.tareas}>
-                  {tareas.map((t) => (
-                    <li key={t.clave} className={s.tarea}>
-                      <V4Tag
-                        tone={
-                          t.prioridad === 'alta'
-                            ? 'bad'
-                            : t.prioridad === 'media'
-                              ? 'warn'
-                              : 'neutral'
-                        }
-                      >
-                        Prioridad {t.prioridad}
-                      </V4Tag>
-                      <strong>{t.titulo}</strong>
-                      <p>{t.frase}</p>
-                      {t.segmento ? (
-                        <button
-                          type="button"
-                          className={panel.accionTexto}
-                          onClick={() => elegirSegmento(t.segmento!)}
-                        >
-                          Ver en la cartera
-                        </button>
-                      ) : t.clave === 'espera' ? (
-                        <Link href="/waitlist" className={`${panel.accionTexto} ${s.soloUnico}`}>
-                          Ver la lista de espera
-                        </Link>
-                      ) : t.clave === 'riesgo' ? (
-                        <button
-                          type="button"
-                          className={`${panel.accionTexto} ${s.soloUnico}`}
-                          onClick={() => irACartera('lapsing')}
-                        >
-                          Ver en la cartera
-                        </button>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Tarjeta>
+            {queHacer}
           </div>
 
           <div className={`${panel.par} ${resumen.enRiesgo.length === 0 ? s.sinRiesgo : ''}`}>
@@ -379,27 +403,10 @@ function Contenido({
                 </ul>
               )}
             </Tarjeta>
-            <Tarjeta titulo={nuevo ? 'Los que más gastan' : 'Los que más compran'} plana>
-              <ul className={s.personas}>
-                {resumen.mejores.map((c) => (
-                  <li key={c.email} className={s.personaFila}>
-                    <Persona
-                      nombre={c.nombre}
-                      apoyo={`${c.ordenes.toLocaleString('es-MX')} ${c.ordenes === 1 ? 'orden' : 'órdenes'} · ${nuevo ? haceTiempo(c.ultima) : SEGMENTOS[c.segmento].nombre}`}
-                    />
-                    <span className={s.importe}>{pesos(c.gasto)}</span>
-                  </li>
-                ))}
-              </ul>
-            </Tarjeta>
+            {mejores}
           </div>
 
-          <Cartera
-            token={token}
-            segmento={segmento}
-            onSegmento={onSegmento}
-            porPagina={nuevo ? 10 : PAGINA}
-          />
+          <Cartera token={token} segmento={segmento} onSegmento={onSegmento} porPagina={PAGINA} />
         </>
       )}
 
@@ -490,11 +497,14 @@ function Cartera({
   segmento,
   onSegmento,
   porPagina,
+  segmentos,
 }: {
   token: string;
   segmento: ClaveSegmento | '';
   onSegmento: (s: ClaveSegmento | '') => void;
   porPagina: number;
+  /** Panel nuevo: los segmentos con gente van como filtro, con su cuenta, sobre la lista. */
+  segmentos?: ResumenClientes;
 }) {
   const [busqueda, setBusqueda] = useState('');
   const q = useRetraso(busqueda.trim(), 300);
@@ -564,7 +574,7 @@ function Cartera({
 
   return (
     <Tarjeta
-      titulo="Cartera"
+      titulo={segmentos ? 'Todos los clientes' : 'Cartera'}
       nota={
         cargando && filas.length === 0
           ? 'Cargando…'
@@ -587,7 +597,27 @@ function Cartera({
           opciones={opcionesCanal}
           onChange={setCanal}
         />
-        {segmento ? (
+        {segmentos ? (
+          <div className={s.filtros} role="group" aria-label="Segmento">
+            <button type="button" aria-pressed={!segmento} onClick={() => onSegmento('')}>
+              Todos <b>{segmentos.clientes.toLocaleString('es-MX')}</b>
+            </button>
+            {segmentos.segmentos
+              .filter((x) => x.cantidad > 0 || x.clave === segmento)
+              .sort((a, b) => ORDEN_SEGMENTOS.indexOf(a.clave) - ORDEN_SEGMENTOS.indexOf(b.clave))
+              .map((x) => (
+                <button
+                  key={x.clave}
+                  type="button"
+                  aria-pressed={segmento === x.clave}
+                  title={SEGMENTOS[x.clave].frase}
+                  onClick={() => onSegmento(segmento === x.clave ? '' : x.clave)}
+                >
+                  {SEGMENTOS[x.clave].nombre} <b>{x.cantidad.toLocaleString('es-MX')}</b>
+                </button>
+              ))}
+          </div>
+        ) : segmento ? (
           <span className={s.activo}>
             <V4Tag tone={SEGMENTOS[segmento].tono as V4Tone}>{SEGMENTOS[segmento].nombre}</V4Tag>
             <button type="button" className={s.limpiar} onClick={() => onSegmento('')}>

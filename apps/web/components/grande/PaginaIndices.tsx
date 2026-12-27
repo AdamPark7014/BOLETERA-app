@@ -64,6 +64,7 @@ type ArtistaDeIndice = ArtistaDeLista & {
   nextDate?: string | null;
   nextDateTimezone?: string | null;
   cities?: string[];
+  cityCount?: number;
 };
 
 export async function IndiceArtistas({ genero }: { genero?: string }) {
@@ -114,6 +115,8 @@ export async function IndiceArtistas({ genero }: { genero?: string }) {
         <ul className="l-todos w">
           {lista.map((a) => {
             const ciudades = a.cities ?? [];
+            // La lista trae 4 de muestra: el total viene aparte. Sin él (API anterior) no se inventa.
+            const cuantas = a.cityCount ?? (ciudades.length < 4 ? ciudades.length : 0);
             return (
               <li key={a.slug}>
                 <Link className="l-ar" href={`/artistas/${a.slug}`} prefetch={false}>
@@ -128,18 +131,23 @@ export async function IndiceArtistas({ genero }: { genero?: string }) {
                     <p>
                       {unirConPunto([
                         a.genre ?? '',
-                        ciudades.length > 2
-                          ? `${ciudades.length}\u00a0ciudades`
+                        cuantas > 2 || ciudades.length > 2
+                          ? cuantas
+                            ? `${cuantas}\u00a0ciudades`
+                            : 'varias ciudades'
                           : ciudades.map(ciudadCorta).join(' y '),
                       ])}
                     </p>
                     <p className="c">
-                      {a.nextDate
-                        ? unirConPunto([
-                            diaCorto(a.nextDate, a.nextDateTimezone),
-                            fechas(a.upcomingCount ?? 1),
-                          ])
-                        : 'Sin fechas por ahora'}
+                      {a.nextDate ? (
+                        <>
+                          {diaCorto(a.nextDate, a.nextDateTimezone)}
+                          <br />
+                          {fechas(a.upcomingCount ?? 1)}
+                        </>
+                      ) : (
+                        'Sin fechas por ahora'
+                      )}
                     </p>
                   </div>
                 </Link>

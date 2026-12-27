@@ -2132,11 +2132,69 @@ html:has(.btg) body {
   text-wrap: balance;
 }
 
-/* Teléfono: el calendario empieza en la semana de hoy. */
+/* El calendario empieza en la semana de hoy: las que ya pasaron solo eran gris. */
+.btg .cal-rej [data-ida] {
+  display: none;
+}
+/* Con pocas semanas por delante los días no se estiran: la caja mide lo que ocupa. */
+.btg .cal-izq .cal-rej {
+  flex: none;
+  align-content: start;
+  height: auto;
+}
+
+/* Teléfono: las seis categorías en dos renglones, no en una pantalla entera (también están arriba y en la barra). */
 @media (max-width: 699px) {
-  .btg .cal-rej [data-ida] {
+  .btg .cats.seis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    grid-template-areas: none;
+    gap: 8px;
+  }
+  .btg .cats.seis .cat {
+    grid-area: auto;
+    min-height: 0;
+  }
+  .btg .cats.seis .cat > .foto {
+    flex: none;
+    height: 76px;
+  }
+  .btg .cats.seis .cat > .ic,
+  .btg .cats.seis .cat .subs {
     display: none;
   }
+  .btg .cats.seis .cat h3 {
+    padding: 8px 8px 0;
+    font-size: 0.9375rem;
+  }
+  .btg .cats.seis .cat p {
+    padding: 0 8px 8px;
+    font-size: 0.8125rem;
+  }
+}
+
+/* Teléfono: el precio y «Elegir lugares» se ven sin bajar. */
+@media (max-width: 699px) and (min-height: 501px) {
+  .btg .ev-hero.ev-hero > .foto {
+    height: clamp(180px, 30svh, 260px);
+    aspect-ratio: auto;
+  }
+}
+
+/* La hora y, debajo, desde cuánto. */
+.btg .cal-dia .h {
+  text-align: right;
+  white-space: nowrap;
+}
+.btg .cal-dia .h small {
+  display: block;
+  font-family: var(--t);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.btg .pre-c .pre-p b {
+  color: var(--ink);
 }
 
 /* Teléfono: la gira lleva la foto en miniatura junto al nombre, no debajo del texto. */

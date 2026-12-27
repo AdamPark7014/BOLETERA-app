@@ -392,3 +392,74 @@
     justify-content: center;
   }
 }
+
+// Panel nuevo: la lista manda; al lado (o debajo, si no caben) lo pendiente y los que más gastan.
+.clientes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+
+  @media (min-width: 1700px) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.lado {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px;
+  align-items: start;
+  min-width: 0;
+}
+
+.filtros {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+  order: 1;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--v4-line);
+    border-radius: 999px;
+    background: none;
+    color: var(--v4-tx);
+    font: 600 14px/1 var(--v4-f-text);
+    cursor: pointer;
+    @include foco;
+
+    @include tactil {
+      min-height: 44px;
+    }
+
+    b {
+      color: var(--v4-tx-3);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    &:hover {
+      background: var(--v4-sunk);
+    }
+
+    &:active {
+      transform: scale(0.98);
+    }
+
+    &[aria-pressed='true'] {
+      border-color: var(--v4-tx);
+      background: var(--v4-tx);
+      color: #fff;
+
+      b {
+        color: inherit;
+      }
+    }
+  }
+}

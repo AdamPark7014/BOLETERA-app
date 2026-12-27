@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { precioCorto } from '@/lib/tienda/precio';
 import type { Preventa } from '@/lib/tienda/portada';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
@@ -69,6 +70,11 @@ export function Preventas({ lista, ahora }: { lista: Preventa[]; ahora: string }
                 <p>
                   {e.cuando} · {[e.recinto, e.ciudad].filter(Boolean).join(', ')}
                 </p>
+                {e.precio !== null ? (
+                  <p className="pre-p">
+                    Desde <b>{precioCorto(e.precio, e.moneda)}</b>
+                  </p>
+                ) : null}
                 <p>{e.abre ? 'La venta abre en' : 'La preventa cierra en'}</p>
                 <div className="regresiva" role="timer" aria-label="Tiempo que falta">
                   {falta(e.hasta, reloj).map(([n, etiqueta]) => (

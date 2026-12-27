@@ -55,7 +55,21 @@ export function fotoGrandeEscogida<
 }
 
 /** Al frente la primera que puede ir en grande; si ninguna puede, la primera va con su cartel de nombre. */
-export function aptoAlFrente<T extends { foto: Foto }>(lista: T[]): T[] {
+export function aptoAlFrente<T extends { foto: Foto; titulo?: string }>(
+  lista: T[],
+  /** Títulos que ya salen en grande más arriba: solo pasan al frente si no hay otro arte propio. */
+  yaVistos: readonly string[] = []
+): T[] {
+  const vistos = new Set(yaVistos.map(nombreDe));
+  const nuevo = lista.findIndex(
+    (x) =>
+      x.foto.tipo === 'arte' &&
+      fotoDeAnuncio(x.foto) === x.foto &&
+      !vistos.has(nombreDe(x.titulo ?? ''))
+  );
+  if (vistos.size && nuevo > 0)
+    return [lista[nuevo]!, ...lista.slice(0, nuevo), ...lista.slice(nuevo + 1)];
+  if (vistos.size && nuevo === 0) return lista;
   const i = lista.findIndex((x) => fotoDeAnuncio(x.foto) === x.foto);
   if (i === 0 || !lista.length) return lista;
   if (i < 0) return [{ ...lista[0]!, foto: fotoDeAnuncio(lista[0]!.foto) }, ...lista.slice(1)];

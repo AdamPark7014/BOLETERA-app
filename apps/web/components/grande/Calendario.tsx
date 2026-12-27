@@ -45,7 +45,10 @@ function Fila({ e }: { e: FilaCalendario }) {
         </h4>
         <p>{e.lugar}</p>
       </div>
-      <span className="h">{e.hora}</span>
+      <span className="h">
+        {e.hora}
+        {e.precio !== null ? <small>desde {precioCorto(e.precio, e.moneda)}</small> : null}
+      </span>
     </Link>
   );
 }
@@ -102,22 +105,24 @@ export function Calendario({
   const lista = elegido?.eventos ?? [];
   const visibles = lista.slice(0, todos ? lista.length : CUANTOS);
   const vistos = new Set(lista.map((e) => e.titulo));
+  // Las semanas de este mes que ya pasaron no se dibujan.
+  const idas = datos.hoy.startsWith(mes.clave)
+    ? Math.floor((mes.huecos + Number(datos.hoy.slice(8, 10)) - 1) / 7) * 7
+    : 0;
+  // Con dos semanas o menos a la vista, la lista de al lado se acorta: si no, deja un hueco bajo el mes.
+  const tope = mes.huecos + mes.dias - idas <= 14 ? 3 : CUANTOS;
   const siguientes: { clave: string; e: FilaCalendario }[] = [];
   for (const clave of Object.keys(porDia)
     .filter((k) => k > dia && k.startsWith(mes.clave))
     .sort()) {
     for (const e of porDia[clave]!.eventos) {
-      if (siguientes.length >= Math.max(0, CUANTOS - visibles.length)) break;
+      if (siguientes.length >= Math.max(0, tope - visibles.length)) break;
       if (vistos.has(e.titulo)) continue;
       vistos.add(e.titulo);
       siguientes.push({ clave, e });
     }
   }
   const total = elegido?.total ?? 0;
-  // Las semanas de este mes que ya pasaron: el teléfono no gasta pantalla en ellas.
-  const idas = datos.hoy.startsWith(mes.clave)
-    ? Math.floor((mes.huecos + Number(datos.hoy.slice(8, 10)) - 1) / 7) * 7
-    : 0;
 
   return (
     <section className="marfil" id="calendario" aria-labelledby="calendario-t">

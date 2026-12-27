@@ -2,7 +2,7 @@
 // cartelera cuando el API todavía no tiene esa ruta. Funciones puras: se prueban sin red y el calendario las usa en el
 // navegador.
 
-import { cartelDe, destacadoDe, disponibilidadDe, tieneArte } from '../inicio/datos.ts';
+import { cartelDe, destacadoDe, disponibilidadDe, precioDe, tieneArte } from '../inicio/datos.ts';
 import { puntoPegado } from './separadores.ts';
 import { claveDia, diasEntre, etiquetaDia, partesFecha } from '../inicio/fechas.ts';
 import { ETIQUETA_CATEGORIA, ETIQUETA_CATEGORIA_UNA, ORDEN_CATEGORIAS } from '../inicio/textos.ts';
@@ -124,6 +124,9 @@ export type FechaGira = {
   recinto: string;
   noches: number;
   estado: 'comprar' | 'preventa' | 'agotado' | 'ultimos' | 'cerrado';
+  /** Desde cuánto, con cargos; `null` si no se sabe o ya no se puede comprar. */
+  precio: number | null;
+  moneda: string;
 };
 
 export type Gira = {
@@ -501,11 +504,15 @@ export function fechasDeGira(funciones: FuncionDeGira[], ahora: Date, max = 7): 
     const llave = `${e.venue?.name ?? ''}|${e.venue?.city ?? ''}`;
     const antes = filas.find((f) => f.llave === llave);
     const estado = estadoDeFuncion(e);
+    const costo = {
+      precio: sinCompra(estado) ? null : precioDe(e),
+      moneda: e.currency?.trim() || 'MXN',
+    };
     if (antes) {
       antes.noches += 1;
       // La fila lleva a la primera noche que todavía se puede comprar, no a una agotada o cerrada.
       if (sinCompra(antes.estado) && !sinCompra(estado)) {
-        Object.assign(antes, { id: e.id, href: `/events/${e.slug}`, estado });
+        Object.assign(antes, { id: e.id, href: `/events/${e.slug}`, estado, ...costo });
       }
       continue;
     }
@@ -520,6 +527,7 @@ export function fechasDeGira(funciones: FuncionDeGira[], ahora: Date, max = 7): 
       recinto: e.venue?.name?.trim() ?? '',
       noches: 1,
       estado,
+      ...costo,
     });
   }
   return filas.slice(0, max).map(({ llave: _, ...f }) => f);

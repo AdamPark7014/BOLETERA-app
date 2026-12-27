@@ -15,7 +15,6 @@ import { columnasDePie } from './pie-columnas';
 import { Preventas } from './Preventas';
 import { RaizGrande } from './RaizGrande';
 import {
-  App,
   Artistas,
   Ayuda,
   Categorias,
@@ -163,7 +162,12 @@ export function PortadaGrande({
         />
         {p.categorias.length ? <Categorias lista={p.categorias} ciudad={ciudad} /> : null}
         {p.semana ? (
-          <Semana key={p.semana.ciudad} datos={p.semana} ahora={ahora.toISOString()} />
+          <Semana
+            key={p.semana.ciudad}
+            datos={p.semana}
+            ahora={ahora.toISOString()}
+            enGrande={p.hero.slice(0, 1).map((h) => h.tituloCompleto)}
+          />
         ) : null}
         {p.masComprados.length ? (
           <MasComprados lista={p.masComprados} calendario={Boolean(p.calendario)} />
@@ -192,11 +196,7 @@ export function PortadaGrande({
           {p.familia.length ? <Familia lista={p.familia} /> : null}
         </div>
         {p.ultimos.length ? <Ultimos lista={p.ultimos} /> : null}
-        {p.hero.length >= 2 ? (
-          <div className="solo-ancho solo-escritorio">
-            <App eventos={p.hero} />
-          </div>
-        ) : null}
+        {/* `App` (Secciones) entra aquí cuando la app esté en las tiendas: anunciar «Próximamente» no ayuda a comprar. */}
         <Ayuda />
       </main>
       <Pie

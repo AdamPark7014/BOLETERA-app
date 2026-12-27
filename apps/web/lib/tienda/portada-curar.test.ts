@@ -154,3 +154,18 @@ test('una tarjeta por gira y nada repetido entre secciones', async () => {
   assert.deepEqual(unaPorGira([e('Coral', 7)], vistas, 8, 3), []);
   assert.equal(vistas.has('coral'), false);
 });
+
+test('aptoAlFrente: el que ya sale en la foto grande cede el lugar; si no hay otro, se queda', () => {
+  const foto = {
+    tipo: 'arte' as const,
+    arte: { version: 1 as const, id: 'x', eventHue: 38, variants: {}, aptaPortada: true },
+  };
+  const a = { titulo: 'DJ Cuarzo · Cuarzo en Vivo', foto };
+  const b = { titulo: 'Circo Lumbre · Gran Carpa', foto };
+  assert.deepEqual(aptoAlFrente([a, b], ['DJ Cuarzo · Otra gira']), [b, a]);
+  assert.deepEqual(aptoAlFrente([a], ['DJ Cuarzo · Otra gira']), [a]);
+  assert.deepEqual(aptoAlFrente([a, b]), [a, b]);
+  // Una imagen vieja sin marcas no le gana al arte repetido.
+  const vieja = { titulo: 'Gala', foto: { tipo: 'legado' as const, src: '/x.webp' } };
+  assert.equal(aptoAlFrente([a, vieja], ['DJ Cuarzo'])[0], a);
+});

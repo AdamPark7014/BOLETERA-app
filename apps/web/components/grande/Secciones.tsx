@@ -367,6 +367,7 @@ export function Giras({ destacada, otras }: { destacada: Portada['destacada']; o
                 <div>
                   <h4>{f.ciudad}</h4>
                   <p>{juntar(f.recinto, f.noches > 1 ? `${f.noches}\u00a0noches` : '')}</p>
+                  {f.precio !== null ? <p>desde {precioCorto(f.precio, f.moneda)}</p> : null}
                   {f.estado === 'ultimos' ? <em className="quedan">Últimos lugares</em> : null}
                 </div>
                 <BotonFecha f={f} />
@@ -442,14 +443,18 @@ export function Teatro({ lista }: { lista: Tarjeta[] }) {
               </h3>
             </div>
             <div className="info">
-              <span>{[e.recinto, corto(e.ciudad)].filter(Boolean).join(', ')}</span>
+              <span>
+                {e.cuando}
+                <br />
+                {[e.recinto, corto(e.ciudad)].filter(Boolean).join(', ')}
+              </span>
               <b>
                 {e.agotado
                   ? 'Agotado'
                   : e.cerrado
                     ? 'Venta cerrada'
                     : e.precio !== null
-                      ? precioCorto(e.precio, e.moneda)
+                      ? `desde ${precioCorto(e.precio, e.moneda)}`
                       : ''}
               </b>
             </div>
@@ -546,6 +551,7 @@ export function Ultimos({ lista }: { lista: Ultimo[] }) {
                   ))}
                   <em>{e.quedan === 1 ? 'Queda 1 boleto' : `Quedan ${e.quedan} boletos`}</em>
                 </div>
+                {e.precio !== null ? <p>desde {precioCorto(e.precio, e.moneda)}</p> : null}
               </div>
             </Link>
           </li>

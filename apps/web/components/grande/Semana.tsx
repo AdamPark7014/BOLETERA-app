@@ -16,10 +16,13 @@ import { Nombre } from './comunes';
 export function Semana({
   datos,
   ahora,
+  enGrande,
 }: {
   datos: NonNullable<Portada['semana']>;
   /** Momento del servidor: el fin de semana se calcula igual en los dos lados. */
   ahora: string;
+  /** El que abre la foto grande de arriba. */
+  enGrande: string[];
 }) {
   const router = useRouter();
   const [dia, setDia] = useState('');
@@ -29,7 +32,8 @@ export function Semana({
   // En «Toda la semana» cada espectáculo sale una vez; sus demás funciones están en el día que toca.
   const vistos = new Set<string>();
   const [primero, ...resto] = aptoAlFrente(
-    dia ? lista : lista.filter((e) => !vistos.has(e.titulo) && Boolean(vistos.add(e.titulo)))
+    dia ? lista : lista.filter((e) => !vistos.has(e.titulo) && Boolean(vistos.add(e.titulo))),
+    enGrande
   );
   const dias = [{ clave: '', etiqueta: 'Toda la semana' }, ...datos.dias];
   const etiqueta = dias.find((d) => d.clave === dia)?.etiqueta ?? '';

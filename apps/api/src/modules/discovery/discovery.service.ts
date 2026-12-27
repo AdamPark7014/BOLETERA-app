@@ -682,6 +682,7 @@ export class DiscoveryService {
         (x, y) => x.event.startsAt.getTime() - y.event.startsAt.getTime()
       );
       const dates = ordered.map((e) => e.event.startsAt);
+      const ciudades = Array.from(new Set(ordered.map((e) => e.event.venue.city)));
       return {
         ...a,
         artwork: liteArtworkOf(artwork),
@@ -691,7 +692,9 @@ export class DiscoveryService {
         nextDateTimezone: ordered[0]
           ? eventTimeZone({ timezone: ordered[0].event.timezone })
           : null,
-        cities: Array.from(new Set(events.map((e) => e.event.venue.city))).slice(0, 4),
+        cities: ciudades.slice(0, 4),
+        /** Cuántas son en total: `cities` es solo una muestra de 4 para la tarjeta. */
+        cityCount: ciudades.length,
       };
     });
   }

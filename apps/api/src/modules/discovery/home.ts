@@ -185,6 +185,7 @@ function touringArtists(rows: ArtistDates[]) {
       nextDate: dates[0].item.startsAt,
       nextDateTimezone: dates[0].item.timezone,
       cities: citiesOf(dates).slice(0, 4),
+      cityCount: citiesOf(dates).length,
     }));
   return atLeast(list, HOME.ARTISTS_MIN, HOME.ARTISTS_MAX);
 }
