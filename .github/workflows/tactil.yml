@@ -25,6 +25,10 @@ on:
         description: '1 = taquilla con el sistema único encendido; corre solo sus pruebas y sube las capturas'
         required: false
         default: ''
+      hoy:
+        description: '1 = solo fotografía las pantallas de hoy (interruptores apagados) y sube las capturas'
+        required: false
+        default: ''
   push:
     branches: [main]
     paths:
@@ -220,12 +224,14 @@ jobs:
           PROYECTO: ${{ inputs.proyecto }}
           REPETIR: ${{ inputs.repetir }}
           SISTEMA: ${{ inputs.sistema }}
+          TACTIL_HOY: ${{ inputs.hoy }}
           TAQUILLA_SISTEMA_URL: ${{ inputs.sistema == '1' && 'http://localhost:3002' || '' }}
         run: |
           set -- -c e2e/tactil/playwright.config.ts --trace off
           [ -n "$FILTRO" ] && set -- "$@" -g "$FILTRO"
           [ -n "$PROYECTO" ] && set -- "$@" --project="$PROYECTO"
           [ "$SISTEMA" = "1" ] && set -- "$@" sistema-unico
+          [ "$TACTIL_HOY" = "1" ] && set -- "$@" pantallas-de-hoy
           if [ -n "$REPETIR" ] && [ "$REPETIR" != "1" ]; then
             case "$REPETIR" in *[!0-9]*) echo "repetir no es un número" >&2; exit 1;; esac
             set -- "$@" --repeat-each="$REPETIR" --retries=0
@@ -233,7 +239,7 @@ jobs:
           pnpm exec playwright test "$@"
 
       - name: Subir capturas y registros
-        if: failure() || inputs.sistema == '1'
+        if: failure() || inputs.sistema == '1' || inputs.hoy == '1'
         uses: actions/upload-artifact@v4
         with:
           name: tactil-fallas

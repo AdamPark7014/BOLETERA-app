@@ -3,6 +3,10 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 18:07 UTC · claude-code (hilo de caja y publicación) · Prueba: fotos de las pantallas de hoy antes de publicar
+
+- `pantallas-de-hoy.spec.ts`: fotografía 18 pantallas de tienda, panel y caja con los interruptores apagados, en teléfono, tableta y computadora. Falla si una manda a otra, se sale de lado o truena. Solo a pedido: `gh workflow run tactil.yml -f hoy=1`.
+
 ## 27-12-2026 17:55 UTC · claude-code (hilo de tienda y panel) · Hallazgos de los revisores: panel y tienda nuevos (apagados)
 
 - **Tienda (`f50c47ba`):** portada más corta en teléfono y tableta, preventas compactas, buscador con texto que no se corta y cuatro eventos próximos bajo el carrito vacío. Panel: los planos de Recintos se piden uno por uno y ya se dibujan todos. CI y Táctil pasaron.

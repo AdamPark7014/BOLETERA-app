@@ -102,6 +102,19 @@ export default defineConfig({
       testMatch: /sistema-unico\.spec\.ts/,
       use: { ...iphone, isMobile, viewport: { width: ancho, height: alto } },
     })),
+    // Antes de publicar: fotos de tienda y panel con los interruptores apagados. Solo a pedido (TACTIL_HOY=1).
+    ...(process.env.TACTIL_HOY === '1'
+      ? [
+          { ancho: 390, alto: 844, isMobile: true },
+          { ancho: 820, alto: 1180, isMobile: false },
+          { ancho: 1536, alto: 864, isMobile: false },
+        ]
+      : []
+    ).map(({ ancho, alto, isMobile }) => ({
+      name: `hoy-${ancho}`,
+      testMatch: /pantallas-de-hoy\.spec\.ts/,
+      use: { ...iphone, isMobile, deviceScaleFactor: 1, viewport: { width: ancho, height: alto } },
+    })),
     // La caja sin red (venta en cola, corte con gerente) y el apartado renovable, en tablet acostada: ahí la caja
     // aparta antes de cobrar. Al final: cierra turnos.
     {
