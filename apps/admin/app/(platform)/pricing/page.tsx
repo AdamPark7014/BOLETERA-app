@@ -43,6 +43,7 @@ import {
   type PendingRow,
 } from './_lib/derive';
 import { confidenceLabel, describeHistoryReason, directionLabel, factorLabel } from './_lib/labels';
+import { accionDePrecios, resultadoDePrecios } from '@/lib/accion-precio';
 import { motivoDelPrecio } from '@/lib/motivo-precio';
 import { usePanelNuevo } from '../../sistema/_panel/contexto';
 import {
@@ -162,6 +163,10 @@ function PreciosBody() {
   );
   const historyQ = useOfferPriceHistory(openRecommendation?.offerId ?? null);
 
+  const nuevo = usePanelNuevo();
+  const accionElegidas = accionDePrecios(
+    recommendations.filter((item) => selectedKeys.includes(item.offerId))
+  );
   const summary = useMemo(() => summarizeRecommendations(recommendations), [recommendations]);
   const filtered = useMemo(
     () =>
@@ -261,12 +266,7 @@ function PreciosBody() {
       const result = await applyMutation.mutateAsync({ offerIds, confirmApproval });
       setSelectedKeys([]);
       setPreviewMode(false);
-      const parts = [
-        result.applied.length ? `${result.applied.length} aplicadas` : null,
-        result.pendingCreated.length ? `${result.pendingCreated.length} encoladas` : null,
-        result.skipped.length ? `${result.skipped.length} omitidas` : null,
-      ].filter(Boolean);
-      setNotice(parts.join(' · ') || 'Sin cambios.');
+      setNotice(resultadoDePrecios(result));
     } catch (error) {
       setActionError(failText(error, 'No se pudo aplicar.'));
     }
@@ -365,7 +365,11 @@ function PreciosBody() {
               disabled={!activeEventId || busy}
               onClick={() => void onPreview()}
             >
-              {previewMutation.isPending ? 'Calculando' : 'Ver precios sugeridos'}
+              {previewMutation.isPending
+                ? 'Calculando'
+                : nuevo && recommendations.length > 0
+                  ? 'Revisar y aplicar'
+                  : 'Ver precios sugeridos'}
             </TicketButton>
           ) : null}
           <TicketButton
@@ -438,7 +442,9 @@ function PreciosBody() {
               </p>
             </div>
             <div className={styles.kpi}>
-              <p className={styles.kpiLabel}>Esperan aprobación</p>
+              <p className={styles.kpiLabel}>
+                {nuevo ? 'Ya en la cola de aprobación' : 'Esperan aprobación'}
+              </p>
               <p
                 className={styles.kpiValue}
                 style={pendingRows.length > 0 ? { color: 'var(--gold)' } : undefined}
@@ -452,9 +458,13 @@ function PreciosBody() {
               ) : null}
             </div>
             <div className={styles.kpi}>
-              <p className={styles.kpiLabel}>Se aplican sin aprobación</p>
+              <p className={styles.kpiLabel}>
+                {nuevo ? 'Necesitan aprobación' : 'Se aplican sin aprobación'}
+              </p>
               <p className={styles.kpiValue}>
-                {bundleQ.data ? formatNumber(summary.autoApplicable) : '—'}
+                {bundleQ.data
+                  ? formatNumber(nuevo ? summary.requiresApproval : summary.autoApplicable)
+                  : '—'}
               </p>
             </div>
             <div className={styles.kpi}>
@@ -489,7 +499,7 @@ function PreciosBody() {
                 );
               })}
             </div>
-            {url.view !== 'senales' ? (
+            {url.view !== 'senales' && !(nuevo && !url.query && recommendations.length < 10) ? (
               <Field
                 label="Buscar"
                 kind="search"
@@ -549,15 +559,17 @@ function PreciosBody() {
                         disabled={!canWrite || applyMutation.isPending}
                         onClick={() => void applyOffers(selectedKeys, false)}
                       >
-                        Aplicar sin aprobación
+                        {accionElegidas.enviar}
                       </TicketButton>
-                      <TicketButton
-                        variant="secondary"
-                        disabled={!canWrite || applyMutation.isPending}
-                        onClick={() => void applyOffers(selectedKeys, true)}
-                      >
-                        Pedir aprobación
-                      </TicketButton>
+                      {accionElegidas.firmar ? (
+                        <TicketButton
+                          variant="secondary"
+                          disabled={!canWrite || applyMutation.isPending}
+                          onClick={() => void applyOffers(selectedKeys, true)}
+                        >
+                          {accionElegidas.firmar}
+                        </TicketButton>
+                      ) : null}
                       <TicketButton
                         variant="ghost"
                         disabled={applyMutation.isPending}
@@ -581,7 +593,11 @@ function PreciosBody() {
                     </div>
                   ) : (
                     <>
-                      <div className={styles.tableWrap} data-scroll-x style={{ maxHeight: 'none' }}>
+                      <div
+                        className={`${styles.tableWrap} ${local.lista}`}
+                        data-scroll-x
+                        style={{ maxHeight: 'none' }}
+                      >
                         <table className={styles.table}>
                           <thead>
                             <tr>
@@ -593,7 +609,7 @@ function PreciosBody() {
                                 Sugerido
                               </th>
                               <th scope="col">Cambio</th>
-                              <th scope="col">Condición</th>
+                              {nuevo ? null : <th scope="col">Condición</th>}
                               <th scope="col">
                                 <span className={styles.srOnly}>Detalle</span>
                               </th>
@@ -830,6 +846,21 @@ function RecommendationItem({
     item.zone === item.name || (nuevo && mismoNombre) ? item.name : `${item.zone} · ${item.name}`;
   const delta = item.deltaPercent;
   const width = Math.min(100, (Math.abs(delta) / 0.3) * 100);
+  // En el panel nuevo la acción ya dice si pide aprobación: aquí solo va lo que el botón no cuenta.
+  const conBoton = nuevo && canWrite && actionable && item.requiresApproval;
+  const marcas =
+    conBoton && !item.guardrail.clamped ? null : (
+      <div className={local.marks}>
+        {conBoton ? null : item.requiresApproval ? (
+          <span className={styles.chipGold}>Pide aprobación</span>
+        ) : actionable ? (
+          <span className={styles.chipOk}>Se aplica solo</span>
+        ) : (
+          <span className={styles.chip}>Sin cambio</span>
+        )}
+        {item.guardrail.clamped ? <span className={styles.chipWarn}>Acotada</span> : null}
+      </div>
+    );
   return (
     <>
       <tr className={open ? local.rowOpen : undefined}>
@@ -838,6 +869,7 @@ function RecommendationItem({
           <p className={styles.rowMeta}>
             {motivo ?? `Confianza ${confidenceLabel(item.confidence).toLowerCase()}`}
           </p>
+          {nuevo ? marcas : null}
         </td>
         <td className={styles.num} data-etiqueta="Vigente">
           {formatCurrency(item.currentPrice)}
@@ -872,19 +904,14 @@ function RecommendationItem({
             </span>
           </div>
         </td>
-        <td>
-          <div className={local.marks}>
-            {item.requiresApproval ? (
-              <span className={styles.chipGold}>Pide aprobación</span>
-            ) : actionable ? (
-              <span className={styles.chipOk}>Se aplica solo</span>
-            ) : (
-              <span className={styles.chip}>Sin cambio</span>
-            )}
-            {item.guardrail.clamped ? <span className={styles.chipWarn}>Acotada</span> : null}
-          </div>
-        </td>
-        <td className={styles.num}>
+        {nuevo ? null : <td>{marcas}</td>}
+        <td className={nuevo ? `${styles.num} ${local.acciones}` : styles.num}>
+          {/* Pedir la aprobación no cambia el precio: va a la vista. Aplicarlo se decide en el detalle. */}
+          {conBoton ? (
+            <TicketButton variant="secondary" disabled={applying} onClick={onApply}>
+              Pedir aprobación
+            </TicketButton>
+          ) : null}
           <button
             type="button"
             className={styles.panelLinkButton}
@@ -897,7 +924,7 @@ function RecommendationItem({
       </tr>
       {open ? (
         <tr>
-          <td colSpan={6} className={styles.detailCell}>
+          <td colSpan={nuevo ? 5 : 6} className={styles.detailCell}>
             <div className={local.detail}>
               <ul className={styles.rows}>
                 <DetailRow name="Precio vigente" value={formatCurrency(item.currentPrice)} />
