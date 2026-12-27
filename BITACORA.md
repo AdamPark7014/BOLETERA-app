@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 16:59 UTC · claude-code (hilo de caja y publicación) · Fichas de Entregar y Buscar en la caja nueva (apagado)
+
+- **Error corregido:** al abrir una venta por folio, Buscar decía «Boleto escaneado: Entrada general» sin que nadie escaneara. El API contesta `ORDER` en vez de un lugar; la caja actual ya lo evitaba y la nueva no. La prueba ahora lo revisa.
+- **Entregar** (corrida 52137792626, 15 de 15): pide la identificación, entrega una sola vez y dice la hora. «Entregado» pasa de ámbar a verde; en tableta el correo ya no se parte; en pantallas de 700 px de alto o más, la ficha acompaña a la lista al bajar.
+- **Notas antes de estos arreglos:** 8.7, 8.6 y 8.9 (fichas y turno cerrado). Contraste de «Cobrada» y códigos de boleto a 16 px corregidos.
+- La lista de Entregar va ahora en una columna, igual que la de Buscar. El capataz pedía igualar su alto con el de la ficha; no se igualó: es una lista con su detalle, no dos tarjetas pares.
+
 ## 27-12-2026 16:29 UTC · claude-code (hilo de caja y publicación) · Entregar con compras, en la prueba de la caja nueva
 
 - **Datos de prueba:** con `TACTIL_COMPRAS=1` (solo la corrida `sistema=1`) `fixture.ts` crea 12 compras de la web inventadas, pagadas y sin entregar, en la función con vista 3D. Las demás corridas no cambian.

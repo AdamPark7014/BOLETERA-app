@@ -91,7 +91,8 @@ export function Buscar({ m }: { m: ModeloBuscar }) {
   const reciente = recientes.find((s) => s.publicId === folio);
   const varios = new Set(recientes.map((s) => s.eventTitle)).size > 1;
   const n = r?.tickets?.length ?? 0;
-  const escaneado = r?.seatInfo ? boletoDe(r.seatInfo) : null;
+  // Por folio, el API contesta con `ORDER` en vez de un lugar: ahí nadie escaneó un boleto.
+  const escaneado = r?.seatInfo && r.seatInfo !== 'ORDER' ? boletoDe(r.seatInfo) : null;
 
   return (
     <CajaMarco activo="/buscar" clase="p-buscar">

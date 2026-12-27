@@ -152,8 +152,9 @@
   }
 
   // En oscuro, la etiqueta verde de la venta elegida bajaba de 7:1.
-  .fila .pill.ok {
-    color: color-mix(in srgb, var(--ok) 82%, var(--tx));
+  .fila .pill.ok,
+  .ficha .pill.ok {
+    color: color-mix(in srgb, var(--ok) 70%, var(--tx));
   }
 
   // Teléfono: el aviso a todo lo ancho y su botón abajo; a un lado, el texto se partía en seis renglones.
@@ -175,7 +176,7 @@
   }
 
   .bol code {
-    font: 400 14px/18px var(--f-text);
+    font: 400 16px/20px var(--f-text);
     color: var(--tx-3);
     overflow-wrap: anywhere;
   }
@@ -221,10 +222,15 @@
     --ok-wash: var(--ok-bg);
     --danger: var(--bad);
 
-    h3 {
+    [class*='heading'] {
       text-transform: none;
       letter-spacing: 0;
       color: var(--tx);
+    }
+
+    // Los tres modos llenan su renglón: sueltos dejaban un hueco a la derecha.
+    [class*='row'] > button {
+      flex: 1 1 auto;
     }
 
     button[type='submit']:not(:disabled) {
@@ -381,7 +387,7 @@
     }
 
     code {
-      font: 400 14px/18px var(--f-text);
+      font: 400 16px/20px var(--f-text);
       overflow-wrap: anywhere;
     }
 
@@ -631,6 +637,21 @@
   @media (min-width: 1300px) {
     .dos {
       grid-template-columns: minmax(0, 1fr) 400px;
+    }
+  }
+
+  // Tableta: sin el círculo grande, el correo y el folio caben de corrido en media pantalla.
+  @media (min-width: 600px) and (max-width: 999px) {
+    .ficha .quien > .av.g64 {
+      display: none;
+    }
+  }
+
+  // Lista larga y ficha corta: la ficha acompaña al bajar, así el botón de entregar no se pierde.
+  @media (min-width: 600px) and (min-height: 700px) {
+    .dos:not(.corte):not(.puerta) > .ficha {
+      position: sticky;
+      top: 16px;
     }
   }
 

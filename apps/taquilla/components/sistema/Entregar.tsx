@@ -175,37 +175,39 @@ export function Entregar({ m }: { m: ModeloEntrega }) {
             </Estado>
           ) : m.filas.length > 0 ? (
             <div className="dos">
-              <ul className="lista" aria-label="Compras">
-                {m.filas.map((f) => (
-                  <li key={f.orderId} className={f.orderId === e?.orderId ? 'on' : undefined}>
-                    <button
-                      type="button"
-                      className="fila"
-                      aria-current={f.orderId === e?.orderId ? 'true' : undefined}
-                      onClick={() => elegir(f.orderId)}
-                    >
-                      <span className="av" aria-hidden="true">
-                        {iniciales2(f.buyerName)}
-                      </span>
-                      <span className="tx">
-                        <b className="tt">{f.buyerName || 'Sin nombre'}</b>
-                        <span>
-                          {f.publicId} · {boletos(f.tickets.length)}
-                          {unSoloEvento ? '' : ` · ${f.eventTitle}`}
+              <div className="col">
+                <ul className="lista" aria-label="Compras">
+                  {m.filas.map((f) => (
+                    <li key={f.orderId} className={f.orderId === e?.orderId ? 'on' : undefined}>
+                      <button
+                        type="button"
+                        className="fila"
+                        aria-current={f.orderId === e?.orderId ? 'true' : undefined}
+                        onClick={() => elegir(f.orderId)}
+                      >
+                        <span className="av" aria-hidden="true">
+                          {iniciales2(f.buyerName)}
                         </span>
-                        <span>{lugaresDe(f.tickets.map((t) => t.seatInfo))}</span>
-                      </span>
-                      {f.pickedUpAt ? (
-                        <span className="pill ok">Entregado</span>
-                      ) : (
-                        <span className="ch" aria-hidden="true">
-                          <Glifo nombre="caret-right" tam={20} />
+                        <span className="tx">
+                          <b className="tt">{f.buyerName || 'Sin nombre'}</b>
+                          <span>
+                            {f.publicId} · {boletos(f.tickets.length).replace(' ', '\u00a0')}
+                            {unSoloEvento ? '' : ` · ${f.eventTitle}`}
+                          </span>
+                          <span>{lugaresDe(f.tickets.map((t) => t.seatInfo))}</span>
                         </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                        {f.pickedUpAt ? (
+                          <span className="pill ok">Entregado</span>
+                        ) : (
+                          <span className="ch" aria-hidden="true">
+                            <Glifo nombre="caret-right" tam={20} />
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
               {e ? (
                 <section className="card ficha" aria-label="Detalle de la compra" ref={ficha}>
                   <div className="quien">
@@ -245,7 +247,7 @@ export function Entregar({ m }: { m: ModeloEntrega }) {
                   </ul>
                   {e.pickedUpAt ? (
                     <>
-                      <p className="aviso" role="status">
+                      <p className="aviso ok" role="status">
                         <Glifo nombre="check-circle" tam={20} />
                         <span>
                           <b>Entregado a las {hora(e.pickedUpAt)}</b>

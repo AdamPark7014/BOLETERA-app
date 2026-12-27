@@ -220,6 +220,7 @@ for (const tema of ['claro', 'oscuro'] as const) {
         // La ficha de una venta: reimprimir, cambiar y anular.
         await page.locator('.lista .fila').first().tap();
         await expect(page.getByRole('region', { name: 'Detalle de la venta' })).toBeVisible();
+        await expect(page.getByText('Boleto escaneado'), 'se abrió por folio').toBeHidden();
         await page.waitForLoadState('networkidle').catch(() => undefined);
         await revisar(page, '6b-venta', carpeta);
       }
