@@ -2319,3 +2319,8 @@ main[data-vacio]:has(~ .bgc-sigue) {
     );
   }
 }
+
+/* El carrito ya trae Archivo: sus sugerencias usan la misma, sin bajar la letra dos veces. */
+.bgc-sigue .btg {
+  --d: var(--font-archivo), system-ui, sans-serif;
+}

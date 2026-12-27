@@ -454,7 +454,11 @@ export function EventFicha(p: EventFichaProps) {
 
   return (
     <TiendaRaiz tono={tono}>
-      <div className={f.pagina} data-barra={canBuy && barraVisible ? 'si' : undefined}>
+      <div
+        className={f.pagina}
+        data-barra={canBuy && barraVisible ? 'si' : undefined}
+        data-ficha-grande={grande ? '' : undefined}
+      >
         {/* ------------------------------------------------------------- portada (galería 24-12-2026) */}
         {grande ? (
           <HeroeFicha

@@ -1026,3 +1026,13 @@ section.bgf-suelto > button {
     order: -1;
   }
 }
+
+/* La ficha usa los mismos márgenes que el encabezado y la portada: todo cae en la misma línea. */
+[data-ficha-grande] {
+  --tv-wrap: min(100% - 2 * clamp(16px, 3.6vw, 96px), 2168px);
+}
+@media (min-width: 761px) {
+  #elegir div:has(> .bgf-unaLinea) {
+    margin-bottom: 24px;
+  }
+}
