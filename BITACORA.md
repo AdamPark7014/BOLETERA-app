@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 18:22 UTC · claude-code (hilo de caja y publicación) · Publicado `5549e2c3`
+
+- **Sí de Adam (18:05 UTC):** «Si todo si se ve bien pública todo…». Se publicó todo lo que estaba en main con pruebas en verde; caja, tienda y panel nuevos siguen apagados, sin cobro real y sin tiendas de apps.
+- **Qué cambia:** cada caja ya no se detiene al llegar al tope de boletos cuando no se captura el correo del comprador; una página de error ya no se guarda como la que abre sin señal; arreglos de Bitácora, Calendario, Reembolsos y carrito.
+- **Antes:** CI y táctil de `5549e2c3` en verde; 18 pantallas de hoy en 3 tamaños (corrida 52149958983, 54 de 54) vistas a ojo. Imagen 52149745556, sha256 comprobado. Sin migraciones pendientes.
+- **Después (18:19 UTC):** seis servicios en `5549e2c3`, API sana, cero errores en registros; portada, evento, carrito, recintos, ayuda y entradas de panel y caja vistas en vivo en teléfono y computadora. No se hizo una venta en vivo ni se entró con cuenta; no se corrió el capataz sobre las pantallas de hoy.
+- **Volver atrás:** `BT_TAG=40d5eee0` en el servidor y levantar.
+
 ## 27-12-2026 18:07 UTC · claude-code (hilo de caja y publicación) · Prueba: fotos de las pantallas de hoy antes de publicar
 
 - `pantallas-de-hoy.spec.ts`: fotografía 18 pantallas de tienda, panel y caja con los interruptores apagados, en teléfono, tableta y computadora. Falla si una manda a otra, se sale de lado o truena. Solo a pedido: `gh workflow run tactil.yml -f hoy=1`.
