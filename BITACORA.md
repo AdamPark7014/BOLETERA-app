@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 11:45 UTC · claude-code (hilo de caja y publicación) · taquilla del iPhone: «Elegir asientos» a la vista
+
+- **Defecto:** al elegir lugar exacto, el botón de la tarjeta de la zona quedaba tapado por la barra de abajo. Ahora el plano cede alto y el botón se ve sin desplazar.
+- **Prueba:** 52091230159, 3,989 pruebas del iPhone en verde, con una nueva para esto. Faltan las capturas para verlo.
+- **Android:** no aplica; ahí el botón ya se veía. **Web:** no aplica.
+
 ## 27-12-2026 11:36 UTC · claude-code (hilo de caja y publicación) · caja nueva, segunda ronda de calificación (apagada)
 
 - **Medido con 52099827264** (15 de 15): tableta 7.4, computadora 7.2, teléfono 2.4 (por el rótulo de zona, que el auditor leía sin su fondo blanco).

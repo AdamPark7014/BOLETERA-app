@@ -149,7 +149,9 @@ struct TaquillaAsientosHoja: View {
         if letraGrande {
             return CGFloat(DisposicionMapa.altoPlanoLetraGrande(altoContenedor: altoContenedor))
         }
-        return CGFloat(DisposicionMapa.altoPlanoColumna(altoContenedor: altoContenedor))
+        // Acostado no hay cabecera encima (va en la columna de la izquierda).
+        if apaisado { return CGFloat(DisposicionMapa.altoPlanoColumna(altoContenedor: altoContenedor)) }
+        return CGFloat(DisposicionMapa.altoPlanoTaquilla(altoContenedor: altoContenedor))
     }
 
     @ViewBuilder
@@ -175,7 +177,7 @@ struct TaquillaAsientosHoja: View {
                 enfoque: modelo.enfoque,
                 maxAsientos: modelo.maximoAsientos,
                 panel: modelo.mapaPanel,
-                disposicion: .columnaBase,
+                disposicion: .taquilla,
                 alto: altoDelPlano(altoContenedor),
                 alElegirZona: { (zona: ZonaMapa) in modelo.elegirDelMapa(zona) },
                 alElegirAsientos: { (lista: [AsientoElegido], zona: ZonaMapa) in modelo.elegirAsientos(lista, zona: zona) },

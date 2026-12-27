@@ -362,6 +362,22 @@ final class MapaR8DisposicionTests: XCTestCase {
 
     // MARK: Letra grande (ronda 7, captura de CI con AX5): el mapa se fija solo si sobra el 40 % del alto
 
+    /// Taquilla: la tarjeta de la zona (el único camino a los asientos) cabe completa debajo del plano, sin desplazar.
+    func testTaquillaDejaVerElegirAsientosSinDesplazar() {
+        XCTAssertTrue(DisposicionMapa.taquilla.ajustesDelPie.tarjetaPrimero)
+        XCTAssertTrue(DisposicionMapa.taquilla.ajustesDelPie.plegarLeyendaConZona)
+        for alto: Double in [650, 693, 740, 800] {
+            let plano: Double = DisposicionMapa.altoPlanoTaquilla(altoContenedor: alto)
+            let usado: Double = DisposicionMapa.alturaDeCabeceraTaquilla + plano + DisposicionMapa.alturaDeControles
+                + DisposicionMapa.alturaDeTarjeta + DisposicionMapa.aireVertical
+            XCTAssertLessThanOrEqual(usado, alto, "alto \(alto)")
+            XCTAssertGreaterThanOrEqual(plano, 220, "alto \(alto)")
+        }
+        // Teléfono chico: el plano no baja de 220 (se desplaza un poco). iPad: nunca más que el de una columna.
+        XCTAssertEqual(DisposicionMapa.altoPlanoTaquilla(altoContenedor: 480), 220, accuracy: 0.001)
+        XCTAssertEqual(DisposicionMapa.altoPlanoTaquilla(altoContenedor: 1200), 520, accuracy: 0.001)
+    }
+
     /// Con la letra normal (hasta 1.24) NADA cambia: una columna, el plano de `altoPlanoColumna`, tarjeta y leyenda debajo.
     func testConLetraNormalLaDisposicionNoCambia() {
         for escala in [0.82, 0.94, normal, 1.12, 1.24] {

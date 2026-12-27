@@ -66,6 +66,13 @@ struct DisposicionMapa: Equatable {
         tarjetaPrimero: false, leyendaPlegadaConZona: false
     )
 
+    /// La hoja «Elegir asientos» de la taquilla: la tarjeta de la zona va justo debajo del plano y la leyenda plegada, porque ahí la
+    /// tarjeta es el ÚNICO camino a los asientos. Con la leyenda en medio, su «Elegir asientos» quedaba bajo la barra de «Usar».
+    static let taquilla = DisposicionMapa(
+        modo: .columna, altoPlano: nil, controlesEnColumna: false, tarjetaDentro: true, leyendaDentro: true, leyendaPlegada: false,
+        tarjetaPrimero: true, leyendaPlegadaConZona: true
+    )
+
     // Lo que se come cada pieza (pt), a ojo: la barra de compra, los controles, la leyenda y la tarjeta de la zona.
     static let alturaDeBarra: Double = 96
     static let alturaDeControles: Double = 48
@@ -80,6 +87,16 @@ struct DisposicionMapa: Equatable {
         let tope: Double = min(max(altoContenedor * 0.55, 300), 520)
         let presupuesto: Double = altoContenedor - alturaDeBarra - alturaDeControles - alturaDeLeyenda - alturaDeTarjeta - aireVertical
         return min(tope, max(presupuesto, 300))
+    }
+
+    /// Título, indicación y «Ver el lugar en 3D» encima del plano en la hoja de la taquilla (medido en iPhone 16 Pro: 183 pt).
+    static let alturaDeCabeceraTaquilla: Double = 184
+
+    /// Alto del plano en la hoja de la taquilla de pie. `altoContenedor` ya no incluye la barra de «Usar»: se reparte entre la
+    /// cabecera, el plano, los controles y la tarjeta, para que «Elegir asientos» se vea sin desplazar. Mínimo 220 pt.
+    static func altoPlanoTaquilla(altoContenedor: Double) -> Double {
+        let libre: Double = altoContenedor - alturaDeCabeceraTaquilla - alturaDeControles - alturaDeTarjeta - aireVertical
+        return min(altoPlanoColumna(altoContenedor: altoContenedor), max(libre, 220))
     }
 
     /// Qué parte del alto del contenedor se lleva el plano con letra grande, fijo o dentro del scroll (38 %).
