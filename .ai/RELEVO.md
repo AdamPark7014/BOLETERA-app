@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 07:05 UTC (caja):** taquilla de Android con letra 1.3 recorrida completa (40 de 40), con elección de asiento. Falta iPhone: corte, cierre y asientos (52069708381, en cola).
 > **27-12 06:39 UTC (caja):** Android con letra 1.3 vende, cuadra y abre el plano; falta ver en capturas la elección del asiento (robot corregido).
 > **27-12 06:38 UTC (caja):** caja web nueva (apagada): los cobros con tarjeta por devolver ya quedan anotados y detienen el corte. Antes de encenderla faltan precio por forma de pago, aviso de apartado vencido, mixto, venta sin red y corte a ciegas v2.
 > **27-12 06:35 UTC (caja):** robot de iPhone corregido, sin compilar aún: lo compila su propia corrida de capturas de taquilla. Siguen en cola esa y la de Android con letra 1.3 (52063059960).

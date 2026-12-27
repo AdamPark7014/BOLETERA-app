@@ -122,7 +122,7 @@ internal fun FilaDeComprador(vm: TaquillaViewModel) {
                 Texto(
                     if (c.vacio) "Opcional · para mandarle sus boletos" else c.resumen(),
                     color = if (c.vacio) piel.tintaSuave else piel.tinta,
-                    maxLineas = 1,
+                    maxLineas = 2,
                 )
             }
             Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = piel.tintaSuave, modifier = Modifier.size(28.dp))

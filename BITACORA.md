@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 07:05 UTC · claude-code (hilo de caja y publicación) · Android: elegir asiento, completo; «Datos del comprador» en dos renglones
+
+- **Visto en capturas (52070123202, letra 1.3, 40 de 40 pasos):** se elige Fila A asiento 1, «Usar 1 asiento» lo lleva a la venta con «Quitar», y el turno cuadra.
+- **Qué cambia:** el detalle de «Datos del comprador» salía cortado («sus bol…») con letra grande; ahora puede usar dos renglones. Con letra normal queda igual.
+- **Pendiente:** el recorrido de iPhone (52069708381) sigue en la cola de GitHub.
+
 ## 27-12-2026 06:39 UTC · claude-code (hilo de caja y publicación) · Android: turno y plano revisados; el robot ya toca un asiento
 
 - **Visto en capturas (52063059960, letra 1.3):** «Últimas ventas» dice completo el mixto ($100 en efectivo y $900 con tarjeta), el turno cierra y cuadra ($2,600 esperados y contados), y se ven bien el plano y la lista de asientos de Mezanine.
