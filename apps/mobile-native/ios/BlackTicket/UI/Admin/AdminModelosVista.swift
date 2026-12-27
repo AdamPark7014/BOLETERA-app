@@ -219,6 +219,8 @@ final class AdminEventosModelo {
     private(set) var ritmoPorEvento: [String: AdminRitmoEvento] = [:]
     /// `false` cuando el ritmo de ventas no se pudo leer: la lista sigue, sin cifras de venta.
     private(set) var ritmoDisponible = true
+    /// La lista ya se ve y las ventas de cada evento vienen en camino.
+    private(set) var ritmoPendiente = false
 
     var consultaTexto: String { busqueda.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -240,19 +242,20 @@ final class AdminEventosModelo {
 
     func cargar(api: ApiClient) async {
         lista.empezar()
+        ritmoPendiente = true
+        defer { ritmoPendiente = false }
         async let eventos = pedirEventos(api: api)
         async let ritmo = pedirRitmo(api: api)
-        let resultadoEventos = await eventos
-        let resultadoRitmo = await ritmo
 
-        switch resultadoEventos {
+        // La lista sale en cuanto llega: no espera a las ventas, que se le suman después.
+        switch await eventos {
         case .success(let datos):
             lista.exito(datos)
         case .failure(let error):
             if !esCancelacion(error) { lista.fallo(error) }
         }
 
-        switch resultadoRitmo {
+        switch await ritmo {
         case .success(let filas):
             var mapa: [String: AdminRitmoEvento] = [:]
             for fila in filas where mapa[fila.id] == nil { mapa[fila.id] = fila }

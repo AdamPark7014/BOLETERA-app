@@ -465,21 +465,43 @@ struct V4AdminVentasContenido: View {
                     .foregroundStyle(c.tx)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                if let delta {
-                    V4AdminVariacion(sentido: delta.sentido, texto: delta.texto, comparacion: periodo.comparacion)
-                }
                 if r.sinVentas {
-                    Text("Todavía no hay ventas en este periodo.")
-                        .font(V4Rol.cuerpo.font)
-                        .foregroundStyle(c.tx2)
-                } else if dias.count > 1 {
-                    V4AdminBarrasVentas(dias: dias)
+                    // Sin ventas no se pintan cuatro ceros ni «▼ 100 %»: se dice qué pasó y cuánto iba antes.
+                    sinVentas(r)
+                } else {
+                    if let delta {
+                        V4AdminVariacion(sentido: delta.sentido, texto: delta.texto, comparacion: periodo.comparacion)
+                    }
+                    if dias.count > 1 {
+                        V4AdminBarrasVentas(dias: dias)
+                            .padding(.top, V4Espacio.s2)
+                    }
+                    cuadricula(r)
                         .padding(.top, V4Espacio.s2)
                 }
-                cuadricula(r)
-                    .padding(.top, V4Espacio.s2)
             }
         }
+    }
+
+    private func sinVentas(_ r: AdminResumen) -> some View {
+        let c: V4Colores = piel.v4
+        let antes: Double = periodo == .hoy ? 0 : (r.ingresosBrutos.anterior ?? 0)
+        return HStack(alignment: .center, spacing: V4Espacio.s4) {
+            V4IconoModulo("reportes", lado: 56)
+            VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                Text("Todavía no hay ventas en este periodo.")
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(c.tx)
+                if antes > 0 {
+                    Text("En el periodo anterior vendiste \(Formato.pesos(antes)).")
+                        .font(V4Rol.etiqueta.font)
+                        .foregroundStyle(c.tx2)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.top, V4Espacio.s2)
     }
 
     private func cuadricula(_ r: AdminResumen) -> some View {
@@ -489,22 +511,24 @@ struct V4AdminVentasContenido: View {
         return VStack(spacing: 0) {
             Rectangle().fill(c.line).frame(height: 1)
             HStack(alignment: .top, spacing: 0) {
-                celda("Boletos", Formato.entero(Int(r.boletos.valor)), nota: notaDeCambio(r.boletos.deltaPorcentaje))
+                celda("Boletos", icono: "boletos", Formato.entero(Int(r.boletos.valor)), nota: notaDeCambio(r.boletos.deltaPorcentaje))
                 Rectangle().fill(c.line).frame(width: 1)
-                celda("Ventas", Formato.entero(Int(r.ordenes.valor)), nota: notaDeCambio(r.ordenes.deltaPorcentaje), margen: true)
+                celda("Ventas", icono: "ordenes", Formato.entero(Int(r.ordenes.valor)), nota: notaDeCambio(r.ordenes.deltaPorcentaje), margen: true)
             }
             Rectangle().fill(c.line).frame(height: 1)
             HStack(alignment: .top, spacing: 0) {
-                celda("Promedio por venta", promedio)
+                celda("Promedio por venta", icono: "tarjeta", promedio)
                 Rectangle().fill(c.line).frame(width: 1)
-                celda("Ventas netas", netas, margen: true)
+                celda("Ventas netas", icono: "efectivo", netas, margen: true)
             }
         }
     }
 
-    private func celda(_ titulo: String, _ valor: String, nota: String? = nil, margen: Bool = false) -> some View {
+    private func celda(_ titulo: String, icono: String, _ valor: String, nota: String? = nil, margen: Bool = false) -> some View {
         let c: V4Colores = piel.v4
         return VStack(alignment: .leading, spacing: 2) {
+            V4IconoModulo(icono, lado: 32)
+                .padding(.bottom, V4Espacio.s1)
             Text(titulo)
                 .font(V4Rol.cuerpo.font)
                 .foregroundStyle(c.tx2)
@@ -542,14 +566,10 @@ struct V4AdminVentasContenido: View {
     // MARK: Por canal
 
     @ViewBuilder private func porCanal(_ r: AdminResumen) -> some View {
-        VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
-            V4AdminTituloSeccion(titulo: "Por canal")
-            V4Tarjeta(relleno: V4Espacio.s5, radio: V4Radio.xl) {
-                if r.canales.isEmpty {
-                    Text("Sin ventas por canal en el periodo.")
-                        .font(V4Rol.cuerpo.font)
-                        .foregroundStyle(piel.v4.tx2)
-                } else {
+        if !r.canales.isEmpty {
+            VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+                V4AdminTituloSeccion(titulo: "Por canal")
+                V4Tarjeta(relleno: V4Espacio.s5, radio: V4Radio.xl) {
                     V4AdminDonaDeCanales(canales: r.canales, ordenes: Int(r.ordenes.valor))
                 }
             }

@@ -539,9 +539,6 @@ struct V4Arte: View {
     let fuente: V4ArteFuente
     /// Glifo Phosphor del respaldo (el del ícono del arte o el de la categoría).
     var glifo: String = "ticket"
-    /// Una carga cortada (la fila salió de la pantalla a medio bajar, o falló la red) se repite hasta tres veces: sin esto la foto no volvía.
-    @State private var intento: Int = 0
-
     init(url: URL?, glifo: String = "ticket") {
         self.fuente = V4ArteFuente(url: url)
         self.glifo = glifo
@@ -555,23 +552,14 @@ struct V4Arte: View {
     var body: some View {
         GeometryReader { (geo: GeometryProxy) in
             ZStack(alignment: .topLeading) {
-                respaldo(geo.size)
                 if let url = fuente.url {
-                    AsyncImage(url: url, transaction: Transaction(animation: V4Mov.suave)) { (fase: AsyncImagePhase) in
-                        switch fase {
-                        case .success(let imagen):
-                            anclada(imagen, en: geo.size)
-                        case .failure:
-                            Color.clear.task {
-                                guard intento < 3 else { return }
-                                try? await Task.sleep(nanoseconds: UInt64(400_000_000 * (intento + 1)))
-                                if !Task.isCancelled { intento += 1 }
-                            }
-                        default:
-                            Color.clear
-                        }
+                    V4Foto(url: url, marco: geo.size) { (imagen: Image) in
+                        anclada(imagen, en: geo.size)
+                    } respaldo: { (fallo: Bool) in
+                        respaldo(geo.size, conIcono: fallo)
                     }
-                    .id("\(url.absoluteString)|\(intento)")
+                } else {
+                    respaldo(geo.size, conIcono: true)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
@@ -599,11 +587,20 @@ struct V4Arte: View {
         }
     }
 
-    private func respaldo(_ tam: CGSize) -> some View {
-        ZStack {
+    /// Sin foto, un cartel chico enseña el ícono 3D de su categoría, a color; en una portada grande queda el glifo tenue, porque encima van
+    /// las letras. Mientras la foto baja no se pinta ícono: aparecía y se iba.
+    private func respaldo(_ tam: CGSize, conIcono: Bool) -> some View {
+        let menor: CGFloat = min(tam.width, tam.height)
+        return ZStack {
             LinearGradient(colors: [tinte.evDeep, tinte.ev.opacity(0.85)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            V4Glifo(glifo, .relleno, tam: max(24, min(tam.width, tam.height) * 0.34))
-                .foregroundStyle(Color.white.opacity(0.32))
+            if conIcono {
+                if menor <= V4Modulo.ladoDeCartel, let clave = V4Modulo.iconoDelGlifo(glifo) {
+                    V4IconoModulo(clave, lado: max(20, menor * 0.56))
+                } else {
+                    V4Glifo(glifo, .relleno, tam: max(24, menor * 0.34))
+                        .foregroundStyle(Color.white.opacity(0.32))
+                }
+            }
         }
         .frame(width: tam.width, height: tam.height)
     }
@@ -635,6 +632,26 @@ extension V4Modulo {
     /// El glifo Phosphor del módulo de una categoría del API, para el respaldo del arte.
     static func glifoDeCategoria(_ clave: String?) -> String {
         V4Catalogos.categoria(clave).glifo
+    }
+
+    /// Hasta este lado un arte es un cartel de lista; más grande, una portada con letras encima.
+    static let ladoDeCartel: CGFloat = 160
+
+    /// El ícono 3D que toca a cada glifo de respaldo; `nil` = no tiene y se queda el glifo.
+    static func iconoDelGlifo(_ glifo: String) -> String? {
+        switch glifo {
+        case "microphone-stage", "music-notes": return "musica"
+        case "mask-happy": return "teatro"
+        case "smiley": return "comedia"
+        case "soccer-ball", "basketball": return "deportes"
+        case "star", "tent": return "festivales"
+        case "users-three": return "familiar"
+        case "presentation-chart": return "conferencias"
+        case "paint-brush-broad": return "arte"
+        case "ticket", "sparkle": return "eventos"
+        case "map-pin": return "recintos"
+        default: return nil
+        }
     }
 
     /// El glifo del respaldo de un evento: el ícono que el API eligió para su arte (`mic`, `ball`, `theater`…) y, sin él, el de su categoría.

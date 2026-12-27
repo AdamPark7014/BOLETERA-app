@@ -10,6 +10,32 @@ enum Formato {
     private static var cacheFechas: [String: DateFormatter] = [:]
     private static var cacheMoneda: [Int: NumberFormatter] = [:]
 
+    // Crear un formateador cuesta mucho más que usarlo: con cientos de eventos en una lista, hacerlos en cada renglón la trababa.
+    private static let deEnteros: NumberFormatter = {
+        let f = NumberFormatter()
+        f.locale = idioma
+        f.numberStyle = .decimal
+        f.maximumFractionDigits = 0
+        return f
+    }()
+    private static let isoConFracciones: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+    private static let isoSimple: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f
+    }()
+    private static let diaSolo: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = zona
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
     // MARK: Dinero
 
     /// «$1,234.50». Con `centavos: false` y un importe redondo, «$1,234».
@@ -66,10 +92,7 @@ enum Formato {
     /// «1,234» (miles con coma).
     static func entero(_ valor: Int) -> String {
         cerrojo.lock(); defer { cerrojo.unlock() }
-        let f = NumberFormatter()
-        f.locale = idioma
-        f.numberStyle = .decimal
-        f.maximumFractionDigits = 0
+        let f: NumberFormatter = deEnteros
         return f.string(from: NSNumber(value: valor)) ?? String(valor)
     }
 
@@ -83,19 +106,11 @@ enum Formato {
     /// Lee una fecha ISO 8601 del API, con o sin fracciones de segundo.
     static func fecha(_ iso: String?) -> Date? {
         guard let iso, !iso.isEmpty else { return nil }
-        let conFracciones = ISO8601DateFormatter()
-        conFracciones.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = conFracciones.date(from: iso) { return d }
-        let simple = ISO8601DateFormatter()
-        simple.formatOptions = [.withInternetDateTime]
-        if let d = simple.date(from: iso) { return d }
+        if let d = isoConFracciones.date(from: iso) { return d }
+        if let d = isoSimple.date(from: iso) { return d }
         // «2026-12-12»: el día solo, a las 12 del día para que la zona horaria no lo mueva.
         if iso.count == 10 {
-            let f = DateFormatter()
-            f.locale = Locale(identifier: "en_US_POSIX")
-            f.timeZone = zona
-            f.dateFormat = "yyyy-MM-dd"
-            if let d = f.date(from: iso) { return d.addingTimeInterval(12 * 3600) }
+            if let d = diaSolo.date(from: iso) { return d.addingTimeInterval(12 * 3600) }
         }
         return nil
     }
@@ -160,9 +175,7 @@ enum Formato {
 
     /// ISO 8601 con fracciones, en UTC: lo que espera el API en `from` y `to`.
     static func iso(_ d: Date) -> String {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f.string(from: d)
+        isoConFracciones.string(from: d)
     }
 
     /// Tiempo restante «m:ss».

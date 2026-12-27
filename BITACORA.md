@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 20:57 UTC · claude-code (hilo de la app móvil) · Lo que Adam vio en su iPhone (parte iPhone)
+
+- **Eventos:** la lista sale en cuanto llega y el ritmo de venta se agrega después; solo se arma lo que se ve; en «Todos» salen los 6 pasados más recientes y «Ver los N pasados».
+- **Carteles:** `V4Foto.swift` baja solo lo visible, lo reduce al tamaño del marco, lo guarda en el teléfono y reintenta. Sin foto, un ícono 3D a color según la categoría.
+- **Ventas, Hoy y Reportes:** cartel del evento en cada venta, íconos en las cifras y, sin ventas, un mensaje en lugar de ceros y «▼ 100 %».
+- **Fechas:** los formateadores se crean una vez; antes se creaban miles por lista.
+- **Verificación:** compila y pasa las pruebas, incluida una lista de 530 eventos (52163927526). Falta verlo en capturas con 240 pasados. Nada se sube a TestFlight sin el sí de Adam.
+- **En camino:** carteles en Promotores y al elegir función en la puerta (compilando en 52167977705).
+- **Paridad:** Web no aplica · API no aplica · Android hecho (782556f0) · iOS hecho, falta verlo en capturas.
+
 ## 27-12-2026 20:10 UTC · claude-code (hilo de la app móvil) · Lo que Adam vio en su iPhone (parte Android y datos de prueba)
 
 - **Adam, 27-12:** «Los iconos no se ven de los eventos y todo se ve horrible y extra simple… tarda demasiado en entrar a eventos se traba horrible». Su iPhone trae la versión del 25-12 (f6607477), anterior al rediseño; lo lento seguía en main.

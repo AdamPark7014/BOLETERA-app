@@ -25,6 +25,8 @@ struct AdminEvento: Equatable, Identifiable {
     var artwork: EventoArte? = nil
     /// La zona horaria del evento (IANA): la de su recinto y, si falta, la del evento. Sin ninguna, México. Sus fechas se dicen en ella.
     var zonaHoraria: String = AdminEvFecha.zonaPorOmision
+
+    var tieneFoto: Bool { artwork != nil || Configuracion.urlImagen(imagen) != nil }
 }
 
 /// `venue`: el nombre, la ciudad y la zona horaria.

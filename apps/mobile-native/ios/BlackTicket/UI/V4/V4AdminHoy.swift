@@ -827,7 +827,13 @@ struct V4AdminVentasDeHoy: View {
     var body: some View {
         V4Tarjeta(relleno: V4Espacio.s5, radio: V4Radio.xl) {
             VStack(alignment: .leading, spacing: V4Espacio.s4) {
-                Button(action: tocar) { arriba }
+                Button(action: tocar) {
+                    HStack(alignment: .center, spacing: V4Espacio.s3) {
+                        arriba
+                        if sinVentas { V4IconoModulo("reportes", lado: 56) }
+                    }
+                    .contentShape(Rectangle())
+                }
                     .buttonStyle(.plain)
                     .accessibilityElement(children: .combine)
                     .accessibilityHint("Abre las ventas de hoy")
@@ -973,11 +979,11 @@ struct V4AdminVentasDeHoy: View {
 
     // MARK: Tres cifras
 
-    private var tres: [(etiqueta: String, valor: String)] {
+    private var tres: [(etiqueta: String, icono: String, valor: String)] {
         [
-            ("boletos", Formato.entero(datos.hoy.boletos)),
-            ("ventas", Formato.entero(datos.hoy.ordenes)),
-            ("por venta", datos.hoy.ordenes > 0 ? Formato.pesos(datos.hoy.ticketPromedio) : "–"),
+            ("boletos", "boletos", Formato.entero(datos.hoy.boletos)),
+            ("ventas", "ordenes", Formato.entero(datos.hoy.ordenes)),
+            ("por venta", "tarjeta", datos.hoy.ordenes > 0 ? Formato.pesos(datos.hoy.ticketPromedio) : "–"),
         ]
     }
 
@@ -986,7 +992,7 @@ struct V4AdminVentasDeHoy: View {
         if Adaptable.esLetraGrande(tamanoLetra) {
             // Con letra grande van una debajo de otra para que ninguna se corte.
             VStack(spacing: V4Espacio.s2) {
-                ForEach(tres, id: \.etiqueta) { (d: (etiqueta: String, valor: String)) in
+                ForEach(tres, id: \.etiqueta) { (d: (etiqueta: String, icono: String, valor: String)) in
                     HStack {
                         Text(d.etiqueta).font(V4Rol.etiqueta.font).foregroundStyle(c.tx2)
                         Spacer(minLength: V4Espacio.s2)
@@ -997,9 +1003,11 @@ struct V4AdminVentasDeHoy: View {
             .contentShape(Rectangle())
         } else {
             HStack(alignment: .top, spacing: 0) {
-                ForEach(Array(tres.enumerated()), id: \.offset) { (item: (offset: Int, element: (etiqueta: String, valor: String))) in
+                ForEach(Array(tres.enumerated()), id: \.offset) { (item: (offset: Int, element: (etiqueta: String, icono: String, valor: String))) in
                     if item.offset > 0 { Rectangle().fill(c.line).frame(width: 1) }
                     VStack(alignment: .leading, spacing: 2) {
+                        V4IconoModulo(item.element.icono, lado: 28)
+                            .padding(.bottom, V4Espacio.s1)
                         Text(item.element.etiqueta).font(V4Rol.meta.font).foregroundStyle(c.tx3).lineLimit(1)
                         Text(item.element.valor).v4(.cifraM).foregroundStyle(c.tx).lineLimit(1).minimumScaleFactor(0.6)
                     }

@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 20:57 UTC · app móvil:** el arreglo de Eventos en iPhone ya compila y va en commit. Sin commit: carteles en Promotores y puerta (`PuertaModelos`, `PuertaComunView`, `V4AdminPromotores`, `V4PromotorEntradas`), compilando en 52167977705. Falta: capturas con 240 pasados y enseñarle a Adam antes y después.
 > **27-12 20:10 UTC · app móvil:** Adam reportó Eventos lento y sin carteles. Android listo en main (lista recortada, carteles e íconos); iPhone escrito (`V4Foto.swift`, lista perezosa) y compilando en 52163927526, sin commit todavía. Falta: capturas con 240 pasados y enseñarle antes y después.
 > **27-12 19:18 UTC (app móvil):** duodécima tanda de iPhone y iPad en main; los 41 archivos ya no están pendientes en el disco. El riel flotante de promotor, puerta y taquilla va en su propio commit y espera el sí de Adam. Sigue: capturas nuevas y calificar por pantalla. Detalle en BITACORA.md.
 > **27-12 18:54 UTC (caja):** Vender y Cobrar de la caja nueva en 7.2 / 9.5 / 9.5; solo faltan las tres decisiones de diseño de Adam. Detalle en BITACORA.md.

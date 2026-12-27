@@ -45,6 +45,13 @@ struct V4AdminOrdenesView: View {
         return mapa
     }
 
+    /// Los eventos de la lista, por id: de ahí sale el cartel de cada venta.
+    private var eventoPorId: [String: AdminEvento] {
+        var mapa: [String: AdminEvento] = [:]
+        for evento in eventos.lista.valor ?? [] { mapa[evento.id] = evento }
+        return mapa
+    }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -280,13 +287,15 @@ struct V4AdminOrdenesView: View {
 
     @ViewBuilder private func tarjetas(_ filas: [AdminOrdenFila]) -> some View {
         let matices: [String: Double] = matizPorEvento
+        let carteles: [String: AdminEvento] = eventoPorId
         if modo == .vertical {
             // iPad de pie: una tabla (una fila por orden) con el nombre hasta en dos renglones, sin «…».
             V4Tarjeta(relleno: 0) {
                 LazyVStack(spacing: 0) {
                     ForEach(filas, id: \.id) { (fila: AdminOrdenFila) in
                         V4AdminOrdenFilaTabla(
-                            fila: fila, matiz: fila.eventoId.flatMap { (id: String) -> Double? in matices[id] },
+                            fila: fila, evento: fila.eventoId.flatMap { (id: String) -> AdminEvento? in carteles[id] },
+                            matiz: fila.eventoId.flatMap { (id: String) -> Double? in matices[id] },
                             ultima: fila.id == filas.last?.id
                         ) {
                             abrir(fila)
@@ -305,7 +314,8 @@ struct V4AdminOrdenesView: View {
             ) {
                 ForEach(filas, id: \.id) { (fila: AdminOrdenFila) in
                     V4AdminOrdenTarjeta(
-                        fila: fila, matiz: fila.eventoId.flatMap { (id: String) -> Double? in matices[id] },
+                        fila: fila, evento: fila.eventoId.flatMap { (id: String) -> AdminEvento? in carteles[id] },
+                        matiz: fila.eventoId.flatMap { (id: String) -> Double? in matices[id] },
                         resaltada: dosPaneles && ordenElegidaId == fila.id
                     ) {
                         abrir(fila)
@@ -421,6 +431,8 @@ struct V4AdminOrdenTarjeta: View {
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     let fila: AdminOrdenFila
+    /// Su evento, si ya se cargó: de él sale el cartel. Sin foto van las iniciales de quien compró.
+    var evento: AdminEvento? = nil
     /// El matiz del arte de su evento, si se sabe.
     var matiz: Double? = nil
     /// La orden abierta en el panel de la derecha (iPad acostado).
@@ -473,7 +485,13 @@ struct V4AdminOrdenTarjeta: View {
             accion()
         } label: {
             HStack(alignment: .top, spacing: V4Espacio.s3) {
-                if !tamanoLetra.isAccessibilitySize { circulo }
+                if !tamanoLetra.isAccessibilitySize {
+                    if let evento, evento.tieneFoto {
+                        V4AdminCartel(arte: evento.artwork, imagen: evento.imagen, ancho: 60, radio: V4Radio.sm, conFecha: false)
+                    } else {
+                        circulo
+                    }
+                }
                 VStack(alignment: .leading, spacing: V4Espacio.s1) {
                     primeraLinea(c)
                     if let evento = fila.evento, !evento.isEmpty {
@@ -629,6 +647,7 @@ struct V4AdminOrdenFilaTabla: View {
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     let fila: AdminOrdenFila
+    var evento: AdminEvento? = nil
     var matiz: Double? = nil
     /// La última fila no lleva filete debajo.
     var ultima = false
@@ -674,7 +693,7 @@ struct V4AdminOrdenFilaTabla: View {
 
     var body: some View {
         if tamanoLetra.isAccessibilitySize {
-            V4AdminOrdenTarjeta(fila: fila, matiz: matiz, accion: accion)
+            V4AdminOrdenTarjeta(fila: fila, evento: evento, matiz: matiz, accion: accion)
                 .padding(V4Espacio.s2)
         } else {
             renglon
@@ -689,15 +708,19 @@ struct V4AdminOrdenFilaTabla: View {
         } label: {
             VStack(spacing: 0) {
                 HStack(alignment: .center, spacing: V4Espacio.s4) {
-                    Text(V4AdminLogica.inicialesDeOrden(fila.titulo))
-                        .font(Font.custom(V4Fuente.anchoBold, size: 16, relativeTo: .headline))
-                        .foregroundStyle(c.tx)
-                        .minimumScaleFactor(0.7)
-                        .lineLimit(1)
-                        .frame(width: 44, height: 44)
-                        .background(Circle().fill(c.bg2))
-                        .overlay(Circle().strokeBorder(c.line2, lineWidth: 1))
-                        .accessibilityHidden(true)
+                    if let evento, evento.tieneFoto {
+                        V4AdminCartel(arte: evento.artwork, imagen: evento.imagen, ancho: 44, radio: 10, conFecha: false)
+                    } else {
+                        Text(V4AdminLogica.inicialesDeOrden(fila.titulo))
+                            .font(Font.custom(V4Fuente.anchoBold, size: 16, relativeTo: .headline))
+                            .foregroundStyle(c.tx)
+                            .minimumScaleFactor(0.7)
+                            .lineLimit(1)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(c.bg2))
+                            .overlay(Circle().strokeBorder(c.line2, lineWidth: 1))
+                            .accessibilityHidden(true)
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(fila.titulo)
                             .font(Font.custom(V4Fuente.anchoSemibold, size: 17, relativeTo: .headline))

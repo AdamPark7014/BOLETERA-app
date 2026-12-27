@@ -63,6 +63,20 @@ enum V4AdminListaEventos {
         AdminAgrupacion.agruparProximos(lista, ahora: ahora)
     }
 
+    /// Cuántos pasados se ven en «Todos» antes de «Ver los N»: lo que importa ahí es lo que viene.
+    static let pasadosEnTodos = 6
+
+    /// Lo que se pinta de un grupo y cuántos se quedan detrás de su botón. Solo «Pasados» dentro de «Todos» se recorta, y nunca
+    /// al buscar: ahí se enseña todo lo que coincide.
+    static func aLaVista(
+        _ grupo: AdminGrupoEventos, filtro: V4AdminFiltroEventos, texto: String
+    ) -> (eventos: [AdminEvento], resto: Int) {
+        guard filtro == .todos, texto.isEmpty, grupo.titulo == tituloPasados, grupo.eventos.count > pasadosEnTodos else {
+            return (grupo.eventos, 0)
+        }
+        return (Array(grupo.eventos.prefix(pasadosEnTodos)), grupo.eventos.count - pasadosEnTodos)
+    }
+
     /// Cuántos eventos hay en todos los grupos.
     static func total(_ grupos: [AdminGrupoEventos]) -> Int {
         grupos.reduce(0) { (suma: Int, g: AdminGrupoEventos) -> Int in suma + g.eventos.count }
@@ -197,10 +211,13 @@ struct V4AdminEventosView: View {
 
     /// Cambia cuando se arma la lista, se busca algo, se cambia de filtro o se pasa a dos paneles.
     private var claveDeSeleccion: String {
-        (dosPaneles ? "2|" : "1|") + (modelo.eventoElegido ?? "") + "|" + idsVisibles.joined(separator: ",")
+        // En el teléfono no hay nada que elegir: armar la lista de ids en cada cambio solo la hacía lenta.
+        guard dosPaneles else { return "1" }
+        return "2|" + (modelo.eventoElegido ?? "") + "|" + idsVisibles.joined(separator: ",")
     }
 
     private func elegirPrimeroSiHaceFalta() {
+        guard dosPaneles else { return }
         if let id = AdminSeleccionInicial.idPorElegir(elegido: modelo.eventoElegido, visibles: idsVisibles, dosPaneles: dosPaneles) {
             modelo.eventoElegido = id
         }
@@ -282,12 +299,17 @@ struct V4AdminEventosView: View {
     @ViewBuilder private func listaDe(_ eventos: [AdminEvento]) -> some View {
         let grupos: [AdminGrupoEventos] = V4AdminListaEventos.grupos(
             eventos: eventos, filtro: filtro, texto: modelo.consultaTexto, riesgoPorId: riesgoPorId)
-        VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+        // Una sola columna perezosa: solo se arman las tarjetas que se ven. Con 530 eventos, armarlas todas trababa la pantalla y pedía
+        // 530 carteles a la vez.
+        LazyVStack(alignment: .leading, spacing: V4Espacio.s3) {
             if !modelo.ritmoDisponible {
                 V4AdminNota(
                     texto: "No se pudieron leer las ventas de los eventos. Ves la lista sin cifras; jala hacia abajo para reintentar.")
             }
-            if grupos.isEmpty {
+            if filtro == .atrasados, modelo.ritmoPendiente, modelo.ritmoPorEvento.isEmpty {
+                V4EsqueletoTarjeta(alto: 150)
+                V4EsqueletoTarjeta(alto: 150)
+            } else if grupos.isEmpty {
                 vacio
             } else {
                 let fichas: [AdminEventoFicha] = grupos.flatMap { (g: AdminGrupoEventos) -> [AdminEventoFicha] in
@@ -300,18 +322,25 @@ struct V4AdminEventosView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(grupos) { (grupo: AdminGrupoEventos) in
-                    VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
-                        V4AdminTituloSeccion(titulo: grupo.titulo, conteo: "\(grupo.eventos.count)")
-                        VStack(spacing: V4Espacio.s3) {
-                            ForEach(grupo.eventos, id: \.id) { (evento: AdminEvento) in
-                                V4AdminEventoTarjeta(
-                                    evento: evento, ficha: modelo.ficha(de: evento),
-                                    resaltado: dosPaneles && modelo.eventoElegido == evento.id,
-                                    ancha: modo == .vertical
-                                ) {
-                                    abrir(evento)
-                                }
-                            }
+                    let parte: (eventos: [AdminEvento], resto: Int) = V4AdminListaEventos.aLaVista(
+                        grupo, filtro: filtro, texto: modelo.consultaTexto)
+                    V4AdminTituloSeccion(titulo: grupo.titulo, conteo: Formato.entero(grupo.eventos.count))
+                        .padding(.top, grupo.id == grupos.first?.id ? 0 : V4Espacio.seccion - V4Espacio.s3)
+                    ForEach(parte.eventos, id: \.id) { (evento: AdminEvento) in
+                        V4AdminEventoTarjeta(
+                            evento: evento, ficha: modelo.ficha(de: evento),
+                            resaltado: dosPaneles && modelo.eventoElegido == evento.id,
+                            ancha: modo == .vertical
+                        ) {
+                            abrir(evento)
+                        }
+                    }
+                    if parte.resto > 0 {
+                        V4Boton(
+                            titulo: "Ver los \(Formato.entero(grupo.eventos.count)) pasados", estilo: .secundario,
+                            alto: V4Espacio.toque
+                        ) {
+                            filtro = .pasados
                         }
                     }
                 }
