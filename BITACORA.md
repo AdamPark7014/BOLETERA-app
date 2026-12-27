@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 23:30 UTC · claude-code (hilo de la tienda y el panel) · Precios, Hoy, Ventas y Clientes más claros; tienda con precio y fecha en todo
+
+- **Panel nuevo (apagado), `a911c92e`, `3ff4362e`, `86b88e8d`:** Hoy ya no brinca al cargar los pendientes; Precios tiene una sola acción principal y las recomendaciones arriba; Hoy y Ventas no enseñan gráficas vacías ni ceros; Clientes abre con el buscador y los segmentos como filtro.
+- **Tienda nueva (apagada), `86b88e8d`:** precio en preventas, giras, calendario, teatro y últimos lugares; calendario desde la semana de hoy; en teléfono, categorías en dos renglones y «Elegir lugares» visible al abrir la ficha. La sección de la app queda guardada hasta que esté en las tiendas.
+- **API, `86b88e8d`:** los artistas del inicio traen `cityCount` (total real de ciudades). Campo nuevo, sin migración; Android e iOS no lo usan y no cambian.
+- **Pruebas locales:** tienda 284, panel 249, descubrimiento 45, tipos limpios en las tres.
+- **Pendiente:** calendario del panel con estado de venta, Reportes contra el periodo anterior, Buscar por artista. No se publicó ni se encendió nada.
+
 ## 27-12-2026 21:53 UTC · claude-code (hilo de caja y publicación) · Publicado `fccfdd4a`
 
 - **Permiso de Adam:** «Si sube todo y publica y continúa mejorando todo visualmente y en funciones» (27-12, 21:05 UTC). Interruptores apagados y sin cobro real.
