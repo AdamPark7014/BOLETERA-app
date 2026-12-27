@@ -1547,7 +1547,7 @@
         'plano .'
         'plano tit'
         'plano zonas';
-      grid-template-rows: 56px 44px auto;
+      grid-template-rows: 56px 48px auto;
       gap: 8px 16px;
       padding: 0;
       background: none;
@@ -1577,7 +1577,7 @@
     }
 
     &.p-vender.m-zona .zl {
-      min-height: 44px;
+      min-height: var(--ctl);
       padding: 0 12px;
     }
 
@@ -1924,6 +1924,7 @@
 .bts.caja[data-tema='claro'] {
   --tx-3: #464650;
   --warn: #6b3a00;
+  --ok: #0a5635;
 
   // Butaca libre: el número en blanco a 7:1 con cualquier matiz del arte (y la leyenda igual).
   .bt.libre,
@@ -1935,6 +1936,13 @@
 
 .bts.caja[data-tema='oscuro'] {
   --tx-3: #b6b6c0;
+
+  // Butaca libre: el número en negro a 7:1 con cualquier matiz (con el morado quedaba a 3:1).
+  .bt.libre,
+  .ley i:not(.s, .v, .a) {
+    background: hsl(var(--ev-h) 86% 78%);
+    background: #{'oklch(from var(--seat-free) 0.73 c h)'};
+  }
 }
 
 .bts.caja {
@@ -1948,8 +1956,27 @@
     box-shadow: none;
   }
 
+  // El rótulo se ve de 28 px y el botón mide 48: la pastilla blanca va pintada por dentro.
+  button.pz {
+    height: var(--ctl);
+    line-height: var(--ctl);
+    background: none;
+    box-shadow: none;
+    isolation: isolate;
+  }
+
+  button.pz::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 10px 0;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
+  }
+
   button.pz::after {
-    inset: -10px 0;
+    inset: 0;
   }
 
   .campo {
@@ -2110,10 +2137,11 @@
         max-width: 184px;
       }
 
-      // El plano es más chico: la palabra se angosta para no salirse del escenario.
+      // El plano es más chico: la palabra va en la letra angosta para caber en el escenario sin bajar de 16 px.
       .esc-t {
-        font-size: 14px;
-        scale: 0.84 1;
+        font-family: var(--f-display);
+        font-stretch: 70%;
+        letter-spacing: 0;
       }
     }
 
@@ -2154,7 +2182,7 @@
     }
 
     &.p-vender .filas-v .nav-as {
-      gap: 4px;
+      gap: 8px;
     }
 
     // Con secciones, el contador va a su lado; lo que se sugiere ya se lee en la cuenta.

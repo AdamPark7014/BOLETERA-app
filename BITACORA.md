@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 11:12 UTC · claude-code (hilo de caja y publicación) · caja nueva, primera ronda de calificación (apagada)
+
+- **Primera medición** de las once pantallas en los once tamaños, con las páginas fijas de 52095359070. No llega al 10: lo grave de verdad era el número de la butaca libre en oscuro, a 3:1.
+- **Corregido:** butaca libre en oscuro (número a 7:1 con cualquier matiz), verde de «abierta» a 7:1, rótulos de zona como botón de 48 px, zonas de 48 px y separadas con el teléfono acostado, «ESCENARIO» a 16 px en la laptop y títulos en orden en el recibo.
+- **La página fija salía con otra letra:** ahora guarda la hoja de estilos original, no la que devuelve el navegador.
+
 ## 27-12-2026 10:31 UTC · claude-code (hilo de caja y publicación) · 60 ventas seguidas en verde y pantallas fijas para calificar la caja nueva
 
 - **Tope por correo:** repetidas las 60 ventas mixtas seguidas con el arreglo, pasan las 60 (52093484256). Falta publicarlo.

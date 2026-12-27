@@ -76,7 +76,10 @@ async function paginaFija(page: Page, ruta: string) {
     let estilos = '';
     for (const hoja of Array.from(document.styleSheets)) {
       const base = hoja.href ?? document.baseURI;
-      const texto = Array.from(hoja.cssRules, (regla) => regla.cssText).join('\n');
+      // El texto original: `cssText` pierde los `font` abreviados que llevan variables y la página sale con otra letra.
+      const texto = hoja.href
+        ? await fetch(hoja.href).then((r) => r.text())
+        : (hoja.ownerNode?.textContent ?? '');
       const partes = texto.split(/url\(\s*["']?([^"')]+)["']?\s*\)/);
       for (let i = 1; i < partes.length; i += 2) {
         partes[i] = `url("${await adentro(new URL(partes[i]!, base).href)}")`;

@@ -96,7 +96,7 @@ export function SendTickets({
 
   return (
     <section className={styles.box} aria-label={heading}>
-      <h3 className={styles.heading}>{heading}</h3>
+      <h2 className={styles.heading}>{heading}</h2>
       <div className={styles.row} role="group" aria-label="Cómo entregarlo">
         <button
           type="button"

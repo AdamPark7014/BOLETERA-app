@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 11:12 UTC (caja):** primera ronda de calificación de la caja nueva (apagada): butacas legibles en oscuro, rótulos de zona de 48 px y letra correcta en las páginas fijas. Falta volver a medir. Detalle en BITACORA.md.
 > **27-12 10:31 UTC (caja):** el arreglo del tope por correo pasó 60 de 60 ventas seguidas; falta publicarlo. Sigue la calificación de la caja nueva con las páginas fijas que deja `tactil.yml -f sistema=1`. Detalle en BITACORA.md.
 > **27-12 10:15 UTC (caja):** la caja se frenaba al llegar al tope de boletos por correo cuando el comprador no daba el suyo; corregido en la API, sin publicar. Falta repetir 60 ventas y calificar la caja nueva. Detalle en BITACORA.md.
 > **27-12 09:49 UTC (app móvil):** novena tanda en iPhone, iPad y Android (diseño nuevo siempre, letra grande, tableta). Android en verde; iPhone espera el CI de este commit. Sigue: capturas nuevas y calificar. Detalle en BITACORA.md.
