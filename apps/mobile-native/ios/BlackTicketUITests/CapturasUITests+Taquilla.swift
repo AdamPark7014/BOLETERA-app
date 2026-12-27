@@ -270,7 +270,9 @@ extension CapturasUITests {
                 lienzo.coordinate(withNormalizedOffset: CGVector(dx: zx, dy: zy)).tap()
                 pausa(1.2)
             }
-            let elegirAsientos = porId("mapa.zona.elegirAsientos")
+            // Por su texto: dentro de esta hoja el botón hereda el identificador del plano (`taquilla.asientos.plano`), así que buscarlo por
+            // `mapa.zona.elegirAsientos` nunca lo encontraba y el plano no se acercaba.
+            let elegirAsientos = app.buttons.matching(NSPredicate(format: "label == %@", "Elegir asientos")).firstMatch
             if elegirAsientos.waitForExistence(timeout: 2.5), tocar(elegirAsientos) { pausa(2.5) }
             if !acercado {
                 acercado = true

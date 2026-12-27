@@ -3,6 +3,11 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 13:26 UTC · claude-code (hilo de caja y publicación) · iPhone de taquilla: el robot de capturas busca bien «Elegir asientos»
+
+- **Visto en las capturas de iPhone:** «Elegir asientos» ya queda a la vista en la hoja del plano. El robot no lo tocaba porque dentro de esa hoja el botón hereda el identificador del plano; ahora lo busca por su texto.
+- **Falta:** la captura con un asiento elegido y la venta con lugar exacto. Hasta verla, ese paso no está comprobado en iPhone.
+
 ## 27-12-2026 13:17 UTC · claude-code (hilo de caja y publicación) · Puerta de la caja nueva, revisada a ojo (apagada)
 
 - **Corregido en Puerta:** el aviso de lista sin descargar va a todo lo ancho en el teléfono, las tarjetas que se abren llevan flecha y ya no dejan un hueco abajo, y la fecha se escribe igual que en Vender.
