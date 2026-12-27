@@ -1,7 +1,7 @@
 import SwiftUI
 
 // El marco v4 de los equipos (Puerta, Taquilla y Promotor): el contenido arriba y la barra inferior flotante del sistema v4 en su propio
-// renglón; con 600 pt de ancho o el teléfono acostado, el riel de siempre a la izquierda con los mismos destinos. Hace lo mismo que
+// renglón; con 600 pt de ancho o el teléfono acostado, el riel flotante a la izquierda con los mismos destinos. Hace lo mismo que
 // `MarcoConBarra` (UI/Comun, que no se toca): mismas reglas de riel, de teclado y de pantallas que piden esconder la barra.
 
 /// Un destino de la barra de un equipo: nombre, glifo Phosphor (barra v4) y símbolo (riel de iPad y de teléfono acostado).
@@ -37,67 +37,112 @@ private struct V4VentanaEquipoClave: PreferenceKey {
     }
 }
 
-/// El riel lateral de un equipo (teléfono acostado y tableta): los mismos destinos y la misma selección que la barra de abajo, en
-/// columna. Sin fondo propio: pinta sobre el fondo de la pantalla, así el espacio que deja el borde del teléfono (la isla) no se ve
-/// como un hueco de otro color. Una línea fina lo separa del contenido.
+/// El riel de un equipo (tableta y teléfono acostado): la misma tarjeta flotante del comprador y del admin (`V4Riel`, `V4AdminRiel`),
+/// con el logo arriba, los destinos del perfil y, en tableta, las iniciales de la persona al pie. Mismos nombres que la barra de abajo.
 struct V4RielEquipo: View {
     @Environment(\.piel) private var piel
+    @Environment(SessionStore.self) private var sesion
     @Namespace private var espacio
     let items: [V4ItemBarra]
     @Binding var seleccion: String
+    /// Teléfono acostado: tarjeta más angosta y sin iniciales.
+    let acostado: Bool
+    /// Alto disponible; si los destinos no caben (letra grande) el riel se desliza.
+    let alto: CGFloat
 
-    /// Ancho del riel: lo justo para «Escanear» a 12 pt con margen a los lados.
-    private static let ancho: CGFloat = 88
+    private static let perfil = "perfil"
 
     var body: some View {
         let c: V4Colores = piel.v4
-        VStack(spacing: V4Espacio.s2) {
-            ForEach(items) { (item: V4ItemBarra) in
-                boton(item, c)
+        let anchoTarjeta: CGFloat = V4RielMedidas.ancho(acostado: acostado)
+        let compacto: Bool = V4RielMedidas.compacto(acostado: acostado, alto: alto, secciones: items.count)
+        let forma = RoundedRectangle(cornerRadius: V4RielMedidas.radio(acostado: acostado), style: .continuous)
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(spacing: compacto ? V4Espacio.s1 : V4Espacio.s2) {
+                if !compacto {
+                    LogoMarca(lado: acostado ? 40 : 56)
+                        .shadow(color: Color.black.opacity(0.18), radius: 6, x: 0, y: 4)
+                        .padding(.top, V4Espacio.s2)
+                        .padding(.bottom, V4Espacio.s3)
+                        .accessibilityHidden(true)
+                }
+                ForEach(items) { (item: V4ItemBarra) in
+                    boton(item, c)
+                }
+                Spacer(minLength: compacto ? 0 : V4Espacio.s4)
+                if !acostado, items.contains(where: { (i: V4ItemBarra) -> Bool in i.id == Self.perfil }) {
+                    avatar(c)
+                }
             }
-            Spacer(minLength: 0)
+            .padding(.vertical, compacto ? V4Espacio.s2 : V4Espacio.s4)
+            .frame(width: anchoTarjeta)
+            .frame(minHeight: alto)
         }
-        .padding(.horizontal, V4Espacio.s2)
-        .padding(.top, V4Espacio.s4)
-        .frame(width: Self.ancho)
-        .frame(maxHeight: .infinity)
-        .overlay(alignment: .trailing) {
-            Rectangle().fill(c.line).frame(width: 1).ignoresSafeArea(edges: .vertical)
+        .scrollBounceBehavior(.basedOnSize)
+        .clipShape(forma)
+        .frame(width: anchoTarjeta)
+        .background {
+            forma
+                .fill(c.card)
+                .overlay(forma.strokeBorder(c.line, lineWidth: 1))
+                .v4Sombra(2, radio: V4RielMedidas.radio(acostado: acostado), c)
         }
         .letraAcotada()
     }
 
     private func boton(_ item: V4ItemBarra, _ c: V4Colores) -> some View {
         let activa: Bool = seleccion == item.id
-        let color: Color = activa ? c.onInk : c.tx3
+        let lado: CGFloat = V4RielMedidas.alturaDeItem(acostado: acostado)
+        let forma = RoundedRectangle(cornerRadius: lado * 0.3, style: .continuous)
         return Button {
             guard !activa else { return }
             Haptica.toque(.light)
             withAnimation(V4Mov.resorte) { seleccion = item.id }
         } label: {
             VStack(spacing: 2) {
-                V4Glifo(item.glifo, activa ? .relleno : .regular, tam: 24)
+                V4Glifo(item.glifo, activa ? .relleno : .regular, tam: acostado ? 22 : 26)
                 Text(item.titulo)
                     .font(V4Rol.pestana.font)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(color)
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .foregroundStyle(activa ? c.onInk : c.tx3)
+            .frame(width: lado, height: lado)
             .background {
                 if activa {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    forma
                         .fill(c.ink)
                         .matchedGeometryEffect(id: "activa", in: espacio)
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .contentShape(forma)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.titulo)
         .accessibilityValue(item.valorAccesible)
         .accessibilityAddTraits(activa ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
+    }
+
+    /// Un atajo a Perfil (el destino ya está arriba, así que VoiceOver lo salta).
+    private func avatar(_ c: V4Colores) -> some View {
+        let iniciales: String = inicialesDe(nombre: sesion.usuario?.nombreCompleto, correo: sesion.usuario?.email)
+        let enPerfil: Bool = seleccion == Self.perfil
+        return Button {
+            guard !enPerfil else { return }
+            Haptica.toque(.light)
+            withAnimation(V4Mov.resorte) { seleccion = Self.perfil }
+        } label: {
+            Text(iniciales)
+                .font(V4Rol.fuerte.font)
+                .foregroundStyle(c.tx2)
+                .frame(width: 52, height: 52)
+                .background(Circle().fill(c.bg2))
+                .overlay(Circle().strokeBorder(enPerfil ? c.ink : Color.clear, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .padding(.bottom, V4Espacio.s2)
+        .accessibilityHidden(true)
     }
 }
 
@@ -119,9 +164,17 @@ struct V4MarcoEquipo<Contenido: View>: View {
         let items: [V4ItemBarra] = destinos.map { (d: V4DestinoEquipo) -> V4ItemBarra in d.itemBarra }
         HStack(spacing: 0) {
             if conRiel {
-                // El riel con el MISMO lenguaje de la barra de abajo (selección champaña, íconos en un solo tono): el de antes pintaba
-                // cada módulo de un color y la selección en azul, y dejaba un hueco vacío a la izquierda.
-                V4RielEquipo(items: items, seleccion: $seleccion)
+                let acostado: Bool = V4RielMedidas.esTelefonoAcostado(alto: ventana.height)
+                V4RielEquipo(
+                    items: items, seleccion: $seleccion, acostado: acostado,
+                    alto: ventana.height
+                        - V4RielMedidas.margenSuperior(acostado: acostado) - V4RielMedidas.margenInferior(acostado: acostado)
+                )
+                .padding(.horizontal, V4RielMedidas.aire)
+                .padding(.top, V4RielMedidas.margenSuperior(acostado: acostado))
+                .padding(.bottom, V4RielMedidas.margenInferior(acostado: acostado))
+                .frame(maxHeight: .infinity)
+                .ignoresSafeArea(.keyboard)
             }
             ContenidoConBarraInferior(conRiel: conRiel) {
                 V4BarraInferior(items: items, seleccion: $seleccion, fondo: piel.fondo, desvanecer: !pieFijo)
