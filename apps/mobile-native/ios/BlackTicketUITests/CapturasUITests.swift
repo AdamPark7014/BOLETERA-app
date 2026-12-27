@@ -900,7 +900,7 @@ final class CapturasUITests: XCTestCase {
             // Efectivo: se mira, se prueba «Otro monto» (teclado) y se CANCELA. Nunca se confirma aquí.
             if abrirHojaDeCobro(metodo: "Efectivo") {
                 capturar("cobro-efectivo-hoja")
-                if tocarTexto("Otro monto", exacto: true, espera: 3) {
+                if tocarIdOTexto("taquilla.cobro.efectivo.otro-monto", "Otro monto", exacto: true) {
                     pausa(0.8)
                     capturar("cobro-otro-monto")
                     _ = tocarTexto("Exacto", exacto: true, espera: 3)
@@ -982,6 +982,11 @@ final class CapturasUITests: XCTestCase {
             }
             if abrirHojaProtegida(boton: "Cerrar turno", tituloId: "taquilla.cerrar-caja.titulo") {
                 capturar("corte-cerrar-caja-hoja")
+                // Un dígito: salen la diferencia y el PIN del gerente. Se mira que el teclado no se mueva; no se cierra nada.
+                if teclearEnLaHoja("1") {
+                    pausa(0.8)
+                    capturar("corte-cerrar-caja-pin", nota: "un dígito tecleado: la diferencia y el PIN del gerente")
+                }
                 cancelarHoja("Cancelar")
             } else {
                 omitir("corte-cerrar-caja-hoja: no se abrió la hoja «Cerrar turno»")
@@ -1929,8 +1934,13 @@ final class CapturasUITests: XCTestCase {
         let abierta = hojaDeCobroVisible()
         // Rediseño 09/10 (taquilla): la forma de pago `[Efectivo | Tarjeta | Mixto]` ya no está en la barra de Vender, se elige ARRIBA en
         // la hoja de cobro. Con la venta de antes el método ya venía elegido y tocarlo otra vez no cambia nada.
-        if abierta, let metodo, metodo != "Efectivo" {
-            if tocarTexto(metodo, exacto: true, espera: 3) {
+        // Efectivo también se elige: al cancelar una hoja en Mixto la app conserva esa forma de pago en la misma venta, y las ventas en
+        // efectivo se saltaban (corrida 52055678526). Si ya está elegida no se toca.
+        if abierta, let metodo {
+            let opcion = porId("taquilla.vender.metodo." + metodo.lowercased())
+            if opcion.exists && opcion.isSelected {
+                pausa(0.3)
+            } else if tocarTexto(metodo, exacto: true, espera: 3) {
                 pausa(1)
             } else {
                 omitir("hoja de cobro (\(metodo)): no se encontró «\(metodo)» dentro de la hoja para elegir la forma de pago")

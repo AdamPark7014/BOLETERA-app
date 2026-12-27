@@ -146,6 +146,12 @@ extension CapturasUITests {
             cambio = true
             _ = tocarTextoConDesplazamiento("Quedan", intentos: 3)
             pausa(1.5)
+            // La primera zona es la pista general, sin asientos numerados: se elige una que sí los tiene (asoma a la derecha del carrusel).
+            let numerada = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Mezanine, ")).firstMatch
+            if numerada.waitForExistence(timeout: 3) {
+                tocarVisible(numerada)
+                pausa(1.5)
+            }
         }
         // 21-12: Vender en «Gala en el Foro» (zonas en renglones planos y el atajo «Lugar exacto» que solo sale con plano).
         if porId("taquilla.vender.elegir-asiento").exists {
@@ -295,6 +301,7 @@ extension CapturasUITests {
         } else {
             omitir("asientos-elegidos: ningún toque en el plano eligió un asiento (la zona puede no tener asientos numerados o libres)")
             volcar("sin-asiento-tocado")
+            capturar("asientos-sin-elegir", nota: "cómo quedó el plano sin poder elegir asiento")
             if !tocarIdOTexto("taquilla.asientos.cancelar", "Cancelar", exacto: true) { cerrarHoja() }
             pausa(1)
         }

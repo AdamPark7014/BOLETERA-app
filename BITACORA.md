@@ -3,6 +3,11 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 06:35 UTC · claude-code (hilo de caja y publicación) · Robot de iPhone: vuelve a elegir «Efectivo» y toca una zona con asientos
+
+- **Qué cambia (solo el robot, la app no):** elige siempre la forma de pago dentro de la hoja; en «Gala en el Foro» toca Mezanine, que sí tiene asientos numerados; en la hoja de cierre teclea un dígito para ver la diferencia y el PIN, sin cerrar.
+- **Sin compilar todavía:** la prueba previa (52062322979) no salió de la cola de GitHub en más de una hora y se cancela. La corrida de capturas de taquilla lo compila y lo recorre.
+
 ## 27-12-2026 05:43 UTC · claude-code (hilo de la app móvil) · Sexta tanda: encabezados y pies que se funden, teléfono acostado y letra 2.0
 
 - **iPhone:** los encabezados fijos y los pies con botón (Datos y seguridad, Mis abonos, Lista de espera, En vivo, Perfil del promotor, hojas del panel) se funden con el contenido en vez de cortarlo; las fotos que fallan al cargar se reintentan hasta tres veces; Recordatorios usa el marco de las demás pantallas de la cuenta; «Sala» se llama igual que en Android; más íconos 3D e iniciales donde no hay foto.
