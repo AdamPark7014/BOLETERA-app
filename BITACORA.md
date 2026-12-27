@@ -3,6 +3,11 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 06:39 UTC · claude-code (hilo de caja y publicación) · Android: turno y plano revisados; el robot ya toca un asiento
+
+- **Visto en capturas (52063059960, letra 1.3):** «Últimas ventas» dice completo el mixto ($100 en efectivo y $900 con tarjeta), el turno cierra y cuadra ($2,600 esperados y contados), y se ven bien el plano y la lista de asientos de Mezanine.
+- **Qué cambia (solo el robot):** buscaba asientos «tocables» y Android publica su descripción en un nodo que no se marca así. Falta ver la elección del asiento en la corrida nueva.
+
 ## 27-12-2026 06:38 UTC · claude-code (hilo de caja y publicación) · Caja web nueva: todo cobro con tarjeta por devolver queda anotado
 
 - **Qué cambia (solo con el sistema único, que sigue apagado):** cuatro devoluciones de tarjeta se guardaban solo como aviso en el equipo: la tarjeta de una venta anterior sin registrar (al cobrar y al abrir la terminal), el total que cambió con la terminal ya cobrada y «Cancelar y devolver». Ahora pasan por `pedirDevolucion`: detienen el corte hasta resolverse y, al marcarlas devueltas, se registran en el servidor. La caja de hoy no cambia.

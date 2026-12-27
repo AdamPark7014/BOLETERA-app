@@ -2299,7 +2299,8 @@ def taquilla(p: Pantalla) -> None:
                                 p.tocar_nodo(sec[0])
                                 time.sleep(1.5)
                         p.volcar()
-                        asiento = p.buscar(re.compile(r"asiento \d+.*libre"), campo="desc", clic=True)
+                        # La descripción sale en un nodo aparte que no se marca como tocable: sin filtrar por `clic`.
+                        asiento = p.buscar(re.compile(r"asiento \d+.*libre"), campo="desc")
                         p.captura("lugar-lista-filas", ["libres", "Todas las secciones"], t=15)
                         if asiento:
                             p.tocar_nodo(asiento[0])
