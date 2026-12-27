@@ -415,3 +415,11 @@ a.cifra:focus-visible {
     text-decoration-thickness: 1px;
   }
 }
+
+// Al tacto, el nombre se puede tocar en 44 px sin que la fila crezca.
+@media (pointer: coarse) {
+  .nombre {
+    padding-block: 12px;
+    margin-block: -12px;
+  }
+}

@@ -461,3 +461,9 @@
 .selectOpen .trigger::after {
   transform: rotate(180deg);
 }
+
+@media (hover: hover) {
+  .switchOn:hover::before {
+    opacity: 0.82;
+  }
+}

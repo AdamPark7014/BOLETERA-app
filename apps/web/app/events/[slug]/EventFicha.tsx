@@ -869,7 +869,8 @@ export function EventFicha(p: EventFichaProps) {
                             'Agotada'
                           ) : r.libres !== null ? (
                             <>
-                              <b>{r.libres.toLocaleString('es-MX')}</b> libres
+                              <b>{r.libres.toLocaleString('es-MX')}</b>{' '}
+                              {r.libres === 1 ? 'libre' : 'libres'}
                               {r.total ? ` de ${r.total.toLocaleString('es-MX')}` : ''}
                             </>
                           ) : (
@@ -908,14 +909,15 @@ export function EventFicha(p: EventFichaProps) {
                     className={`${s6.btn} ${s6.oro} ${s6.gr}`}
                     onClick={() => onComprar(null, false)}
                   >
-                    Elegir lugares
+                    Elegir boletos
                     <Flecha />
                   </button>
                 )}
                 {anunciado > 0 ? (
                   <p className={f.fino}>
-                    Precios finales, con cargo por servicio e IVA. Tu lugar lo eliges en el
-                    siguiente paso.
+                    {conMapa
+                      ? 'Precios finales, con cargo por servicio e IVA. Tu lugar lo eliges en el siguiente paso.'
+                      : 'Precios finales, con cargo por servicio e IVA. Te asignamos los mejores lugares disponibles.'}
                   </p>
                 ) : null}
               </div>

@@ -243,7 +243,7 @@
 }
 .pestanasLista {
   display: flex;
-  gap: 4px;
+  gap: 8px;
   min-width: 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -1319,5 +1319,15 @@
   }
   .barraPunto {
     animation: none !important;
+  }
+}
+
+.pestanaOn:hover {
+  background: var(--v4-sunk);
+}
+
+@media (pointer: coarse) {
+  .botonCristal {
+    min-height: 44px;
   }
 }

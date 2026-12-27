@@ -609,3 +609,10 @@
     }
   }
 }
+
+@media (max-width: 999px) {
+  .bts .hoy:not([data-listo]) > .col-b,
+  .bts .hoy:not([data-listo]) > .col-a > .card:not(.hueso) {
+    display: none;
+  }
+}

@@ -25,6 +25,7 @@ import {
 import { HoldErrorNotice } from '@/components/seatmap/HoldErrorNotice';
 import { flatSeats, normalizeSeatMap, resolveOfferForSection } from '@boletera/venue-engine';
 import type { PantallaEscenario, Venue3DViewerProps } from '@boletera/venue-3d';
+import { precioCorto } from '@/lib/tienda/precio';
 import { detectarEntornoVisor, esTelefonoTactil, visorRealistaActivo } from '@/lib/tienda/visor';
 import Link from 'next/link';
 import { formatTicketAmount } from '@boletera/ui';
@@ -1073,7 +1074,8 @@ export function EventPurchaseClient({
   const tituloSel =
     idsSel.length > 1
       ? 'Varias zonas'
-      : (nombreSel ?? (buyMode === 'map' ? 'Aún sin asientos' : 'Elige una zona'));
+      : (nombreSel ??
+        (buyMode === 'map' ? 'Aún sin asientos' : grande ? 'Aún sin zona' : 'Elige una zona'));
   const puntoSel =
     idsSel.length > 1
       ? relleno(idsSel.map((id) => tones.get(id)))
@@ -1113,14 +1115,17 @@ export function EventPurchaseClient({
     const cupo = agotada
       ? 'Agotada'
       : pocas
-        ? `Últimos ${offer.remainingQuantity} lugares`
+        ? offer.remainingQuantity === 1
+          ? 'Último lugar'
+          : `Últimos ${offer.remainingQuantity} lugares`
         : offer.remainingQuantity != null
-          ? `${offer.remainingQuantity.toLocaleString('es-MX')} libres`
+          ? `${offer.remainingQuantity.toLocaleString('es-MX')} disponibles`
           : 'Disponible';
     return (
       <button
         type="button"
         className={l.zb}
+        data-grande={grande || undefined}
         style={{ '--z': tones.get(offer.id) } as CSSProperties}
         aria-pressed={activa}
         disabled={agotada}
@@ -1133,7 +1138,11 @@ export function EventPurchaseClient({
           <i aria-hidden="true" />
           <span>{nombre}</span>
         </span>
-        <b>{formatTicketAmount(offerPrice(offer))}</b>
+        <b>
+          {grande
+            ? precioCorto(offerPrice(offer), currency)
+            : formatTicketAmount(offerPrice(offer))}
+        </b>
         <small>{unirConPunto([cupo, partes.note])}</small>
       </button>
     );
@@ -1489,7 +1498,9 @@ export function EventPurchaseClient({
               ? 'Calculando tu total…'
               : focusedOffer
                 ? 'Elige cuántos boletos.'
-                : 'Elige una zona y cuántos boletos: te damos los mejores lugares juntos.'}
+                : grande
+                  ? 'Tu total aparece aquí.'
+                  : 'Elige una zona y cuántos boletos: te damos los mejores lugares juntos.'}
         </p>
       )}
 
@@ -1618,27 +1629,28 @@ export function EventPurchaseClient({
   );
 
   /** Recinto a pantalla completa (galería 24-12-2026): una fila de controles arriba y el total abajo al escoger. */
+  const fechaFila = startsAt
+    ? unirConPunto([
+        new Intl.DateTimeFormat('es-MX', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          timeZone: timezone || 'America/Mexico_City',
+        })
+          .format(new Date(startsAt))
+          .replace(/\./g, '')
+          .replace(/,/g, '')
+          .replace(/^./, (c) => c.toUpperCase()),
+        horaCorta(startsAt, timezone),
+      ])
+    : null;
+
   const inmersivo = () => {
     const avisoAbierto =
       needChallenge || sinJuntos !== null || (holdError !== null && !needChallenge);
     const panel = panelPedido || avisoAbierto || codeOpen;
     // «Sáb 27 feb 2027 · 21:00», en la hora del recinto.
-    const fechaFila = startsAt
-      ? unirConPunto([
-          new Intl.DateTimeFormat('es-MX', {
-            weekday: 'short',
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-            timeZone: timezone || 'America/Mexico_City',
-          })
-            .format(new Date(startsAt))
-            .replace(/\./g, '')
-            .replace(/,/g, '')
-            .replace(/^./, (c) => c.toUpperCase()),
-          horaCorta(startsAt, timezone),
-        ])
-      : null;
     const lugarSel = seatChips.length
       ? seatChips.map((c) => c.text).join(', ')
       : buyMode === 'map'
@@ -1820,6 +1832,25 @@ export function EventPurchaseClient({
     <div id="compra" className={t.envoltura}>
       <HoldStickyBar expiresAt={cartExpiresAt} warnSeconds={120} compact />
 
+      {grande ? (
+        <header className={l.cabezaZona}>
+          {onVolver ? (
+            <button
+              type="button"
+              className={l.cabezaAtras}
+              aria-label="Volver a la ficha del evento"
+              onClick={onVolver}
+            >
+              <Icono nombre="atras" tam={20} />
+            </button>
+          ) : null}
+          <div>
+            <h1>{eventTitle ?? 'Elegir boletos'}</h1>
+            <p>{unirConPunto([fechaFila, venueName])}</p>
+          </div>
+        </header>
+      ) : null}
+
       <div className={l.grilla}>
         <section className={l.mapa} aria-label="Plano y zonas del recinto">
           {room.phase === 'admitted' && (
@@ -1868,7 +1899,8 @@ export function EventPurchaseClient({
             </div>
           ) : null}
 
-          {escenaEl}
+          {/* Sin plano no hay nada que enseñar aquí: la caja vacía empujaba los precios. */}
+          {grande && !conMapa ? <h2 className={l.tituloZonas}>Elige una zona</h2> : escenaEl}
 
           {conMapa && offers.length > 1 ? (
             <button

@@ -125,14 +125,25 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
   );
   const elegir = (id: string | null) => cambiarUrl({ orden: id });
 
+  // La lista sigue al periodo de arriba. Al buscar, o al pedir un estado, se busca en todas: lo pendiente suele ser viejo.
+  const porPeriodo = !eventId && !consulta && !estado;
   const ventas = useInfiniteQuery({
-    queryKey: ['sistema-ventas', organizationId, eventId, consulta, estado, canal],
+    queryKey: [
+      'sistema-ventas',
+      organizationId,
+      eventId,
+      consulta,
+      estado,
+      canal,
+      porPeriodo ? periodo : 'todas',
+    ],
     queryFn: async ({ pageParam }) => {
       const p = new URLSearchParams({ limit: '50' });
       if (eventId) p.set('eventId', eventId);
       if (consulta.length >= 2) p.set('search', consulta);
       if (estado) p.set('status', estado);
       if (canal) p.set('channel', canal);
+      if (porPeriodo) p.set('from', buildDashboardRange(periodo).from);
       if (pageParam) p.set('cursor', pageParam);
       const cruda = await adminApi<unknown>(`/admin/orders?${p}`, token as string);
       return { ...leerPagina(cruda), lugares: leerLugares(cruda) };
@@ -297,126 +308,156 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
               </button>
             </div>
           ) : null}
-          <Cifras
-            periodo={periodo}
-            porReembolsar={pendientes.data?.refundRequests ?? null}
-            canal={canal}
-            onCanal={setCanal}
-          />
+          {pendientes.isLoading ? null : (
+            <Cifras
+              periodo={periodo}
+              porReembolsar={pendientes.data?.refundRequests ?? null}
+              canal={canal}
+              onCanal={setCanal}
+            />
+          )}
         </>
       ) : null}
 
-      <div className="fil" data-scroll-x>
-        <label className="chip">
-          <span>Canal: {canal ? channelWord(canal) : 'todos'}</span>
-          <Glifo nombre="caret-down" peso="bold" tam={16} />
-          <select aria-label="Canal" value={canal} onChange={(e) => setCanal(e.target.value)}>
-            <option value="">Todos los canales</option>
-            {CANALES.map((c) => (
-              <option key={c} value={c}>
-                {channelWord(c)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="chip">
-          <span>Estado: {estado ? nombreEstado(estado) : 'todos'}</span>
-          <Glifo nombre="caret-down" peso="bold" tam={16} />
-          <select
-            aria-label="Estado"
-            value={estado}
-            onChange={(e) => cambiarUrl({ estado: e.target.value || null })}
-          >
-            <option value="">Todos los estados</option>
-            {ESTADOS.map((e) => (
-              <option key={e} value={e}>
-                {nombreEstado(e)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {filtrando ? (
-          <button type="button" className="btn" onClick={limpiar}>
-            Quitar filtros
-          </button>
-        ) : null}
-      </div>
-
-      {ventas.isError ? (
-        <Estado
-          error
-          glifo="warning-circle"
-          titulo="No pudimos cargar las ventas"
-          acciones={
-            <>
-              <button type="button" className="btn pri" onClick={() => void ventas.refetch()}>
-                <Glifo nombre="arrow-clockwise" peso="bold" tam={20} />
-                Reintentar
-              </button>
-              <Link href={evento ? `/events/${evento}` : '/dashboard'} className="btn lin">
-                {evento ? 'Volver al resumen' : 'Ir a Hoy'}
-              </Link>
-            </>
-          }
-        >
-          Tus ventas están guardadas. Revisa la conexión y vuelve a intentar.
-        </Estado>
-      ) : !ventas.data ? (
-        <div className="esqueleto" aria-busy="true" aria-label="Cargando ventas">
-          <div className="card hueso" />
-          <div className="card hueso" />
-        </div>
-      ) : filas.length === 0 ? (
-        <Estado
-          glifo={filtrando ? 'magnifying-glass' : 'receipt'}
-          titulo={filtrando ? 'Ninguna venta con ese criterio' : 'Todavía no hay ventas'}
-          acciones={
-            filtrando ? (
-              <>
-                {/^[A-Za-z0-9-]{4,}$/.test(texto.trim()) ? (
-                  <button type="button" className="btn pri" onClick={() => void abrirFolio()}>
-                    Abrir el folio {texto.trim()}
-                  </button>
-                ) : null}
-                <button type="button" className="btn lin" onClick={limpiar}>
-                  Quitar filtros
-                </button>
-              </>
-            ) : undefined
-          }
-        >
-          {folio || (filtrando ? 'Prueba con el folio completo o quita algún filtro.' : null)}
-        </Estado>
+      {/* Los filtros y la lista esperan al aviso de arriba: si entraba después, empujaba todo hacia abajo. */}
+      {!eventId && pendientes.isLoading ? (
+        <div className="card hueso" aria-busy="true" aria-label="Cargando ventas" />
       ) : (
-        <section className="lista tabla" aria-label="Ventas">
-          <div className="cols" aria-hidden="true">
-            <span>Comprador</span>
-            <span>Lugares</span>
-            <span>Estado</span>
-            <span>Total</span>
-          </div>
-          <ul>
-            {filas.map((f) => (
-              <Renglon key={f.id} f={f} lugares={lugares.get(f.id)} onAbrir={() => elegir(f.id)} />
-            ))}
-          </ul>
-          <div className="mas-ventas">
-            <span className="sub" role="status">
-              {ENTERO.format(filas.length)}
-              {total != null ? ` de ${ENTERO.format(total)}` : ''} ventas
-            </span>
-            {ventas.hasNextPage ? (
-              <button
-                type="button"
-                className="btn lin"
-                disabled={ventas.isFetchingNextPage}
-                onClick={() => void ventas.fetchNextPage()}
+        <>
+          <div className="fil" data-scroll-x>
+            <label className="chip">
+              <span>Canal: {canal ? channelWord(canal) : 'todos'}</span>
+              <Glifo nombre="caret-down" peso="bold" tam={16} />
+              <select aria-label="Canal" value={canal} onChange={(e) => setCanal(e.target.value)}>
+                <option value="">Todos los canales</option>
+                {CANALES.map((c) => (
+                  <option key={c} value={c}>
+                    {channelWord(c)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="chip">
+              <span>Estado: {estado ? nombreEstado(estado) : 'todos'}</span>
+              <Glifo nombre="caret-down" peso="bold" tam={16} />
+              <select
+                aria-label="Estado"
+                value={estado}
+                onChange={(e) => cambiarUrl({ estado: e.target.value || null })}
               >
-                {ventas.isFetchingNextPage ? 'Cargando…' : 'Ver más ventas'}
+                <option value="">Todos los estados</option>
+                {ESTADOS.map((e) => (
+                  <option key={e} value={e}>
+                    {nombreEstado(e)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {filtrando ? (
+              <button type="button" className="btn" onClick={limpiar}>
+                Quitar filtros
               </button>
             ) : null}
           </div>
-        </section>
+
+          {ventas.isError ? (
+            <Estado
+              error
+              glifo="warning-circle"
+              titulo="No pudimos cargar las ventas"
+              acciones={
+                <>
+                  <button type="button" className="btn pri" onClick={() => void ventas.refetch()}>
+                    <Glifo nombre="arrow-clockwise" peso="bold" tam={20} />
+                    Reintentar
+                  </button>
+                  <Link href={evento ? `/events/${evento}` : '/dashboard'} className="btn lin">
+                    {evento ? 'Volver al resumen' : 'Ir a Hoy'}
+                  </Link>
+                </>
+              }
+            >
+              Tus ventas están guardadas. Revisa la conexión y vuelve a intentar.
+            </Estado>
+          ) : !ventas.data ? (
+            <div className="esqueleto" aria-busy="true" aria-label="Cargando ventas">
+              <div className="card hueso" />
+              <div className="card hueso" />
+            </div>
+          ) : filas.length === 0 ? (
+            <Estado
+              glifo={filtrando ? 'magnifying-glass' : 'receipt'}
+              titulo={
+                filtrando
+                  ? 'Ninguna venta con ese criterio'
+                  : !porPeriodo
+                    ? 'Todavía no hay ventas'
+                    : periodo === 'today'
+                      ? 'Hoy no hay ventas todavía'
+                      : `Sin ventas en ${PERIODOS.find((p) => p.clave === periodo)!.texto}`
+              }
+              acciones={
+                filtrando ? (
+                  <>
+                    {/^[A-Za-z0-9-]{4,}$/.test(texto.trim()) ? (
+                      <button type="button" className="btn pri" onClick={() => void abrirFolio()}>
+                        Abrir el folio {texto.trim()}
+                      </button>
+                    ) : null}
+                    <button type="button" className="btn lin" onClick={limpiar}>
+                      Quitar filtros
+                    </button>
+                  </>
+                ) : porPeriodo && periodo !== '30d' ? (
+                  <button
+                    type="button"
+                    className="btn lin"
+                    onClick={() => cambiarUrl({ periodo: periodo === 'today' ? '7d' : '30d' })}
+                  >
+                    {periodo === 'today' ? 'Ver 7 días' : 'Ver 30 días'}
+                  </button>
+                ) : undefined
+              }
+            >
+              {folio || (filtrando ? 'Prueba con el folio completo o quita algún filtro.' : null)}
+            </Estado>
+          ) : (
+            <section className="lista tabla" aria-label="Ventas">
+              <div className="cols" aria-hidden="true">
+                <span>Comprador</span>
+                <span>Lugares</span>
+                <span>Estado</span>
+                <span>Total</span>
+              </div>
+              <ul>
+                {filas.map((f) => (
+                  <Renglon
+                    key={f.id}
+                    f={f}
+                    lugares={lugares.get(f.id)}
+                    onAbrir={() => elegir(f.id)}
+                  />
+                ))}
+              </ul>
+              <div className="mas-ventas">
+                <span className="sub" role="status">
+                  {ENTERO.format(filas.length)}
+                  {total != null ? ` de ${ENTERO.format(total)}` : ''} ventas
+                </span>
+                {ventas.hasNextPage ? (
+                  <button
+                    type="button"
+                    className="btn lin"
+                    disabled={ventas.isFetchingNextPage}
+                    onClick={() => void ventas.fetchNextPage()}
+                  >
+                    {ventas.isFetchingNextPage ? 'Cargando…' : 'Ver más ventas'}
+                  </button>
+                ) : null}
+              </div>
+            </section>
+          )}
+        </>
       )}
 
       {seleccion && token ? (
@@ -464,7 +505,7 @@ function Renglon({
   lugares: string | undefined;
   onAbrir: () => void;
 }) {
-  const meta = f.devolucion ? DEVUELTA : orderStatusMeta(f.status);
+  const meta = f.devolucion ? { ...DEVUELTA, corta: 'Devuelta' } : orderStatusMeta(f.status);
   const tono = PILL[tonoV4(meta.tone)];
   const palabra = 'corta' in meta && meta.corta ? meta.corta : meta.label;
   const nombre = nombreDe(f);
@@ -521,10 +562,15 @@ function Cifras({
       ? 'Cobrado hoy'
       : `Cobrado · ${PERIODOS.find((p) => p.clave === periodo)!.texto}`;
   if (datos.executive.isPending && !k) {
-    return <div className="card hueso" aria-busy="true" aria-label="Cargando las cifras" />;
+    return (
+      <div key="hueso" className="vg" aria-busy="true" aria-label="Cargando las cifras">
+        <div className="card hueso" />
+        <div className="card hueso can" />
+      </div>
+    );
   }
   return (
-    <div className="vg">
+    <div key="cifras" className="vg">
       <section className="card tot" aria-label={titulo}>
         <p className="fig grande">
           <span>{titulo}</span>

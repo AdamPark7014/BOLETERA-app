@@ -138,6 +138,8 @@
 .lienzo.lienzo {
   // La misma letra, los mismos botones de píldora y los mismos campos que las pantallas con dibujo nuevo.
   --font-ui: var(--font-geist, 'Geist'), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-roboto: var(--font-geist, 'Geist');
+  --font-inter: var(--font-geist, 'Geist');
   --boton-radio: 999px;
   --campo-radio: 14px;
   --fondo-switch: transparent;
@@ -193,6 +195,10 @@
       background: var(--v4-card);
       color: var(--v4-tx);
       box-shadow: 0 0 0 1px var(--v4-line-2);
+    }
+
+    a[aria-current='page']:hover {
+      background: var(--v4-sunk);
     }
   }
 }

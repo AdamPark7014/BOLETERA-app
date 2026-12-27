@@ -2038,3 +2038,72 @@ button.inmCtl,
   background: linear-gradient(180deg, #f8e3aa 0%, #dcb86c 46%, #b88b3b 100%);
   color: #1a1205;
 }
+
+// Tienda en grande, compra por zona: qué evento es y cómo regresar, antes de elegir.
+.cabezaZona {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 24px;
+
+  h1 {
+    margin: 0;
+    font: 800 24px / 1.15 var(--tv-f-d);
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: 6px 0 0;
+    color: rgb(255 255 255 / 76%);
+    font-size: 15px;
+    line-height: 1.4;
+  }
+}
+
+.cabezaAtras {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 6%);
+  color: #fff;
+
+  &:hover {
+    background: rgb(255 255 255 / 14%);
+  }
+
+  &:active {
+    transform: scale(0.96);
+  }
+}
+
+.tituloZonas {
+  margin: 0;
+  padding: 24px 24px 16px;
+  font: 800 22px / 1.2 var(--tv-f-d);
+  letter-spacing: -0.03em;
+}
+
+// En el teléfono el nombre de la zona usa todo el ancho; el precio va abajo, junto a lo que queda.
+@media (max-width: 899px) {
+  .zb[data-grande] {
+    padding-block: 12px;
+
+    .zbNom {
+      grid-column: 1 / -1;
+    }
+
+    b {
+      grid-row: 2;
+    }
+
+    small {
+      grid-row: 2;
+    }
+  }
+}

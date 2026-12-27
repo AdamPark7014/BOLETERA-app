@@ -604,3 +604,23 @@
     color: var(--v4-gold, #a68a6b);
   }
 }
+
+// Al tacto, 44 px y espacio entre opciones; un enlace suelto se toca igual sin mover lo de alrededor.
+@media (pointer: coarse) {
+  .segmented {
+    gap: 8px;
+  }
+
+  .segment {
+    height: 44px;
+  }
+
+  .link {
+    padding-block: 14px;
+    margin-block: -14px;
+  }
+}
+
+.segmentOn:hover {
+  background: var(--v4-sunk, #e9e9ee);
+}

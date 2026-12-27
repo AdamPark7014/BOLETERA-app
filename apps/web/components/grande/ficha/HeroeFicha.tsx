@@ -71,6 +71,8 @@ export function HeroeFicha({
   const varias = ficha.funciones.length > 1;
   const fechas = textoFechas(varias ? ficha.funciones : [startsAt], zona);
   const resto = zonas.length - FILAS;
+  const aLaVenta = zonas.filter((z) => !z.agotada).map((z) => z.desde);
+  const desde = aLaVenta.length ? precioCorto(Math.min(...aLaVenta), moneda) : null;
   return (
     <div className={`btg btg-trozo ${fuentesInicio}`}>
       <section className="ev-hero" aria-labelledby="evento-title" data-bt-portada="">
@@ -114,6 +116,12 @@ export function HeroeFicha({
             </div>
             {compra ? (
               <div className="acciones" ref={accionesRef}>
+                {desde ? (
+                  <p className="ev-desde">
+                    Desde <b>{desde}</b>
+                    <small>Precio final, con cargos e IVA</small>
+                  </p>
+                ) : null}
                 {varias ? (
                   <a className="btn btn-oro btn-gr" href="#fechas">
                     <Ico id="boleto" />
@@ -122,7 +130,7 @@ export function HeroeFicha({
                 ) : (
                   <button type="button" className="btn btn-oro btn-gr" onClick={onElegir}>
                     <Ico id="boleto" />
-                    Elegir lugares
+                    {conPlano ? 'Elegir lugares' : 'Elegir boletos'}
                   </button>
                 )}
                 {conPlano ? (
@@ -137,7 +145,7 @@ export function HeroeFicha({
           </div>
           {zonas.length ? (
             <aside className="ev-tarjeta" aria-label="Precio final por zona">
-              <p className="t-sub">Precios por persona · {moneda}</p>
+              <p className="t-sub">Precio por boleto · {moneda}</p>
               <ul>
                 {zonas.slice(0, FILAS).map((z) => (
                   <li key={z.clave}>

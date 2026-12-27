@@ -637,14 +637,6 @@ html:has(.btg) body {
 
 /* Un título de cartel muy largo no se come la foto del destacado. */
 .btg .l-grande h3 {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
-
-/* Con interlineado justo, el acento de la línea recortada asomaba. */
-.btg .l-grande h3 {
   line-height: 1.16;
 }
 
@@ -1274,5 +1266,27 @@ html:has(.btg) body {
 @media (min-width: 700px) and (max-width: 1099px) {
   .btg .rank {
     grid-template-columns: repeat(var(--medio, 3), minmax(0, 1fr));
+  }
+}
+
+/* El precio más bajo, junto al botón de comprar. */
+.btg .ev-hero .acciones .ev-desde {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 1rem;
+  color: var(--tx2);
+}
+.btg .ev-hero .acciones .ev-desde b {
+  color: #fff;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.btg .ev-hero .acciones .ev-desde small {
+  display: block;
+  font-size: 0.875rem;
+}
+@media (min-width: 1100px) {
+  .btg .ev-hero .acciones .ev-desde {
+    display: none;
   }
 }

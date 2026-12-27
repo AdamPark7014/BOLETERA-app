@@ -185,6 +185,11 @@ function errorText(error: unknown): string {
   return 'No se pudo consultar el calendario.';
 }
 
+/** La rejilla del mes en renglones de siete días (así la lee un lector de pantalla). */
+function semanas(dias: Date[]): Date[][] {
+  return Array.from({ length: Math.ceil(dias.length / 7) }, (_, i) => dias.slice(i * 7, i * 7 + 7));
+}
+
 export default function CalendarPage() {
   return (
     <Suspense fallback={null}>
@@ -483,48 +488,61 @@ function CalendarContent() {
               role="grid"
               aria-label={`Calendario de ${formatRangeTitle(view, anchor)}`}
             >
-              {WEEKDAYS.map((day) => (
-                <div key={day} className={local.weekday} role="columnheader">
-                  {day}
+              <div className={local.renglon} role="row">
+                {WEEKDAYS.map((day) => (
+                  <div key={day} className={local.weekday} role="columnheader">
+                    {day}
+                  </div>
+                ))}
+              </div>
+              {semanas(monthCells).map((semana) => (
+                <div key={localIso(semana[0]!)} className={local.renglon} role="row">
+                  {semana.map((day) => {
+                    const date = localIso(day);
+                    const events = eventsByDay.get(date) ?? [];
+                    const classes = [
+                      local.cell,
+                      day.getMonth() !== anchor.getMonth() ? local.outside : '',
+                      date === today ? local.today : '',
+                      selectedDate === date ? local.selected : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ');
+                    return (
+                      <button
+                        key={date}
+                        type="button"
+                        role="gridcell"
+                        aria-selected={selectedDate === date}
+                        className={classes}
+                        onClick={() => setSelectedDate(selectedDate === date ? null : date)}
+                      >
+                        <span className={local.oculto}>
+                          {uiDayLabel(day)},{' '}
+                          {events.length === 1 ? '1 evento' : `${events.length} eventos`}
+                        </span>
+                        <span className={local.dayNumber} aria-hidden="true">
+                          {day.getDate()}
+                        </span>
+                        {events.length > 0 ? (
+                          <span className={local.count} aria-hidden="true">
+                            {events.length}
+                          </span>
+                        ) : null}
+                        {events.slice(0, perCell).map((event) => (
+                          <span key={event.id} className={local.item}>
+                            {event.startTime ? <time>{event.startTime} </time> : null}
+                            {event.title}
+                          </span>
+                        ))}
+                        {events.length > perCell ? (
+                          <span className={local.item}>+{events.length - perCell} más</span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
                 </div>
               ))}
-              {monthCells.map((day) => {
-                const date = localIso(day);
-                const events = eventsByDay.get(date) ?? [];
-                const classes = [
-                  local.cell,
-                  day.getMonth() !== anchor.getMonth() ? local.outside : '',
-                  date === today ? local.today : '',
-                  selectedDate === date ? local.selected : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ');
-                return (
-                  <button
-                    key={date}
-                    type="button"
-                    role="gridcell"
-                    aria-label={`${uiDayLabel(day)}, ${events.length} eventos`}
-                    aria-selected={selectedDate === date}
-                    className={classes}
-                    onClick={() => setSelectedDate(selectedDate === date ? null : date)}
-                  >
-                    <span className={local.dayNumber}>{day.getDate()}</span>
-                    {events.length > 0 ? (
-                      <span className={local.count}>{events.length}</span>
-                    ) : null}
-                    {events.slice(0, perCell).map((event) => (
-                      <span key={event.id} className={local.item}>
-                        {event.startTime ? <time>{event.startTime} </time> : null}
-                        {event.title}
-                      </span>
-                    ))}
-                    {events.length > perCell ? (
-                      <span className={local.item}>+{events.length - perCell} más</span>
-                    ) : null}
-                  </button>
-                );
-              })}
             </div>
           ) : null}
 

@@ -81,7 +81,9 @@ export function CabezaEdicion({
               {titulo}
             </h1>
             <span className={own.estado} data-tono={tonoDeEstado(estado)}>
-              {statusLabel(row.status)}
+              {readString(row.publishedAt) && row.status === 'SCHEDULED'
+                ? 'En venta'
+                : statusLabel(row.status)}
             </span>
           </div>
           <ul className={own.cabezaMeta}>

@@ -48,7 +48,7 @@ function Tarjeta({ e, ahora }: { e: EventoApi; ahora: Date }) {
   return (
     <Link className="l-card" href={t.href} prefetch={false}>
       <div className="l-foto">
-        <Foto foto={t.foto} titulo={t.titulo} hue={t.hue} sizes="(max-width: 699px) 130px, 420px" />
+        <Foto foto={t.foto} titulo={t.titulo} hue={t.hue} sizes="(max-width: 699px) 100vw, 420px" />
         <span className="l-dia">
           <b>{t.diaNum}</b>
           <small>{t.mes}</small>

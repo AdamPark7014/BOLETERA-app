@@ -22,7 +22,7 @@ export function PestanasEventos({ eventos }: { eventos: Tarjeta[] }) {
   return (
     <>
       {categorias.length > 1 ? (
-        <div className="l-tabs" role="group" aria-label="Categoría">
+        <div className="l-tabs" data-scroll-x role="group" aria-label="Categoría">
           <button type="button" aria-pressed={clave === ''} onClick={() => elegir('')}>
             Todos
           </button>

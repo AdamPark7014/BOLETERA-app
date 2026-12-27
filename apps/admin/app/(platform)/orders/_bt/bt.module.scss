@@ -414,3 +414,11 @@
     font-size: 28px;
   }
 }
+
+@media (pointer: coarse) {
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

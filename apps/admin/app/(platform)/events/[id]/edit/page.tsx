@@ -712,7 +712,7 @@ function EditBody() {
         data-izq={bordes.izq ? '' : undefined}
         data-der={bordes.der ? '' : undefined}
       >
-        <div ref={tira} className={own.pestanasLista}>
+        <div ref={tira} className={own.pestanasLista} data-scroll-x>
           {tabs.map((tab) => {
             const sinGuardar =
               (tab.id === 'basics' || tab.id === 'schedule' || tab.id === 'policies') &&

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { formatTicketAmount } from '@boletera/ui';
 import { Estado, Glifo, Icono3D } from '@boletera/ui/src/sistema';
@@ -97,15 +97,19 @@ export function Hoy({
     };
   }, [clave]);
   const datos = useDashboardData(rango, 'revenue', { tendencias: false });
+  // En el teléfono lo de abajo espera a las decisiones: si no, al llegar lo empujan.
+  const [listo, setListo] = useState(false);
+  const alListo = useCallback(() => setListo(true), []);
 
   return (
-    <div className="hoy">
+    <div className="hoy" data-listo={listo ? '' : undefined}>
       <div className="col col-a">
         <Decisiones
           token={token}
           role={role}
           modulos={modulos}
           avisos={datos.alerts.data?.alerts ?? []}
+          onListo={alListo}
         />
         <Canales datos={datos} clave={clave} />
       </div>
@@ -138,11 +142,13 @@ function Decisiones({
   role,
   modulos,
   avisos,
+  onListo,
 }: {
   token: string | null;
   role: string | null;
   modulos: ReadonlySet<Modulo>;
   avisos: NonNullable<Datos['alerts']['data']>['alerts'];
+  onListo: () => void;
 }) {
   const [todas, setTodas] = useState(false);
   const ordenes = modulos.has('admin.ordenes');
@@ -220,12 +226,18 @@ function Decisiones({
     opciones.enabled && (porReembolsar.isPending || reembolsos.isPending || sinConfirmar.isPending);
   const fallo = porReembolsar.isError || reembolsos.isError || sinConfirmar.isError;
 
-  if (cargando) return <div className="card hueso" aria-busy="true" aria-label="Cargando" />;
+  useEffect(() => {
+    if (!cargando) onListo();
+  }, [cargando, onListo]);
+
+  if (cargando) {
+    return <div key="hueso" className="card hueso" aria-busy="true" aria-label="Cargando" />;
+  }
 
   const [primera, ...resto] = filas;
   return (
     <>
-      <div className="tit2">
+      <div key="titulo" className="tit2">
         <h2>
           {total === 0
             ? 'Nada espera tu decisión'
@@ -417,6 +429,7 @@ function Ventas({
     delta == null ? null : (
       <span className={delta < 0 ? 'pill bad' : 'pill ok'}>
         <Glifo nombre={delta < 0 ? 'trend-down' : 'trend-up'} peso="bold" tam={16} />
+        {delta < 0 ? '−' : '+'}
         {ENTERO.format(Math.abs(delta))} % {CONTRA[clave]}
       </span>
     );
@@ -631,7 +644,7 @@ function Proximos({
   const puedeVer = modulos.has('admin.eventos');
   if (!puedeVer) return null;
   if (eventos.isPending)
-    return <div className="card hueso" aria-busy="true" aria-label="Cargando" />;
+    return <div key="hueso" className="card hueso" aria-busy="true" aria-label="Cargando" />;
   if (eventos.isError) {
     return (
       <Estado
@@ -648,7 +661,7 @@ function Proximos({
   }
   return (
     <>
-      <div className="tit2">
+      <div key="titulo" className="tit2">
         <h2>Próximos eventos</h2>
         <span className="marca-l">
           <i />

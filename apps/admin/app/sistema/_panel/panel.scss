@@ -1489,3 +1489,18 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     }
   }
 }
+
+// Los íconos de la barra llevan el bronce de la marca, no gris (Adam: «nada de íconos en gris»).
+.bts.panel :is(.tabbar a, .riel a.it, .lateral a.it):not([aria-current='page']) svg {
+  color: #8f6420;
+}
+
+.bts.panel[data-tema='oscuro']
+  :is(.tabbar a, .riel a.it, .lateral a.it):not([aria-current='page'])
+  svg {
+  color: #dcb06a;
+}
+
+.bts.panel .hero h1 {
+  text-wrap: balance;
+}

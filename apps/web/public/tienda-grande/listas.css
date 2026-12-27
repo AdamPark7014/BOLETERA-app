@@ -20,7 +20,7 @@
 }
 .btg .l-migas i {
   font-style: normal;
-  color: var(--line2);
+  color: var(--tx2);
 }
 .btg .l-hero {
   background: radial-gradient(90% 120% at 12% 0%, #221c10 0%, rgba(34, 28, 16, 0) 60%);
@@ -525,7 +525,7 @@
 }
 .btg .l-tabs {
   display: flex;
-  gap: 0.25rem;
+  gap: 0.5rem;
   border-bottom: 1px solid var(--line);
   margin-bottom: 1.4rem;
   overflow-x: auto;
@@ -866,7 +866,7 @@
 .btg .l-modos,
 .btg .l-vistas {
   display: inline-flex;
-  gap: 2px;
+  gap: 8px;
   padding: 3px;
   border-radius: 999px;
   border: 1px solid var(--line2);
@@ -1548,8 +1548,8 @@
     top: auto;
     bottom: 4px;
     justify-content: center;
-    font-size: 0.56rem;
-    letter-spacing: 0.02em;
+    font-size: 0.75rem;
+    letter-spacing: 0;
     padding: 0 0.2rem;
   }
   .btg .l-carril .l-cuerpo {

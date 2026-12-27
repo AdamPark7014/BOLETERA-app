@@ -16,7 +16,7 @@ export function Pestanas({
   if (!activa) return null;
   return (
     <>
-      <div className="l-tabs" role="group" aria-label={etiqueta}>
+      <div className="l-tabs" data-scroll-x role="group" aria-label={etiqueta}>
         {pestanas.map((p) => (
           <button
             key={p.clave}
