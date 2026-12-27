@@ -511,3 +511,33 @@
     height: 40px;
   }
 }
+
+// Panel nuevo: el cambio contra el periodo anterior.
+.cambio {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--v4-tx-3);
+
+  b {
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  &[data-sentido='sube'] b {
+    color: var(--v4-ok);
+  }
+
+  &[data-sentido='baja'] b {
+    color: var(--v4-bad);
+  }
+}
+
+.soloLector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

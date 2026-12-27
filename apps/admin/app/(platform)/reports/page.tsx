@@ -70,6 +70,21 @@ function leerCanales(payload: unknown): FilaCanal[] {
   });
 }
 
+type Totales = { total: number; orders: number };
+
+function sumar(filas: readonly FilaCanal[]): Totales {
+  return {
+    total: filas.reduce((suma, f) => suma + f.total, 0),
+    orders: filas.reduce((suma, f) => suma + f.orders, 0),
+  };
+}
+
+/** El mismo número de días justo antes, hasta la misma hora: hoy a medias se compara con un día a medias. */
+function rangoAnterior(rango: { from: string; to: string }, dias: number) {
+  const atras = (iso: string) => new Date(Date.parse(iso) - dias * 86_400_000).toISOString();
+  return { from: atras(rango.from), to: atras(rango.to) };
+}
+
 function fallo(cause: unknown): string {
   if (cause instanceof ApiError) return cause.userMessage;
   return 'No se pudo completar. Revisa la conexión.';
@@ -116,6 +131,7 @@ function ReportesBody() {
     desdeUrl === '7d' || desdeUrl === 'today' ? '7d' : desdeUrl === '90d' ? '90d' : '30d'
   );
   const [canales, setCanales] = useState<FilaCanal[] | null>(null);
+  const [antes, setAntes] = useState<Totales | null>(null);
   const [notaVenta, setNotaVenta] = useState<string | null>(null);
   const [diario, setDiario] = useState<VentaPorDia | null>(null);
   const [notaGrafica, setNotaGrafica] = useState<string | null>(null);
@@ -158,12 +174,20 @@ function ReportesBody() {
       let serie: VentaPorDia | null = null;
       let notaSerie: string | null = null;
       const rango = buildDashboardRange(periodo);
-      const [canalesRes, diarioRes] = await Promise.allSettled([
+      const previo = rangoAnterior(rango, DIAS[periodo]);
+      const [canalesRes, diarioRes, antesRes] = await Promise.allSettled([
         adminApi<unknown>(
           `/admin/reports/sales?from=${encodeURIComponent(rango.from)}&to=${encodeURIComponent(rango.to)}`,
           bearer
         ),
         adminApi<unknown>(`/admin/reports/sales-daily?days=${DIAS[periodo]}`, bearer),
+        // Solo el panel nuevo compara; el de hoy no pide de más.
+        nuevo
+          ? adminApi<unknown>(
+              `/admin/reports/sales?from=${encodeURIComponent(previo.from)}&to=${encodeURIComponent(previo.to)}`,
+              bearer
+            )
+          : Promise.resolve(null),
       ]);
       if (canalesRes.status === 'fulfilled') filas = leerCanales(canalesRes.value);
       else nota = fallo(canalesRes.reason);
@@ -179,6 +203,11 @@ function ReportesBody() {
         throw canalesRes.reason;
       // La venta se pinta en cuanto llega; la salida de público (cálculo pesado) entra después, sin frenar la pantalla.
       setCanales(filas);
+      setAntes(
+        nuevo && antesRes.status === 'fulfilled' && Array.isArray(antesRes.value)
+          ? sumar(leerCanales(antesRes.value))
+          : null
+      );
       setNotaVenta(nota);
       setDiario(serie);
       setNotaGrafica(notaSerie);
@@ -205,7 +234,7 @@ function ReportesBody() {
     return () => {
       vivo = false;
     };
-  }, [token, puedeVer, puedeSalida, session.status, reintento, periodo]);
+  }, [token, puedeVer, puedeSalida, session.status, reintento, periodo, nuevo]);
 
   async function exportar() {
     if (!token || !orgId || exportando) return;
@@ -275,6 +304,10 @@ function ReportesBody() {
       ? `Neto ${pesos(diario.totals.net)} tras comisión y reembolsos`
       : null;
   const rango = diario ? `${diaMesAnio(diario.from)} – ${diaMesAnio(diario.to)}` : null;
+  // Panel nuevo: sin un recinto con rutas dibujadas no hay reporte que leer; ese aviso ya está en Recintos.
+  const conSalida =
+    puedeSalida &&
+    (!nuevo || (recintos ?? []).some((v) => v.seatsWithPath > 0 || v.clearanceMinutes != null));
   const etiquetaGrafica = `Venta de los últimos ${PERIODO[periodo]}`;
 
   return (
@@ -282,7 +315,11 @@ function ReportesBody() {
       <ListaCabecera
         titulo="Reportes"
         subtitulo={
-          puedeSalida ? 'Corte de venta por canal y salida de público' : 'Corte de venta por canal'
+          nuevo
+            ? 'Cuánto se vendió, por dónde y contra el periodo anterior'
+            : puedeSalida
+              ? 'Corte de venta por canal y salida de público'
+              : 'Corte de venta por canal'
         }
         accion={
           orgId && puedeExportar ? (
@@ -330,6 +367,14 @@ function ReportesBody() {
             </strong>
             {rango ? <span className={s.rango}>{rango} · cada barra es un día</span> : null}
             {netoTexto ? <span className={s.neto}>{netoTexto}</span> : null}
+            {antes ? (
+              <Cambio
+                ahora={venta}
+                antes={antes.total}
+                dias={PERIODO[periodo]}
+                escribir={pesosDeCentavos}
+              />
+            ) : null}
           </div>
           {barras && hayVenta ? (
             <div className={s.grafica}>
@@ -368,38 +413,64 @@ function ReportesBody() {
             <span className={s.pie}>
               {ordenes > 0 ? `en ${PERIODO[periodo]}` : 'Sin órdenes todavía'}
             </span>
+            {antes ? (
+              <Cambio
+                ahora={ordenes}
+                antes={antes.orders}
+                dias={PERIODO[periodo]}
+                escribir={cuenta}
+              />
+            ) : null}
             {hasCapability(session.role, 'orders.view') ? (
               <V4Link as={Link} href="/orders" className={s.ir}>
                 Ver órdenes
               </V4Link>
             ) : null}
           </V4Card>
-          <V4Card className={s.cifra}>
-            <span className={s.etiqueta}>Canal principal</span>
-            <strong className={s.cifraMedia}>
-              {principal ? channelLabel(principal.channel) : '—'}
-            </strong>
-            <span className={s.pie}>
-              {principal && totalCanales > 0
-                ? `${porcentaje(principal.total, totalCanales)} de la venta · ${pesosDeCentavos(principal.total)}`
-                : 'Sin ventas todavía'}
-            </span>
-            {principal && totalCanales > 0 ? (
-              <V4Meter
-                value={(principal.total / totalCanales) * 100}
-                label={`${channelLabel(principal.channel)}: ${porcentaje(principal.total, totalCanales)} de la venta`}
-              />
-            ) : null}
-            {hasCapability(session.role, 'marketing.manage') ? (
-              <V4Link as={Link} href="/channels" className={s.ir}>
-                Ver canales
-              </V4Link>
-            ) : null}
-          </V4Card>
+          {nuevo ? (
+            <V4Card className={s.cifra}>
+              <span className={s.etiqueta}>Promedio por orden</span>
+              <strong className={s.cifraMedia}>
+                {ordenes > 0 ? pesosDeCentavos(Math.round(venta / ordenes)) : '—'}
+              </strong>
+              <span className={s.pie}>lo que deja cada compra</span>
+              {antes && antes.orders > 0 && ordenes > 0 ? (
+                <Cambio
+                  ahora={venta / ordenes}
+                  antes={antes.total / antes.orders}
+                  escribir={(v) => pesosDeCentavos(Math.round(v))}
+                  dias={PERIODO[periodo]}
+                />
+              ) : null}
+            </V4Card>
+          ) : (
+            <V4Card className={s.cifra}>
+              <span className={s.etiqueta}>Canal principal</span>
+              <strong className={s.cifraMedia}>
+                {principal ? channelLabel(principal.channel) : '—'}
+              </strong>
+              <span className={s.pie}>
+                {principal && totalCanales > 0
+                  ? `${porcentaje(principal.total, totalCanales)} de la venta · ${pesosDeCentavos(principal.total)}`
+                  : 'Sin ventas todavía'}
+              </span>
+              {principal && totalCanales > 0 ? (
+                <V4Meter
+                  value={(principal.total / totalCanales) * 100}
+                  label={`${channelLabel(principal.channel)}: ${porcentaje(principal.total, totalCanales)} de la venta`}
+                />
+              ) : null}
+              {hasCapability(session.role, 'marketing.manage') ? (
+                <V4Link as={Link} href="/channels" className={s.ir}>
+                  Ver canales
+                </V4Link>
+              ) : null}
+            </V4Card>
+          )}
         </div>
       </div>
 
-      <div className={puedeSalida ? s.abajo : undefined}>
+      <div className={conSalida ? s.abajo : undefined}>
         <V4Card className={s.tarjeta} aria-labelledby="rp-canales">
           <header className={`${s.tarjetaCabeza} ${s.cabezaCompacta}`}>
             <h2 className={s.tarjetaTitulo} id="rp-canales">
@@ -462,7 +533,7 @@ function ReportesBody() {
           ) : null}
         </V4Card>
 
-        {puedeSalida ? (
+        {conSalida ? (
           <V4Card className={s.tarjeta} aria-labelledby="rp-salida">
             <header className={s.tarjetaCabeza}>
               <h2 className={s.tarjetaTitulo} id="rp-salida">
@@ -493,6 +564,51 @@ function ReportesBody() {
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** «▲ 12 % contra los 7 días anteriores». Sin venta antes no hay porcentaje que dar. */
+function Cambio({
+  ahora,
+  antes,
+  dias,
+  escribir,
+}: {
+  ahora: number;
+  antes: number;
+  dias: string;
+  escribir: (v: number) => string;
+}) {
+  if (antes <= 0) {
+    return ahora > 0 ? (
+      <span className={s.cambio}>Sin ventas en los {dias} anteriores para comparar</span>
+    ) : null;
+  }
+  const parte = Math.round(((ahora - antes) / antes) * 100);
+  // De casi nada a mucho, «2,133,894 %» no dice nada: se escribe cuánto había antes.
+  if (parte > 999) {
+    return (
+      <span className={s.cambio}>
+        Eran <b>{escribir(antes)}</b> en los {dias} anteriores
+      </span>
+    );
+  }
+  const sentido = parte > 0 ? 'sube' : parte < 0 ? 'baja' : 'igual';
+  return (
+    <span className={s.cambio} data-sentido={sentido}>
+      <b>
+        {parte === 0 ? (
+          'Igual'
+        ) : (
+          <>
+            <span aria-hidden="true">{parte > 0 ? '▲' : '▼'}</span>{' '}
+            <span className={s.soloLector}>{parte > 0 ? 'Sube' : 'Baja'}</span>
+            {Math.abs(parte).toLocaleString('es-MX')} %
+          </>
+        )}
+      </b>{' '}
+      contra los {dias} anteriores
+    </span>
   );
 }
 
