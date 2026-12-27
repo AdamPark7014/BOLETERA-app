@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 04:06 UTC · claude-code (hilo de caja y publicación) · Caja de Android con letra grande y en tableta; el teclado del cierre ya no se mueve
+
+- **Visto en capturas:** con letra 1.3 (52050140068) y tableta vertical (52050183130), las ventas simuladas en efectivo, con tarjeta y mixta llegan a «COBRADO»; el cobro ya no se corta en seco y el ícono del botón tiene su margen (`514b6e06`). En tableta el turno cierra.
+- **Defecto encontrado y corregido:** con letra grande, al teclear el primer dígito del cierre salían «Faltan» y el PIN, empujaban el teclado y los toques siguientes caían en otro lado (se tecleó 2600 y quedó $2). La hoja del cierre ahora se ancla abajo. Compilación y pruebas unitarias en verde (52053975412); **falta verlo en capturas**.
+- **Vender:** lo que se desplaza se desvanece antes de la barra de cobro.
+- **iPhone (52044454996):** efectivo, tarjeta y mixto llegan a «Cobrado»; el recorrido no alcanzó el Corte. Dos arreglos de presentación en prueba, sin subir (52051239014).
+- **Paridad:** Web no aplica · API no aplica · Android hecho, falta captura del cierre · iOS en prueba.
+
 ## 27-12-2026 03:38 UTC · claude-code (hilo de la app móvil) · Quinta tanda, Android: tableta, orillas suaves y letra grande
 
 - **Tableta horizontal:** al elegir lugares en 3D el recinto va a la izquierda y la compra en un panel a la derecha; «Tu boleto» lleva portada baja para que el QR quepa sin deslizar; Entrar, «¿Qué te gusta ver?», Facturación y las pantallas de la organización quedan alineadas a su contenido; «Evento creado» deja los botones fijos abajo; el promotor usa el mismo riel flotante que los demás.

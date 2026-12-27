@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 04:06 UTC (caja):** el teclado del cierre de Android ya no se mueve con letra grande; caja vista con letra 1.3 y tableta. Sigue: captura del cierre, y en iPhone la barra que tapaba «Cobrar» (52051239014) y el Corte. Detalle en BITACORA.md.
 > **27-12 03:38 UTC (app móvil):** quinta tanda en Android (3D y QR en tableta, orillas suaves, letra grande). Compila y pasa pruebas; sin capturas. Sigue: subir la parte de iPhone cuando pase 52049186479, capturas y calificar. Detalle en BITACORA.md.
 > **27-12 03:40 UTC (caja y publicación):** `40d5eee0` publicada con el sí de Adam (ya usado). Caja de Android: ventas en efectivo, con tarjeta y mixta vistas en el emulador; cobro con letra grande corregido, sin capturas. Sigue: caja en iPhone (52044454996). Detalle en BITACORA.md.
 > **27-12 03:05 UTC (app móvil):** cuarta tanda en iPhone (títulos grandes, íconos 3D, gráfica de siete días) y Android (formularios v4, Sala con arte). Compila y pasa pruebas en las dos. Sigue: capturas y calificar. Detalle en BITACORA.md.

@@ -48,6 +48,7 @@ import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Tarjeta
 import mx.boletera.mobile.ui.v4.colorDeZonaDeVenta
 import mx.boletera.mobile.ui.v4.fechaCorta24ConNota
+import mx.boletera.mobile.ui.v4.v4Desplazable
 import mx.boletera.mobile.ui.v4.v4EstiloPlano
 import mx.boletera.mobile.ui.v4.v4Sombra
 import mx.boletera.mobile.ui.mapa.CapaPlano
@@ -136,7 +137,7 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                 Column(
                     Modifier
                         .weight(1f)
-                        .verticalScroll(rememberScrollState())
+                        .v4Desplazable()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
                     ConLetraAcotada(LETRA_TOPE_ZONAS) {
@@ -163,7 +164,7 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
+                    .v4Desplazable()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 ConLetraAcotada(LETRA_TOPE_ZONAS) {
@@ -203,7 +204,7 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                 Column(
                     Modifier
                         .weight(1f)
-                        .verticalScroll(rememberScrollState())
+                        .v4Desplazable()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
                     ConLetraAcotada(LETRA_TOPE_ZONAS) {

@@ -529,6 +529,11 @@ internal fun EstadoVacio(icono: ImageVector, titulo: String, detalle: String, co
 internal fun HojaInferior(
     onCerrar: () -> Unit,
     pie: (@Composable ColumnScope.() -> Unit)? = null,
+    /**
+     * Con un valor, lo de abajo (el teclado) no se mueve cuando arriba aparece algo a media captura, como el aviso y el PIN del cierre:
+     * lo que crece se compensa desplazando. Al cambiar el valor (otro contenido) se empieza de nuevo. `null` = no se ancla.
+     */
+    anclaAbajo: Any? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val piel = LocalPiel.current
@@ -556,6 +561,18 @@ internal fun HojaInferior(
         ) {
             // Si hay más abajo, un degradado lo dice: la última fila ya no parece «cortada» sin pista de desplazamiento (A6-PUERTA-13).
             val desplazamiento = rememberScrollState()
+            if (anclaAbajo != null) {
+                LaunchedEffect(anclaAbajo) {
+                    // Dos cuadros: el contenido nuevo ya se midió y su tamaño no cuenta como crecimiento.
+                    repeat(2) { withFrameNanos { } }
+                    var previo = desplazamiento.maxValue
+                    snapshotFlow { desplazamiento.maxValue }.collect { maximo ->
+                        val crecio = maximo - previo
+                        previo = maximo
+                        if (crecio > 0) desplazamiento.scrollTo(desplazamiento.value + crecio)
+                    }
+                }
+            }
             Box(Modifier.weight(1f, fill = false).fillMaxWidth()) {
                 Column(
                     Modifier

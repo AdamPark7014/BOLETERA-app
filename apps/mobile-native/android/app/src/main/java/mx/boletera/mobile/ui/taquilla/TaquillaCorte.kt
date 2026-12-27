@@ -594,6 +594,8 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
     val disp = rememberDisposicion()
     HojaInferior(
         onCerrar = vm::cancelarCierre,
+        // Al primer dígito salen «Faltan» y el PIN: sin el ancla empujaban el teclado y el siguiente toque caía en otra tecla.
+        anclaAbajo = if (disp.apaisado) null else porBilletes,
         // «Cerrar turno» y «Cancelar» siempre a la vista, también con el teléfono acostado o con el PIN pedido (TQ-A4-06, 13).
         pie = {
             // Con letra grande el teclado queda debajo del desplazamiento: la cifra que se va tecleando (y si cuadra) viaja en el
@@ -603,7 +605,8 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
                     etiqueta = "Contado",
                     valor = if (porBilletes) dinero(contado ?: 0.0) else montoTecleado(contadoTexto),
                     detalle = when {
-                        contado == null -> null
+                        // El renglón se reserva desde el principio: si apareciera al teclear, movería el teclado.
+                        contado == null -> " " to piel.tintaSuave
                         Math.abs(diferencia) < 0.005 -> "Cuadra" to piel.exito
                         diferencia > 0 -> "Sobran ${dinero(diferencia)}" to piel.aviso
                         else -> "Faltan ${dinero(-diferencia)}" to piel.peligro
