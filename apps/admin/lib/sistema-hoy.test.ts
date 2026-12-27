@@ -4,6 +4,7 @@ import {
   acumular,
   armarDecisiones,
   haceCuanto,
+  leerFaltaCuenta,
   leerOrdenes,
   leerReembolsos,
   ritmoDe,
@@ -241,6 +242,27 @@ test('decisiones: avisa de lo que abre hoy sin vender, no de lo de mañana ni de
   assert.equal(varios.filas[0]!.titulo, '3 eventos de hoy no han vendido');
   assert.equal(varios.filas[0]!.detalle, 'Evento a, Evento b y 1 más');
   assert.equal(varios.total, 1);
+});
+
+test('la cuenta de depósito que falta se avisa al final, y nunca sin saberlo', () => {
+  assert.equal(leerFaltaCuenta({ name: 'Org', bankAccountNumber: null }), true);
+  assert.equal(leerFaltaCuenta({ data: { name: 'Org', bankCode: '012' } }), false);
+  assert.equal(leerFaltaCuenta(null), false);
+  assert.equal(leerFaltaCuenta({ error: 'x' }), false);
+  const { filas, total } = armarDecisiones({
+    porReembolsar: NADA,
+    reembolsos: { filas: [], hayMas: false },
+    sinRed: 2,
+    sinConfirmar: NADA,
+    zonas: [],
+    faltaCuenta: true,
+  });
+  assert.equal(filas.at(-1)!.titulo, 'Falta la cuenta de depósito');
+  assert.equal(filas.at(-1)!.href, '/settings/payments');
+  assert.equal(
+    total,
+    filas.reduce((s, f) => s + f.cuenta, 0)
+  );
 });
 
 test('la curva acumulada y su trazo', () => {

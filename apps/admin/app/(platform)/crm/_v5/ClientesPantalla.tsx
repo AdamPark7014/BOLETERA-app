@@ -133,6 +133,19 @@ function Cuerpo() {
   );
 }
 
+/** Un correo que no cabe se parte antes de la arroba, no a media palabra. */
+function Correo({ texto }: { texto: string }) {
+  const arroba = texto.lastIndexOf('@');
+  if (arroba < 1) return <>{texto}</>;
+  return (
+    <>
+      {texto.slice(0, arroba)}
+      <wbr />
+      {texto.slice(arroba)}
+    </>
+  );
+}
+
 function Contenido({
   datos,
   dias,
@@ -366,13 +379,13 @@ function Contenido({
                 </ul>
               )}
             </Tarjeta>
-            <Tarjeta titulo="Los que más compran" plana>
+            <Tarjeta titulo={nuevo ? 'Los que más gastan' : 'Los que más compran'} plana>
               <ul className={s.personas}>
                 {resumen.mejores.map((c) => (
                   <li key={c.email} className={s.personaFila}>
                     <Persona
                       nombre={c.nombre}
-                      apoyo={`${c.ordenes.toLocaleString('es-MX')} ${c.ordenes === 1 ? 'orden' : 'órdenes'} · ${SEGMENTOS[c.segmento].nombre}`}
+                      apoyo={`${c.ordenes.toLocaleString('es-MX')} ${c.ordenes === 1 ? 'orden' : 'órdenes'} · ${nuevo ? haceTiempo(c.ultima) : SEGMENTOS[c.segmento].nombre}`}
                     />
                     <span className={s.importe}>{pesos(c.gasto)}</span>
                   </li>
@@ -638,7 +651,7 @@ function Cartera({
                             abrir(c);
                           }}
                         >
-                          <Persona nombre={c.nombre} apoyo={c.email} size={32} />
+                          <Persona nombre={c.nombre} apoyo={<Correo texto={c.email} />} size={32} />
                         </button>
                       </td>
                       <td className={s.celdaMeta}>

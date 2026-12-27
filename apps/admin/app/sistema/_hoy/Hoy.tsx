@@ -10,12 +10,14 @@ import { adminApi } from '@/lib/api';
 import type { Modulo } from '@boletera/shared';
 import { hasCapability } from '@/lib/permissions';
 import { BotonesEntrega } from '../_panel/BotonesEntrega';
+import { useSession } from '../../(platform)/events/_shared/api-state';
 import { useEvents } from '@/lib/queries/events';
 import { useMetricsTimeseries } from '@/lib/queries';
 import {
   acumular,
   armarDecisiones,
   haceCuanto,
+  leerFaltaCuenta,
   leerOrdenes,
   leerReembolsos,
   ritmoDe,
@@ -195,6 +197,16 @@ function Decisiones({
       ),
     ...opciones,
   });
+  // Solo a quien puede configurarla: a los demás no les sirve el aviso.
+  const { orgId } = useSession();
+  const cuenta = useQuery({
+    queryKey: ['sistema-hoy', 'cuenta-deposito', orgId],
+    queryFn: async () =>
+      leerFaltaCuenta(await adminApi<unknown>(`/organization/${orgId}`, token as string)),
+    enabled: Boolean(token && orgId) && hasCapability(role, 'settings.payments'),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
   const campana = useAvisos(token, role);
   const cartelera = useEvents();
   const verEventos = modulos.has('admin.eventos');
@@ -232,8 +244,9 @@ function Decisiones({
         sinConfirmar: sinConfirmar.data ?? { filas: [], total: 0 },
         zonas,
         eventos,
+        faltaCuenta: cuenta.data === true,
       }),
-    [porReembolsar.data, reembolsos.data, sinRed, sinConfirmar.data, zonas, eventos]
+    [porReembolsar.data, reembolsos.data, sinRed, sinConfirmar.data, zonas, eventos, cuenta.data]
   );
   const cargando =
     opciones.enabled && (porReembolsar.isPending || reembolsos.isPending || sinConfirmar.isPending);
@@ -334,6 +347,7 @@ const ACCION: Record<Decision['tipo'], string> = {
   sin_red: 'Revisar ventas',
   pagos: 'Ver pagos',
   aviso: 'Revisar',
+  cuenta: 'Configurar cuenta',
 };
 
 function Siguiente({

@@ -377,3 +377,18 @@
     }
   }
 }
+
+// Teléfono: el periodo y «actualizar» en un solo renglón.
+@include tel {
+  :global([data-marco-unico]) div:has(> .periodo) {
+    flex-wrap: nowrap;
+  }
+
+  :global([data-marco-unico]) .periodo + button {
+    width: 44px;
+    min-width: 44px;
+    margin-left: -8px;
+    padding: 0;
+    justify-content: center;
+  }
+}

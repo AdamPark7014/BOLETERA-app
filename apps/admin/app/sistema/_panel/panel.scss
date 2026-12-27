@@ -1490,6 +1490,42 @@ html:has(.bts.panel[data-tema='oscuro']) body {
   }
 }
 
+@media (min-width: 1200px) and (pointer: fine) {
+  .bts.p-eventos {
+    // Fila más baja: caben más eventos en una laptop. El estado va junto al nombre.
+    .ev {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 280px) 128px 36px;
+      padding-block: 8px;
+    }
+
+    .ev .arte {
+      width: 44px;
+      height: 56px;
+    }
+
+    .ev .abre {
+      align-items: center;
+      min-height: 56px;
+    }
+
+    .ev .abre .tx {
+      flex-flow: row wrap;
+      align-items: center;
+      gap: 4px 12px;
+    }
+
+    // Lo que falta para el 100 % es el sitio del estado: el nombre largo baja de renglón y no lo empuja.
+    .ev .abre .tx > .tt {
+      max-width: calc(100% - 128px);
+    }
+
+    .ev .abre .tx > span:not(.pill) {
+      order: 1;
+      flex-basis: 100%;
+    }
+  }
+}
+
 // Con ratón, los controles miden lo del escritorio y no lo del dedo.
 @media (min-width: 1200px) and (pointer: fine) {
   .bts.p-eventos {

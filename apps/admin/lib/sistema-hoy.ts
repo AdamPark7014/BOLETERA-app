@@ -45,8 +45,14 @@ export type EventoDeHoy = {
 
 export type Decision = {
   clave: string;
-  tipo: 'sin_boletos' | 'reembolso' | 'sin_red' | 'pagos' | 'aviso';
-  icono: 'a_sinboletos' | 'reembolsos' | 'a_atorados' | 'a_contracargos' | 'recintos';
+  tipo: 'sin_boletos' | 'reembolso' | 'sin_red' | 'pagos' | 'aviso' | 'cuenta';
+  icono:
+    | 'a_sinboletos'
+    | 'reembolsos'
+    | 'a_atorados'
+    | 'a_contracargos'
+    | 'recintos'
+    | 'liquidaciones';
   titulo: string;
   detalle: string;
   monto: number | null;
@@ -84,6 +90,14 @@ export function leerOrdenes(respuesta: unknown): { filas: OrdenPendiente[]; tota
     ];
   });
   return { filas, total: num(r.total) ?? filas.length };
+}
+
+/** `GET /organization/:id` → si no hay ningún dato de la cuenta de depósito. Sin respuesta legible no se afirma. */
+export function leerFaltaCuenta(respuesta: unknown): boolean {
+  const r = obj(respuesta);
+  const o = r.data ? obj(r.data) : r;
+  if (!txt(o.name)) return false;
+  return !txt(o.bankAccountName) && !txt(o.bankCode) && !txt(o.bankAccountNumber);
 }
 
 /** `GET /payments/refunds?status=PENDING` → filas. */
@@ -129,7 +143,8 @@ function nombres(lista: readonly string[], total: number): string {
 
 /**
  * La lista de decisiones, en orden: primero el dinero cobrado sin boleto, luego los reembolsos pedidos (el más
- * viejo arriba), las ventas sin red, los pagos sin confirmar y las zonas que se agotan.
+ * viejo arriba), las ventas sin red, los pagos sin confirmar, las zonas que se agotan y la cuenta de
+ * depósito sin configurar.
  */
 export function armarDecisiones(entrada: {
   porReembolsar: { filas: OrdenPendiente[]; total: number };
@@ -138,9 +153,10 @@ export function armarDecisiones(entrada: {
   sinConfirmar: { filas: OrdenPendiente[]; total: number };
   zonas: readonly AlertaZona[];
   eventos?: readonly EventoDeHoy[];
+  faltaCuenta?: boolean;
   ahora?: number;
 }): { filas: Decision[]; total: number } {
-  const { porReembolsar, reembolsos, sinRed, sinConfirmar, zonas } = entrada;
+  const { porReembolsar, reembolsos, sinRed, sinConfirmar, zonas, faltaCuenta } = entrada;
   // Quien lleva más esperando su boleto va primero.
   const cobradas = [...porReembolsar.filas].sort((a, b) => a.desde.localeCompare(b.desde));
   const filas: Decision[] = cobradas.map((o) => ({
@@ -280,6 +296,20 @@ export function armarDecisiones(entrada: {
       monto: null,
       desde: null,
       href: una ? una.href : '/analytics',
+      cuenta: 1,
+    });
+  }
+  // Al final: no es de hoy, pero sin la cuenta no hay a dónde depositar lo vendido.
+  if (faltaCuenta) {
+    filas.push({
+      clave: 'cuenta-deposito',
+      tipo: 'cuenta',
+      icono: 'liquidaciones',
+      titulo: 'Falta la cuenta de depósito',
+      detalle: 'Sin ella no se pueden depositar las liquidaciones',
+      monto: null,
+      desde: null,
+      href: '/settings/payments',
       cuenta: 1,
     });
   }
