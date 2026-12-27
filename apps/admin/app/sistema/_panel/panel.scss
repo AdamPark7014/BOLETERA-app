@@ -1659,8 +1659,12 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     padding: 8px 4px;
   }
   .bts.panel .riel a.it {
-    height: 48px;
-    min-height: 48px;
+    justify-content: center;
+    gap: 1px;
+    height: 51px;
+    min-height: 51px;
+    padding-block: 0;
+    line-height: 16px;
   }
   .bts.panel:not(.sin-barra) > main {
     padding-left: 8px;
