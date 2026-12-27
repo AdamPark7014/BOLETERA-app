@@ -129,6 +129,9 @@ jobs:
 
       - name: Datos de prueba
         working-directory: packages/database
+        env:
+          # Compras de la web por entregar: solo las usa la caja nueva.
+          TACTIL_COMPRAS: ${{ inputs.sistema }}
         run: node --import tsx ../../scripts/ci/tactil/fixture.ts
 
       - name: Arrancar la API

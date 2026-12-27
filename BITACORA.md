@@ -3,6 +3,11 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 16:29 UTC · claude-code (hilo de caja y publicación) · Entregar con compras, en la prueba de la caja nueva
+
+- **Datos de prueba:** con `TACTIL_COMPRAS=1` (solo la corrida `sistema=1`) `fixture.ts` crea 12 compras de la web inventadas, pagadas y sin entregar, en la función con vista 3D. Las demás corridas no cambian.
+- **Prueba táctil:** abre una compra, comprueba que sin revisar la identificación no se entrega, entrega una sola vez y revisa «Entregado a las…». Deja sus capturas para calificarlas.
+
 ## 27-12-2026 16:07 UTC · claude-code (hilo de caja y publicación) · Entregar, Buscar, Puerta y Corte: 10 en los 11 tamaños (apagado)
 
 - **Capataz: 10/10 automático** en teléfono, tableta y computadora, claro y oscuro, con las páginas de la corrida 52130288407 (`274451c3`). Informes en `C:/dev/datos/capataz/black-ticket-caja-otras-*`, 27-12 de 09:53 a 10:00.

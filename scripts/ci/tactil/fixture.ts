@@ -560,6 +560,65 @@ async function main() {
       });
     }
 
+    // Compras de la web pagadas y sin entregar, para la pantalla «Entregar» de la caja nueva. Van en la función con vista
+    // 3D, que esa corrida no vende, y solo si se piden: a las demás pruebas les ocuparían butacas.
+    if (process.env.TACTIL_COMPRAS === '1') {
+      const evento = await prisma.event.findFirstOrThrow({
+        where: { slug: 'daniel-boaventura-funcion-de-prueba' },
+      });
+      const comprador = await prisma.user.findFirstOrThrow({ where: { email: correo } });
+      const platea = ZONAS[1]!;
+      const oferta = await prisma.offer.findFirstOrThrow({
+        where: { eventId: evento.id, zone: platea.slug },
+      });
+      for (let n = 1; n <= 12; n++) {
+        const cuantos = (n % 3) + 1;
+        const fila = platea.filas[(n - 1) % platea.filas.length]!;
+        const desde = n <= platea.filas.length ? 1 : 9;
+        const total = platea.precio * cuantos;
+        const orden = await prisma.order.create({
+          data: {
+            publicId: `ORD-TACTIL-${String(n).padStart(2, '0')}`,
+            organizationId: org.id,
+            eventId: evento.id,
+            userId: comprador.id,
+            status: 'COMPLETED',
+            channel: n % 2 ? 'WEB' : 'MOBILE',
+            buyerEmail: `compra-${n}@example.com`,
+            buyerName: `Persona de prueba ${n}`,
+            subtotal: total,
+            fees: 0,
+            taxAmount: 0,
+            totalAmount: total,
+            commissionAmount: 0,
+            expiresAt: new Date(Date.now() + 3_600_000),
+            completedAt: new Date(),
+            items: {
+              create: {
+                offerId: oferta.id,
+                quantity: cuantos,
+                unitPrice: platea.precio,
+                unitFees: 0,
+                subtotal: total,
+              },
+            },
+          },
+          include: { items: true },
+        });
+        const dados = await prisma.ticket.updateMany({
+          where: {
+            eventId: evento.id,
+            section: platea.nombre,
+            row: fila,
+            seatNumber: { in: Array.from({ length: cuantos }, (_, i) => String(desde + i)) },
+            status: 'AVAILABLE',
+          },
+          data: { status: 'SOLD', orderItemId: orden.items[0]!.id },
+        });
+        if (dados.count !== cuantos) throw new Error(`fixture táctil: compra ${n} sin butacas.`);
+      }
+    }
+
     console.log(`fixture táctil: listo (${TOTAL} butacas por plano).`);
   } finally {
     await prisma.$disconnect();

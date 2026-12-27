@@ -207,6 +207,15 @@ for (const tema of ['claro', 'oscuro'] as const) {
       await expect(page.locator('.bts.caja h1').first()).toBeVisible({ timeout: 90_000 });
       await page.waitForLoadState('networkidle').catch(() => undefined);
       await revisar(page, paso, carpeta);
+      if (ruta === '/willcall') {
+        // La ficha de una compra: sin revisar la identificación no se entrega.
+        await page.getByRole('list', { name: 'Compras' }).locator('.fila').first().tap();
+        const entregar = page.getByRole('button', { name: /^Entregar \d+ boleto/ });
+        await expect(entregar).toBeDisabled();
+        await page.getByLabel('Identificación revisada').tap();
+        await expect(entregar).toBeEnabled();
+        await revisar(page, '5b-compra', carpeta);
+      }
       if (ruta === '/buscar') {
         // La ficha de una venta: reimprimir, cambiar y anular.
         await page.locator('.lista .fila').first().tap();
@@ -283,6 +292,21 @@ test('Mixto: parte en efectivo y parte en la terminal, con su cambio, en una sol
   const cabecera = (await page.locator('.cab .tx p').first().boundingBox())!;
   expect(cabecera.height, 'el folio no se parte palabra por palabra').toBeLessThanOrEqual(44);
   await revisar(page, '3-listo', carpeta);
+
+  // Entregar una compra de la web: una sola vez, y queda dicho a qué hora.
+  let entregas = 0;
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && /\/taquilla\/willcall\/fulfill$/.test(r.url())) entregas += 1;
+  });
+  await page.goto(`${URL_CAJA}/willcall`);
+  const compra = page.getByRole('list', { name: 'Compras' }).locator('.fila').first();
+  await expect(compra).toBeVisible({ timeout: 90_000 });
+  await compra.tap();
+  await page.getByLabel('Identificación revisada').tap();
+  await page.getByRole('button', { name: /^Entregar \d+ boleto/ }).tap();
+  await expect(page.getByText(/^Entregado a las \d\d:\d\d$/)).toBeVisible({ timeout: 60_000 });
+  expect(entregas, 'una sola entrega').toBe(1);
+  await revisar(page, '3b-entregado', carpeta);
 
   // Cierre del turno: se cuenta justo lo que debe haber, cuadra y queda guardado una sola vez. Va al final porque la
   // siguiente entrada abre un turno nuevo.

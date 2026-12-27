@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 16:29 UTC (caja):** la prueba de la caja nueva ya incluye entregar una compra de la web (datos inventados, solo con `sistema=1`). Falta calificar esas fichas. Detalle en BITACORA.md.
 > **27-12 16:07 UTC (caja):** Entregar, Buscar, Puerta y Corte de la caja nueva (apagada): capataz 10/10 en 11 tamaños; el cierre del turno pasa en 5. Falta medir la ficha de una venta, el turno cerrado y Entregar con compras. Detalle en BITACORA.md.
 > **27-12 15:51 UTC (app móvil):** undécima tanda en main (letra grande, tabletas y textos), Android y iPhone/iPad, compila y pasa pruebas. Sigue: iPad de pie, letra grande y accesibilidad en iPhone, repetir capturas y calificar por pantalla. Detalle en BITACORA.md.
 > **27-12 15:50 UTC (caja):** la prueba táctil de la caja nueva también cierra el turno en el Corte nuevo. Detalle en BITACORA.md.
