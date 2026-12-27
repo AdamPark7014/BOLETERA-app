@@ -3,6 +3,19 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 15:37 UTC · claude-code (hilo tienda y panel) · Cambios de estructura (apagado)
+
+- Commit `b86cf498`. Todo sigue apagado (`TIENDA_GRANDE`, `SISTEMA_UNICO`); no se desplegó nada.
+- **Tienda, ficha:** en eventos sin plano, zona y cantidad se eligen en la misma ficha y la compra abre con el total. El
+  encabezado ya no repite la tabla de precios. En teléfono, «Elegir en el plano» ya no se corta.
+- **Tienda, inicio en teléfono:** buscador en un renglón; calendario, ciudades, recintos, artistas, teatro, familia y app
+  solo salen en pantallas anchas. El menú y los atajos llevan a la página completa de cada tema.
+- **Panel:** el Calendario abre un día; la Bitácora junta lo repetido por día, acción y persona; Clientes quita lo que ya está
+  en Ventas; Recintos trae buscador y ciudad. `usePanelNuevo()` separa lo nuevo de lo de siempre.
+- **También con el panel de siempre:** Reembolsos enseña la referencia del banco y pide confirmar el monto antes de cerrar; el
+  conteo de cobros sin boletos sale de las órdenes por devolver; editar un evento conserva su recinto si la lista no carga.
+- Pruebas: web 280 y panel 239 en verde, tipos y formato limpios. Pendiente: medir otra vez y otra revisión a ojo.
+
 ## 27-12-2026 15:28 UTC · claude-code (hilo de caja y publicación) · Entregar, Buscar, Puerta y Corte calificadas (apagado)
 
 - **Calificación de `592cd2db`** (corrida 52125395157, 15 de 15): teléfono 8.6, tableta 8.2, computadora 8.2. Es la primera que vale: las anteriores contaban la página de Corte que no existía.
