@@ -1079,7 +1079,7 @@ private fun V4FichaAncha(
                             .padding(horizontal = V4Dim.Pad, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec),
                     ) {
-                        Box(Modifier.fillMaxWidth().height(148.dp).v4Sombra(2, banner).clip(banner).background(V4Negro)) {
+                        Box(Modifier.fillMaxWidth().height(260.dp).v4Sombra(2, banner).clip(banner).background(V4Negro)) {
                             V4ImagenEvento(
                                 url = event.image,
                                 titulo = event.title,

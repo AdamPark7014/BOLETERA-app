@@ -98,6 +98,7 @@ struct AdminEquipoView: View {
         let puede: Bool = motivo == nil
         var d = DatosFila(titulo: miembro.nombreCompleto + (esYo ? " (tú)" : ""))
         d.icono = miembro.activo ? "ph_user" : "ph_user_circle_dashed"
+        if miembro.activo { d.iniciales = inicialesDe(nombre: miembro.nombreCompleto, correo: miembro.correo) }
         d.subtitulo = "\(AdminEquipoCalculo.rolTexto(miembro.rol)) · \(miembro.correo)"
         d.subtituloCompleto = true
         d.valor = miembro.activo ? nil : "De baja"

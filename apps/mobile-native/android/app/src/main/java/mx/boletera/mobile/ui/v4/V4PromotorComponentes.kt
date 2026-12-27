@@ -151,12 +151,10 @@ fun V4BarrasPorDia(
                         ),
                 )
                 Spacer(Modifier.height(6.dp))
-                Text(
+                mx.boletera.mobile.ui.comun.TextoQueSeEncoge(
                     rotulos.getOrElse(i) { "" },
                     color = if (es) c.tx else c.tx3,
                     style = if (es) V4Letra.MetaStrong else V4Letra.Meta,
-                    maxLines = 1,
-                    softWrap = false,
                 )
             }
         }

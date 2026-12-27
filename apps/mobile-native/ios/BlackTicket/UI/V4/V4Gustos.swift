@@ -186,7 +186,7 @@ struct V4MisGustosView: View {
             VStack(alignment: .leading, spacing: V4Espacio.seccion) {
                 V4CuentaEncabezado(titulo: "Mis gustos") { cerrar() }
                 V4Tarjeta(relleno: 0) {
-                    fila("guardados", "Recomendaciones para mí", nil, encendido: g.encendidas) { (si: Bool) in
+                    fila("guardados", "Sugerencias para mí", nil, encendido: g.encendidas) { (si: Bool) in
                         modelo.cambiar { (x: V4Gustos) -> V4Gustos in var r = x; r.encendidas = si; return r }
                     }
                 }

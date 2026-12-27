@@ -62,18 +62,14 @@ enum V4AbonosLogica {
 
 /// El fondo de la barra fija de pago: a todo el ancho, con una línea arriba y el botón centrado.
 struct V4AbonosFondoBarra: ViewModifier {
-    @Environment(\.piel) private var piel
-
     func body(content: Content) -> some View {
-        let c: V4Colores = piel.v4
         content
             .compradorAnchoLegible(Adaptable.anchoForma)
             .padding(.horizontal, V4Espacio.margen)
             .padding(.top, V4Espacio.s3)
             .padding(.bottom, V4Espacio.s2)
             .frame(maxWidth: .infinity)
-            .background(c.card.ignoresSafeArea(edges: .bottom))
-            .overlay(alignment: .top) { Rectangle().fill(c.line).frame(height: 1) }
+            .v4PieFundido()
     }
 }
 

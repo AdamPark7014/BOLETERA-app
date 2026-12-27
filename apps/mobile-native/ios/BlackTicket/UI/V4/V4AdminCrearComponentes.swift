@@ -133,7 +133,7 @@ struct V4AdminCrearMarco<Contenido: View, Pie: View>: View {
         GeometryReader { (geo: GeometryProxy) in
             let ancho: Bool = geo.size.width >= 700
             VStack(spacing: 0) {
-                cabecera(ancho: ancho)
+                cabecera(ancho: ancho).v4CabeceraFundida()
                 ScrollViewReader { (proxy: ScrollViewProxy) in
                     ScrollView {
                         VStack(alignment: .leading, spacing: V4Espacio.s4) {

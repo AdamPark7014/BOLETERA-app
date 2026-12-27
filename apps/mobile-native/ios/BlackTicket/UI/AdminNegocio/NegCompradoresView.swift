@@ -46,8 +46,10 @@ struct NegCompradoresView: View {
                 }
             }
             .padding(.bottom, Esp.s)
+            .v4CabeceraFundida()
             ScrollView {
                 VStack(spacing: Esp.s) { cuerpo }
+                    .padding(.top, Esp.s)
                     .padding(.horizontal, Esp.margen)
                     .padding(.bottom, Esp.xl)
                     .frame(maxWidth: 720)

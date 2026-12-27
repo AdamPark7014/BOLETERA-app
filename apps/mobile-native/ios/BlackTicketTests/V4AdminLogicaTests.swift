@@ -60,11 +60,11 @@ final class V4AdminLogicaTests: XCTestCase {
     }
 
     func testElEjeDeHorasLlegaA24() {
-        XCTAssertEqual(V4AdminLogica.horaDelEje(0), "0:00")
-        XCTAssertEqual(V4AdminLogica.horaDelEje(6), "6:00")
+        XCTAssertEqual(V4AdminLogica.horaDelEje(0), "00:00")
+        XCTAssertEqual(V4AdminLogica.horaDelEje(6), "06:00")
         XCTAssertEqual(V4AdminLogica.horaDelEje(24), "24:00")
         XCTAssertEqual(V4AdminLogica.horaDelEje(99), "24:00")
-        XCTAssertEqual(V4AdminLogica.horaDelEje(-3), "0:00")
+        XCTAssertEqual(V4AdminLogica.horaDelEje(-3), "00:00")
     }
 
     func testUnEventoPublicadoDiceCosasPorCorregirYUnBorradorParaPublicar() {

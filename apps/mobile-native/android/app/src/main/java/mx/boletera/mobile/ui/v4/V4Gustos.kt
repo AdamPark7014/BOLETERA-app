@@ -26,11 +26,9 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -118,14 +116,21 @@ fun V4PrimeraVezScreen(
             }
             // En tableta la columna no llega a las orillas: una franja de otro tono se vería como un parche.
             if (enTelefono) V4Linea()
-            Row(
-                Modifier.fillMaxWidth().background(if (enTelefono) c.card else c.bg).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+            val pie = Modifier.fillMaxWidth().background(if (enTelefono) c.card else c.bg).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)
+            val seguir = if (elegidos.isEmpty()) "Ver eventos" else "Ver mis eventos · ${elegidos.size}"
+            if (letra >= 1.5f && enTelefono) {
+                Column(pie, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    V4Boton(seguir, { onListo(elegidos.toSet()) })
+                    V4Boton("Ahora no", onAhoraNo, estilo = V4EstiloBoton.Suave)
+                }
+            } else Row(
+                pie,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 V4Boton("Ahora no", onAhoraNo, estilo = V4EstiloBoton.Suave, anchoCompleto = false)
                 V4Boton(
-                    if (elegidos.isEmpty()) "Ver eventos" else "Ver mis eventos · ${elegidos.size}",
+                    seguir,
                     { onListo(elegidos.toSet()) },
                     Modifier.weight(1f),
                 )
@@ -158,12 +163,10 @@ private fun V4TarjetaDeGusto(nombre: String, evento: EventoCard, elegido: Boolea
             tituloDeRespaldo = false,
         )
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(82.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)))))
-        Text(
+        mx.boletera.mobile.ui.comun.TextoQueSeEncoge(
             nombre,
             color = Color.White,
             style = V4Letra.Strong.copy(lineHeight = 18.sp),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 8.dp, bottom = 11.dp).clearAndSetSemantics { },
         )
         if (elegido) {
@@ -199,11 +202,11 @@ fun V4MisGustosScreen(
         val c = LocalV4.current
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 28.dp),
+                Modifier.fillMaxSize().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec),
             ) {
                 V4PantallaTitulo("Mis gustos", "", onVolver)
-                V4Tarjeta { V4FilaDeGusto("guardados", "Recomendaciones para mí", null, gustos.encendidas, onEncender) }
+                V4Tarjeta { V4FilaDeGusto("guardados", "Sugerencias para mí", null, gustos.encendidas, onEncender) }
                 if (gustos.encendidas) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         V4Seccion("Se basan en")
@@ -356,7 +359,7 @@ internal fun V4HojaPorQue(r: V4ParaTi, onMas: () -> Unit, onMenos: () -> Unit, o
     val contexto = LocalContext.current
     V4HojaModal(onCerrar = onCerrar) {
         val c = LocalV4.current
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f, fill = false).v4Desplazable(fondo = c.card)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 V4ImagenEvento(
                     url = r.evento.imagen,

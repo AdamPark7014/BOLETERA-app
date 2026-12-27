@@ -105,7 +105,7 @@ struct PromotorRaizView: View {
     private var gruposDelPerfil: [GrupoPerfil] {
         var filas: [DatosFila] = []
         if hayEventos {
-            var sala = DatosFila(titulo: "Sala con Black Ticket")
+            var sala = DatosFila(titulo: "Sala")
             sala.icono = "ph_chat_circle"
             sala.modulo = "soporte"
             sala.subtitulo = "Preguntas, incidencias y avisos de tu evento"
@@ -210,6 +210,7 @@ private struct V4PromotorTituloPerfil: View {
                     .ignoresSafeArea(edges: [.top, .horizontal])
                     .accessibilityHidden(true)
             }
+            .v4CabeceraFundida(fondo: piel.fondo)
     }
 }
 

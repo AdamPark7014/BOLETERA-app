@@ -206,8 +206,11 @@ internal fun Modifier.v4OrillaDeAbajo(estado: androidx.compose.foundation.lazy.L
  * ver se apaga en la orilla de abajo (solo cuando hay más).
  */
 @Composable
-internal fun Modifier.v4Desplazable(estado: ScrollState = rememberScrollState()): Modifier {
-    val fondo = LocalV4.current.bg
+internal fun Modifier.v4Desplazable(
+    estado: ScrollState = rememberScrollState(),
+    /** El color de detrás: en una hoja es el de la hoja (`c.card`), no el de la pantalla. */
+    fondo: Color = LocalV4.current.bg,
+): Modifier {
     return drawWithContent {
         drawContent()
         val alto = 24.dp.toPx().coerceAtMost(size.height / 2f)

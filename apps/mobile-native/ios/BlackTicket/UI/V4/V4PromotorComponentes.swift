@@ -535,6 +535,8 @@ struct V4PromotorFilaAccion: View {
     var peso: V4Peso = .relleno
     let titulo: String
     var detalle: String? = nil
+    /// Clave del ícono 3D; sin ella, el glifo en su círculo.
+    var modulo: String? = nil
     let accion: () -> Void
 
     var body: some View {
@@ -544,12 +546,16 @@ struct V4PromotorFilaAccion: View {
             accion()
         } label: {
             HStack(spacing: V4Espacio.s3) {
-                ZStack {
-                    Circle().fill(c.bg2)
-                    V4Glifo(glifo, peso, tam: 20)
-                        .foregroundStyle(c.tx2)
+                if let modulo, V4IconoModulo.tieneImagen(modulo) {
+                    V4IconoModulo(modulo, lado: 40)
+                } else {
+                    ZStack {
+                        Circle().fill(c.bg2)
+                        V4Glifo(glifo, peso, tam: 20)
+                            .foregroundStyle(c.tx2)
+                    }
+                    .frame(width: 40, height: 40)
                 }
-                .frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(titulo)
                         .font(V4Rol.fuerte.font)

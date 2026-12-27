@@ -108,10 +108,15 @@ struct ReclamoEsperaView: View {
             .toolbarBackground(piel.v2 ? piel.v4.bg : piel.fondo, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Cerrar") { cerrar() }
-                        .font(Tipo.cuerpoSemi)
-                        .foregroundStyle(piel.acento)
-                        .frame(minWidth: Alto.toque, minHeight: Alto.toque)
+                    Button {
+                        cerrar()
+                    } label: {
+                        V4Glifo("x", .negrita, tam: 18)
+                            .foregroundStyle(piel.v4.tx)
+                            .frame(minWidth: Alto.toque, minHeight: Alto.toque)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Cerrar")
                 }
             }
             .navigationDestination(item: $destinoElegido) { (destino: String) in
@@ -177,7 +182,8 @@ struct ReclamoEsperaView: View {
                 .padding(.horizontal, Esp.margen)
                 .padding(.vertical, Esp.s)
                 .compradorAnchoLegible(Adaptable.anchoForma)
-                .background(piel.v4.bg.ignoresSafeArea(edges: .bottom))
+                .frame(maxWidth: .infinity)
+                .v4PieFundido()
             } else {
                 ReclamoAccion(
                     reclamo: reclamo,

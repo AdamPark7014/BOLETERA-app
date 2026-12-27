@@ -95,6 +95,7 @@ struct AdminHojaMarco<Contenido: View>: View {
             .padding(.horizontal, Esp.margen)
             .padding(.top, V4Espacio.s6)
             .padding(.bottom, Esp.s)
+            .v4CabeceraFundida()
             ScrollView {
                 VStack(alignment: .leading, spacing: BtEspacio.grupo) {
                     contenido()
@@ -107,7 +108,7 @@ struct AdminHojaMarco<Contenido: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .background(colores.canvas.ignoresSafeArea())
+        .background(piel.v4.bg.ignoresSafeArea())
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }

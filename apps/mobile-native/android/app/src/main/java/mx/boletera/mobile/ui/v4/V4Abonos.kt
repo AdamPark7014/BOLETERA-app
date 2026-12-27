@@ -23,11 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -141,11 +139,11 @@ fun V4AbonosScreen(
                     V4EncabezadoDeAbonos(ui.catalogo?.organizacion, tab, { tab = it }, onVolver, Modifier.padding(bottom = 16.dp))
                     when {
                         tab == 1 -> Column(
-                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 28.dp),
+                            Modifier.weight(1f).fillMaxWidth().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = 28.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) { V4MisAbonos(ui, true, onReintentarMis, { tab = 0 }, onVerBoletos) }
                         vista != V4VistaDeVenta.LISTA -> Column(
-                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 28.dp),
+                            Modifier.weight(1f).fillMaxWidth().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = 28.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) { V4EstadoDeVenta(vista, ui, onReintentar) }
                         else -> Row(
@@ -153,11 +151,11 @@ fun V4AbonosScreen(
                             horizontalArrangement = Arrangement.spacedBy(24.dp),
                         ) {
                             Column(
-                                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 28.dp),
+                                Modifier.weight(1f).fillMaxHeight().v4Desplazable().padding(bottom = 28.dp),
                                 verticalArrangement = Arrangement.spacedBy(16.dp),
                             ) { V4ListaDeAbonos(abonos, elegido, elegir) }
                             Column(
-                                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 28.dp),
+                                Modifier.weight(1f).fillMaxHeight().v4Desplazable().padding(bottom = 28.dp),
                                 verticalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
                                 if (elegido != null) {
@@ -171,7 +169,7 @@ fun V4AbonosScreen(
                 } else {
                     val conBarra = tab == 0 && vista == V4VistaDeVenta.LISTA && elegido != null
                     Column(
-                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 28.dp),
+                        Modifier.weight(1f).fillMaxWidth().v4Desplazable().padding(bottom = 28.dp),
                         verticalArrangement = Arrangement.spacedBy(24.dp),
                     ) {
                         V4EncabezadoDeAbonos(ui.catalogo?.organizacion, tab, { tab = it }, onVolver)
@@ -669,7 +667,7 @@ fun V4AbonoPagoScreen(
     V4Tema(ancho = v4AnchoDeLectura()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 28.dp),
+                Modifier.weight(1f).fillMaxWidth().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 V4PantallaTitulo(palabras.titulo, compra?.nombre.orEmpty(), onVolver)

@@ -126,7 +126,9 @@ internal fun V4CurvaDeHoy(t: TableroHoy, modifier: Modifier = Modifier) {
 internal fun V4EjeDeHoras(modifier: Modifier = Modifier) {
     val c = LocalV4.current
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        listOf("00:00", "06:00", "12:00", "18:00", "24:00").forEach {
+        // Con letra grande las cinco marcas se tocaban: quedan las tres que dan la escala.
+        val marcas = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.6f) listOf("00:00", "12:00", "24:00") else listOf("00:00", "06:00", "12:00", "18:00", "24:00")
+        marcas.forEach {
             Text(it, color = c.tx3, style = V4Letra.Meta.copy(fontFeatureSettings = "tnum"), maxLines = 1)
         }
     }

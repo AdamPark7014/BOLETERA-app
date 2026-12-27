@@ -538,7 +538,9 @@ internal fun V4MosaicoDeAccion(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             glifo()
-            Text(nombre, color = LocalV4.current.tx, style = V4Letra.LabelStrong, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // Una sola palabra se encoge: con letra al doble salía «Transfer / ir».
+            if (' ' !in nombre) mx.boletera.mobile.ui.comun.TextoQueSeEncoge(nombre, V4Letra.LabelStrong, LocalV4.current.tx, Modifier.weight(1f))
+            else Text(nombre, color = LocalV4.current.tx, style = V4Letra.LabelStrong, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
     } else {
         Column(

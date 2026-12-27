@@ -31,6 +31,11 @@ extension CapturasUITests {
             volcar("sin-fila-\(captura)")
             return false
         }
+        // Al bajar de más, la fila queda detrás del título fijo: tocarla ahí no abría nada.
+        for _ in 0..<3 where fila.frame.midY < 190 {
+            app.swipeDown(velocity: .slow)
+            pausa(0.5)
+        }
         pausa(0.6)
         capturar("perfil-\(captura)-fila", nota: "la fila «\(titulo)» en el Perfil")
         tocarVisible(fila)
@@ -59,7 +64,7 @@ extension CapturasUITests {
 
     /// Desde el Perfil del Promotor ya abierto: la Sala (lista, Resueltas, formulario vacío y una conversación si hay). Termina en el Perfil.
     func capturarSalaDelPromotor() {
-        guard abrirFilaDelPerfil("Sala con Black Ticket", captura: "sala") else { return }
+        guard abrirFilaDelPerfil("Sala", captura: "sala") else { return }
         esperarQueTermineDeCargar("Abriendo la sala")
         capturar("sala", nota: "la sala del evento: resumen, «Nueva conversación», Abiertas y Resueltas")
         capturarAlFinal("sala-abajo", maximo: 4, avisar: false)

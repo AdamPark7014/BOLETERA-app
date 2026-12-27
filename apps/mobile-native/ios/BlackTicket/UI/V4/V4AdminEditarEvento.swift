@@ -81,13 +81,14 @@ enum V4AdminEdicionLogica {
 /// El encabezado fijo de una pantalla o una hoja: lo que se desliza por debajo se funde con el fondo en vez de cortarse a secas.
 private struct V4CabeceraFundida: ViewModifier {
     @Environment(\.piel) private var piel
+    let fondo: Color?
 
     func body(content: Content) -> some View {
-        let c: V4Colores = piel.v4
+        let bg: Color = fondo ?? piel.v4.bg
         content
-            .background(c.bg)
+            .background(bg)
             .overlay(alignment: .bottom) {
-                LinearGradient(colors: [c.bg, c.bg.opacity(0)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [bg, bg.opacity(0)], startPoint: .top, endPoint: .bottom)
                     .frame(height: V4Espacio.s3)
                     .offset(y: V4Espacio.s3)
                     .allowsHitTesting(false)
@@ -97,8 +98,29 @@ private struct V4CabeceraFundida: ViewModifier {
     }
 }
 
+/// El pie fijo de una pantalla o una hoja: el contenido se funde con él al llegar abajo, igual que con el encabezado.
+private struct V4PieFundido: ViewModifier {
+    @Environment(\.piel) private var piel
+    let fondo: Color?
+
+    func body(content: Content) -> some View {
+        let bg: Color = fondo ?? piel.v4.bg
+        content
+            .background(bg.ignoresSafeArea(edges: .bottom))
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [bg.opacity(0), bg], startPoint: .top, endPoint: .bottom)
+                    .frame(height: V4Espacio.s5)
+                    .offset(y: -V4Espacio.s5)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+}
+
 extension View {
-    func v4CabeceraFundida() -> some View { modifier(V4CabeceraFundida()) }
+    func v4PieFundido(fondo: Color? = nil) -> some View { modifier(V4PieFundido(fondo: fondo)) }
+    /// `fondo`: el de la pantalla, si no es el del sistema v4 (la Puerta).
+    func v4CabeceraFundida(fondo: Color? = nil) -> some View { modifier(V4CabeceraFundida(fondo: fondo)) }
 }
 
 /// El botón de atrás en vidrio a la izquierda y el título al centro (la pantalla de edición no lleva barra del sistema).

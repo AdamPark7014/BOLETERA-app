@@ -268,7 +268,7 @@ internal fun textoSobre(fondo: Color): Color = if (contrasteRelativo(Color.White
 private fun PaletaDeColores(actual: String?, onElegir: (String) -> Unit) {
     val piel = LocalPiel.current
     Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-        COLORES_SUGERIDOS.chunked(4).forEach { fila ->
+        COLORES_SUGERIDOS.chunked(if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.6f) 2 else 4).forEach { fila ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
                 fila.forEach { (nombre, hex) ->
                     val color = remember(hex) { colorDeMarca(hex) }

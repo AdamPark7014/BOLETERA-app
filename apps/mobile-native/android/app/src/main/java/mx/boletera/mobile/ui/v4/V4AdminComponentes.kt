@@ -724,17 +724,19 @@ internal fun V4BarraAdmin(
     acciones: @Composable RowScope.() -> Unit = {},
 ) = V4Piel {
     val c = LocalV4.current
+    // Teléfono acostado: el título grande se llevaba un tercio del alto; va en el renglón de «Volver».
+    val enRenglon = compacto || (onAtras != null && androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480)
     val glifoAtras = if (cerrar) V4Gl.X else V4Gl.CaretLeft
     val textoAtras = if (cerrar) "Cerrar" else "Volver"
     val titular: @Composable (Modifier) -> Unit = { m ->
         TextoQueSeEncoge(
             titulo,
-            style = if (compacto) V4Letra.Section else V4Letra.Title,
+            style = if (enRenglon) V4Letra.Section else V4Letra.Title,
             color = c.tx,
             modifier = m.semantics { heading() },
         )
     }
-    if (compacto) {
+    if (enRenglon) {
         Row(
             modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = margen),
             verticalAlignment = Alignment.CenterVertically,

@@ -190,6 +190,8 @@ internal fun V4ElegirLugares(
         val grande = letraGrande()
         // En un teléfono angosto o con letra grande, Precio | Ocupación y los botones de acercar no caben en una sola línea.
         val estrecho = grande || LocalConfiguration.current.screenWidthDp < 392
+        // Letra al doble con una zona elegida: la hoja ya dice nivel y precio; sin la franja ni los chips el plano no desaparece.
+        val soloPlano = elegida != null && androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.6f
 
         val sub = listOfNotNull(
             event.title.takeIf { it.isNotBlank() },
@@ -416,7 +418,7 @@ internal fun V4ElegirLugares(
                     estilo = estilo,
                     conSegmentado = false,
                     franja = { acciones ->
-                        V4FranjaDelPlano(
+                        if (!soloPlano) V4FranjaDelPlano(
                             capa = capa,
                             onCapa = { capa = it },
                             acciones = acciones,
@@ -435,7 +437,7 @@ internal fun V4ElegirLugares(
             if (zonas != null && zonas.zonas.isNotEmpty() && destino != AlturaHoja.Alta) {
                 val conDesdeTuAsiento = hay3D && asientosElegidos.isNotEmpty()
                 if (capa == CapaPlano.PRECIO) {
-                    if (niveles.isNotEmpty() || conDesdeTuAsiento) {
+                    if ((niveles.isNotEmpty() && !soloPlano) || conDesdeTuAsiento) {
                         LazyRow(
                             Modifier.padding(top = 6.dp, bottom = 10.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -679,7 +681,7 @@ private fun V4HojaDelPlano(
             .then(
                 when {
                     destino == AlturaHoja.Alta -> Modifier.heightIn(max = altoPantalla * 0.86f)
-                    grande -> Modifier.heightIn(max = altoPantalla * 0.62f)
+                    grande -> Modifier.heightIn(max = altoPantalla * 0.56f)
                     else -> Modifier
                 },
             )

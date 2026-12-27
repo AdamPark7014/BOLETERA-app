@@ -37,7 +37,7 @@ struct PromotorSalaHoja: View {
     }
 
     var body: some View {
-        AdminHojaMarco(titulo: "Sala con Black Ticket", subtitulo: evento?.titulo) {
+        AdminHojaMarco(titulo: "Sala", subtitulo: evento?.titulo) {
             switch vista {
             case .lista: lista
             case .nueva: nueva
@@ -319,7 +319,8 @@ struct PromotorAccesosHoja: View {
     @ViewBuilder private func contenido(_ cuentas: [SalaCuenta]) -> some View {
         if cuentas.isEmpty {
             EstadoVacioView(
-                icono: "ph_key", titulo: SalaLogica.sinCuentas, detalle: SalaLogica.sinCuentasTexto, color: piel.bt.text2)
+                icono: "ph_key", titulo: SalaLogica.sinCuentas, detalle: SalaLogica.sinCuentasTexto, color: piel.bt.text2,
+                modulo: "equipo")
         } else {
             CampoBT(titulo: "Buscar", texto: $busqueda, marcador: "Nombre, usuario o sucursal", mayusculas: .never, corregir: false)
             let grupos = SalaLogica.cuentasPorSucursal(cuentas, consulta: busqueda)

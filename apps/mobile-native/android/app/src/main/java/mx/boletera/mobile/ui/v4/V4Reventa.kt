@@ -21,11 +21,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -822,7 +820,7 @@ private fun V4HojaDeCompra(
     val lugar = anuncio.seatLabel
     V4HojaModal(onCerrar = onCerrar, cerrable = paso != V4PasoDeCompra.Iniciando) {
         Column(
-            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 8.dp),
+            Modifier.weight(1f, fill = false).v4Desplazable(fondo = LocalV4.current.card).padding(top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             V4CabeceraDeHoja("Boleto de reventa", anuncio.eventTitle ?: "Evento", lugar)
@@ -934,7 +932,7 @@ private fun V4HojaDePublicar(
     var intentado by rememberSaveable { mutableStateOf(false) }
     V4HojaModal(onCerrar = onCerrar, cerrable = !publicacion.ocupada) {
         Column(
-            Modifier.weight(1f, fill = false).imePadding().verticalScroll(rememberScrollState()).padding(top = 8.dp),
+            Modifier.weight(1f, fill = false).imePadding().v4Desplazable(fondo = LocalV4.current.card).padding(top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             V4CabeceraDeHoja("Poner en reventa", vendible.evento, vendible.ticket.ubicacion)

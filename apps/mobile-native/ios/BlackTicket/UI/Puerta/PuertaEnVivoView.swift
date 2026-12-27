@@ -24,7 +24,7 @@ struct PuertaEnVivoView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                CabeceraPuerta(titulo: "En vivo", modelo: modelo)
+                CabeceraPuerta(titulo: "En vivo", modelo: modelo).v4CabeceraFundida(fondo: piel.fondo)
                 cuerpo
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

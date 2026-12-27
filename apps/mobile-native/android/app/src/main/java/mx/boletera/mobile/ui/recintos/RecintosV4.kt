@@ -142,7 +142,7 @@ internal fun FichaDeCifra(cifra: String, rotulo: String, modifier: Modifier = Mo
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(cifra, style = V4Letra.FigM, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(rotulo, style = V4Letra.Meta, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        mx.boletera.mobile.ui.comun.TextoQueSeEncoge(rotulo, V4Letra.Meta, c.tx2)
     }
 }
 

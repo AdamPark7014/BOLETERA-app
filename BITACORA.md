@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 05:43 UTC · claude-code (hilo de la app móvil) · Sexta tanda: encabezados y pies que se funden, teléfono acostado y letra 2.0
+
+- **iPhone:** los encabezados fijos y los pies con botón (Datos y seguridad, Mis abonos, Lista de espera, En vivo, Perfil del promotor, hojas del panel) se funden con el contenido en vez de cortarlo; las fotos que fallan al cargar se reintentan hasta tres veces; Recordatorios usa el marco de las demás pantallas de la cuenta; «Sala» se llama igual que en Android; más íconos 3D e iniciales donde no hay foto.
+- **Las dos:** en noche, la opción elegida de los selectores se distingue de la pista.
+- **Android, letra 2.0:** nombres de clientes completos con lo gastado debajo, colores de Marca de dos en dos, abonos apilados y plano sin franja al elegir zona. **Acostado:** barra del panel en un renglón y botones a la vista en Puerta y «Evento creado». **Tableta vertical:** portada del evento más alta. Hojas de filtros, reventa y gustos sin cortes secos.
+- **Robots:** el de Android toca el título del evento y no el corazón, y reconoce el inicio del promotor; el de iPhone no toca una fila escondida bajo el título.
+- **Verificación:** parches en verde, compilación y pruebas unitarias: iPhone 52061557318, Android 52063325350. **Nada de esto se ha visto en capturas todavía.**
+- **Falta:** capturas nuevas de las dos (letra grande, acostado, iPad y noche en iPhone) y calificar. Nada publicado.
+- **Paridad:** Web no aplica · API no aplica · Android hecho, sin capturas · iOS hecho, sin capturas.
+
 ## 27-12-2026 05:30 UTC · claude-code (hilo de caja y publicación) · Caja vista en Android con letra grande y en iPhone; «Últimas ventas» completas
 
 - **Android con letra 1.3 (52058970353):** el teclado del cierre queda en el mismo lugar antes y después del primer dígito, y el turno cierra en «Cuadra» ($4,000 vendidos, $2,600 esperados y contados).

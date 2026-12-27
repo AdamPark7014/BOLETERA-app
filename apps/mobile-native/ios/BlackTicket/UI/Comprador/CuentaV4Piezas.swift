@@ -67,7 +67,7 @@ private struct V4CuentaBarraFija: ViewModifier {
                     .padding(.vertical, V4Espacio.s1)
                     .frame(maxWidth: .infinity)
                     .background(c.bg.ignoresSafeArea(edges: .top))
-                    .overlay(alignment: .bottom) { Rectangle().fill(c.line).frame(height: 1) }
+                    .v4CabeceraFundida()
                     .transition(.opacity)
                 }
             }

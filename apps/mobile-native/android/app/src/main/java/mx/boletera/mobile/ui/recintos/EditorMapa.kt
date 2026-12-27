@@ -460,7 +460,7 @@ private fun AccionDeZona(
         verticalArrangement = Arrangement.spacedBy(if (compacta) 2.dp else 6.dp, Alignment.CenterVertically),
     ) {
         glifo(letra)
-        Text(texto, style = V4Letra.Meta, color = letra, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(texto, style = V4Letra.Meta, color = letra, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 

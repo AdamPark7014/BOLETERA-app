@@ -141,7 +141,8 @@ struct DatosYSeguridadView: View {
             .padding(.top, V4Espacio.s3)
             .padding(.bottom, V4Espacio.s2)
             .compradorAnchoLegible(Adaptable.anchoForma)
-            .background(piel.v4.bg.ignoresSafeArea(edges: .bottom))
+            .frame(maxWidth: .infinity)
+            .v4PieFundido()
     }
 
     // MARK: Seguridad

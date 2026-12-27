@@ -46,7 +46,7 @@ HOME = {
     "admin": ["Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
     "gerente": ["Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
     "finanzas": ["Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
-    "promotor": ["Ingreso de boletos", "Cobrado por órdenes", "Ventas por día", "Aún no tienes eventos"],
+    "promotor": ["Ingreso de boletos", "Cobrado por órdenes", "Ventas por día", "Aún no tienes eventos", "Hola, Promotora", "Promotor · "],
     "taquilla": ["Fondo de caja", "Abrir turno", "Abrir con $", "Retomaste", "Conectando con el servidor"],
     "puerta": ["¿Qué función escaneas?", "Apunta al QR del boleto", "Cargando funciones", "No hay funciones"],
 }
@@ -360,6 +360,18 @@ def ida_y_vuelta_a_la_ficha(p: Pantalla, prefijo: str = "") -> None:
     p.captura(prefijo + "inicio-regreso-de-la-ficha", ["Todas las ciudades"], t=15, extra_espera=1)
 
 
+def tocar_titulo(p: Pantalla, titulo: str) -> bool:
+    """Toca la tarjeta de un evento por su nombre, nunca su corazón: acostado, el título puede quedar abajo y solo se ve «Guardar …»."""
+    for _ in range(4):
+        n = [x for x in p.buscar(titulo, ymin=0.12) if not (x.desc or "").lower().startswith(("guardar ", "quitar ", "opciones de "))]
+        if n:
+            p.tocar_nodo(n[0])
+            return True
+        p.bajar(0.25)
+        p.volcar()
+    return False
+
+
 def abrir_evento_por_busqueda(p: Pantalla, consulta: str, titulo: str) -> None:
     """Abre la ficha de un evento desde Buscar (no todos salen en Inicio: «Concierto de Prueba» y «Clásico de prueba» no)."""
     pestana(p, "Buscar", ["Búsquedas populares", "rock este sábado"], t=15)
@@ -372,7 +384,7 @@ def abrir_evento_por_busqueda(p: Pantalla, consulta: str, titulo: str) -> None:
     p.volcar()
     # Con el teléfono acostado la tarjeta del resultado queda bajo el doblez: se baja hasta verla antes de tocarla.
     p.buscar_bajando([titulo], max_pasos=3, ymin=0.12)
-    if not p.tocar_si_hay(titulo, ymin=0.12):
+    if not tocar_titulo(p, titulo):
         raise RuntimeError(f"no encontré «{titulo}» en la búsqueda")
 
 
@@ -559,10 +571,10 @@ def comprador(p: Pantalla) -> None:
         p.esperar(["Gala en el Foro"], t=20, ymin=0.12)
         p.ocultar_teclado()
         p.volcar()
-        if not p.tocar_si_hay("Gala en el Foro", ymin=0.12):
+        if not tocar_titulo(p, "Gala en el Foro"):
             p.tocar_si_hay("Conciertos este fin de semana")
             p.esperar("Gala en el Foro", t=15)
-            p.tocar_si_hay("Gala en el Foro")
+            tocar_titulo(p, "Gala en el Foro")
         p.captura("ficha-arriba", ["Elegir lugares", "Elige tu lugar", "Elige tu lugar en el mapa", "Ver mapa y elegir", "Elegir boletos"], t=40, extra_espera=1.5)
         # ¿La ficha trae su propia escena 3D? La sonda dice si hay un WebView y si dibuja (si no hay, solo lo anota).
         time.sleep(3)
@@ -893,7 +905,7 @@ def comprador(p: Pantalla) -> None:
         p.esperar(["Gala en el Foro"], t=20, ymin=0.12)
         p.ocultar_teclado()
         p.volcar()
-        if not p.tocar_si_hay("Gala en el Foro", ymin=0.12):
+        if not tocar_titulo(p, "Gala en el Foro"):
             raise RuntimeError("no encontré «Gala en el Foro»")
         p.esperar(["Elige tu lugar", "Elegir lugares"], t=40)
         p.bajar(0.35)

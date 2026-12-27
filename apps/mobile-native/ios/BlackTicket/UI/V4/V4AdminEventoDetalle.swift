@@ -602,7 +602,7 @@ struct V4AdminEventoDetalleView: View {
                     if puedeAdministrar {
                         V4AdminFila(
                             glifo: "sliders-horizontal", color: V4Modulos.azul, titulo: "Operación del evento",
-                            detalle: "Venta en vivo, avísame, lista de espera, meta, cupones y exportar",
+                            detalle: "Venta en vivo, avísame, lista de espera, meta, cupones y exportar", modulo: "vender",
                             identificador: "admin.evento.operacion"
                         ) {
                             operacionAbierta = true
@@ -612,7 +612,7 @@ struct V4AdminEventoDetalleView: View {
                     if MiOrganizacion.vePromotores(sesion.usuario?.role, org: sesion.usuario?.organizationId) {
                         V4AdminFila(
                             glifo: "megaphone", color: V4Modulos.ambar, titulo: "Promotores",
-                            detalle: "Quién vende este evento", identificador: "admin.evento.promotores"
+                            detalle: "Quién vende este evento", modulo: "promotor", identificador: "admin.evento.promotores"
                         ) {
                             promotoresAbiertos = true
                         }
@@ -620,7 +620,7 @@ struct V4AdminEventoDetalleView: View {
                     }
                     V4AdminFila(
                         glifo: "cube", color: V4Modulos.violeta, titulo: "Ver el recinto en 3D",
-                        detalle: "El mapa del evento, con los asientos vendidos marcados",
+                        detalle: "El mapa del evento, con los asientos vendidos marcados", modulo: "recintos",
                         identificador: "admin.evento.ver-3d"
                     ) {
                         mapa3DAbierto = true
@@ -633,27 +633,28 @@ struct V4AdminEventoDetalleView: View {
                     V4AdminGrupo {
                         V4AdminFila(
                             glifo: "pencil-simple", color: V4Modulos.azul, titulo: "Editar evento",
-                            detalle: "Datos, horarios, zonas, fases y artistas"
+                            detalle: "Datos, horarios, zonas, fases y artistas", modulo: "eventos"
                         ) {
                             edicion = AdminEvEdicionPedida(eventoId: ficha.id, inicial: nil)
                         }
                         V4AdminFilete()
                         V4AdminFila(
                             glifo: "calendar-star", color: V4Modulos.azul, titulo: "Fechas",
-                            detalle: "Agregar, mover o reprogramar"
+                            detalle: "Agregar, mover o reprogramar", modulo: "agregar_calendario"
                         ) {
                             edicion = AdminEvEdicionPedida(eventoId: ficha.id, inicial: .fechas)
                         }
                         V4AdminFilete()
                         V4AdminFila(
                             glifo: "broadcast", color: V4Modulos.esmeralda, titulo: "Revisar y publicar",
-                            detalle: "Lo que falta antes de que se venda"
+                            detalle: "Lo que falta antes de que se venda", modulo: "ordenes"
                         ) {
                             edicion = AdminEvEdicionPedida(eventoId: ficha.id, inicial: .publicar)
                         }
                         V4AdminFilete()
                         V4AdminFila(
-                            glifo: "copy", color: V4Modulos.pizarra, titulo: "Duplicar", detalle: "Una copia en otra fecha"
+                            glifo: "copy", color: V4Modulos.pizarra, titulo: "Duplicar", detalle: "Una copia en otra fecha",
+                            modulo: "calendario"
                         ) {
                             edicion = AdminEvEdicionPedida(eventoId: ficha.id, inicial: .duplicar)
                         }

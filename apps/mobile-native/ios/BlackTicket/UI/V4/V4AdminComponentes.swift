@@ -76,7 +76,7 @@ enum V4AdminLogica {
 
     /// Lo que dice el eje de horas de la gráfica de Hoy: «0:00», «6:00»… «24:00».
     static func horaDelEje(_ hora: Int) -> String {
-        "\(min(max(hora, 0), 24)):00"
+        String(format: "%02d:00", min(max(hora, 0), 24))
     }
 
     /// El glifo de cada pestaña del admin en la barra v4.

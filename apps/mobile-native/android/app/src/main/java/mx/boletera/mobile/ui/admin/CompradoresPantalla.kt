@@ -201,23 +201,26 @@ internal data class ResultadoDeCompradores(val ordenes: List<OrdenAdmin>, val ha
 @Composable
 private fun FilaDeComprador(c: Comprador, onClick: () -> Unit) {
     val piel = LocalPiel.current
+    // Con letra al tope lo gastado baja con el resto: al lado, el nombre se quedaba en tres letras.
+    val apilada = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.6f
     Carta(Modifier.clickable(role = Role.Button, onClick = onClick)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // El mismo avatar que en Órdenes: iniciales sobre el color del evento de su última compra.
             val clave = c.ordenesRecientes.firstOrNull()?.let { it.eventoId ?: it.evento }?.takeIf { it.isNotBlank() } ?: c.titulo
             V4AvatarIniciales(inicialesDe(c.nombre, c.correo), v4MatizDe(clave), Modifier.padding(end = Esp.M), tam = 44.dp)
             Column(Modifier.weight(1f).padding(end = Esp.S)) {
-                Texto(c.titulo, peso = FontWeight.SemiBold, maxLineas = 1)
+                Texto(c.titulo, peso = FontWeight.SemiBold, maxLineas = if (apilada) 3 else 1)
                 c.correo?.let { if (c.titulo != it) Texto(it, tam = 14.sp, color = piel.tintaSuave, maxLineas = 1) }
                 val ultima = FormatoEquipo.fechaHora24(c.ultimaCompra)
                 Texto(
                     listOfNotNull(cuantos(c.ordenes.size, "orden", "órdenes"), c.boletos.takeIf { it > 0 }?.let { FormatoEquipo.boletos(it) }, ultima.takeIf { it.isNotBlank() }).joinToString(" · "),
                     tam = 12.sp,
                     color = piel.tintaSuave,
-                    maxLineas = 2,
+                    maxLineas = if (apilada) 4 else 2,
                 )
+                if (apilada) Cifra(FormatoEquipo.pesos(c.gastado), 18.sp, piel.tinta)
             }
-            Cifra(FormatoEquipo.pesos(c.gastado), 18.sp, piel.tinta)
+            if (!apilada) Cifra(FormatoEquipo.pesos(c.gastado), 18.sp, piel.tinta)
         }
     }
 }

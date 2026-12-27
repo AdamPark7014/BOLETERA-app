@@ -342,7 +342,7 @@ fun V4Segmentado(
         ) {
             opciones.forEachIndexed { i, texto ->
                 val activo = i == indice
-                val fondo by animateColorAsState(if (activo) c.card else Color.Transparent, tween(220), label = "v4-seg-apilado")
+                val fondo by animateColorAsState(if (!activo) Color.Transparent else if (c.oscuro) c.tx.copy(alpha = 0.18f) else c.card, tween(220), label = "v4-seg-apilado")
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -377,7 +377,8 @@ fun V4Segmentado(
     ) {
         opciones.forEachIndexed { i, texto ->
             val activo = i == indice
-            val fondo by animateColorAsState(if (activo) c.card else Color.Transparent, tween(220), label = "v4-seg")
+            // De noche la pastilla se aclara: con el tono de tarjeta quedaba más oscura que la pista y no se veía cuál va.
+            val fondo by animateColorAsState(if (!activo) Color.Transparent else if (c.oscuro) c.tx.copy(alpha = 0.18f) else c.card, tween(220), label = "v4-seg")
             Box(
                 Modifier
                     .weight(1f)

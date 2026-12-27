@@ -1003,11 +1003,17 @@ private fun PantallaEventoCreado(
     val botonesEnPie = !compacto
     val botones: @Composable ColumnScope.() -> Unit = {
         V4Boton("Publicar", alPublicar, icono = V4AdminGl.Difundir)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // En tableta las cuatro acciones de apoyo caben en un renglón y se ve lo que quedó del evento.
+        if (ancho) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            V4Boton("Arte", { hojaDeArte = true }, Modifier.weight(1f), estilo = V4EstiloBoton.Secundario)
+            V4Boton("Editar", alEditar, Modifier.weight(1f), estilo = V4EstiloBoton.Secundario)
+            V4Boton("Ver evento", alVer, Modifier.weight(1f), estilo = V4EstiloBoton.Texto)
+            V4Boton("Crear otro", alOtro, Modifier.weight(1f), estilo = V4EstiloBoton.Texto)
+        } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             V4Boton("Arte", { hojaDeArte = true }, Modifier.weight(1f), estilo = V4EstiloBoton.Secundario, icono = V4Gl.SparkleFill)
             V4Boton("Editar", alEditar, Modifier.weight(1f), estilo = V4EstiloBoton.Secundario, icono = V4AdminGl.Ajustes)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!ancho) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             V4Boton("Ver evento", alVer, Modifier.weight(1f), estilo = V4EstiloBoton.Texto)
             V4Boton("Crear otro", alOtro, Modifier.weight(1f), estilo = V4EstiloBoton.Texto)
         }

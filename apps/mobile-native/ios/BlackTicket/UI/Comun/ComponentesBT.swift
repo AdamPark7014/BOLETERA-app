@@ -214,6 +214,8 @@ struct DatosFila {
     var subtituloCompleto = false
     /// Clave del ícono 3D del módulo; si el catálogo la trae, va en lugar del ícono en su círculo.
     var modulo: String? = nil
+    /// Una persona: sus iniciales en el círculo, en lugar de un ícono igual para todas.
+    var iniciales: String? = nil
 }
 
 /// Fila de lista de 56 pt (o más si lleva subtítulo): ícono en círculo, título, valor a la derecha, chevron y
@@ -248,6 +250,15 @@ struct FilaBT: View {
             if let modulo = datos.modulo, V4IconoModulo.tieneImagen(modulo) {
                 V4IconoModulo(modulo, lado: 40)
                     .frame(width: 36, height: 36)
+            } else if let iniciales = datos.iniciales, !iniciales.isEmpty {
+                Text(iniciales)
+                    .font(.custom(V4Fuente.semibold, fixedSize: 13))
+                    .foregroundStyle(piel.tinta)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(width: 36, height: 36)
+                    .background(piel.bt.surface3, in: Circle())
+                    .accessibilityHidden(true)
             } else if let icono = datos.icono {
                 if piel.v2 {
                     // v2: sin mosaicos de color. Círculo de superficie 3 y el glifo en oro (en rojo si es peligro).

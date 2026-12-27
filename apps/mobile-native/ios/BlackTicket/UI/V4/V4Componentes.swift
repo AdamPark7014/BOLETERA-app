@@ -237,7 +237,7 @@ struct V4Segmentado: View {
                     withAnimation(V4Mov.suave) { seleccion = i }
                 } label: {
                     Text(texto)
-                        .font(V4Rol.etiqueta.font)
+                        .font(activa ? .custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline) : V4Rol.etiqueta.font)
                         .foregroundStyle(activa ? c.tx : c.tx2)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -245,7 +245,8 @@ struct V4Segmentado: View {
                         .background {
                             if activa {
                                 Capsule(style: .continuous)
-                                    .fill(c.oscuro ? c.card2 : c.card)
+                                    // De noche la pastilla se aclara: con el tono de tarjeta quedaba igual que la pista y no se veía cuál va.
+                                    .fill(c.oscuro ? c.tx.opacity(0.18) : c.card)
                                     .v4Sombra(1, radio: (alto - 6) / 2, c)
                                     .matchedGeometryEffect(id: "pastilla", in: espacio)
                             }
@@ -380,6 +381,8 @@ struct V4Arte: View {
     let fuente: V4ArteFuente
     /// Glifo Phosphor del respaldo (el del ícono del arte o el de la categoría).
     var glifo: String = "ticket"
+    /// Una carga cortada (la fila salió de la pantalla a medio bajar, o falló la red) se repite hasta tres veces: sin esto la foto no volvía.
+    @State private var intento: Int = 0
 
     init(url: URL?, glifo: String = "ticket") {
         self.fuente = V4ArteFuente(url: url)
@@ -400,10 +403,17 @@ struct V4Arte: View {
                         switch fase {
                         case .success(let imagen):
                             anclada(imagen, en: geo.size)
+                        case .failure:
+                            Color.clear.task {
+                                guard intento < 3 else { return }
+                                try? await Task.sleep(nanoseconds: UInt64(400_000_000 * (intento + 1)))
+                                if !Task.isCancelled { intento += 1 }
+                            }
                         default:
                             Color.clear
                         }
                     }
+                    .id("\(url.absoluteString)|\(intento)")
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)

@@ -320,7 +320,7 @@ struct V4AdminArtistasView: View {
                 ForEach(lista) { (a: OrgArtista) in
                     if a.id != lista.first?.id { V4AdminFilete() }
                     OrgFila(titulo: a.nombre, detalle: a.resumen, accion: { abrir(.uno(a)) }) {
-                        FotoArtista(ruta: a.imagen, lado: 48)
+                        FotoArtista(ruta: a.imagen, lado: 48, nombre: a.nombre)
                     }
                     .accessibilityIdentifier("artistas.fila")
                 }
@@ -400,7 +400,7 @@ private struct ArtistaHoja: View {
 
     @ViewBuilder private var campos: some View {
         let faltas: [String: String] = OrgArtistas.faltas(f)
-        if !MiOrganizacion.limpio(f.imagen).isEmpty { FotoArtista(ruta: f.imagen, lado: 88) }
+        if !MiOrganizacion.limpio(f.imagen).isEmpty { FotoArtista(ruta: f.imagen, lado: 88, nombre: f.nombre) }
         CampoBT(titulo: "Nombre", texto: $f.nombre, mayusculas: .words, error: intento ? faltas["nombre"] : nil)
             .accessibilityIdentifier("artistas.nombre")
         CampoBT(titulo: "Género", texto: $f.genero, error: faltas["genero"])
@@ -423,7 +423,7 @@ private struct ArtistaHoja: View {
 
     /// Para quien solo consulta: lo que hay, sin campos apagados.
     @ViewBuilder private var ficha: some View {
-        FotoArtista(ruta: f.imagen, lado: 88)
+        FotoArtista(ruta: f.imagen, lado: 88, nombre: f.nombre)
         if !f.bio.isEmpty { Text(f.bio).font(V4Rol.cuerpo.font).foregroundStyle(piel.v4.tx) }
         if !(f.instagram + f.spotify + f.sitio).isEmpty {
             V4Tarjeta {

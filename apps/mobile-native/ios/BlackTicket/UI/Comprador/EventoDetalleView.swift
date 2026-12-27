@@ -1321,7 +1321,7 @@ struct EventoArtistaFila: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            FotoArtista(ruta: artista.image, lado: 48)
+            FotoArtista(ruta: artista.image, lado: 48, nombre: artista.name)
             VStack(alignment: .leading, spacing: 2) {
                 Text(artista.name)
                     .font(Tipografia.texto(16, .semibold))
@@ -1351,14 +1351,24 @@ struct FotoArtista: View {
     @Environment(\.piel) private var piel
     let ruta: String?
     let lado: CGFloat
+    /// Con el nombre, sin foto se ven sus iniciales y no una silueta igual para todos.
+    var nombre: String? = nil
 
     var body: some View {
         ZStack {
-            Circle().fill(piel.destacado)
-            IconoBT("person.fill", tam: 22)
-                .font(.system(size: lado * 0.42, weight: .semibold))
-                .foregroundStyle(piel.acento)
-                .accessibilityHidden(true)
+            if let nombre, !nombre.isEmpty {
+                Circle().fill(piel.bt.surface3)
+                Text(inicialesDe(nombre: nombre))
+                    .font(.custom(V4Fuente.semibold, fixedSize: lado * 0.34))
+                    .foregroundStyle(piel.tinta)
+                    .accessibilityHidden(true)
+            } else {
+                Circle().fill(piel.destacado)
+                IconoBT("person.fill", tam: 22)
+                    .font(.system(size: lado * 0.42, weight: .semibold))
+                    .foregroundStyle(piel.acento)
+                    .accessibilityHidden(true)
+            }
             if let url = enlaceSeguro(ruta) ?? Configuracion.urlImagen(ruta) {
                 AsyncImage(url: url) { (fase: AsyncImagePhase) in
                     switch fase {

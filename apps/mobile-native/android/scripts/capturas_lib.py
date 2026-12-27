@@ -416,6 +416,9 @@ class Pantalla:
         """
         alternativas = _como_lista(q)
         res: list[Nodo] = []
+        # Teléfono acostado: el encabezado ocupa el doble de la pantalla (hay la mitad de alto).
+        if ymax is not None and ymax < 0.4 and os.environ.get("PANTALLA") == "telefono-h":
+            ymax *= 2
         for n in self.visibles():
             if ymin is not None and n.cy < ymin * self.H:
                 continue
@@ -737,7 +740,14 @@ class Pantalla:
 
     def captura(self, nombre: str, marcadores, t: float = 20, extra_espera: float = 0.0, **kw) -> bool:
         """Espera un marcador propio de la pantalla y, solo entonces, guarda el PNG `<perfil>-<nombre>.png`."""
-        n = self.esperar(marcadores, t=t, **kw)
+        acostado = os.environ.get("PANTALLA") == "telefono-h"
+        n = self.esperar(marcadores, t=min(t, 12) if acostado else t, **kw)
+        # Teléfono acostado: lo que se busca puede quedar justo abajo; se baja de a poco antes de darlo por perdido.
+        for _ in range(3 if acostado else 0):
+            if n is not None:
+                break
+            self.bajar(0.3)
+            n = self.esperar(marcadores, t=2, **kw)
         if extra_espera:
             time.sleep(extra_espera)
         png = self.pantallazo()

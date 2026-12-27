@@ -122,6 +122,7 @@ struct AjustesDeRecordatoriosView: View {
     @Environment(\.piel) private var piel
     @Environment(\.openURL) private var abrirURL
     @Environment(\.scenePhase) private var escena
+    @Environment(\.dismiss) private var cerrar
     @Environment(SessionStore.self) private var sesion
     @Environment(CompradorNavegacion.self) private var nav
 
@@ -133,10 +134,9 @@ struct AjustesDeRecordatoriosView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Esp.m) {
-                EncabezadoPantalla(titulo: "Recordatorios")
+                V4CuentaEncabezado(titulo: "Recordatorios") { cerrar() }
                 HStack(spacing: Esp.s + Esp.mini) {
-                    IconoBT("ph_bell_ringing", tam: 24, relleno: false)
-                        .foregroundStyle(piel.acento)
+                    V4IconoModulo("recordatorios", lado: 40)
                         .accessibilityHidden(true)
                     Toggle(isOn: Binding(get: { encendido }, set: { (nuevo: Bool) in Task { await cambiar(nuevo) } })) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -165,18 +165,12 @@ struct AjustesDeRecordatoriosView: View {
                     .font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
                     .padding(.horizontal, Esp.mini)
             }
-            .padding(.horizontal, Esp.margen)
-            .padding(.top, Esp.mini)
+            .padding(.horizontal, V4Espacio.margen)
+            .padding(.top, V4Espacio.s2)
             .padding(.bottom, Esp.xl)
             .compradorAnchoLegible(Adaptable.anchoForma)
         }
-        .scrollIndicators(.hidden)
-        .background(piel.fondo.ignoresSafeArea())
-        .ocultaBarraInferior()
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(piel.fondo, for: .navigationBar)
-        .toolbarColorScheme(piel.esquema, for: .navigationBar)
+        .paginaDeCuentaV4()
         .task { estado = await RecordatoriosLocales.permiso() }
         // Al volver de Ajustes del sistema se vuelve a leer el permiso y se ponen los avisos al día.
         .onChange(of: escena) { _, nueva in

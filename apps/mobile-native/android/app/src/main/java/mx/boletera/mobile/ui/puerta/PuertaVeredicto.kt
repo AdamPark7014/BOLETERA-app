@@ -528,7 +528,8 @@ private fun BotonDeVeredicto(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = if (principal) 64.dp else 56.dp)
+            // Acostado los botones bajan un poco: lo que dice el boleto se quedaba a medio renglón.
+            .heightIn(min = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480) 48.dp else if (principal) 64.dp else 56.dp)
             .then(
                 if (principal) {
                     Modifier.shadow(10.dp, forma, clip = false, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.35f))
@@ -545,7 +546,7 @@ private fun BotonDeVeredicto(
                 },
             )
             .clickable(role = Role.Button, onClickLabel = texto, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480) 4.dp else 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {

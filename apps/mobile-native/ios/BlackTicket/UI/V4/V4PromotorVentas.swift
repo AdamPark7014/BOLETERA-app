@@ -50,6 +50,7 @@ struct V4PromotorVentasContenido: View {
                 glifo: "bank",
                 titulo: "Estado de cuenta",
                 detalle: "Cobrado, descuentos, reserva y neto, para compartir",
+                modulo: "liquidaciones",
                 accion: alAbrirEstadoDeCuenta
             )
         }

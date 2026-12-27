@@ -352,7 +352,7 @@ private fun V4SelloDeEntrada(glifo: Int, tam: Dp = 96.dp) {
  * título va sobre negro casi pleno, nunca sobre una cara) y el logo arriba. Sin carteles queda el negro con un halo champaña.
  */
 @Composable
-private fun V4Portada(carteles: List<String>, compacta: Boolean, modifier: Modifier, conTitulo: Boolean = true) {
+private fun V4Portada(carteles: List<String>, compacta: Boolean, modifier: Modifier, conTitulo: Boolean = true, enPanel: Boolean = false) {
     Box(modifier.background(PORTADA_NEGRA).clipToBounds()) {
         if (carteles.size >= 3 && !compacta) V4Collage(carteles)
         else Box(Modifier.matchParentSize().background(Brush.radialGradient(listOf(V4Oro.C500.copy(alpha = 0.22f), Color.Transparent))))
@@ -370,11 +370,14 @@ private fun V4Portada(carteles: List<String>, compacta: Boolean, modifier: Modif
             PlacaMarca(if (compacta) 48.dp else 64.dp)
         }
         if (conTitulo && !compacta) {
+            // Arriba de la forma, el título empieza donde empiezan los campos: en tableta vertical quedaba solo en la orilla.
+            val pos = if (enPanel) Modifier.align(Alignment.BottomStart).navigationBarsPadding()
+            else Modifier.align(Alignment.BottomCenter).widthIn(max = ANCHO_FORMA).fillMaxWidth()
             Text(
                 "Tu lugar\nte espera",
                 color = Color.White,
                 style = V4Letra.Display,
-                modifier = Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = V4Dim.Pad, end = V4Dim.Pad, bottom = 52.dp).semantics { heading() },
+                modifier = pos.padding(start = V4Dim.Pad, end = V4Dim.Pad, bottom = 52.dp).semantics { heading() },
             )
         }
     }
@@ -540,7 +543,7 @@ private fun V4PantallaEntrar(
 
     if (horizontal) {
         Row(Modifier.fillMaxSize().background(c.bg)) {
-            V4Portada(carteles, compacta = false, modifier = Modifier.weight(0.9f).fillMaxHeight())
+            V4Portada(carteles, compacta = false, modifier = Modifier.weight(0.9f).fillMaxHeight(), enPanel = true)
             Box(Modifier.weight(1.1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 Column(
                     Modifier

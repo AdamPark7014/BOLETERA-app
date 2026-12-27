@@ -122,6 +122,12 @@ internal fun AbonosPantalla(
         pie = if (puedeEditar) ({
             if (seccion == 0) {
                 BotonBT("Crear abono", { hoja = HojaDeAbonos.AbonoNuevo }, icono = Ph.Plus)
+            } else if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480) {
+                // Teléfono acostado: los dos en un renglón, que apilados tapaban la lista.
+                Row(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+                    BotonBT("Dar de alta a un socio", { hoja = HojaDeAbonos.SocioNuevo }, Modifier.weight(1f), estilo = EstiloBoton.Secundario, icono = Ph.UserCheck)
+                    BotonBT("Crear plan", { hoja = HojaDeAbonos.PlanNuevo }, Modifier.weight(1f), icono = Ph.Plus)
+                }
             } else {
                 BotonBT("Crear plan", { hoja = HojaDeAbonos.PlanNuevo }, icono = Ph.Plus)
                 BotonBT("Dar de alta a un socio", { hoja = HojaDeAbonos.SocioNuevo }, estilo = EstiloBoton.Secundario, icono = Ph.UserCheck)
@@ -174,7 +180,7 @@ private fun ListaDeAbonos(lista: List<AbonoAdmin>, onAbrir: (String) -> Unit) {
     lista.forEach { a ->
         Carta(Modifier.clickable(role = Role.Button, onClickLabel = "Abrir el abono ${a.nombre}") { onAbrir(a.id) }) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-                Texto(a.nombre, Modifier.weight(1f), peso = FontWeight.SemiBold, maxLineas = 2)
+                Texto(a.nombre, Modifier.weight(1f), peso = FontWeight.SemiBold, maxLineas = 4)
                 Etiquetita(a.estado, if (a.activo && !a.agotado) piel.exito else piel.tintaSuave)
             }
             Texto(
@@ -361,6 +367,16 @@ private fun SeccionDeMembresias(
         is EstadoCarga.Listo -> {
             (metricas as? EstadoCarga.Listo)?.dato?.let { m ->
                 Carta {
+                    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.6f) {
+                        // Letra al doble: una cifra por renglón; a dos columnas se partía «Renovación».
+                        Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+                            CifraDeReporte("Socios activos", FormatoEquipo.entero(m.activos), Modifier.fillMaxWidth())
+                            CifraDeReporte("Renovación", porcentajeDeFraccion(m.renovacion), Modifier.fillMaxWidth())
+                            CifraDeReporte("Ingresos 12 meses", FormatoEquipo.pesos(m.ingresos12m), Modifier.fillMaxWidth())
+                            CifraDeReporte("Al mes", FormatoEquipo.pesos(m.mensual), Modifier.fillMaxWidth())
+                        }
+                        return@Carta
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.M)) {
                         CifraDeReporte("Socios activos", FormatoEquipo.entero(m.activos), Modifier.weight(1f))
                         CifraDeReporte("Renovación", porcentajeDeFraccion(m.renovacion), Modifier.weight(1f))
