@@ -199,6 +199,50 @@ test('sin ventas o sin con qué comparar, nunca en verde ni azul', () => {
   });
 });
 
+test('sin vender nada cuando ya debía llevar 30 % o más, va atrasado aunque falten semanas', () => {
+  const lejos = { vendidos: 0, empieza: '2027-01-20T02:00:00Z' };
+  const con = (expectedPace: number) =>
+    ritmoDe({ paceDelta: -expectedPace, expectedPace }, true, lejos, AHORA).texto;
+  assert.equal(con(0.4), 'Atrasado');
+  assert.equal(con(0.2), 'Sin ventas aún');
+});
+
+test('decisiones: avisa de lo que abre hoy sin vender, no de lo de mañana ni de borradores', () => {
+  const evento = (id: string, startsAt: string, vendidos = 0, publicado = true) => ({
+    id,
+    title: `Evento ${id}`,
+    startsAt,
+    capacidad: 1400,
+    vendidos,
+    publicado,
+  });
+  const con = (eventos: ReturnType<typeof evento>[]) =>
+    armarDecisiones({
+      porReembolsar: NADA,
+      reembolsos: { filas: [], hayMas: false },
+      sinRed: 0,
+      sinConfirmar: NADA,
+      zonas: [],
+      eventos,
+      ahora: AHORA,
+    });
+  const hoy = '2026-12-26T02:00:00Z'; // 25-12 20:00 en México
+  const uno = con([
+    evento('a', hoy),
+    evento('b', '2026-12-27T02:00:00Z'),
+    evento('c', hoy, 5),
+    evento('d', hoy, 0, false),
+  ]);
+  assert.equal(uno.total, 1);
+  assert.equal(uno.filas[0]!.titulo, 'Evento a es hoy y no ha vendido');
+  assert.equal(uno.filas[0]!.detalle, '20:00 h · 0 de 1,400 boletos');
+  assert.equal(uno.filas[0]!.href, '/events/a');
+  const varios = con([evento('a', hoy), evento('b', hoy), evento('c', hoy)]);
+  assert.equal(varios.filas[0]!.titulo, '3 eventos de hoy no han vendido');
+  assert.equal(varios.filas[0]!.detalle, 'Evento a, Evento b y 1 más');
+  assert.equal(varios.total, 1);
+});
+
 test('la curva acumulada y su trazo', () => {
   assert.deepEqual(acumular([{ value: 1 }, { value: 0 }, { value: 4 }]), [1, 1, 5]);
   const t = trazo([0, 10], 3, 10, 112, 62, 6);

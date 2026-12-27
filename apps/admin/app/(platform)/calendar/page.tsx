@@ -73,6 +73,20 @@ function statusLabel(status: string): string {
   return STATUS_LABEL[status] ?? status.replaceAll('_', ' ').toLocaleLowerCase('es-MX');
 }
 
+/** En el panel nuevo, las mismas palabras que la lista de Eventos. */
+const ESTADO_NUEVO: Record<string, string> = {
+  SCHEDULED: 'En venta',
+  LIVE: 'En vivo',
+  COMPLETED: 'Terminado',
+};
+
+/** Dónde se puede partir una palabra larga en la celda del mes: «Contem-po-rá-neo». */
+function conCortes(texto: string): string {
+  return texto.replace(/\p{L}{10,}/gu, (palabra) =>
+    palabra.replace(/(?<=.{3}[aeiouáéíóú])(?=[bcdfghjklmnñpqrstvxyz][aeiouáéíóú].)/giu, '\u00AD')
+  );
+}
+
 function pad(value: number) {
   return String(value).padStart(2, '0');
 }
@@ -328,10 +342,10 @@ function CalendarContent() {
       { value: '', label: 'Todos los estados' },
       ...values.map((status) => ({
         value: status,
-        label: `${statusLabel(status)} · ${allEvents.filter((event) => event.status === status).length}`,
+        label: `${(nuevo ? ESTADO_NUEVO[status] : null) ?? statusLabel(status)} · ${allEvents.filter((event) => event.status === status).length}`,
       })),
     ];
-  }, [allEvents]);
+  }, [allEvents, nuevo]);
 
   const venueOptions = useMemo(() => {
     const values = Array.from(new Set(allEvents.map((event) => event.venue).filter(Boolean))).sort(
@@ -398,9 +412,14 @@ function CalendarContent() {
 
   return (
     <section>
-      <header className={styles.sectionHead}>
+      <header className={`${styles.sectionHead} ${local.cabeza}`}>
         <h1 className={styles.sectionTitle}>Calendario</h1>
         <p className={styles.quiet}>{formatRangeTitle(view, anchor)}</p>
+        {nuevo ? (
+          <Link href="/events/new" className={local.crear}>
+            Programar evento
+          </Link>
+        ) : null}
       </header>
 
       <div className={styles.stack}>
@@ -557,7 +576,7 @@ function CalendarContent() {
                           {events.slice(0, perCell).map((event) => (
                             <span key={event.id} className={local.item}>
                               {event.startTime ? <time>{event.startTime} </time> : null}
-                              {nuevo ? partirNombre(event.title).nombre : event.title}
+                              {nuevo ? conCortes(partirNombre(event.title).nombre) : event.title}
                             </span>
                           ))}
                           {events.length > perCell ? (
@@ -621,7 +640,9 @@ function CalendarContent() {
         <Link href="/events/series" className={local.link}>
           Ver series
         </Link>
-        <TicketButton onClick={() => router.push('/events/new')}>Programar evento</TicketButton>
+        {nuevo ? null : (
+          <TicketButton onClick={() => router.push('/events/new')}>Programar evento</TicketButton>
+        )}
       </div>
     </section>
   );
@@ -647,7 +668,11 @@ function Dia({ date, esHoy, events }: { date: string; esHoy: boolean; events: Ca
                   <b>{nombre}</b>
                   {gira ? <span>{gira}</span> : null}
                   <span>{event.venue || 'Recinto por confirmar'}</span>
-                  <small>{statusLabel(event.status)}</small>
+                  <small>
+                    {event.status === 'SCHEDULED' && date < todayKey()
+                      ? 'Terminado'
+                      : (ESTADO_NUEVO[event.status] ?? statusLabel(event.status))}
+                  </small>
                 </span>
               </Link>
             </li>

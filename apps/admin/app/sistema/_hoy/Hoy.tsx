@@ -196,6 +196,12 @@ function Decisiones({
     ...opciones,
   });
   const campana = useAvisos(token, role);
+  const cartelera = useEvents();
+  const verEventos = modulos.has('admin.eventos');
+  const eventos = useMemo(
+    () => (verEventos ? eventosPorVenir(cartelera.data) : []),
+    [verEventos, cartelera.data]
+  );
   const sinRed = campana.alerts?.find((a) => a.key === 'sin_red')?.count ?? 0;
 
   const zonas = useMemo<AlertaZona[]>(
@@ -225,8 +231,9 @@ function Decisiones({
         sinRed,
         sinConfirmar: sinConfirmar.data ?? { filas: [], total: 0 },
         zonas,
+        eventos,
       }),
-    [porReembolsar.data, reembolsos.data, sinRed, sinConfirmar.data, zonas]
+    [porReembolsar.data, reembolsos.data, sinRed, sinConfirmar.data, zonas, eventos]
   );
   const cargando =
     opciones.enabled && (porReembolsar.isPending || reembolsos.isPending || sinConfirmar.isPending);

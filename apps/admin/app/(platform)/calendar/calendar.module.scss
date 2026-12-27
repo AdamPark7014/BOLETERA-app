@@ -237,7 +237,8 @@
 
 // Tableta: la columna mide 80 px; las palabras largas se parten con guion y la hora va en su renglón.
 :global([data-marco-unico]) .item {
-  hyphens: auto;
+  hyphens: manual;
+  overflow-wrap: break-word;
 }
 @media (max-width: 1100px) {
   :global([data-marco-unico]) .item time {
@@ -362,6 +363,35 @@
       grid-template-columns: minmax(0, 1fr) 300px;
       gap: 20px;
       align-items: start;
+    }
+  }
+}
+
+// Crear va junto al título, no al final de la página.
+:global([data-marco-unico]) .cabeza {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+
+  .crear {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 999px;
+    background: var(--text);
+    color: var(--ink-raised);
+    font: 600 15px/20px var(--font-text, inherit);
+    text-decoration: none;
+
+    &:hover {
+      opacity: 0.88;
+    }
+    &:active {
+      transform: scale(0.98);
     }
   }
 }

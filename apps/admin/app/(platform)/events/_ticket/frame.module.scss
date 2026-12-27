@@ -4228,3 +4228,20 @@ button.kpi:focus-visible {
     box-sizing: border-box;
   }
 }
+
+/* Panel nuevo: en los ajustes, todos los controles y valores terminan en la misma orilla derecha. */
+:global([data-marco-unico]) .canvas .stack > :global([data-param]) > section {
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 0;
+  min-height: 64px;
+
+  &:has(> div + div) > div:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  > :nth-child(n + 2) {
+    grid-column: 2;
+    justify-self: end;
+    margin: 0;
+  }
+}

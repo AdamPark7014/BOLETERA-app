@@ -33,6 +33,16 @@ export type AlertaZona = {
   icono?: Decision['icono'];
 };
 
+/** Evento publicado que aún no pasa, con lo que se necesita para saber si hoy abre puertas sin haber vendido. */
+export type EventoDeHoy = {
+  id: string;
+  title: string;
+  startsAt: string;
+  capacidad: number;
+  vendidos: number;
+  publicado: boolean;
+};
+
 export type Decision = {
   clave: string;
   tipo: 'sin_boletos' | 'reembolso' | 'sin_red' | 'pagos' | 'aviso';
@@ -127,6 +137,8 @@ export function armarDecisiones(entrada: {
   sinRed: number;
   sinConfirmar: { filas: OrdenPendiente[]; total: number };
   zonas: readonly AlertaZona[];
+  eventos?: readonly EventoDeHoy[];
+  ahora?: number;
 }): { filas: Decision[]; total: number } {
   const { porReembolsar, reembolsos, sinRed, sinConfirmar, zonas } = entrada;
   // Quien lleva más esperando su boleto va primero.
@@ -183,6 +195,32 @@ export function armarDecisiones(entrada: {
       desde: null,
       href: '/orders/refunds',
       cuenta: 0,
+    });
+  }
+  // Lo que abre hoy sin un solo boleto vendido: es lo único del ritmo que ya no puede esperar.
+  const sinVender = (entrada.eventos ?? []).filter(
+    (e) => e.publicado && e.vendidos <= 0 && diasPara(e.startsAt, entrada.ahora ?? Date.now()) === 0
+  );
+  if (sinVender.length) {
+    const uno = sinVender.length === 1 ? sinVender[0]! : null;
+    filas.push({
+      clave: 'hoy-sin-vender',
+      tipo: 'aviso',
+      icono: 'recintos',
+      titulo: uno
+        ? `${uno.title} es hoy y no ha vendido`
+        : `${sinVender.length} eventos de hoy no han vendido`,
+      detalle: uno
+        ? `${HORA_MX.format(Date.parse(uno.startsAt))} h · 0 de ${uno.capacidad.toLocaleString('es-MX')} boletos`
+        : nombres(
+            // «Artista · Gira»: con varios basta el artista.
+            sinVender.map((e) => e.title.split(' · ')[0]!),
+            sinVender.length
+          ),
+      monto: null,
+      desde: null,
+      href: uno ? `/events/${uno.id}` : '/events',
+      cuenta: 1,
     });
   }
   if (sinRed > 0) {
@@ -274,6 +312,12 @@ export type Ritmo = {
 };
 
 const DIA_MX = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' });
+const HORA_MX = new Intl.DateTimeFormat('es-MX', {
+  timeZone: 'America/Mexico_City',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
 /** Días de calendario (hora de México) que faltan para la función; 0 = hoy. */
 function diasPara(iso: string, ahora: number): number {
   const t = Date.parse(iso);
@@ -283,7 +327,8 @@ function diasPara(iso: string, ahora: number): number {
 
 /**
  * La palabra y el color del avance de un evento, con los mismos cortes que las alertas del API. Sin ventas
- * no hay verde ni azul; con ventas y sin con qué comparar dice «En venta», del mismo verde que en la ficha: a un día sin vender nada ya va atrasado.
+ * no hay verde ni azul; con ventas y sin con qué comparar dice «En venta», del mismo verde que en la ficha: sin vender nada va atrasado a un día
+ * de la función o cuando a estas alturas ya debía llevar 30 % o más.
  */
 export function ritmoDe(
   fila: { paceDelta: number; expectedPace: number } | undefined,
@@ -295,7 +340,7 @@ export function ritmoDe(
   const esperado =
     fila && fila.expectedPace > 0 ? Math.round(Math.min(1, fila.expectedPace) * 100) : null;
   if (evento.vendidos <= 0) {
-    return diasPara(evento.empieza, ahora) <= 1
+    return diasPara(evento.empieza, ahora) <= 1 || (esperado ?? 0) >= 30
       ? { texto: 'Atrasado', tono: 'bad', esperado }
       : { texto: 'Sin ventas aún', tono: 'gris', esperado };
   }

@@ -13,6 +13,7 @@ import { Field, TicketButton } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../events/_shared/api-state';
+import { usePanelNuevo } from '../../../sistema/_panel/contexto';
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import styles from '../../events/_ticket/frame.module.scss';
 import {
@@ -196,6 +197,7 @@ function QueueView({
   hasMore: boolean;
   reload: () => void;
 }) {
+  const nuevo = usePanelNuevo();
   const [openId, setOpenId] = useState<string | null>(rows[0]?.id ?? null);
   const [references, setReferences] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -347,9 +349,19 @@ function QueueView({
                       Abrir la orden
                     </Link>
                   ) : null}
-                  <p className={styles.quiet}>
-                    Primero devuelve el dinero en el portal del banco. Aquí solo queda registrado.
-                  </p>
+                  {nuevo ? (
+                    <ol className={bt.pasos}>
+                      <li>
+                        Devuelve <b>{formatMoney(refund.amount, refund.currency)}</b> en el portal
+                        del banco con la referencia del cobro.
+                      </li>
+                      <li>Regístralo aquí. Black Ticket no mueve el dinero.</li>
+                    </ol>
+                  ) : (
+                    <p className={styles.quiet}>
+                      Primero devuelve el dinero en el portal del banco. Aquí solo queda registrado.
+                    </p>
+                  )}
                   <Field
                     label="Referencia de la devolución"
                     hint="Opcional, pero ayuda a conciliar."
