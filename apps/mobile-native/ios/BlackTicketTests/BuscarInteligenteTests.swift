@@ -540,4 +540,11 @@ final class BuscarInteligenteRedTests: XCTestCase {
         XCTAssertTrue(s.estaVacia)
         XCTAssertTrue(ProtocoloFalso.peticiones.isEmpty)
     }
+
+    func testLosMilesDelPrecioLlevanComaSoloEnPantalla() {
+        XCTAssertEqual(BuscarInteligenteLogica.textoVisible("hasta $1000"), "hasta $1,000")
+        XCTAssertEqual(BuscarInteligenteLogica.textoVisible("hasta $800"), "hasta $800")
+        XCTAssertEqual(BuscarInteligenteLogica.textoVisible("hasta $1,000"), "hasta $1,000")
+        XCTAssertEqual(BuscarInteligenteLogica.textoVisible("Rock"), "Rock")
+    }
 }

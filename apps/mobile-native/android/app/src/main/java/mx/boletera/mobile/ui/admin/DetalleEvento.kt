@@ -1,5 +1,7 @@
 package mx.boletera.mobile.ui.admin
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -146,16 +148,12 @@ internal fun EventoDetalle(
     val cabeceraAbajoPx by remember {
         derivedStateOf { if (lista.firstVisibleItemIndex == 0) (cabeceraAltoPx - lista.firstVisibleItemScrollOffset).toFloat() else 0f }
     }
-    val fraccionDeBarra by remember(sangrado, barraPx) {
-        derivedStateOf {
-            when {
-                !sangrado -> 0f
-                lista.firstVisibleItemIndex > 0 -> 1f
-                // La barra aparece cuando la foto ya casi sube del todo: con la cabecera a la vista no hay barra.
-                else -> ((1.4f * barraPx - cabeceraAbajoPx) / (0.4f * barraPx)).coerceIn(0f, 1f)
-            }
-        }
+    // La barra aparece cuando la foto ya casi sube del todo: con la cabecera a la vista no hay barra.
+    val conBarra by remember(sangrado, barraPx) {
+        derivedStateOf { sangrado && (lista.firstVisibleItemIndex > 0 || (cabeceraAltoPx > 0 && cabeceraAbajoPx <= 1.2f * barraPx)) }
     }
+    // Entra o sale completa: ligada al dedo se quedaba a medias, gris y con el nombre ilegible, si la lista se detenía ahí.
+    val fraccionDeBarra by animateFloatAsState(if (conBarra) 1f else 0f, tween(180), label = "barra-del-evento")
 
     // Diseño v4 (`ui/v4/V4AdminEvento.kt`): cabecera de arte, pestañas en pastilla y la tarjeta oscura del Resumen.
     // Los íconos de la barra de estado van claros mientras la foto oscura está debajo y oscuros cuando ya hay fondo de pantalla.
@@ -258,7 +256,7 @@ internal fun EventoDetalle(
                         val bajado = if (lista.firstVisibleItemIndex == 0) lista.firstVisibleItemScrollOffset / 48.dp.toPx() else 0f
                         alpha = bajado.coerceIn(0f, 1f) * (1f - fraccionDeBarra)
                     }
-                    .background(Brush.verticalGradient(0f to V4Negro, 0.7f to V4Negro.copy(alpha = 0.94f), 1f to Color.Transparent)),
+                    .background(Brush.verticalGradient(0f to V4Negro, 0.75f to V4Negro, 1f to Color.Transparent)),
             )
             V4BarraPlegadaDeEvento(titulo, fraccionDeBarra, mostrarVolver, Modifier.align(Alignment.TopCenter))
             // Volver no se va con la foto: a medio desplazar la ficha se quedaba sin salida a la vista.

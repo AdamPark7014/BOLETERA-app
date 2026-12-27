@@ -430,6 +430,13 @@ enum BuscarInteligenteLogica {
         return partes[1] == "persona" || partes[1] == "personas"
     }
 
+    /// «hasta $1000» se enseña «hasta $1,000». Solo para la pantalla: la frase que se manda a buscar no cambia.
+    static func textoVisible(_ texto: String) -> String {
+        guard let r = texto.range(of: "[$][0-9]{4,}", options: .regularExpression),
+              let monto = Double(texto[r].dropFirst()) else { return texto }
+        return texto.replacingCharacters(in: r, with: Formato.pesos(monto))
+    }
+
     static func tipoDeChip(_ texto: String, filtros: FiltrosEntendidos) -> TipoChipBusqueda {
         let p: String = plano(texto)
         let precios: Set<String> = ["barato", "baratos", "economico", "oferta"]

@@ -367,10 +367,9 @@ struct V4CompraFolio: View {
 
 // MARK: Pantalla
 
-/// El sello chico del color del evento y, a su lado, «¡Listo!» y la frase.
+/// El sello verde de pagado y, a su lado, «¡Listo!» y la frase.
 struct V4CompraEncabezado: View {
     @Environment(\.piel) private var piel
-    @Environment(\.v4Tinte) private var tinte
     @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @State private var visible = false
@@ -383,12 +382,10 @@ struct V4CompraEncabezado: View {
             : AnyLayout(HStackLayout(alignment: .center, spacing: V4Espacio.s4))
         disposicion {
             ZStack {
-                Circle().fill(LinearGradient(colors: [tinte.ev, tinte.evDeepAlto], startPoint: .top, endPoint: .bottom))
-                Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
-                V4Glifo("check", .negrita, tam: 28).foregroundStyle(Color.white)
+                Circle().fill(c.ok)
+                V4Glifo("check", .negrita, tam: 28).foregroundStyle(c.bg)
             }
             .frame(width: 64, height: 64)
-            .shadow(color: tinte.evGlow, radius: 14, x: 0, y: 8)
             .scaleEffect(visible || sinMovimiento ? 1 : 0.6)
             .opacity(visible || sinMovimiento ? 1 : 0)
             .accessibilityHidden(true)

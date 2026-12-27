@@ -1,5 +1,7 @@
 package mx.boletera.mobile.ui.v4
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -183,10 +185,10 @@ fun V4FichaEvento(
     // debajo del reloj ni de la señal. Los íconos de la barra de estado van en claro mientras se ve el arte oscuro de arriba.
     val limite = with(densidad) { (altoArte - 120.dp).toPx() }
     val ventana = with(densidad) { 72.dp.toPx() }
-    val progreso = remember(desplazamiento, limite, ventana) {
-        { ((desplazamiento.value - (limite - ventana)) / ventana).coerceIn(0f, 1f) }
-    }
-    val sobreArte by remember(desplazamiento, limite, ventana) { derivedStateOf { progreso() < 0.5f } }
+    val sobreArte by remember(desplazamiento, limite, ventana) { derivedStateOf { desplazamiento.value < limite - ventana / 2f } }
+    // Entra o sale completo: ligado al dedo se quedaba a medias, gris y con el nombre ilegible, si la ficha se detenía ahí.
+    val solidez = animateFloatAsState(if (sobreArte) 0f else 1f, tween(180), label = "v4-encabezado")
+    val progreso = { solidez.value }
     // Fondo neutro del sistema: el color del evento va solo en los acentos (nada de fondos teñidos que se ven sucios).
     V4Tema(matiz = matiz, barrasClaras = sobreArte, conLavado = false) {
         val c = LocalV4.current
@@ -359,7 +361,7 @@ private fun V4EncabezadoDeLaFicha(
                 // Al subir la foto, su título pasa por debajo de la hora y los botones: un velo negro lo apaga hasta que el encabezado es sólido.
                 val alto = size.height * 1.2f
                 drawRect(
-                    Brush.verticalGradient(0f to V4Negro, 0.75f to V4Negro.copy(alpha = 0.92f), 1f to Color.Transparent, endY = alto),
+                    Brush.verticalGradient(0f to V4Negro, 0.8f to V4Negro, 1f to Color.Transparent, endY = alto),
                     size = size.copy(height = alto),
                     alpha = velo() * (1f - progreso()),
                 )

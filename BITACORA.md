@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 00:35 UTC · claude-code (hilo de la app móvil) · Defectos vistos en las capturas, corregidos en Android y iPhone
+
+- **Android:** la cabecera de la ficha del evento (comprador y administrador) entra o sale completa; antes se quedaba gris a medio desplazar. El administrador toma el tema oscuro en todas sus pantallas; el vacío de Reembolsos usa el estado nuevo; la ciudad sale como «CDMX» en la lista de eventos; Reventa sin subtítulo cuando no hay evento.
+- **iPhone:** vacío de Reventa con ícono 3D, sello de «¡Listo!» plano, precios con coma en las sugerencias de Buscar, botones de Puerta › Buscar sin cortarse y «CDMX» en la lista de eventos.
+- **Recorrido de capturas de Android:** sale de «Crear evento» si se queda a medias y sigue el cobro con tarjeta en dos pasos (Confirmar total, Ya cobré).
+- **Pruebas de lo anterior (`aa2fe80d`):** iPhone 52020944266 en verde; Android 52020941193 en verde en su segundo intento (en el primero GitHub no pudo bajar una librería). Este envío se compila en GitHub: todavía sin resultado.
+- **Pendiente:** confirmar en capturas que la caja cobra al pasar de mixto a efectivo (`e6eb1a7f`), tableta, horizontal, letra grande y calificar. Nada subido a pruebas internas.
+
 ## 26-12-2026 22:46 UTC · claude-code (hilo de la app móvil) · Las seis pantallas nuevas y condiciones de reembolso en Android y iPhone
 
 - **Adam (26-12):** «Sí, continúa perfeccionando y mejorando todo, por favor.» Se tomó como el sí para programar los seis diseños.

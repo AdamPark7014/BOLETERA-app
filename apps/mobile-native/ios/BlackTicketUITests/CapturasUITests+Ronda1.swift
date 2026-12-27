@@ -184,7 +184,7 @@ extension CapturasUITests {
             volcar("sin-fila-reventa")
             return
         }
-        guard buscar([porEtiqueta("Boletos de otras personas"), botonPorEtiqueta("Mis ventas")], timeout: 15) != nil else {
+        guard buscar([botonPorEtiqueta("Mis ventas")], timeout: 15) != nil else {
             omitir("reventa-mis-ventas: la fila no abrió Reventa")
             volcar("sin-reventa-perfil")
             volver()
@@ -207,7 +207,7 @@ extension CapturasUITests {
             volcar("sin-boton-reventa")
             return
         }
-        guard buscar([porEtiqueta("Boletos de otras personas"), botonPorEtiqueta("Mis ventas")], timeout: 15) != nil else {
+        guard buscar([botonPorEtiqueta("Mis ventas")], timeout: 15) != nil else {
             omitir("reventa-comprar: el botón no abrió Reventa")
             volcar("sin-reventa-boletos")
             volver()

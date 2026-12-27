@@ -179,7 +179,7 @@ fun V4ReventaScreen(
                 item(key = "titulo") {
                     V4PantallaTitulo(
                         titulo = "Reventa",
-                        subtitulo = if (!eventoTitulo.isNullOrBlank()) "Solo boletos de $eventoTitulo" else "Boletos de otras personas, con QR nuevo al comprar",
+                        subtitulo = if (!eventoTitulo.isNullOrBlank()) "Solo boletos de $eventoTitulo" else "",
                         onVolver = onVolver,
                     )
                 }

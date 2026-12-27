@@ -70,7 +70,7 @@ struct ReventaView: View {
         if let titulo = tituloEvento, !titulo.isEmpty, eventId != nil {
             return "Solo boletos de \(titulo)"
         }
-        return "Boletos de otras personas, con QR nuevo al comprar"
+        return ""
     }
 
     /// Reventa v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue la de siempre.
@@ -225,7 +225,13 @@ struct ReventaView: View {
                 Task { await recargar(.comprar) }
             }
         case .listo(let lista):
-            if lista.isEmpty {
+            if lista.isEmpty && usaV4 {
+                V4EstadoPantalla(
+                    clave: "reventa", glifo: "ticket", color: V4Modulos.turquesa,
+                    titulo: "Nadie está revendiendo ahora",
+                    detalle: "Cuando alguien ponga un boleto a la venta, lo verás aquí con su precio."
+                )
+            } else if lista.isEmpty {
                 EstadoVacioView(
                     icono: "tag.fill",
                     titulo: "Nadie está revendiendo ahora",

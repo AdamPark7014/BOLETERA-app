@@ -143,13 +143,17 @@ def capturar_boleto(p, prefijo):
     p.al_inicio()
 
 
-def volver_al_inicio(p: Pantalla, perfil: str, pasos: int = 6) -> None:
+def volver_al_inicio(p: Pantalla, perfil: str, pasos: int = 10) -> None:
     """Después de un error: BACK hasta ver algo propio del inicio; si la app se cerró, la vuelve a abrir."""
     for _ in range(pasos):
         p.asegurar_app()
         p.volcar()
         if p.buscar(HOME[perfil]):
             return
+        # «¿Salir sin crear el evento?»: otro BACK cierra el aviso y se quedaba dando vueltas ahí el resto del recorrido.
+        if p.tocar_si_hay("Descartar y salir", exacto=True):
+            time.sleep(1)
+            continue
         p.atras()
 
 
@@ -2080,7 +2084,7 @@ def taquilla(p: Pantalla) -> None:
             time.sleep(1)
         if p.tocar_si_hay("Tarjeta", exacto=True, ymax=0.7):
             time.sleep(1.5)
-            p.captura("cobro-tarjeta", ["Aprobada: registrar venta", "Referencia de la terminal", "Cobra $"], t=15)
+            p.captura("cobro-tarjeta", ["Confirmar total"], t=20)
         if p.tocar_si_hay("Mixto", exacto=True, ymax=0.7):
             time.sleep(1.5)
             p.captura("cobro-mixto", ["¿Cuánto paga en efectivo?", "Tarjeta (el resto)"], t=15)
@@ -2107,9 +2111,10 @@ def taquilla(p: Pantalla) -> None:
         if p.tocar("Cobrar", t=10, exacto=True, ymin=0.78):
             time.sleep(1.5)
             if p.tocar_si_hay("Tarjeta", exacto=True, ymax=0.7):
-                p.esperar(["Aprobada: registrar venta"], t=30)
-                p.captura("cobro-tarjeta-lista", ["Aprobada: registrar venta", "Referencia de la terminal"], t=10)
-                if p.tocar_si_hay("Aprobada: registrar venta"):
+                # Dos pasos: «Confirmar total» (todavía sin terminal) y, con la cifra fija, «Ya cobré».
+                p.tocar("Confirmar total", t=30, exacto=True)
+                p.captura("cobro-tarjeta-lista", ["Cobra en la terminal", "Ya cobré"], t=30)
+                if p.tocar_si_hay("Ya cobré", exacto=True):
                     p.captura("taquilla-exito-tarjeta", ["COBRADO", "Nueva venta", "Cobrado", "Folio"], t=60, extra_espera=1)
                     p.tocar_si_hay("Nueva venta")
                     time.sleep(2)

@@ -96,6 +96,7 @@ import mx.boletera.mobile.ui.v4.V4GustosLogica
 import mx.boletera.mobile.ui.v4.V4GustosTienda
 import mx.boletera.mobile.ui.v4.V4MisGustosScreen
 import mx.boletera.mobile.ui.v4.V4PerfilScreen
+import mx.boletera.mobile.ui.v4.V4Piel
 import mx.boletera.mobile.ui.v4.V4PrimeraVezScreen
 import mx.boletera.mobile.ui.v4.V4SenalesDeGusto
 import mx.boletera.mobile.ui.v4.V4CartelDeReventa
@@ -345,7 +346,8 @@ private fun RaizApp(initialIntent: Intent?) {
         }
         when (sesion.perfil) {
             Perfil.COMPRADOR -> BoleteraApp(initialIntent = initialIntent, vm = vm)
-            Perfil.ADMIN -> AdminApp(vm.api, vm.session, vm::cambiarPerfil, vm::logout)
+            // La piel v4 cubre todo el administrador: sin ella, los estados y botones v4 de «Mi organización» salían claros en Noche.
+            Perfil.ADMIN -> V4Piel { AdminApp(vm.api, vm.session, vm::cambiarPerfil, vm::logout) }
             Perfil.PROMOTOR -> PromotorApp(vm.api, vm.session, vm::cambiarPerfil, vm::logout)
             Perfil.TAQUILLA -> TaquillaApp(vm.api, vm.session, vm::cambiarPerfil, vm::logout)
             Perfil.PUERTA -> PuertaApp(vm.api, vm.session, vm::cambiarPerfil, vm::logout)

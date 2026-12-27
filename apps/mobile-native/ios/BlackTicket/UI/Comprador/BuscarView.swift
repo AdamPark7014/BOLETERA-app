@@ -752,7 +752,7 @@ extension BuscarView {
         guard case .entendida(let busqueda) = modelo.fase else { return [] }
         return busqueda.chips.map { (chip: ChipBusqueda) -> V4FiltroPuesto in
             V4FiltroPuesto(
-                id: chip.id, texto: chip.texto,
+                id: chip.id, texto: BuscarInteligenteLogica.textoVisible(chip.texto),
                 etiquetaAccesible: chip.etiquetaAccesible, pistaAccesible: chip.pistaAccesible
             ) { quitar(chip, de: busqueda) }
         }

@@ -178,7 +178,7 @@ struct BuscarChipsEntendidos: View {
 
     private func boton(_ chip: ChipBusqueda) -> some View {
         ChipBT(
-            titulo: chip.texto,
+            titulo: BuscarInteligenteLogica.textoVisible(chip.texto),
             icono: chip.icono,
             elegido: true,
             quitable: true,

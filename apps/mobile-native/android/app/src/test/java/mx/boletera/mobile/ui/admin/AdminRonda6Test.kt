@@ -34,6 +34,8 @@ class AdminRonda6Test {
 
     @Test fun sinSedeSoloLaCiudad() {
         assertEquals("Puebla", textoLugar("Puebla"))
+        assertEquals("Foro Sol$nbsp· CDMX", lugarCorto("Foro Sol · Ciudad de México"))
+        assertEquals("Arena Ciudad de México", lugarCorto("Arena Ciudad de México · Ciudad de México"))
         assertEquals("", textoLugar(""))
     }
 

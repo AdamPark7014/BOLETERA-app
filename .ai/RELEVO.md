@@ -1,4 +1,6 @@
 # RELEVO
+> **27-12 UTC (app móvil):** defectos de las capturas corregidos en Android y iPhone (cabecera del evento, tema oscuro del administrador, Reembolsos, Reventa, Puerta). `aa2fe80d` en verde en las dos. Falta: compilar este envío, repetir capturas de taquilla y administrador, tableta y calificar. Detalle en BITACORA.md.
+
 > **26-12 (app móvil):** Marca, Artistas, Promotores y Abonos en iPhone, y condiciones de reembolso en Android y iPhone. Las seis pantallas nuevas ya compilan en las dos (Android 52018303402, iPhone 52017907955). Falta: compilar este envío, capturas y calificar. Sin subir a pruebas internas. Detalle en BITACORA.md.
 
 > **26-12 (servidor):** ficha de la organización por perfil y bitácora de las condiciones de reembolso, en main sin publicar (`7e51f56d`). Panel antes o junto con el servidor.

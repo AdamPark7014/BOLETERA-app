@@ -580,7 +580,7 @@ struct HojaAdmisionPuertaView: View {
         ) {
             HStack(spacing: Esp.s) {
                 botonCancelar
-                    .frame(maxWidth: 180)
+                    .frame(maxWidth: 128)
                 botonAdmision
             }
         } else {

@@ -66,7 +66,7 @@ import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.PestanaAdmin
 import mx.boletera.mobile.ui.admin.EventoVista
 import mx.boletera.mobile.ui.admin.etiquetaDeEvento
-import mx.boletera.mobile.ui.admin.textoLugar
+import mx.boletera.mobile.ui.admin.lugarCorto
 import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 
 /*
@@ -557,7 +557,7 @@ internal fun V4TarjetaEventoAdmin(
     val etiqueta = etiquetaDeEvento(e)
     val letraEnorme = LocalDensity.current.fontScale > 1.3f
     val cuando = AdminFechaZona.fechaConNota(e.empieza, e.zona)
-    val lugar = textoLugar(e.lugar)
+    val lugar = lugarCorto(e.lugar)
     V4ConTinteDeEvento(e.imagen) { _ ->
         V4Tarjeta(
             modifier = modifier.then(if (resaltada) Modifier.border(2.dp, c.goldText, RoundedCornerShape(V4Dim.RLg)) else Modifier),

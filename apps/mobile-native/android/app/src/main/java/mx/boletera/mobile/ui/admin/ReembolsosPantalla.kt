@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -51,6 +49,8 @@ import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4Estado
+import mx.boletera.mobile.ui.v4.V4Gl
 
 /** Lo que se ve en la cola de reembolsos. `estado` es el filtro que se manda al API (null = todos). */
 internal enum class FiltroDeReembolsos(val etiqueta: String, val estado: String?) {
@@ -172,11 +172,11 @@ internal fun ReembolsosPantalla(
                     e.aviso?.let { aviso -> item(key = "aviso") { AvisoDeActualizacion(aviso, e.actualizadoMs) } }
                     if (filas.isEmpty()) {
                         item(key = "vacio") {
-                            EstadoVacio(
-                                icono = Icons.Outlined.CheckCircle,
+                            V4Estado(
+                                glifo = V4Gl.Check,
                                 titulo = if (filtro == FiltroDeReembolsos.POR_CERRAR) "Nada por cerrar" else "Sin reembolsos",
-                                frase = if (filtro == FiltroDeReembolsos.POR_CERRAR) "Todos los reembolsos pedidos ya están cerrados." else "Cuando se pida un reembolso aparecerá aquí.",
-                                color = piel.exito,
+                                detalle = if (filtro == FiltroDeReembolsos.POR_CERRAR) "Todos los reembolsos pedidos ya están cerrados." else "Cuando se pida un reembolso aparecerá aquí.",
+                                modulo = "reembolsos",
                             )
                         }
                     }

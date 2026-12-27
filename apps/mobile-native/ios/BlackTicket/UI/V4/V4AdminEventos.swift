@@ -418,7 +418,9 @@ struct V4AdminEventoTarjeta: View {
     }
 
     private var lugar: String {
-        AdminLineaDeDatosLogica.limpiar([evento.recinto ?? "", evento.ciudad ?? ""]).joined(separator: " · ")
+        // «CDMX» para que recinto y ciudad quepan en un renglón al lado del anillo.
+        let ciudad: String = evento.ciudad == "Ciudad de México" ? "CDMX" : (evento.ciudad ?? "")
+        return AdminLineaDeDatosLogica.limpiar([evento.recinto ?? "", ciudad]).joined(separator: " · ")
     }
 
     private var cuando: String {

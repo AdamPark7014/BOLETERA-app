@@ -186,6 +186,11 @@ internal fun textoCuando(empieza: String?, ahora: Long, zona: String? = null): S
     return unirSinPartir(fecha + AdminFechaZona.cuandoEs(empieza, ahora, zona))
 }
 
+private val CIUDAD_DE_MEXICO_AL_FINAL = Regex("·[\\s\u00A0]*Ciudad[\\s\u00A0]de[\\s\u00A0]México$")
+
+/** Como [textoLugar], con la ciudad en «CDMX» para que quepa en un renglón; el nombre del recinto no se toca. */
+internal fun lugarCorto(lugar: String): String = textoLugar(lugar).replace(CIUDAD_DE_MEXICO_AL_FINAL, "· CDMX")
+
 /** «Arena Monterrey · Monterrey»: la sede y la ciudad, partibles solo entre una y otra o por sus espacios. */
 internal fun textoLugar(lugar: String): String {
     val partes = lugar.split(" · ").map { it.trim() }.filter { it.isNotEmpty() }
