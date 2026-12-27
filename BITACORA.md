@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 04:49 UTC · claude-code (hilo de caja y publicación) · Recorrido de Android: el robot encuentra el teclado del cierre con letra grande
+
+- **Visto con letra 1.3 (52054608285, sobre `88b2d356`):** Vender se desvanece antes de la barra de cobro; la hoja de cierre cabe entera; al contar por billetes salen «Faltan» y el PIN sin mover las filas.
+- **El cierre no se alcanzó a ver:** el robot buscaba las teclas en la mitad de abajo de la pantalla y la primera fila queda un poco arriba. Ahora las ubica debajo de «Contar por billetes y monedas». Solo cambia el robot, no la app.
+- **Pendiente:** ver el turno cerrado con letra 1.3 y el recorrido de iPhone (52055678526).
+
 ## 27-12-2026 04:17 UTC · claude-code (hilo de caja y publicación) · Caja de iPhone: «Cobrar» completo y nada debajo del reloj
 
 - **Visto en 52044454996:** el desvanecido de la barra de abajo tapaba el tercio inferior de «Cobrar» y del total, y en la terminal el contenido quedaba debajo del reloj al escribir la referencia. Los dos, corregidos.

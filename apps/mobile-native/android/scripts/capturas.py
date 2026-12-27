@@ -270,6 +270,22 @@ def _cerrar_turno(p: Pantalla) -> list:
     return sorted(p.buscar("Cerrar turno", exacto=True), key=lambda n: n.cy)
 
 
+def _teclas_de_cierre(p: Pantalla) -> dict:
+    """Las teclas del teclado de la hoja de cierre, por su texto. Se ubican debajo de «Contar por billetes y monedas» (en vertical) y no
+    por una altura fija: con letra grande la hoja es más alta y la primera fila queda arriba de la mitad de la pantalla."""
+    tope = 0.2 * p.H
+    if p.H > p.W:
+        boton = p.buscar("Contar por billetes y monedas")
+        # Con el PIN a la vista el botón puede haberse desplazado fuera: entonces basta con dejar fuera la cabecera.
+        tope = boton[0].cy if boton else 0.12 * p.H
+    teclas = {}
+    for n in p.visibles():
+        t = n.text.strip()
+        if len(t) == 1 and t in "0123456789." and n.cy > tope and t not in teclas:
+            teclas[t] = n
+    return teclas
+
+
 def abrir_mas(p: Pantalla) -> None:
     """La pestaña «Más»: quién eres, tus módulos y «Tu cuenta y ajustes»."""
     if not pestana(p, "Más", ["Tu cuenta y ajustes", "Comprar boletos", "Recintos", "Marca y tienda"], t=20):
@@ -2304,9 +2320,9 @@ def taquilla(p: Pantalla) -> None:
             p.captura("corte-cerrar-turno-hoja", ["Efectivo contado", "Debe haber en caja"], t=15)
             # Diseño 79: con un monto muy lejos de lo esperado el cierre pide el PIN de gerente (la regla la decide el API).
             p.volcar()
-            tecla_uno = [n for n in p.visibles() if n.text.strip() == "1" and n.cy > (0.55 if p.H > p.W else 0.25) * p.H]
+            tecla_uno = _teclas_de_cierre(p).get("1")
             if tecla_uno:
-                p.tocar_nodo(tecla_uno[0])
+                p.tocar_nodo(tecla_uno)
                 time.sleep(0.8)
                 p.volcar()
                 p.captura("corte-pin-gerente", ["PIN de gerente", "Faltan", "Sobran"], t=10)
@@ -2363,10 +2379,8 @@ def taquilla(p: Pantalla) -> None:
         esperado = cifras[0].text.strip().lstrip("$").replace(",", "")
         entero, _, centavos = esperado.partition(".")
         teclas_a_tocar = list(entero) + (["."] + list(centavos.rstrip("0")) if centavos.strip("0") else [])
-        teclas = {}
-        for n in p.visibles():
-            if n.text.strip() in list("0123456789.") and n.cy > (0.5 if p.H > p.W else 0.2) * p.H and n.text.strip() not in teclas:
-                teclas[n.text.strip()] = n
+        # Se buscan una sola vez: el teclado no debe moverse mientras se teclea, y si se moviera el turno no cerraría y se vería.
+        teclas = _teclas_de_cierre(p)
         for ch in teclas_a_tocar:
             if ch not in teclas:
                 raise RuntimeError(f"no vi la tecla {ch!r} del teclado")

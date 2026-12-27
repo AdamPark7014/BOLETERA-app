@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 04:49 UTC (caja):** el robot de Android ya ubica el teclado del cierre con letra grande; falta ver el turno cerrado así y las capturas de taquilla de iPhone (52055678526). Detalle en BITACORA.md.
 > **27-12 04:17 UTC (caja):** iPhone: «Cobrar» ya no lo tapa la barra y la terminal no queda debajo del reloj; el recorrido de taquilla debe llegar al Corte. Sigue: capturas de taquilla en iPhone. Detalle en BITACORA.md.
 > **27-12 04:06 UTC (caja):** el teclado del cierre de Android ya no se mueve con letra grande; caja vista con letra 1.3 y tableta. Sigue: captura del cierre, y en iPhone la barra que tapaba «Cobrar» (52051239014) y el Corte. Detalle en BITACORA.md.
 > **27-12 03:38 UTC (app móvil):** quinta tanda en Android y iPhone (3D y QR en tableta, orillas suaves, letra grande). Compila y pasa pruebas; sin capturas. Sigue: capturas y calificar. Detalle en BITACORA.md.
