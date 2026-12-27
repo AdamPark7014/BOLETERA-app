@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 21:06 UTC · claude-code (hilo de caja y publicación) · Vender y Cobrar en 10 (apagado)
+
+- **Decisión de Adam (27-12, «Si continúa»):** la caja nueva se queda como está: sin barra inferior durante la venta en teléfono, cuatro formas de pago en un renglón y asientos de color. No autoriza encenderla ni publicarla.
+- **Notas de `8b3c3f86`** (corrida 52155613878, 15 de 15) con esas tres excepciones: teléfono 10, tableta 10, computadora 10. Sin ellas: 7.4 / 9.5 / 9.5 y ningún detalle menor.
+- **Prueba nueva antes de publicar:** Precios y Reportes entran a las fotos de las pantallas de hoy, y Precios se prueba con varias zonas: «Pedir aprobación» manda a la cola y nunca firma (el envío se intercepta).
+- **En curso:** capturas de taquilla en iPhone con la letra al máximo (corridas 52158851215 y 52158854818).
+
 ## 27-12-2026 20:57 UTC · claude-code (hilo de la app móvil) · Lo que Adam vio en su iPhone (parte iPhone)
 
 - **Eventos:** la lista sale en cuanto llega y el ritmo de venta se agrega después; solo se arma lo que se ve; en «Todos» salen los 6 pasados más recientes y «Ver los N pasados».

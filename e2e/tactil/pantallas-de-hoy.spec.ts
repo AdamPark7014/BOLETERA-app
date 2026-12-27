@@ -19,6 +19,8 @@ const PANTALLAS: [string, string][] = [
   ['panel-calendario', `${ADMIN_URL}/calendar`],
   ['panel-bitacora', `${ADMIN_URL}/audit`],
   ['panel-reembolsos', `${ADMIN_URL}/orders/refunds`],
+  ['panel-precios', `${ADMIN_URL}/pricing`],
+  ['panel-reportes', `${ADMIN_URL}/reports`],
   ['panel-clientes', `${ADMIN_URL}/crm`],
   ['panel-recintos', `${ADMIN_URL}/venues`],
   ['panel-membresias', `${ADMIN_URL}/memberships`],
@@ -55,3 +57,77 @@ for (const [nombre, url] of PANTALLAS) {
     expect.soft(errores, 'errores en la página').toEqual([]);
   });
 }
+
+/**
+ * Precios: el botón dice lo que hace. Las zonas que piden aprobación se mezclan aquí sobre la respuesta real y el envío
+ * se intercepta: ningún precio cambia.
+ */
+test('precios-varias-zonas', async ({ page }, info) => {
+  type Fila = Record<string, unknown>;
+  const piden = [true, true, false];
+  await page.route(/\/pricing\/events\/[^/]+\/recommendations(\?.*)?$/, async (ruta) => {
+    const r = await ruta.fetch();
+    const cuerpo = await r.json();
+    const paquete = cuerpo.recommendations ? cuerpo : cuerpo.data;
+    const base = paquete.recommendations[0] as Fila;
+    paquete.recommendations = piden.map((pide, i) => ({
+      ...base,
+      offerId: `prueba-${i}`,
+      zone: `Zona ${i + 1}`,
+      name: `Zona ${i + 1}`,
+      currentPrice: 1000,
+      recommendedPrice: pide ? 1200 : 1050,
+      direction: 'increase',
+      deltaPercent: pide ? 0.2 : 0.05,
+      requiresApproval: pide,
+      autoApplicable: !pide,
+    }));
+    await ruta.fulfill({ response: r, json: cuerpo });
+  });
+  await page.route(/\/pricing\/offers\/[^/]+\/history/, (ruta) => ruta.fulfill({ json: [] }));
+  const envios: { offerIds: string[]; confirmApproval: boolean }[] = [];
+  await page.route(/\/recommendations\/apply$/, async (ruta) => {
+    const envio = ruta.request().postDataJSON() as (typeof envios)[number];
+    envios.push(envio);
+    const aCola = envio.confirmApproval
+      ? []
+      : envio.offerIds.filter((id) => piden[Number(id.slice(-1))]);
+    await ruta.fulfill({
+      json: {
+        applied: envio.offerIds.filter((id) => !aCola.includes(id)),
+        skipped: [],
+        pendingCreated: aCola,
+      },
+    });
+  });
+
+  await page.goto(`${ADMIN_URL}/pricing`);
+  const elegir = async (zonas: number[]) => {
+    for (const z of zonas) {
+      const fila = page.getByRole('row').filter({ hasText: `Zona ${z}` });
+      await fila.getByRole('button', { name: 'Detalle' }).click();
+      await page.getByRole('switch', { name: `Seleccionar Zona ${z}` }).click();
+      await fila.getByRole('button', { name: 'Cerrar' }).click();
+    }
+  };
+  const barra = page.getByRole('status').filter({ hasText: 'seleccionada' });
+
+  // Todas piden: el botón manda a la cola y no firma.
+  await elegir([1, 2]);
+  await expect(barra.getByRole('button', { name: 'Aprobar y aplicar ahora' })).toBeVisible();
+  await page.screenshot({ path: join(SALIDA, info.project.name, 'panel-precios-elegidos.png') });
+  await barra.getByRole('button', { name: 'Pedir aprobación', exact: true }).click();
+  await expect(page.getByText('2 esperan aprobación')).toBeVisible();
+  expect(envios[0]).toEqual({ offerIds: ['prueba-0', 'prueba-1'], confirmApproval: false });
+
+  // Mezcla: lo dice en el botón y tampoco firma.
+  await elegir([1, 3]);
+  await barra.getByRole('button', { name: 'Aplicar y pedir aprobación' }).click();
+  await expect(page.getByText('1 precio aplicado · 1 espera aprobación')).toBeVisible();
+  expect(envios[1]!.confirmApproval).toBe(false);
+
+  // Ninguna pide: un solo botón.
+  await elegir([3]);
+  await expect(barra.getByRole('button', { name: 'Aplicar precios' })).toBeVisible();
+  await expect(barra.getByRole('button', { name: 'Aprobar y aplicar ahora' })).toHaveCount(0);
+});
