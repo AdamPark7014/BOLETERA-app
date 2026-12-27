@@ -836,6 +836,8 @@ function usePendientes({
     }
     for (const a of (alertas.data?.alerts ?? [])
       .filter((a) => !a.entityId || a.entityId === eventId)
+      // Sin ninguna venta, «Aún sin ventas» ya lo dice: el aviso de ritmo bajo sería lo mismo dos veces.
+      .filter((a) => !(publicado && vendidos === 0 && a.id.startsWith('pace-')))
       .slice(0, 3)) {
       out.push({
         clave: `alerta-${a.id}`,
