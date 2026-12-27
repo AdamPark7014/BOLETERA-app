@@ -324,41 +324,44 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
         <div className="card hueso" aria-busy="true" aria-label="Cargando ventas" />
       ) : (
         <>
-          <div className="fil" data-scroll-x>
-            <label className="chip">
-              <span>Canal: {canal ? channelWord(canal) : 'todos'}</span>
-              <Glifo nombre="caret-down" peso="bold" tam={16} />
-              <select aria-label="Canal" value={canal} onChange={(e) => setCanal(e.target.value)}>
-                <option value="">Todos los canales</option>
-                {CANALES.map((c) => (
-                  <option key={c} value={c}>
-                    {channelWord(c)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="chip">
-              <span>Estado: {estado ? nombreEstado(estado) : 'todos'}</span>
-              <Glifo nombre="caret-down" peso="bold" tam={16} />
-              <select
-                aria-label="Estado"
-                value={estado}
-                onChange={(e) => cambiarUrl({ estado: e.target.value || null })}
-              >
-                <option value="">Todos los estados</option>
-                {ESTADOS.map((e) => (
-                  <option key={e} value={e}>
-                    {nombreEstado(e)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {filtrando ? (
-              <button type="button" className="btn" onClick={limpiar}>
-                Quitar filtros
-              </button>
-            ) : null}
-          </div>
+          {/* Sin nada que filtrar no hay filtros. */}
+          {ventas.data && !filas.length && !filtrando ? null : (
+            <div className="fil" data-scroll-x>
+              <label className="chip">
+                <span>Canal: {canal ? channelWord(canal) : 'todos'}</span>
+                <Glifo nombre="caret-down" peso="bold" tam={16} />
+                <select aria-label="Canal" value={canal} onChange={(e) => setCanal(e.target.value)}>
+                  <option value="">Todos los canales</option>
+                  {CANALES.map((c) => (
+                    <option key={c} value={c}>
+                      {channelWord(c)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="chip">
+                <span>Estado: {estado ? nombreEstado(estado) : 'todos'}</span>
+                <Glifo nombre="caret-down" peso="bold" tam={16} />
+                <select
+                  aria-label="Estado"
+                  value={estado}
+                  onChange={(e) => cambiarUrl({ estado: e.target.value || null })}
+                >
+                  <option value="">Todos los estados</option>
+                  {ESTADOS.map((e) => (
+                    <option key={e} value={e}>
+                      {nombreEstado(e)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {filtrando ? (
+                <button type="button" className="btn" onClick={limpiar}>
+                  Quitar filtros
+                </button>
+              ) : null}
+            </div>
+          )}
 
           {ventas.isError ? (
             <Estado
@@ -567,6 +570,20 @@ function Cifras({
         <div className="card hueso" />
         <div className="card hueso can" />
       </div>
+    );
+  }
+  // Sin una sola venta la lista de abajo ya lo dice: aquí solo queda lo que sí espera algo.
+  if (k && k.ordersCompleted.value === 0 && k.grossRevenue.value <= 0) {
+    if (!porReembolsar) return null;
+    return (
+      <Link key="reembolsos" href="/orders/refunds" className="card porreem">
+        <b>
+          {porReembolsar === 1
+            ? '1 reembolso por revisar'
+            : `${ENTERO.format(porReembolsar)} reembolsos por revisar`}
+        </b>
+        <Glifo nombre="caret-right" peso="bold" tam={16} />
+      </Link>
     );
   }
   return (

@@ -168,6 +168,10 @@ function PreciosBody() {
     recommendations.filter((item) => selectedKeys.includes(item.offerId))
   );
   const summary = useMemo(() => summarizeRecommendations(recommendations), [recommendations]);
+  // Si todo cambio pide aprobación no hay nada que «aplicar»: el botón principal los manda juntos a la cola.
+  const porCambiar = recommendations.filter(isActionable);
+  const pedirTodos =
+    nuevo && canWrite && porCambiar.length > 0 && porCambiar.every((item) => item.requiresApproval);
   const filtered = useMemo(
     () =>
       filterRecommendations(recommendations, {
@@ -359,7 +363,21 @@ function PreciosBody() {
         ) : null}
         <div className={local.toolbar}>
           {/* Aplicar siempre pasa por la vista previa: primero se ven los precios, luego se confirman. */}
-          {!previewMode ? (
+          {pedirTodos && !previewMode ? (
+            <TicketButton
+              disabled={applyMutation.isPending}
+              onClick={() =>
+                void applyOffers(
+                  porCambiar.map((item) => item.offerId),
+                  false
+                )
+              }
+            >
+              {porCambiar.length === 1
+                ? 'Pedir aprobación del cambio'
+                : `Pedir aprobación de los ${formatNumber(porCambiar.length)} cambios`}
+            </TicketButton>
+          ) : !previewMode ? (
             <TicketButton
               variant={canWrite ? 'primary' : 'secondary'}
               disabled={!activeEventId || busy}
@@ -380,6 +398,18 @@ function PreciosBody() {
             {refreshing ? 'Actualizando' : 'Actualizar'}
           </TicketButton>
         </div>
+        {nuevo && bundleQ.data ? (
+          <p className={styles.quiet}>
+            {[
+              `${formatNumber(bundleQ.data.signals.soldTickets)} de ${formatNumber(bundleQ.data.signals.totalCapacity)} boletos vendidos`,
+              summary.increases ? `${formatNumber(summary.increases)} por subir` : null,
+              summary.decreases ? `${formatNumber(summary.decreases)} por bajar` : null,
+              bundleQ.data.enableDynamic === false ? 'los precios no cambian solos' : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        ) : null}
         {readOnlyNote ? (
           <p className={styles.quiet} role="note">
             {readOnlyNote}
@@ -427,78 +457,95 @@ function PreciosBody() {
         </p>
       ) : (
         <>
-          <div
-            className={`${styles.kpis} ${local.block}`}
-            role="group"
-            aria-label="Resumen de precios"
-          >
-            <div className={styles.kpi}>
-              <p className={styles.kpiLabel}>Zonas evaluadas</p>
-              <p className={styles.kpiValue}>{bundleQ.data ? formatNumber(summary.total) : '—'}</p>
-              <p className={styles.kpiNote}>
-                <span className={styles.up}>{formatNumber(summary.increases)} subir</span>
-                <span className={styles.down}>{formatNumber(summary.decreases)} bajar</span>
-                <span>{formatNumber(summary.holds)} igual</span>
-              </p>
-            </div>
-            <div className={styles.kpi}>
-              <p className={styles.kpiLabel}>
-                {nuevo ? 'Ya en la cola de aprobación' : 'Esperan aprobación'}
-              </p>
-              <p
-                className={styles.kpiValue}
-                style={pendingRows.length > 0 ? { color: 'var(--gold)' } : undefined}
-              >
-                {pendingQ.data ? formatNumber(pendingRows.length) : '—'}
-              </p>
-              {pendingRows.some((row) => row.expired) ? (
-                <p className={styles.kpiNote}>
-                  <span className={styles.down}>hay vencidas</span>
+          {nuevo ? null : (
+            <div
+              className={`${styles.kpis} ${local.block}`}
+              role="group"
+              aria-label="Resumen de precios"
+            >
+              <div className={styles.kpi}>
+                <p className={styles.kpiLabel}>Zonas evaluadas</p>
+                <p className={styles.kpiValue}>
+                  {bundleQ.data ? formatNumber(summary.total) : '—'}
                 </p>
-              ) : null}
-            </div>
-            <div className={styles.kpi}>
-              <p className={styles.kpiLabel}>
-                {nuevo ? 'Necesitan aprobación' : 'Se aplican sin aprobación'}
-              </p>
-              <p className={styles.kpiValue}>
-                {bundleQ.data
-                  ? formatNumber(nuevo ? summary.requiresApproval : summary.autoApplicable)
-                  : '—'}
-              </p>
-            </div>
-            <div className={styles.kpi}>
-              <p className={styles.kpiLabel}>Ocupación</p>
-              <p className={styles.kpiValue}>
-                {bundleQ.data ? formatPercent(bundleQ.data.signals.occupancyPercent / 100) : '—'}
-              </p>
-              {bundleQ.data ? (
                 <p className={styles.kpiNote}>
-                  {formatNumber(bundleQ.data.signals.soldTickets)} /{' '}
-                  {formatNumber(bundleQ.data.signals.totalCapacity)}
+                  <span className={styles.up}>{formatNumber(summary.increases)} subir</span>
+                  <span className={styles.down}>{formatNumber(summary.decreases)} bajar</span>
+                  <span>{formatNumber(summary.holds)} igual</span>
                 </p>
-              ) : null}
+              </div>
+              <div className={styles.kpi}>
+                <p className={styles.kpiLabel}>
+                  {nuevo ? 'Ya en la cola de aprobación' : 'Esperan aprobación'}
+                </p>
+                <p
+                  className={styles.kpiValue}
+                  style={pendingRows.length > 0 ? { color: 'var(--gold)' } : undefined}
+                >
+                  {pendingQ.data ? formatNumber(pendingRows.length) : '—'}
+                </p>
+                {pendingRows.some((row) => row.expired) ? (
+                  <p className={styles.kpiNote}>
+                    <span className={styles.down}>hay vencidas</span>
+                  </p>
+                ) : null}
+              </div>
+              <div className={styles.kpi}>
+                <p className={styles.kpiLabel}>
+                  {nuevo ? 'Necesitan aprobación' : 'Se aplican sin aprobación'}
+                </p>
+                <p className={styles.kpiValue}>
+                  {bundleQ.data
+                    ? formatNumber(nuevo ? summary.requiresApproval : summary.autoApplicable)
+                    : '—'}
+                </p>
+              </div>
+              <div className={styles.kpi}>
+                <p className={styles.kpiLabel}>Ocupación</p>
+                <p className={styles.kpiValue}>
+                  {bundleQ.data ? formatPercent(bundleQ.data.signals.occupancyPercent / 100) : '—'}
+                </p>
+                {bundleQ.data ? (
+                  <p className={styles.kpiNote}>
+                    {formatNumber(bundleQ.data.signals.soldTickets)} /{' '}
+                    {formatNumber(bundleQ.data.signals.totalCapacity)}
+                  </p>
+                ) : null}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className={`${styles.stack} ${local.block}`}>
-            <div role="radiogroup" aria-label="Vista de precios" className={local.viewTabs}>
-              {VIEW_OPTIONS.map((option) => {
-                const selected = url.view === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    className={selected ? local.viewTabOn : local.viewTab}
-                    onClick={() => url.setView(option.value)}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
+            {nuevo ? (
+              <Segment
+                label="Vista de precios"
+                value={url.view}
+                options={VIEW_OPTIONS.map((o) =>
+                  o.value === 'aprobaciones' && pendingRows.length > 0
+                    ? { ...o, label: `${o.label} · ${formatNumber(pendingRows.length)}` }
+                    : o
+                )}
+                onChange={url.setView}
+              />
+            ) : (
+              <div role="radiogroup" aria-label="Vista de precios" className={local.viewTabs}>
+                {VIEW_OPTIONS.map((option) => {
+                  const selected = url.view === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      className={selected ? local.viewTabOn : local.viewTab}
+                      onClick={() => url.setView(option.value)}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {url.view !== 'senales' && !(nuevo && !url.query && recommendations.length < 10) ? (
               <Field
                 label="Buscar"
@@ -544,7 +591,7 @@ function PreciosBody() {
                       </div>
                     </>
                   ) : null}
-                  {bundleQ.data?.enableDynamic === false ? (
+                  {!nuevo && bundleQ.data?.enableDynamic === false ? (
                     <p className={styles.tertiary}>Precio dinámico apagado.</p>
                   ) : null}
 
@@ -877,20 +924,22 @@ function RecommendationItem({
         <td className={styles.num} data-etiqueta="Sugerido">
           <strong>{formatCurrency(item.recommendedPrice)}</strong>
         </td>
-        <td style={{ minWidth: 160 }}>
+        <td style={{ minWidth: nuevo ? 88 : 160 }}>
           <div className={local.delta}>
-            <span className={local.deltaTrack} aria-hidden="true">
-              <span
-                className={
-                  item.direction === 'increase'
-                    ? local.deltaUp
-                    : item.direction === 'decrease'
-                      ? local.deltaDown
-                      : local.deltaHold
-                }
-                style={{ width: `${Math.max(width, item.direction === 'hold' ? 0 : 4)}%` }}
-              />
-            </span>
+            {nuevo ? null : (
+              <span className={local.deltaTrack} aria-hidden="true">
+                <span
+                  className={
+                    item.direction === 'increase'
+                      ? local.deltaUp
+                      : item.direction === 'decrease'
+                        ? local.deltaDown
+                        : local.deltaHold
+                  }
+                  style={{ width: `${Math.max(width, item.direction === 'hold' ? 0 : 4)}%` }}
+                />
+              </span>
+            )}
             <span
               className={
                 item.direction === 'increase'

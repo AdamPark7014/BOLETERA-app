@@ -498,6 +498,10 @@ function Ventas({
     return <div className="card hueso" aria-busy="true" aria-label="Cargando las ventas" />;
   }
 
+  // Sin una sola venta hoy, los ejes vacíos y los ceros repetidos no dicen nada: se cuenta en una línea.
+  const vacio = hoy && k != null && k.grossRevenue.value <= 0 && k.ordersCompleted.value === 0;
+  const ayer = previa.at(-1) ?? 0;
+
   const chica = trazo(actual, n, tope, 120, 36, 4);
   const grande = trazo(actual, n, tope, 540, 140, 8);
   const fondo = grande.fin ? `${grande.d}L${grande.fin.x.toFixed(1)} 136L8 136Z` : '';
@@ -555,85 +559,100 @@ function Ventas({
       <section className="card kpi" aria-label={titulo}>
         <div className="cifra">
           <b className="cif">{vendido}</b>
-          <div className="leyg">
-            <span>
-              <i className="h" />
-              {hoy ? 'Hoy' : 'Este periodo'}
-            </span>
-            <span>
-              <i className="a" />
-              {hoy ? 'Ayer' : 'Antes'}
-            </span>
-            {pildora}
-          </div>
+          {vacio ? null : (
+            <div className="leyg">
+              <span>
+                <i className="h" />
+                {hoy ? 'Hoy' : 'Este periodo'}
+              </span>
+              <span>
+                <i className="a" />
+                {hoy ? 'Ayer' : 'Antes'}
+              </span>
+              {pildora}
+            </div>
+          )}
         </div>
-        <div className="graf">
-          <svg
-            viewBox="0 0 540 140"
-            role="img"
-            aria-label={`Ventas acumuladas: ${vendido}. ${hoy ? 'Ayer' : 'Periodo anterior'} en línea punteada.`}
-          >
-            <defs>
-              <linearGradient id="sis-hoy-fondo" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#a68a6b" stopOpacity="0.28" />
-                <stop offset="1" stopColor="#a68a6b" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            {[8, 70, 132].map((y) => (
-              <line key={y} x1="4" x2="536" y1={y} y2={y} stroke="var(--line)" />
-            ))}
-            {fondo ? <path d={fondo} fill="url(#sis-hoy-fondo)" /> : null}
-            <path
-              d={trazo(previa, n, tope, 540, 140, 8).d}
-              fill="none"
-              stroke="var(--tx-3)"
-              strokeWidth="2"
-              strokeDasharray="5 5"
-            />
-            <path
-              d={grande.d}
-              fill="none"
-              stroke="var(--tx)"
-              strokeWidth="3"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-            {grande.fin ? (
-              <circle
-                cx={grande.fin.x}
-                cy={grande.fin.y}
-                r="6"
-                fill="var(--gold-500)"
-                stroke="var(--card)"
-                strokeWidth="2.5"
+        {vacio ? (
+          <p className="sub">
+            {ayer > 0
+              ? `Todavía no hay ventas hoy. Ayer cerró en ${dinero(ayer)}.`
+              : 'Todavía no hay ventas hoy ni las hubo ayer.'}{' '}
+            <button type="button" className="liga" onClick={() => onPeriodo('7d')}>
+              Ver 7 días
+            </button>
+          </p>
+        ) : (
+          <div className="graf">
+            <svg
+              viewBox="0 0 540 140"
+              role="img"
+              aria-label={`Ventas acumuladas: ${vendido}. ${hoy ? 'Ayer' : 'Periodo anterior'} en línea punteada.`}
+            >
+              <defs>
+                <linearGradient id="sis-hoy-fondo" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="#a68a6b" stopOpacity="0.28" />
+                  <stop offset="1" stopColor="#a68a6b" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              {[8, 70, 132].map((y) => (
+                <line key={y} x1="4" x2="536" y1={y} y2={y} stroke="var(--line)" />
+              ))}
+              {fondo ? <path d={fondo} fill="url(#sis-hoy-fondo)" /> : null}
+              <path
+                d={trazo(previa, n, tope, 540, 140, 8).d}
+                fill="none"
+                stroke="var(--tx-3)"
+                strokeWidth="2"
+                strokeDasharray="5 5"
               />
-            ) : null}
-          </svg>
-          <div className="horas">
-            {hoy ? (
-              ['0 h', '6 h', '12 h', '18 h', '24 h'].map((h) => <span key={h}>{h}</span>)
-            ) : (
-              <>
-                <span>{datos.chartData[0]?.label}</span>
-                <span>{datos.chartData.at(-1)?.label}</span>
-              </>
-            )}
+              <path
+                d={grande.d}
+                fill="none"
+                stroke="var(--tx)"
+                strokeWidth="3"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+              {grande.fin ? (
+                <circle
+                  cx={grande.fin.x}
+                  cy={grande.fin.y}
+                  r="6"
+                  fill="var(--gold-500)"
+                  stroke="var(--card)"
+                  strokeWidth="2.5"
+                />
+              ) : null}
+            </svg>
+            <div className="horas">
+              {hoy ? (
+                ['0 h', '6 h', '12 h', '18 h', '24 h'].map((h) => <span key={h}>{h}</span>)
+              ) : (
+                <>
+                  <span>{datos.chartData[0]?.label}</span>
+                  <span>{datos.chartData.at(-1)?.label}</span>
+                </>
+              )}
+            </div>
           </div>
-        </div>
-        <div className="tres">
-          <div>
-            <span>Boletos</span>
-            <b>{k ? ENTERO.format(k.ticketsSold.value) : '—'}</b>
+        )}
+        {vacio ? null : (
+          <div className="tres">
+            <div>
+              <span>Boletos</span>
+              <b>{k ? ENTERO.format(k.ticketsSold.value) : '—'}</b>
+            </div>
+            <div>
+              <span>Ventas</span>
+              <b>{k ? ENTERO.format(k.ordersCompleted.value) : '—'}</b>
+            </div>
+            <div>
+              <span>Neto</span>
+              <b>{k ? dinero(k.netRevenue.value) : '—'}</b>
+            </div>
           </div>
-          <div>
-            <span>Ventas</span>
-            <b>{k ? ENTERO.format(k.ordersCompleted.value) : '—'}</b>
-          </div>
-          <div>
-            <span>Neto</span>
-            <b>{k ? dinero(k.netRevenue.value) : '—'}</b>
-          </div>
-        </div>
+        )}
       </section>
     </>
   );

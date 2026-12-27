@@ -1670,3 +1670,14 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     padding-left: 8px;
   }
 }
+
+/* Ventas en cero: solo queda la fila de los reembolsos que esperan. */
+.bts.panel .porreem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 20px;
+  color: var(--tx);
+}
