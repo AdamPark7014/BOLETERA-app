@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 13:58 UTC (app móvil):** décima tanda completa en main, Android y iPhone/iPad, compila y pasa pruebas. Sigue: repetir capturas, accesibilidad, sin señal y vacías, y calificar por pantalla. Detalle en BITACORA.md.
 > **27-12 13:26 UTC (caja):** en iPhone «Elegir asientos» ya se ve; corregido el robot de capturas para tocarlo. Falta ver la captura con asiento elegido. Detalle en BITACORA.md.
 > **27-12 13:17 UTC (caja):** Puerta de la caja nueva corregida (aviso, tarjetas que se abren y fecha); falta ver y calificar Corte. Detalle en BITACORA.md.
 > **27-12 12:57 UTC (caja):** menú del teléfono corregido y la prueba recorre las cuatro pantallas restantes con una sola sesión; falta su calificación. Detalle en BITACORA.md.

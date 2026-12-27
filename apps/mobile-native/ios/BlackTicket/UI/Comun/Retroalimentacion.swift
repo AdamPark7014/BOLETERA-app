@@ -184,7 +184,7 @@ struct InterruptorBT: View {
                 Text(detalle).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
             }
         }
-        .tint(piel.acento)
+        .tint(piel.v4.ok)
         .padding(.horizontal, Esp.m)
         .padding(.vertical, Esp.s)
         .frame(minHeight: 72)

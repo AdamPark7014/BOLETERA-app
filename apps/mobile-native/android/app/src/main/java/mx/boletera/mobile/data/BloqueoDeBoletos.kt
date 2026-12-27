@@ -26,7 +26,7 @@ enum class DisponibilidadDelBloqueo {
 }
 
 fun textoDelBloqueo(d: DisponibilidadDelBloqueo, activo: Boolean): String = when {
-    d == DisponibilidadDelBloqueo.SinConfigurar -> "Primero pon una huella, rostro o PIN en los ajustes de tu teléfono"
+    d == DisponibilidadDelBloqueo.SinConfigurar -> "Primero pon una huella, rostro o PIN en los ajustes de tu ${Aparato.nombre}"
     activo -> "Encendido · pedimos tu huella, rostro o PIN al abrir un boleto"
-    else -> "Apagado · cualquiera con tu teléfono desbloqueado puede ver tus boletos"
+    else -> "Apagado · cualquiera con tu ${Aparato.nombre} desbloqueado puede ver tus boletos"
 }

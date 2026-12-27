@@ -29,8 +29,9 @@ struct BoletosView: View {
 
     init() {}
 
-    /// Teléfono vertical con el sistema v2: Boletos se ve en el sistema v4 (maqueta 12). iPad y teléfono acostado siguen igual.
-    private var usaV4: Bool { piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) }
+    /// Con el sistema v2, Boletos se ve en el sistema v4 (maqueta 12) en cualquier tamaño: con más ancho, dos columnas.
+    private var usaV4: Bool { piel.v2 }
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetraV4
 
     var body: some View {
         NavigationStack(path: $ruta) {
@@ -443,7 +444,7 @@ struct BoletosTarjetaEvento: View {
 
 // MARK: Boletos en el sistema v4 (maqueta 12)
 
-/// Solo la presentación del iPhone vertical: de dónde salen los boletos, el orden, la ruta de cada evento, «Reventa», el código de
+/// Solo la presentación: de dónde salen los boletos, el orden, la ruta de cada evento, «Reventa», el código de
 /// orden y las copias sin señal son los de arriba, sin cambios.
 extension BoletosView {
     fileprivate var raizV4: some View {
@@ -457,6 +458,7 @@ extension BoletosView {
             .padding(.horizontal, V4Espacio.margen)
             .padding(.top, V4Espacio.s2)
             .padding(.bottom, V4Espacio.s8)
+            .compradorAnchoLegible()
         }
         .scrollIndicators(.hidden)
         .refreshable { await cargar(abrirOrden: false) }
@@ -555,15 +557,21 @@ extension BoletosView {
     }
 
     /// La foto del evento con su punto focal si la cartelera todavía lo trae; si no, la imagen de siempre.
-    private func fotoV4(_ evento: WalletEvent) -> (fuente: V4ArteFuente, glifo: String) {
+    private func fotoV4(_ evento: WalletEvent, columnas: Int) -> (fuente: V4ArteFuente, glifo: String) {
+        let util: CGFloat = min(medidas.ancho, Adaptable.anchoContenido) - 2 * V4Espacio.margen
         if let ficha = modelo.catalogo.first(where: { (e: EventoCatalogo) -> Bool in e.id == evento.id }) {
-            return (V4Imagen.fuente(ficha, variante: "card", ancho: max(320, medidas.ancho - 2 * V4Espacio.margen)), V4Imagen.glifo(ficha))
+            return (V4Imagen.fuente(ficha, variante: "card", ancho: max(320, util / CGFloat(columnas))), V4Imagen.glifo(ficha))
         }
         return (V4ArteFuente(url: Configuracion.urlImagen(modelo.imagen(de: evento))), "ticket")
     }
 
     private func tarjetasV4(_ carteras: [Wallet], pasado: Bool, ahora: Date) -> some View {
-        VStack(spacing: pasado ? V4Espacio.s3 : V4Espacio.s4) {
+        let separacion: CGFloat = pasado ? V4Espacio.s3 : V4Espacio.s4
+        // Dos columnas con ancho de tableta o el teléfono acostado; con letra grande o un solo evento, una.
+        let columnas: Int = medidas.ancho >= 600 && carteras.count > 1 && !Adaptable.esLetraGrande(tamanoDeLetraV4) ? 2 : 1
+        let rejilla: [GridItem] = Array(
+            repeating: GridItem(.flexible(), spacing: V4Espacio.s4, alignment: .top), count: columnas)
+        return LazyVGrid(columns: rejilla, spacing: separacion) {
             ForEach(carteras, id: \.event.id) { (cartera: Wallet) in
                 Button {
                     Haptica.toque(.light)
@@ -572,7 +580,7 @@ extension BoletosView {
                     if pasado {
                         V4TarjetaBoletos(cartera: cartera, pasado: true, imagen: modelo.imagen(de: cartera.event), ahora: ahora)
                     } else {
-                        let foto: (fuente: V4ArteFuente, glifo: String) = fotoV4(cartera.event)
+                        let foto: (fuente: V4ArteFuente, glifo: String) = fotoV4(cartera.event, columnas: columnas)
                         V4BoletoGrande(cartera: cartera, fuente: foto.fuente, glifo: foto.glifo, ahora: ahora)
                     }
                 }

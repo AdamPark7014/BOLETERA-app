@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -58,6 +59,7 @@ import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4PieDeCrear
 import mx.boletera.mobile.ui.v4.V4CampoForm
 import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.v4OrillasDeLista
 import mx.boletera.mobile.ui.v4.v4Sombra
 import kotlin.math.max
 import kotlin.math.min
@@ -268,8 +270,10 @@ private fun CuerpoDeLista(
                 is Carga.Listo -> if (todos.isEmpty()) {
                     VacioRec(Ph.Buildings, "Aún no hay recintos", "Crea el primero y arma su mapa: con una plantilla, describiéndolo o con la foto de un plano.")
                 } else {
+                    val lista = rememberLazyListState()
                     LazyColumn(
-                        Modifier.fillMaxSize().alpha(if (atenuada) 0.6f else 1f),
+                        Modifier.fillMaxSize().alpha(if (atenuada) 0.6f else 1f).v4OrillasDeLista(lista),
+                        state = lista,
                         contentPadding = PaddingValues(horizontal = V4Dim.Pad, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {

@@ -95,6 +95,8 @@ struct VeredictoPuertaView: View {
                 GeometryReader { (geo: GeometryProxy) in
                     cuerpo(a, col, cierre: cierre, ancho: geo.size.width, alto: geo.size.height)
                 }
+                // Acostado, lo de arriba no se pega a la orilla (ni al borde de rayas).
+                .padding(.top, altoClase == .compact ? Esp.m : 0)
                 if let boton = textoDelBoton(a) {
                     BotonDeVeredicto(texto: boton, familia: a.familia, colores: col)
                 }

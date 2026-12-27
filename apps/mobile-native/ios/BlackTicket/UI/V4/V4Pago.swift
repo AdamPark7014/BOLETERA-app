@@ -154,7 +154,7 @@ struct V4PagoBarra: View {
         .padding(.horizontal, V4Espacio.margen - 4)
         .padding(.vertical, V4Espacio.s2)
         .frame(maxWidth: .infinity)
-        .background(c.bg)
+        .v4CabeceraFundida()
     }
 
     @ViewBuilder
@@ -212,7 +212,10 @@ struct V4PagoReloj: View {
             Text(CompraReloj.texto(segundos))
                 .font(Font.custom(V4Fuente.anchoSemibold, size: 18, relativeTo: .headline).monospacedDigit())
                 .foregroundStyle(color)
+                .lineLimit(1)
+                .fixedSize()
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.leading, V4Espacio.s3)
         .padding(.trailing, V4Espacio.s4)
         .frame(minHeight: 44)
@@ -703,9 +706,11 @@ struct V4PagoMetodos: View {
                             plano(plan, total: total)
                         }
                     }
-                    .padding(.horizontal, V4Espacio.s4)
+                    .padding(.leading, V4Espacio.s4)
+                    .padding(.trailing, V4FilaDeLado.aire)
                     .padding(.vertical, 2)
                 }
+                .v4SigueDeLado()
             }
             Text("Si el banco no los ofrece en este comercio, se cobra de contado.")
                 .font(V4Rol.meta.font)
@@ -832,7 +837,7 @@ struct V4PagoPlan: View {
         let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous)
         let etiqueta: String = V4PagoLogica.etiquetaDePlan(meses)
         Button(action: accion) {
-            VStack(spacing: 2) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(etiqueta)
                     .font(Font.custom(V4Fuente.anchoSemibold, size: 16, relativeTo: .body))
                     .foregroundStyle(c.tx)

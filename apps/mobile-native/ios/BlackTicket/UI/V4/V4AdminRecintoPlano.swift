@@ -262,8 +262,10 @@ struct V4AdminRecintoPlano: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            .padding(.horizontal, V4Espacio.s2)
+            .padding(.leading, V4Espacio.s2)
+            .padding(.trailing, V4FilaDeLado.aire)
         }
+        .v4SigueDeLado()
         .frame(height: 28)
     }
 
@@ -298,7 +300,9 @@ struct V4AdminRecintoPlano: View {
                     }
                 }
                 .padding(.vertical, 2)
+                .padding(.trailing, V4FilaDeLado.aire)
             }
+            .v4SigueDeLado()
             .onChange(of: modelo.seleccion) { _, nueva in
                 if let nueva { withAnimation(V4Mov.suave) { proxy.scrollTo(nueva, anchor: .center) } }
             }

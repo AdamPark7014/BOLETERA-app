@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import mx.boletera.mobile.data.Aparato
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -902,7 +903,7 @@ private fun V4HojaDeCompra(
                 V4PasoDeCompra.Pagada -> {
                     V4ResultadoDeHoja(
                         V4Gl.CheckCircleFill, V4Tono.Ok, "¡Listo, es tuyo!",
-                        "Se confirmó el pago. Tu boleto ya está en Boletos, con un QR nuevo que solo funciona en este teléfono.",
+                        "Se confirmó el pago. Tu boleto ya está en Boletos, con un QR nuevo que solo funciona en este ${Aparato.nombre}.",
                     )
                     V4Boton("Ver mis boletos", onVerBoletos, icono = V4Gl.TicketFill)
                 }

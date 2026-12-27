@@ -105,7 +105,7 @@ struct NegChips<Valor: Hashable>: View {
                     V4AdminChipFiltro(titulo: titulo(o), activo: o == elegido) { alElegir(o) }
                 }
             }
-            .padding(.horizontal, Esp.margen)
+            .padding(.horizontal, V4Espacio.margen)
         }
         .scrollClipDisabled()
     }
@@ -337,7 +337,7 @@ struct NegHojaMarco<Contenido: View, Pie: View>: View {
                     .padding(.bottom, Esp.m)
                     .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
-                    .background(piel.bt.canvas.opacity(0.96))
+                    .v4PieFundido(fondo: piel.bt.canvas)
             }
         }
         .background(piel.bt.canvas.ignoresSafeArea())

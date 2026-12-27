@@ -360,27 +360,28 @@ struct V4RecFila: View {
     var body: some View {
         let c: V4Colores = piel.v4
         HStack(spacing: V4Espacio.s4) {
-            V4RecMiniatura(recinto: recinto, servicio: servicio)
-            VStack(alignment: .leading, spacing: V4Espacio.s1) {
-                Text(recinto.nombre)
-                    .font(V4Rol.seccion.font)
-                    .foregroundStyle(c.tx)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                Text(V4RecLogica.detalle(recinto, total: total))
-                    .font(V4Rol.cuerpo.font)
-                    .foregroundStyle(c.tx2)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                HStack(spacing: V4Espacio.s2) {
-                    V4RecChipEstado(estado: recinto.estado, version: recinto.version)
-                    if sinGuardar {
-                        Text("Sin guardar").font(V4Rol.etiqueta.font).foregroundStyle(c.warn)
+            // Con letra grande la silueta va arriba: a un lado, la tarjeta se salía del margen.
+            V4FilaAdaptable(espacio: V4Espacio.s4) {
+                V4RecMiniatura(recinto: recinto, servicio: servicio)
+                VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                    Text(recinto.nombre)
+                        .font(V4Rol.seccion.font)
+                        .foregroundStyle(c.tx)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    V4Renglones(V4RecLogica.detalle(recinto, total: total).components(separatedBy: " · "))
+                        .font(V4Rol.cuerpo.font)
+                        .foregroundStyle(c.tx2)
+                    HStack(spacing: V4Espacio.s2) {
+                        V4RecChipEstado(estado: recinto.estado, version: recinto.version)
+                        if sinGuardar {
+                            Text("Sin guardar").font(V4Rol.etiqueta.font).foregroundStyle(c.warn)
+                        }
                     }
+                    .padding(.top, V4Espacio.s1)
                 }
-                .padding(.top, V4Espacio.s1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             V4Glifo("caret-right", .regular, tam: 20).foregroundStyle(c.tx3).accessibilityHidden(true)
         }
         .padding(V4Espacio.s4)

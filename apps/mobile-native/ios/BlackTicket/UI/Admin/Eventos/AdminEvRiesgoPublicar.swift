@@ -301,13 +301,8 @@ struct AdminEvPublicarHoja: View {
                 }
                 .disabled(!modelo.sePuedePublicar && !modelo.publicando)
             }
-        } else {
-            V4AdminPieDeHoja {
-                V4Boton(titulo: "Cerrar", estilo: .secundario) {
-                    cerrar()
-                }
-            }
         }
+        // Ya publicado: la X de arriba cierra; un «Cerrar» abajo la repetía y le quitaba alto a la lista.
     }
 
     // MARK: Acciones

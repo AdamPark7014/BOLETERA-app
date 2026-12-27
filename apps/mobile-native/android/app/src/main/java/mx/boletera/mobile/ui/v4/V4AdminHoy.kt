@@ -715,7 +715,18 @@ private fun FilaDeEvento(e: EventoVista, ahora: Long, conLinea: Boolean, onAbrir
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(66.dp, 78.dp).clip(RoundedCornerShape(16.dp)).background(V4Negro)) {
-            V4ImagenEvento(e.imagen, e.titulo, Modifier.fillMaxSize(), anchoPx = 300, tituloDeRespaldo = false)
+            val dia = AdminFechaZona.fechaConNota(e.empieza, e.zona).substringBefore(" · ").split(' ')
+            if (e.imagen == null && dia.size >= 3) {
+                // Finanzas no recibe las fotos de los eventos: el día se lee en lugar de un cuadro vacío.
+                V4LetraTopada {
+                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(dia[1], color = Color.White, style = V4Letra.FigM, maxLines = 1)
+                        Text(dia[2], color = V4Oro.C300, style = V4Letra.MetaStrong, maxLines = 1)
+                    }
+                }
+            } else {
+                V4ImagenEvento(e.imagen, e.titulo, Modifier.fillMaxSize(), anchoPx = 300, tituloDeRespaldo = false)
+            }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {

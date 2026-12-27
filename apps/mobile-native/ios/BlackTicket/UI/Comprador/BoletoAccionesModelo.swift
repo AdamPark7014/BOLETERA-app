@@ -69,7 +69,7 @@ final class BoletoAccionesModelo {
         } catch {
             if esCancelacion(error) { return nil }
             if error is ApiError { return .fallo(mensajeDe(error)) }
-            return .fallo("No se pudo guardar el PDF en este teléfono.")
+            return .fallo("No se pudo guardar el PDF en este \(TextosSalida.aparatoActual()).")
         }
     }
 }

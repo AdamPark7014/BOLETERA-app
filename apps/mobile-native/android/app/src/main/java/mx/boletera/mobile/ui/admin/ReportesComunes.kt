@@ -117,7 +117,7 @@ internal fun SelectorDeOrganizacion(
     val actual = organizaciones.firstOrNull { it.id == elegidaId }?.nombre ?: propiaNombre ?: "Mi organización"
     ChipFiltro(actual, activo = elegidaId != null && elegidaId != propiaId, onClick = { abierto = true }, modifier = modifier, desplegable = true)
     if (abierto) {
-        HojaDeGestion("Organización", subtituloDeLaHoja, onCerrar = { abierto = false }, textoCerrar = "Cerrar") {
+        HojaDeGestion("Organización", subtituloDeLaHoja, onCerrar = { abierto = false }) {
             val lista = organizaciones.ifEmpty { listOf(OrganizacionElegible(propiaId.orEmpty(), propiaNombre ?: "Mi organización", 0)) }
             V4GrupoAdmin(
                 filas = lista.map { o ->

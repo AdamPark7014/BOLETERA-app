@@ -565,28 +565,22 @@ struct V4AdminOrdenTarjeta: View {
 
     /// «▢ App · hoy 21:36 · 2 boletos»: lo que no se sabe se calla.
     @ViewBuilder private func meta(_ c: V4Colores) -> some View {
-        let resto: String = [cuando, boletos, reembolsos]
-            .compactMap { (t: String?) -> String? in t }
-            .joined(separator: " · ")
-        HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
-            if !fila.canal.isEmpty {
-                HStack(spacing: V4Espacio.s1) {
-                    V4Glifo(V4AdminLogica.glifoDelCanal(fila.canal), .regular, tam: 16)
-                        .foregroundStyle(c.tx2)
-                    Text(AdminEtiquetas.canal(fila.canal))
-                        .font(V4Rol.etiqueta.font)
-                        .foregroundStyle(c.tx2)
-                        .lineLimit(1)
-                }
+        let canal: String? = fila.canal.isEmpty ? nil : AdminEtiquetas.canal(fila.canal)
+        // Si no cabe en un renglón, se parte entre «Taquilla · hoy 21:36» y «2 boletos», nunca después de un punto.
+        let renglones: [String] = [[canal, cuando], [boletos, reembolsos]]
+            .map { (grupo: [String?]) -> String in
+                grupo.compactMap { (t: String?) -> String? in t }.joined(separator: " · ")
             }
-            if !resto.isEmpty {
-                Text(fila.canal.isEmpty ? resto : "·  " + resto)
-                    .font(V4Rol.meta.font)
-                    .foregroundStyle(c.tx3)
-                    .monospacedDigit()
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+            .filter { (t: String) -> Bool in !t.isEmpty }
+        HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s1) {
+            if canal != nil {
+                V4Glifo(V4AdminLogica.glifoDelCanal(fila.canal), .regular, tam: 16)
+                    .foregroundStyle(c.tx2)
             }
+            V4Renglones(renglones)
+                .font(V4Rol.meta.font)
+                .foregroundStyle(c.tx2)
+                .monospacedDigit()
         }
     }
 

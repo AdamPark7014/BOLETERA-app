@@ -125,7 +125,6 @@ struct AdminV2TituloGrupo: View {
         Text(texto)
             .font(Tipo.secundarioNegrita)
             .foregroundStyle(piel.tintaSuave)
-            .padding(.horizontal, Esp.mini)
             .accessibilityAddTraits(.isHeader)
     }
 }

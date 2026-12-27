@@ -107,7 +107,7 @@ sealed interface ErrorCodigo {
 
     /** El límite por IP o por hora del servidor (429). */
     data object Limite : ErrorCodigo {
-        override val mensaje = "Demasiados intentos desde este teléfono. Espera un minuto e inténtalo otra vez."
+        override val mensaje = "Demasiados intentos desde este ${Aparato.nombre}. Espera un minuto e inténtalo otra vez."
     }
 
     /** El servidor no puede mandar códigos ahora (503 sin Redis o sin correo). */

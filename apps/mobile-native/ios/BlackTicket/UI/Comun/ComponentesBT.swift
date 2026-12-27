@@ -281,9 +281,14 @@ struct FilaBT: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(datos.titulo).font(Tipo.cuerpo).foregroundStyle(colorTexto).lineLimit(2)
                 if let sub = datos.subtitulo {
-                    Text(sub).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
-                        .lineLimit(datos.subtituloCompleto ? nil : 3)
-                        .fixedSize(horizontal: false, vertical: true)
+                    let partes: [String] = sub.components(separatedBy: " · ")
+                    if datos.subtituloCompleto && partes.count == 2 {
+                        V4Renglones(partes).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
+                    } else {
+                        Text(sub).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
+                            .lineLimit(datos.subtituloCompleto ? nil : 3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 if apilar, let valor = datos.valor {
                     Text(valor).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave).lineLimit(3)
@@ -291,13 +296,15 @@ struct FilaBT: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !apilar, let valor = datos.valor {
-                // Tope de 160 pt y sin peso: con peso, el espacio que el valor no usa dejaba la flecha corrida a la izquierda.
+                // Un valor corto («$650») ocupa solo lo suyo: con el tope de 160 pt le quitaba sitio al subtítulo y lo partía.
+                let corto: Bool = valor.count <= 12
                 Text(valor)
                     .font(datos.valorDestacado ? Tipo.cuerpoNegrita : piel.tipoSecundario)
                     .monospacedDigit()
                     .foregroundStyle(datos.valorDestacado ? piel.tinta : piel.tintaSuave)
                     .lineLimit(1)
-                    .frame(maxWidth: 160, alignment: .trailing)
+                    .fixedSize(horizontal: corto, vertical: false)
+                    .frame(maxWidth: corto ? nil : 160, alignment: .trailing)
             }
             if datos.marcada {
                 if piel.v2 { IconoBT("ph_check", tam: 20).foregroundStyle(piel.acento) } else {
@@ -312,7 +319,7 @@ struct FilaBT: View {
             }
         }
         .padding(.horizontal, Esp.m)
-        .padding(.vertical, Esp.s)
+        .padding(.vertical, datos.subtitulo != nil ? 12 : Esp.s)
         .frame(minHeight: datos.subtitulo != nil ? 72 : Alto.fila)
         .contentShape(Rectangle())
         .overlay(alignment: .bottom) {

@@ -24,7 +24,7 @@ data class AvisoDeCaida3D(
  */
 fun avisoDeCaida3D(codigo: String?): AvisoDeCaida3D = when (codigo) {
     "sin-webgl" -> AvisoDeCaida3D(
-        "Este teléfono no abre el 3D",
+        "Este ${Aparato.nombre} no abre el 3D",
         "No puede dibujar el recinto en 3D. Te dejamos el plano, que funciona igual.",
         puedeReintentar = false,
     )
@@ -34,7 +34,7 @@ fun avisoDeCaida3D(codigo: String?): AvisoDeCaida3D = when (codigo) {
         puedeReintentar = true,
     )
     "proceso-perdido", "contexto-perdido" -> AvisoDeCaida3D(
-        "El teléfono cerró el 3D",
+        "El ${Aparato.nombre} cerró el 3D",
         "Lo hizo para liberar memoria. Te dejamos el plano; puedes probar el 3D otra vez.",
         puedeReintentar = true,
     )

@@ -146,7 +146,7 @@ struct GuardadosView: View {
             V4CuentaVacio(
                 clave: "guardados", glifo: "heart", color: V4Modulos.magenta,
                 titulo: "Entra para ver tus guardados",
-                detalle: "Los eventos que guardas con el corazón viajan con tu cuenta. Los que ya guardaste en este teléfono se unirán al entrar."
+                detalle: "Los eventos que guardas con el corazón viajan con tu cuenta. Los que ya guardaste en este \(TextosSalida.aparatoActual()) se unirán al entrar."
             )
             .padding(.top, V4Espacio.s10)
         } else if !lista.cargado && lista.error == nil {

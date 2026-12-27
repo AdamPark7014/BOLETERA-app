@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.puerta
 
+import mx.boletera.mobile.data.Aparato
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -379,7 +380,7 @@ internal fun HojaSupervision(vm: PuertaViewModel, onCerrar: () -> Unit) {
             Texto("Llamar a supervisión", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
             if (editando) {
                 Texto(
-                    "Escribe el número de quien supervisa esta puerta. Se queda guardado en este teléfono.",
+                    "Escribe el número de quien supervisa esta puerta. Se queda guardado en este ${Aparato.nombre}.",
                     color = piel.tintaSuave,
                     modifier = Modifier.padding(bottom = 10.dp),
                 )

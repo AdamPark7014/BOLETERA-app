@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.admin.eventos
 
+import mx.boletera.mobile.data.Aparato
 import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 import mx.boletera.mobile.ui.v4.v4Desplazable
 import android.app.Activity
@@ -222,7 +223,7 @@ internal fun CrearEventoPantalla(
 
     val dictar = rememberDictadoDeEvento(
         alTexto = { dicho -> textoIa = if (textoIa.isBlank()) dicho else "${textoIa.trim()} $dicho" },
-        alNoHaber = { avisoLocal = "Tu teléfono no trae dictado por voz. Escribe la frase." },
+        alNoHaber = { avisoLocal = "Tu ${Aparato.nombre} no trae dictado por voz. Escribe la frase." },
     )
     val elegirCartel = rememberSelectorDeFoto(
         alEmpezar = { leyendoCartel = true; avisoLocal = null },
@@ -1005,12 +1006,13 @@ private fun PantallaEventoCreado(
     val botonesEnPie = !compacto
     val botones: @Composable ColumnScope.() -> Unit = {
         V4Boton("Publicar", alPublicar, icono = V4AdminGl.Difundir)
-        // En tableta las cuatro acciones de apoyo caben en un renglón y se ve lo que quedó del evento.
-        if (ancho) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            V4Boton("Arte", { hojaDeArte = true }, Modifier.weight(1f), estilo = V4EstiloBoton.Secundario)
-            V4Boton("Editar", alEditar, Modifier.weight(1f), estilo = V4EstiloBoton.Secundario)
-            V4Boton("Ver evento", alVer, Modifier.weight(1f), estilo = V4EstiloBoton.Texto)
-            V4Boton("Crear otro", alOtro, Modifier.weight(1f), estilo = V4EstiloBoton.Texto)
+        // En tableta las cuatro acciones de apoyo caben en un renglón y se ve lo que quedó del evento. Las dos de texto largo llevan
+        // más ancho: a partes iguales «Ver evento» se partía en dos renglones.
+        if (ancho) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            V4Boton("Arte", { hojaDeArte = true }, Modifier.weight(0.8f), estilo = V4EstiloBoton.Secundario)
+            V4Boton("Editar", alEditar, Modifier.weight(0.8f), estilo = V4EstiloBoton.Secundario)
+            V4Boton("Ver evento", alVer, Modifier.weight(1.2f), estilo = V4EstiloBoton.Texto)
+            V4Boton("Crear otro", alOtro, Modifier.weight(1.2f), estilo = V4EstiloBoton.Texto)
         } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             V4Boton("Arte", { hojaDeArte = true }, Modifier.weight(1f), estilo = V4EstiloBoton.Secundario, icono = V4Gl.SparkleFill)
             V4Boton("Editar", alEditar, Modifier.weight(1f), estilo = V4EstiloBoton.Secundario, icono = V4AdminGl.Ajustes)

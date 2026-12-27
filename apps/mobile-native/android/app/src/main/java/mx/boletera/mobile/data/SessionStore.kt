@@ -18,9 +18,9 @@ data class SesionVencidaInfo(
 
 /** Lo que se le dice a quien venció en cada interfaz: qué se quedó guardado en el teléfono. Sin jerga. */
 fun textoDeSesionVencida(perfil: Perfil): String = when (perfil) {
-    Perfil.TAQUILLA -> "Entra de nuevo para seguir. Tu turno y tus ventas siguen guardados en este teléfono."
+    Perfil.TAQUILLA -> "Entra de nuevo para seguir. Tu turno y tus ventas siguen guardados en este ${Aparato.nombre}."
     Perfil.PUERTA -> "Entra de nuevo para seguir. Lo que escaneaste sin señal sigue guardado y se envía al entrar."
-    Perfil.COMPRADOR -> "Entra de nuevo para ver tus boletos. Los que guardaste siguen en este teléfono."
+    Perfil.COMPRADOR -> "Entra de nuevo para ver tus boletos. Los que guardaste siguen en este ${Aparato.nombre}."
     else -> "Entra de nuevo para seguir donde te quedaste."
 }
 

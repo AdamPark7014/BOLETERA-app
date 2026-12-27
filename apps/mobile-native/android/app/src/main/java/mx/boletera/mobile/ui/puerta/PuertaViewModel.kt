@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.puerta
 
+import mx.boletera.mobile.data.Aparato
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
@@ -592,7 +593,7 @@ class PuertaViewModel(
                 if (!demoSinRed.add(codigo)) {
                     ResultadoPuerta.Rechazo(
                         "YA ENTRÓ",
-                        "Este boleto ya entró, en este teléfono.",
+                        "Este boleto ya entró, en este ${Aparato.nombre}.",
                         "Posible reventa o copia. Habla con la persona o llama a supervisión.",
                         codigo,
                         yaEntro = true,

@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.data.Aparato
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -273,7 +274,7 @@ fun CrearMapaDescribir(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
                 etiqueta = "Tipo, lugares, zonas y nombres",
                 minAlto = 140.dp, error = error, alDictar = dictar,
             )
-            if (sinDictado) AvisoLinea("Este teléfono no tiene dictado por voz. Escribe la descripción con el teclado.")
+            if (sinDictado) AvisoLinea("Este ${Aparato.nombre} no tiene dictado por voz. Escribe la descripción con el teclado.")
             Text("Ejemplos", style = V4Letra.LabelStrong, color = c.tx2, modifier = Modifier.padding(top = 4.dp))
             EJEMPLOS.forEach { ejemplo ->
                 V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RLg, onClick = { texto = ejemplo; error = null }, etiquetaDeToque = "Usar este ejemplo", relleno = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
@@ -372,7 +373,7 @@ fun CrearMapaPlano(vm: EditorVM, onAtras: () -> Unit, onDescribir: () -> Unit = 
                         valor = notas, onCambio = { notas = it.take(1500) }, etiqueta = "Notas para la IA (opcional)",
                         minAlto = 96.dp, alDictar = dictar,
                     )
-                    if (sinDictado) AvisoLinea("Este teléfono no tiene dictado por voz. Escribe las notas con el teclado.")
+                    if (sinDictado) AvisoLinea("Este ${Aparato.nombre} no tiene dictado por voz. Escribe las notas con el teclado.")
                 }
             }
             errorArchivo?.let { AvisoLinea(it, peligro = true) }

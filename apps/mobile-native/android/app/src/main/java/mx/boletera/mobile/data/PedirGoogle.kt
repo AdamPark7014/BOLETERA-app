@@ -70,9 +70,9 @@ private fun Context.buscarActividad(): Activity? {
 /** Palabras para lo que puede fallar al abrir el selector (sin mostrar nada técnico). */
 internal fun mensajeDeErrorDeGoogle(e: GetCredentialException): String = when (e) {
     is NoCredentialException ->
-        "No encontramos una cuenta de Google en este teléfono. Agrégala en Ajustes y vuelve a intentarlo."
+        "No encontramos una cuenta de Google en este ${Aparato.nombre}. Agrégala en Ajustes y vuelve a intentarlo."
     is GetCredentialProviderConfigurationException, is GetCredentialUnsupportedException ->
-        "Este teléfono no puede usar Google para entrar. Entra con tu correo: te mandamos un código."
+        "Este ${Aparato.nombre} no puede usar Google para entrar. Entra con tu correo: te mandamos un código."
     is GetCredentialInterruptedException ->
         "Se interrumpió la conexión con Google. Inténtalo de nuevo."
     else -> "No pudimos abrir Google. Inténtalo de nuevo."

@@ -298,7 +298,15 @@ private fun V4PerfilAccesos(accesos: List<V4PerfilAcceso>, modifier: Modifier) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 renglon.forEach { a ->
                     V4Tarjeta(Modifier.weight(1f).fillMaxHeight(), radio = V4Dim.RXl, onClick = a.onClick, etiquetaDeToque = "Abrir ${a.titulo}") {
-                        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        // Uno por renglón (letra muy grande): el ícono va al lado y cabe el doble de accesos en la pantalla.
+                        if (porRenglon == 1) Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            V4IconoModulo(a.modulo, tam = 52.dp)
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(a.titulo, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (a.dato != null) Text(a.dato, color = c.tx2, style = V4Letra.Label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        } else Column(Modifier.fillMaxWidth().padding(16.dp)) {
                             V4IconoModulo(a.modulo, tam = 56.dp)
                             Spacer(Modifier.height(14.dp))
                             Text(a.titulo, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -194,8 +194,8 @@ struct ReclamoEsperaView: View {
                 .padding(.horizontal, Esp.margen)
                 .padding(.vertical, Esp.s)
                 .compradorAnchoLegible(Adaptable.anchoForma)
-                .background(piel.fondo.ignoresSafeArea(edges: .bottom))
-                .overlay(alignment: .top) { Rectangle().fill(piel.borde).frame(height: 1) }
+                .frame(maxWidth: .infinity)
+                .v4PieFundido(fondo: piel.fondo)
             }
         }
     }

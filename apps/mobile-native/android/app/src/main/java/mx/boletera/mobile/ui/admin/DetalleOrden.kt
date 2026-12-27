@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.admin
 
+import mx.boletera.mobile.data.Aparato
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -465,6 +466,6 @@ private fun llamar(contexto: Context, telefono: String) {
     try {
         contexto.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$numero")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {
-        android.widget.Toast.makeText(contexto, "Este teléfono no puede hacer llamadas. El número es $telefono", android.widget.Toast.LENGTH_LONG).show()
+        android.widget.Toast.makeText(contexto, "Este ${Aparato.nombre} no puede hacer llamadas. El número es $telefono", android.widget.Toast.LENGTH_LONG).show()
     }
 }

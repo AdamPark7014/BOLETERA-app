@@ -101,7 +101,12 @@ struct V4AdminFacturacionView: View {
                 if let aviso {
                     V4AdminNota(texto: aviso, tono: .ok)
                 }
-                if dosColumnas {
+                if leida.perfil == nil && leida.comprobantes.isEmpty && (!dosColumnas || soloLectura) {
+                    V4AdminMensaje(
+                        glifo: "receipt", titulo: "Faltan tus datos fiscales",
+                        detalle: soloLectura ? "Los captura un administrador." : "Con ellos se emiten las facturas de tus boletos.",
+                        tono: .neutro, accionTitulo: soloLectura ? nil : "Agregar datos fiscales", accion: soloLectura ? nil : { abrir(.datos) })
+                } else if dosColumnas {
                     HStack(alignment: .top, spacing: V4Espacio.s6) {
                         comprobantes(leida.comprobantes)
                         if soloLectura {
@@ -112,11 +117,6 @@ struct V4AdminFacturacionView: View {
                                 .id(version)
                         }
                     }
-                } else if leida.perfil == nil && leida.comprobantes.isEmpty {
-                    V4AdminMensaje(
-                        glifo: "receipt", titulo: "Faltan tus datos fiscales",
-                        detalle: soloLectura ? "Los captura un administrador." : "Con ellos se emiten las facturas de tus boletos.",
-                        tono: .neutro, accionTitulo: soloLectura ? nil : "Agregar datos fiscales", accion: soloLectura ? nil : { abrir(.datos) })
                 } else {
                     emisor(leida.perfil)
                     comprobantes(leida.comprobantes).padding(.top, V4Espacio.s3)

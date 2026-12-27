@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import mx.boletera.mobile.data.Aparato
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -204,7 +205,7 @@ fun V4DatosYSeguridadScreen(
                             V4FilaDeSeguridad(
                                 icono = V4Gl.SignOut,
                                 titulo = "Cerrar sesión en todos lados",
-                                detalle = "Sales de este teléfono y de cualquier otro aparato",
+                                detalle = "Sales de este ${Aparato.nombre} y de cualquier otro aparato",
                                 peligro = true,
                                 onClick = { errorSalir = null; verSalirDeTodos = true },
                             )
@@ -236,7 +237,7 @@ fun V4DatosYSeguridadScreen(
             V4HojaDeCuenta(onCerrar = { verSalirDeTodos = false }, cerrable = !saliendo) {
                 V4TituloDeHoja(
                     "¿Cerrar sesión en todos lados?",
-                    "Saldrás de este teléfono y de cualquier otro aparato o navegador donde hayas entrado. Tus boletos no se pierden: " +
+                    "Saldrás de este ${Aparato.nombre} y de cualquier otro aparato o navegador donde hayas entrado. Tus boletos no se pierden: " +
                         "al volver a entrar los ves igual.",
                 )
                 V4Boton(
@@ -371,7 +372,7 @@ private fun V4HojaDeContrasena(cuenta: CuentaApi, correo: String?, onCerrar: () 
             if (conCodigo) {
                 "Te mandamos un código de 6 dígitos a ${correo ?: "tu correo"}. Con él creas tu contraseña."
             } else {
-                "Al cambiarla cerramos tu sesión en los demás aparatos, y este teléfono sigue entrando."
+                "Al cambiarla cerramos tu sesión en los demás aparatos, y este ${Aparato.nombre} sigue entrando."
             },
         )
         if (!conCodigo) {

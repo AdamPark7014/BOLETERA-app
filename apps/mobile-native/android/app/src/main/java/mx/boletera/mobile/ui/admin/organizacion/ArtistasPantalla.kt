@@ -208,7 +208,7 @@ private fun HojaDeArtista(
         titulo = artista?.nombre ?: "Nuevo artista",
         subtitulo = artista?.resumen,
         onCerrar = onCerrar,
-        textoCerrar = if (editable) "Cerrar" else "Listo",
+        textoCerrar = if (editable) null else "Listo",
         conCambios = editable && f != fInicial,
         fija = if (editable) ({
             MensajesDeAccion(accion)

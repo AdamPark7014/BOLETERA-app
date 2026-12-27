@@ -64,7 +64,7 @@ struct V4InicioBoleto: View {
             puedeTransferir: V4InicioBoletoLogica.puedeTransferir(boleto: boleto, cuenta: cuenta, propiedad: nav.propiedad),
             hayLugar: url != nil,
             hayCalendario: wallet.flatMap { (w: Wallet) -> EventoParaCalendario? in RecordatoriosLogica.paraCalendario(w.event) } != nil)
-        let ancho: CGFloat = max(280, medidas.ancho - 2 * V4Espacio.margen)
+        let ancho: CGFloat = max(220, medidas.ancho - 2 * V4Espacio.margen)
         return VStack(alignment: .leading, spacing: V4Espacio.s5) {
             V4TarjetaConBoleto(
                 funcion: f,
@@ -190,8 +190,12 @@ struct V4TarjetaConBoleto: View {
         return false
     }
 
-    /// Hoy y en curso: «Abrir QR» ocupa todo el ancho, así que el pie baja a dos renglones y la cabeza cede un poco de alto.
-    private var pieAnchoCompleto: Bool { esHoy || enCurso }
+    /// La tarjeta en un panel angosto (teléfono acostado): el cartel se achica y «Abrir QR» baja a su propio renglón.
+    private var angosta: Bool { ancho < 300 }
+
+    /// Hoy, en curso o en un panel angosto: «Abrir QR» ocupa todo el ancho, así que el pie baja a dos renglones y la cabeza cede un poco
+    /// de alto.
+    private var pieAnchoCompleto: Bool { esHoy || enCurso || angosta }
 
     /// El pie en columna: el resumen arriba y «Abrir QR» a todo el ancho (hoy, en curso o con letra grande).
     private var pieEnColumna: Bool { pieAnchoCompleto || letraGrande }
@@ -259,7 +263,13 @@ struct V4TarjetaConBoleto: View {
     // MARK: Parte de arriba
 
     /// La cabeza mide lo que falta para que la tarjeta llegue a los 396 pt de la maqueta (247 con tres celdas y el pie en una fila).
-    private var alturaMinimaDeLaCabeza: CGFloat { max(150, (pieAnchoCompleto ? 208 : 247) + altoExtra) }
+    /// En tableta el cartel ya llena la cabeza: mide lo que él, sin dejar un hueco antes de la cuenta.
+    private var alturaMinimaDeLaCabeza: CGFloat {
+        if altoExtra > 0, modoEfectivo == .cartel {
+            return 123 * V4InicioBoletoLogica.escalaDelCartel(altoExtra: altoExtra) + V4Espacio.s5 + V4Espacio.s4
+        }
+        return max(150, (pieAnchoCompleto ? 208 : 247) + altoExtra)
+    }
 
     private var superior: some View {
         ZStack(alignment: .bottomTrailing) {
@@ -297,7 +307,7 @@ struct V4TarjetaConBoleto: View {
             .padding(.bottom, V4Espacio.s3)
         case .cartel:
             // En tableta la tarjeta crece y el cartel crece con ella (hasta 1.8 veces): no queda un hueco entre el título y la cuenta.
-            let factor: CGFloat = V4InicioBoletoLogica.escalaDelCartel(altoExtra: altoExtra)
+            let factor: CGFloat = angosta ? 0.8 : V4InicioBoletoLogica.escalaDelCartel(altoExtra: altoExtra)
             let anchoDelCartel: CGFloat = 92 * factor
             HStack(alignment: .top, spacing: V4Espacio.s3) {
                 V4Arte(fuente, glifo: glifo)

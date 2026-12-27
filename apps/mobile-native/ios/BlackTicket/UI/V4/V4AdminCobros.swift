@@ -90,6 +90,7 @@ struct V4AdminCobrosView: View {
                     HStack(alignment: .top, spacing: V4Espacio.s6) {
                         CobrosSimulador(servicio: servicio, version: version)
                         VStack(alignment: .leading, spacing: V4Espacio.s6) { secciones(leidos, tasas) }
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
                     CobrosSimulador(servicio: servicio, version: version)
@@ -262,6 +263,8 @@ private struct CobrosFila: View {
         .padding(.horizontal, V4Espacio.s4)
         .padding(.vertical, V4Espacio.s3)
         .frame(minHeight: 64)
+        // En dos columnas el renglón de tres líneas se quedaba en 64 pt y pisaba la orilla de su tarjeta.
+        .fixedSize(horizontal: false, vertical: true)
         .contentShape(Rectangle())
     }
 

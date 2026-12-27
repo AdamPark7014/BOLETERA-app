@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.comprador
 
+import mx.boletera.mobile.data.Aparato
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +68,7 @@ fun BloqueoDeBoletoScreen(onVolver: () -> Unit, onDesbloqueado: () -> Unit) {
         Spacer(Modifier.height(Esp.L))
         Text("Tus boletos están protegidos", style = Tipo.Grande, color = piel.tinta, textAlign = TextAlign.Center)
         Text(
-            "Usa tu huella, tu rostro o el PIN del teléfono para ver el código.",
+            "Usa tu huella, tu rostro o el PIN del ${Aparato.nombre} para ver el código.",
             style = Tipo.Cuerpo,
             color = piel.tintaSuave,
             textAlign = TextAlign.Center,

@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import mx.boletera.mobile.data.Aparato
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -150,7 +151,7 @@ fun V4AjustesScreen(onVolver: () -> Unit) {
     val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
         refresco += 1
         if (!concedido) {
-            Toast.makeText(contexto, "Sin el permiso no podemos avisarte. Lo activas en los ajustes de tu teléfono.", Toast.LENGTH_LONG).show()
+            Toast.makeText(contexto, "Sin el permiso no podemos avisarte. Lo activas en los ajustes de tu ${Aparato.nombre}.", Toast.LENGTH_LONG).show()
         }
     }
     // Al volver de los ajustes del teléfono (donde se puso un PIN o se dio el permiso) se vuelve a leer.
@@ -187,7 +188,7 @@ fun V4AjustesScreen(onVolver: () -> Unit) {
                     }
                     // «Clara» y «Oscura» se explican solas; «Automática» sí dice a quién sigue.
                     if (modoActual == ModoApariencia.AUTOMATICO) {
-                        Text("Sigue el modo claro u oscuro de tu teléfono.", color = c.tx2, style = V4Letra.Meta)
+                        Text("Sigue el modo claro u oscuro de tu ${Aparato.nombre}.", color = c.tx2, style = V4Letra.Meta)
                     }
                 }
 
@@ -203,7 +204,7 @@ fun V4AjustesScreen(onVolver: () -> Unit) {
                         "Recordatorios de mis eventos",
                         when {
                             !recordatorios -> "Apagados · no te avisamos antes de tus eventos"
-                            !puedeAvisar -> "Encendidos, pero el teléfono tiene las notificaciones apagadas"
+                            !puedeAvisar -> "Encendidos, pero el ${Aparato.nombre} tiene las notificaciones apagadas"
                             else -> "Un día antes y dos horas antes de cada evento con boleto"
                         },
                         "calendario",
@@ -223,7 +224,7 @@ fun V4AjustesScreen(onVolver: () -> Unit) {
                 }
                 if (!encendidas) {
                     Text(
-                        "Se abre la pantalla de tu teléfono: ahí las enciendes y regresas aquí.",
+                        "Se abre la pantalla de tu ${Aparato.nombre}: ahí las enciendes y regresas aquí.",
                         color = c.tx2,
                         style = V4Letra.Meta,
                         modifier = Modifier.padding(top = 0.dp),

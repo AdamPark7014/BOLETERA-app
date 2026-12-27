@@ -432,7 +432,7 @@ struct AdminEvFilaConInterruptor: View {
                 }
             }
         }
-        .tint(colores.gold)
+        .tint(piel.v4.ok)
         .disabled(!habilitado)
         .padding(.horizontal, Esp.m)
         .padding(.vertical, Esp.s)
@@ -487,13 +487,10 @@ struct AdminEvPieFijo<Contenido: View>: View {
             contenido()
         }
         .padding(.horizontal, Esp.margen)
-        // El botón respira bajo la raya del pie: con 8 pt parecía tocarla.
         .padding(.top, Esp.m)
         .padding(.bottom, Esp.s)
         .frame(maxWidth: .infinity)
-        .background(colores.canvas.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) {
-            Rectangle().fill(colores.hairline).frame(height: 1)
-        }
+        // La lista se funde al llegar al pie, como en el resto de la app: sin raya ni corte a secas.
+        .v4PieFundido(fondo: colores.canvas)
     }
 }

@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.data.Aparato
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -159,7 +160,7 @@ private fun Conversacion(
             if (propuesta != null) item("propuesta") { TarjetaPropuesta(vm, propuesta) }
         }
         vm.aviso?.let { AvisoLinea(it, Modifier.padding(horizontal = V4Dim.Pad).padding(bottom = Esp.S)) }
-        if (sinDictado) AvisoLinea("Este teléfono no tiene dictado por voz. Escribe con el teclado.", Modifier.padding(horizontal = V4Dim.Pad).padding(bottom = Esp.S))
+        if (sinDictado) AvisoLinea("Este ${Aparato.nombre} no tiene dictado por voz. Escribe con el teclado.", Modifier.padding(horizontal = V4Dim.Pad).padding(bottom = Esp.S))
         Redactor(texto, onTexto, onEnviar, onDictar, ocupado)
     }
 }

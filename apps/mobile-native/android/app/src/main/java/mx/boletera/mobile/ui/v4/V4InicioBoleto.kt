@@ -63,7 +63,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -182,6 +181,9 @@ private fun V4HeroBoleto(
     // Teléfono acostado: el alto es poco; la tarjeta entera (con «Abrir QR») tiene que caber sin desplazar la columna.
     val compacto = v4Forma() == V4Forma.TELEFONO_H
     val altoMinimo = if (compacto) 112.dp else 224.dp
+    // En tableta el cartel crece hasta llenar el alto de la cabecera: con el de teléfono quedaba un hueco debajo.
+    val anchoCartel = if (compacto) 64.dp else if (v4Forma().esTableta) 141.dp else 92.dp
+    val altoCartel = if (compacto) 86.dp else if (v4Forma().esTableta) 188.dp else 123.dp
     Column(modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val anchoTarjeta = maxWidth
@@ -232,7 +234,7 @@ private fun V4HeroBoleto(
                     }
 
                     V4ModoDeImagen.CARTEL, V4ModoDeImagen.TILE -> {
-                        val lado = if (compacto) 64.dp else if (modo == V4ModoDeImagen.CARTEL) 92.dp else 88.dp
+                        val lado = if (modo == V4ModoDeImagen.CARTEL) anchoCartel else if (compacto) 64.dp else 88.dp
                         if (letraGrande) {
                             // Con letra grande y sin foto (la foto ya pasó a banda), el ícono de la categoría va arriba y el texto debajo.
                             Column(
@@ -251,10 +253,10 @@ private fun V4HeroBoleto(
                                 V4ImagenEvento(
                                     url = imagen,
                                     titulo = p.titulo,
-                                    modifier = Modifier.size(if (compacto) 64.dp else 92.dp, if (compacto) 86.dp else 123.dp).clip(formaCartel).border(1.dp, Color.White.copy(alpha = 0.16f), formaCartel),
+                                    modifier = Modifier.size(anchoCartel, altoCartel).clip(formaCartel).border(1.dp, Color.White.copy(alpha = 0.16f), formaCartel),
                                     arte = arte,
                                     uso = UsoArte.CARTEL,
-                                    anchoPx = 360,
+                                    anchoPx = 480,
                                     tituloDeRespaldo = false,
                                 )
                             } else {
@@ -638,12 +640,7 @@ private fun V4OtroHoy(
 internal fun V4Destacado(e: EventoCard, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalV4.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(V4Dim.TituloAContenido)) {
-        Text(
-            "Destacado".uppercase(),
-            color = c.tx3,
-            style = V4Letra.MetaStrong.copy(letterSpacing = 0.12.em),
-            modifier = Modifier.semantics { heading() },
-        )
+        V4Seccion("Destacado")
         V4Tarjeta(
             radio = V4Dim.RLg,
             onClick = onClick,

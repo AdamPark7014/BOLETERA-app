@@ -38,9 +38,9 @@ struct NegCompradoresView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if conTitulo { TopBarBT(titulo: "Clientes") }
+            if conTitulo { TopBarBT(titulo: "Clientes", margen: V4Espacio.margen) }
             VStack(spacing: Esp.s) {
-                buscador.padding(.horizontal, Esp.margen)
+                buscador.padding(.horizontal, V4Espacio.margen)
                 NegChips(opciones: NegOrdenDeCompradores.allCases, elegido: orden, titulo: { (o: NegOrdenDeCompradores) -> String in o.titulo }) {
                     (o: NegOrdenDeCompradores) in orden = o
                 }
@@ -50,10 +50,9 @@ struct NegCompradoresView: View {
             ScrollView {
                 VStack(spacing: Esp.s) { cuerpo }
                     .padding(.top, Esp.s)
-                    .padding(.horizontal, Esp.margen)
+                    .padding(.horizontal, V4Espacio.margen)
                     .padding(.bottom, Esp.xl)
-                    .frame(maxWidth: 720)
-                    .frame(maxWidth: .infinity)
+                    .contenidoCentrado()
             }
             .refreshable { await cargar(limpiar: false) }
         }
@@ -125,10 +124,13 @@ struct NegCompradoresView: View {
                     .btRol(BtLetra.caption)
                     .foregroundStyle(piel.bt.text2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                ForEach(directorio.compradores) { (c: NegComprador) in
-                    Button { abierto = c } label: { fila(c) }
-                        .buttonStyle(EstiloPresionado())
-                        .accessibilityHint("Abre sus órdenes")
+                // En el iPad van de dos en dos, a lo ancho del buscador: una columna angosta al centro no se alineaba con nada.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: Esp.s, alignment: .top)], spacing: Esp.s) {
+                    ForEach(directorio.compradores) { (c: NegComprador) in
+                        Button { abierto = c } label: { fila(c) }
+                            .buttonStyle(EstiloPresionado())
+                            .accessibilityHint("Abre sus órdenes")
+                    }
                 }
                 BotonBT(titulo: "Exportar compradores (CSV)", estilo: .secundario, icono: "ph_export") {
                     exportar(directorio.compradores)
@@ -154,14 +156,15 @@ struct NegCompradoresView: View {
 
     private func fila(_ c: NegComprador) -> some View {
         NegTarjeta {
-            HStack(spacing: Esp.m) {
+            V4FilaAdaptable(espacio: Esp.m) {
                 V4TaqAvatar(nombre: c.nombre ?? c.titulo, lado: 44)
+                    .dynamicTypeSize(...DynamicTypeSize.large)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(c.titulo).btRol(BtLetra.bodyStrong).foregroundStyle(piel.bt.text1).lineLimit(2)
+                    Text(c.titulo).btRol(BtLetra.bodyStrong).foregroundStyle(piel.bt.text1).v4Lineas(2)
                     if let correo = c.correo, correo != c.titulo {
                         Text(correo).btRol(BtLetra.caption).foregroundStyle(piel.bt.text2).lineLimit(1)
                     }
-                    Text(detalleDeFila(c)).btRol(BtLetra.caption).foregroundStyle(piel.bt.text2).lineLimit(2)
+                    V4Renglones(detalleDeFila(c)).font(BtLetra.caption.v4Font).foregroundStyle(piel.bt.text2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text(Formato.pesos(c.gastado)).btRol(BtLetra.figure).foregroundStyle(piel.bt.text1)
@@ -170,14 +173,14 @@ struct NegCompradoresView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func detalleDeFila(_ c: NegComprador) -> String {
+    private func detalleDeFila(_ c: NegComprador) -> [String] {
         var partes: [String] = []
         partes.append("\(c.ordenes.count) \(c.ordenes.count == 1 ? "orden" : "órdenes")")
         if c.boletos > 0 { partes.append(Formato.boletos(c.boletos)) }
-        // Solo el día: la hora exacta está en cada orden y aquí partía el renglón.
+        // Solo el día (la hora está en cada orden); si no cabe junto, baja entero a su propio renglón.
         let ultima: String = Formato.diaMes(c.ultimaCompra)
-        if !ultima.isEmpty { partes.append(ultima) }
-        return partes.joined(separator: " · ")
+        let compra: String = partes.joined(separator: " · ")
+        return ultima.isEmpty ? [compra] : [compra, ultima]
     }
 
     private func exportar(_ lista: [NegComprador]) {
@@ -185,7 +188,7 @@ struct NegCompradoresView: View {
         if let a = NegArchivos.escribirCsv(nombre: nombre, texto: NegCompradoresLogica.csv(lista)) {
             archivo = a
         } else {
-            mensaje = MensajeHoja.error("No pudimos preparar el archivo. Revisa que haya espacio en el teléfono.")
+            mensaje = MensajeHoja.error("No pudimos preparar el archivo. Revisa que quede espacio libre.")
         }
     }
 }

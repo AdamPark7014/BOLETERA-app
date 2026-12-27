@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.data.Aparato
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,7 +69,7 @@ internal fun FlujoPublicacion(vm: EditorVM, onAtras: () -> Unit, onSesionVencida
             LineaDeEstados(f.estado)
             TarjetaEstado(f)
             if (vm.historial.sinGuardar && pasos.isNotEmpty()) {
-                AvisoLinea("Tienes cambios sin guardar en este teléfono. Se guardan antes de dar el paso.", icono = Ph.Info)
+                AvisoLinea("Tienes cambios sin guardar en este ${Aparato.nombre}. Se guardan antes de dar el paso.", icono = Ph.Info)
             }
             vm.falla?.let { AvisoLinea(it.mensaje, peligro = true) }
             vm.pensando?.let { PensandoRec(it.texto, it.desdeMs) }

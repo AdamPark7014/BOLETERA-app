@@ -186,6 +186,8 @@ struct V4EsperaReloj: View {
     let ventana: Int?
     /// Lo que quedaba cuando se abrió la pantalla: la referencia del anillo si el API no dice la ventana.
     let alAbrir: Int?
+    /// En la hoja baja del iPad: anillo chico a la izquierda y el texto al lado, para que la cuenta se vea sin desplazar.
+    var compacto = false
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -193,17 +195,36 @@ struct V4EsperaReloj: View {
         let color: Color = urgente ? c.bad : V4Oro.c500
         let fraccion: Double = V4EsperaLogica.fraccionDelTurno(segundos: segundos, ventana: ventana, alAbrir: alAbrir)
         V4Tarjeta(relleno: V4Espacio.s4) {
+            if compacto {
+                HStack(spacing: V4Espacio.s4) {
+                    ZStack {
+                        anillo(fraccion, color, c, grosor: 8)
+                        Text(EsperaComprador.tiempoRestanteTexto(segundos))
+                            .v4(.cifraS)
+                            .foregroundStyle(urgente ? c.bad : c.tx)
+                            .minimumScaleFactor(0.6)
+                            .lineLimit(1)
+                            .padding(.horizontal, V4Espacio.s3)
+                    }
+                    .frame(width: 96, height: 96)
+                    VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                        Text("Tiempo para comprar")
+                            .font(V4Rol.fuerte.font)
+                            .foregroundStyle(c.tx)
+                        Text("Si no compras, el lugar pasa al siguiente de la lista.")
+                            .font(Font.custom(V4Fuente.regular, size: 15, relativeTo: .subheadline))
+                            .foregroundStyle(c.tx2)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
             VStack(spacing: V4Espacio.s3) {
                 Text("Tiempo para comprar")
                     .font(V4Rol.fuerte.font)
                     .foregroundStyle(c.tx)
                 ZStack {
-                    Circle().stroke(c.line, lineWidth: 10)
-                    Circle()
-                        .trim(from: 0, to: fraccion)
-                        .stroke(color, style: StrokeStyle(lineWidth: 10, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .animation(.linear(duration: 1), value: fraccion)
+                    anillo(fraccion, color, c, grosor: 10)
                     VStack(spacing: 0) {
                         Text(EsperaComprador.tiempoRestanteTexto(segundos))
                             .v4(.cifraXL)
@@ -225,11 +246,21 @@ struct V4EsperaReloj: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Tiempo para comprar")
         .accessibilityValue(EsperaComprador.tiempoHablado(segundos))
         .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    @ViewBuilder private func anillo(_ fraccion: Double, _ color: Color, _ c: V4Colores, grosor: CGFloat) -> some View {
+        Circle().stroke(c.line, lineWidth: grosor)
+        Circle()
+            .trim(from: 0, to: fraccion)
+            .stroke(color, style: StrokeStyle(lineWidth: grosor, lineCap: .round))
+            .rotationEffect(.degrees(-90))
+            .animation(.linear(duration: 1), value: fraccion)
     }
 }
 
@@ -273,6 +304,7 @@ struct V4ReclamoContenido: View {
     @Environment(\.piel) private var piel
     let reclamo: CompraReclamo
     let segundos: Int?
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     @State private var alAbrir: Int? = nil
 
     private var vencida: Bool { CompraReloj.haVencido(segundos) }
@@ -297,7 +329,8 @@ struct V4ReclamoContenido: View {
                 }
             } else {
                 if let segundos {
-                    V4EsperaReloj(segundos: segundos, ventana: reclamo.ventanaSegundos, alAbrir: alAbrir)
+                    V4EsperaReloj(segundos: segundos, ventana: reclamo.ventanaSegundos, alAbrir: alAbrir,
+                        compacto: UIDevice.current.userInterfaceIdiom == .pad && !Adaptable.esLetraGrande(tamanoLetra))
                 }
                 V4Tarjeta(relleno: V4Espacio.s4) {
                     HStack(alignment: .top, spacing: V4Espacio.s3) {

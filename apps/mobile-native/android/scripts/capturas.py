@@ -225,7 +225,7 @@ def cuadro_3d(p: Pantalla, t: float = 120, region=(0.0, 0.25, 1.0, 0.65)) -> byt
 def cayo_a_plano(p: Pantalla) -> str | None:
     """Si la app dejó el plano y lo dijo con su frase (el 3D tardó, no abrió o el teléfono lo cerró), devuelve esa frase."""
     p.volcar()
-    n = p.buscar(["El 3D tardó demasiado", "No pudimos abrir el 3D", "Este teléfono no abre el 3D", "El teléfono cerró el 3D"], campo="ambos")
+    n = p.buscar(["El 3D tardó demasiado", "No pudimos abrir el 3D", "Este teléfono no abre el 3D", "El teléfono cerró el 3D", "Este aparato no abre el 3D", "El aparato cerró el 3D"], campo="ambos")
     return n[0].etiqueta if n else None
 
 

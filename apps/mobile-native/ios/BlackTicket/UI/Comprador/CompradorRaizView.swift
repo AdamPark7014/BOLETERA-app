@@ -159,7 +159,6 @@ struct PerfilCompradorView: View {
     @Environment(CompradorNavegacion.self) private var nav
     @Environment(\.piel) private var piel
     @Environment(\.medidasComprador) private var medidas
-    @Environment(\.verticalSizeClass) private var claseVertical
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     @State private var verVentas = false
     @State private var verAbonos = false
@@ -263,11 +262,8 @@ struct PerfilCompradorView: View {
         return n == 1 ? "1 evento con corazón" : "\(n) eventos con corazón"
     }
 
-    /// El perfil v4 (teléfono vertical); en iPad o iPhone acostado sigue el de siempre. Con letra grande se reacomoda (cifras en
-    /// columna, nombre completo) y se queda en v4.
-    private var usaV4: Bool {
-        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact
-    }
+    /// El perfil v4 en cualquier tamaño: con más ancho, una columna centrada con los accesos de tres en tres.
+    private var usaV4: Bool { piel.v2 }
 
     /// Las mismas filas de «Compras» de siempre, con su ícono v5 y lo que hace cada una.
     private var comprasV4: [V4PerfilFila] {

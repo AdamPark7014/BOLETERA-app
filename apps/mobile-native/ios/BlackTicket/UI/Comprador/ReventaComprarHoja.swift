@@ -195,7 +195,7 @@ struct ReventaComprarHoja: View {
     private var pagadaV4: some View {
         V4ReventaResultado(
             glifo: "check-circle", tono: .ok, titulo: "¡Listo, es tuyo!",
-            detalle: "Se confirmó el pago. Tu boleto ya está en Boletos, con un QR nuevo que solo funciona en este teléfono.")
+            detalle: "Se confirmó el pago. Tu boleto ya está en Boletos, con un QR nuevo que solo funciona en este \(TextosSalida.aparatoActual()).")
         V4Boton(titulo: "Ver mis boletos", glifo: "ticket") { cerrar() }
     }
 
@@ -338,7 +338,7 @@ struct ReventaComprarHoja: View {
             Text("¡Listo, es tuyo!")
                 .font(Tipografia.texto(22, .bold))
                 .foregroundStyle(piel.tinta)
-            Text("Se confirmó el pago. Tu boleto ya está en Boletos, con un QR nuevo que solo funciona en este teléfono.")
+            Text("Se confirmó el pago. Tu boleto ya está en Boletos, con un QR nuevo que solo funciona en este \(TextosSalida.aparatoActual()).")
                 .font(Tipografia.texto(15))
                 .foregroundStyle(piel.tintaSuave)
                 .multilineTextAlignment(.center)

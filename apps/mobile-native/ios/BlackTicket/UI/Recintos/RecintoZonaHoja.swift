@@ -173,7 +173,7 @@ struct RecintoZonaHoja: View {
                     .foregroundStyle(piel.bt.text2)
             }
         }
-        .tint(piel.acento)
+        .tint(piel.v4.ok)
         .padding(Esp.m)
         .frame(minHeight: BtTamano.fila)
         .background(piel.bt.surface1, in: RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous))

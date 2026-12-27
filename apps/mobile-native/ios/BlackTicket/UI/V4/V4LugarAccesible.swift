@@ -78,7 +78,8 @@ struct V4ListaDeLugaresHoja: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { pie(c) }
         .background(c.bg.ignoresSafeArea())
-        .presentationDetents([.medium, .large])
+        // En el iPad acostado la mitad de la hoja solo enseñaba un lugar: abre completa.
+        .presentationDetents(UIDevice.current.userInterfaceIdiom == .pad ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
         .onAppear {
             soloAccesibles = soloAccesiblesAlAbrir

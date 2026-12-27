@@ -81,6 +81,7 @@ internal fun V4HojaLugaresAccesibles(
                 style = V4Letra.Section,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
+            V4BotonIcono(V4Gl.X, "Cerrar", onCerrar, tam = 48.dp)
         }
         Text(
             if (zona.isBlank()) "Libres ahora, marcados como accesibles." else "$zona · libres ahora, marcados como accesibles.",
@@ -149,8 +150,6 @@ internal fun V4HojaLugaresAccesibles(
                 onClick = { onConfirmar(lugares.filter { it.id in marcados }) },
                 habilitado = marcados.isNotEmpty(),
             )
-            Spacer(Modifier.height(8.dp))
         }
-        V4Boton("Cerrar", onClick = onCerrar, estilo = V4EstiloBoton.Secundario)
     }
 }

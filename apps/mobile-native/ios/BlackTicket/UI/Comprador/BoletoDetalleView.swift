@@ -1186,8 +1186,9 @@ extension BoletoDetalleView {
         let subtitulo: String = boletoActual.map { (b: WalletTicket) -> String in
             V4BoletoLogica.ubicacionCorta(celdas: CompradorBoletosLogica.celdas(de: b), respaldo: b.ubicacion)
         } ?? ""
-        let derecha: CGFloat = min(max(medidas.ancho * 0.44, 380), 520)
-        let izquierda: CGFloat = max(280, medidas.ancho - derecha - 2 * V4Espacio.margen - V4Espacio.s5)
+        // Con el teléfono acostado el panel mide unos 616 pt: los mínimos de tableta no cabían y el boleto se cortaba de lado.
+        let derecha: CGFloat = enHorizontal ? min(medidas.ancho * 0.48, 520) : min(max(medidas.ancho * 0.44, 380), 520)
+        let izquierda: CGFloat = max(enHorizontal ? 220 : 280, medidas.ancho - derecha - 2 * V4Espacio.margen - V4Espacio.s5)
         return HStack(alignment: .top, spacing: V4Espacio.s5) {
             ScrollView {
                 if let boleto = boletoActual {

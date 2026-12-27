@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import mx.boletera.mobile.data.Aparato
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -123,6 +124,7 @@ fun V4BoletosScreen(
     V4Tema(ancho = v4AnchoDeLectura()) {
         val c = LocalV4.current
         val arriba = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val enDos = v4Forma().esTableta && !letraGrande()
         Box(Modifier.fillMaxSize()) {
             PullToRefreshBox(
                 isRefreshing = refrescando,
@@ -226,8 +228,16 @@ fun V4BoletosScreen(
                                 )
                             } else {
                                 item(key = "aire") { Spacer(Modifier.height(20.dp)) }
-                                items(visibles, key = { it.evento.id }) { g ->
-                                    V4TarjetaDeBoletos(g, visual(g.evento.id), ahora, onAbrirBoleto, onReenviar, onOlvidar)
+                                // En tableta los boletos van de dos en dos (como en el iPad); uno solo, o con letra grande, a todo lo ancho.
+                                items(visibles.chunked(if (enDos && visibles.size > 1) 2 else 1), key = { it.first().evento.id }) { par ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        par.forEach { g ->
+                                            Box(Modifier.weight(1f)) {
+                                                V4TarjetaDeBoletos(g, visual(g.evento.id), ahora, onAbrirBoleto, onReenviar, onOlvidar)
+                                            }
+                                        }
+                                        if (par.size == 1 && enDos && visibles.size > 1) Spacer(Modifier.weight(1f))
+                                    }
                                 }
                             }
                             item(key = "sin-cuenta") { V4SinCuenta(onClick = { agregando = true }, primero = false) }
@@ -335,7 +345,7 @@ private fun V4TarjetaDeBoletos(
                 contentDescription = etiqueta
                 customActions = buildList {
                     add(CustomAccessibilityAction("Reenviar al correo") { onReenviar(primero.cartera); true })
-                    if (sePuedeQuitar) add(CustomAccessibilityAction("Quitar de este teléfono") { onOlvidar(primero.cartera.publicId); true })
+                    if (sePuedeQuitar) add(CustomAccessibilityAction("Quitar de este ${Aparato.nombre}") { onOlvidar(primero.cartera.publicId); true })
                 }
             }
         if (!pasado) V4BoletoGrande(grupo, visual, chip, cuando, forma, toque)

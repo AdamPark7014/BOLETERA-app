@@ -27,7 +27,7 @@ struct NegLiquidacionesContenido: View {
                     cuerpo(l)
                 }
             }
-            .padding(.horizontal, Esp.margen)
+            .padding(.horizontal, V4Espacio.margen)
             .padding(.bottom, Esp.xl)
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
@@ -165,7 +165,7 @@ struct NegConciliacionContenido: View {
                     cuerpo(c)
                 }
             }
-            .padding(.horizontal, Esp.margen)
+            .padding(.horizontal, V4Espacio.margen)
             .padding(.bottom, Esp.xl)
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)

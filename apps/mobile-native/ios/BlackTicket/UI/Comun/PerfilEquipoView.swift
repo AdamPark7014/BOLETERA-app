@@ -47,6 +47,8 @@ struct PerfilEquipoView<Extra: View>: View {
     /// Sistema v4 en el encabezado y en «Cambiar de modo» (Puerta, Taquilla y Promotor): título en la letra ancha, avatar a la izquierda con
     /// los datos a su derecha y los modos con su ícono 3D de color. Con `false` (Admin y Comprador) todo queda como siempre.
     let estiloV4: Bool
+    /// Cabecera fija propia del perfil. Va dentro para que «¿Cerrar sesión?» también la oscurezca con el teléfono acostado.
+    let encabezado: AnyView?
     let extra: () -> Extra
 
     @Environment(\.dynamicTypeSize) private var tamanoLetra
@@ -65,6 +67,7 @@ struct PerfilEquipoView<Extra: View>: View {
         antesDeCerrarSesion: (() async -> Void)? = nil,
         avisoCierre: String? = nil,
         estiloV4: Bool = false,
+        encabezado: AnyView? = nil,
         @ViewBuilder extra: @escaping () -> Extra
     ) {
         self.escala = escala
@@ -75,6 +78,7 @@ struct PerfilEquipoView<Extra: View>: View {
         self.antesDeCerrarSesion = antesDeCerrarSesion
         self.avisoCierre = avisoCierre
         self.estiloV4 = estiloV4
+        self.encabezado = encabezado
         self.extra = extra
     }
 
@@ -97,6 +101,7 @@ struct PerfilEquipoView<Extra: View>: View {
         .background(piel.fondo.ignoresSafeArea())
         // Con encabezado propio (`conTitulo: false`) el perfil no llega al reloj: el velo tapaba una franja debajo del encabezado.
         .scrimBarraEstado(visible: conTitulo)
+        .safeAreaInset(edge: .top, spacing: 0) { encabezado }
         // Un solo botón y una sola hoja de «Cerrar sesión» para todos los perfiles (`CerrarSesion.swift`).
         .hojaCerrarSesion(
             $confirmandoSalida,
@@ -463,11 +468,13 @@ extension PerfilEquipoView where Extra == EmptyView {
         columnaUnica: CGFloat = MedidasEquipo.perfilMax,
         antesDeCerrarSesion: (() async -> Void)? = nil,
         avisoCierre: String? = nil,
-        estiloV4: Bool = false
+        estiloV4: Bool = false,
+        encabezado: AnyView? = nil
     ) {
         self.init(
             escala: escala, cifras: cifras, gruposExtra: gruposExtra, conTitulo: conTitulo, columnaUnica: columnaUnica,
-            antesDeCerrarSesion: antesDeCerrarSesion, avisoCierre: avisoCierre, estiloV4: estiloV4, extra: { EmptyView() }
+            antesDeCerrarSesion: antesDeCerrarSesion, avisoCierre: avisoCierre, estiloV4: estiloV4,
+            encabezado: encabezado, extra: { EmptyView() }
         )
     }
 }

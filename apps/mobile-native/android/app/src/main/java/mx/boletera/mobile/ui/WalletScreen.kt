@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui
 
+import mx.boletera.mobile.data.Aparato
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -421,7 +422,7 @@ private fun MenuDeEvento(abierto: Boolean, alCerrar: () -> Unit, grupo: GrupoBol
         )
         if (!grupo.boletos.first().cartera.publicId.startsWith("mine:")) {
             DropdownMenuItem(
-                text = { Text("Quitar de este teléfono", color = Marca.Tinta, style = Tipo.Cuerpo) },
+                text = { Text("Quitar de este ${Aparato.nombre}", color = Marca.Tinta, style = Tipo.Cuerpo) },
                 onClick = { alCerrar(); onOlvidar() },
             )
         }
@@ -619,7 +620,7 @@ private fun AgregarOrden(cargando: Boolean, onAgregar: (String) -> Unit) {
     ) {
         Text("Agregar con código de orden", color = Marca.Tinta, style = Tipo.Subtitulo.copy(fontFamily = Fuentes.Titulos, fontWeight = FontWeight.Bold))
         Text(
-            "Si compraste sin cuenta, el código viene en el correo de tu orden. Al agregarlo, el boleto queda en este teléfono.",
+            "Si compraste sin cuenta, el código viene en el correo de tu orden. Al agregarlo, el boleto queda en este ${Aparato.nombre}.",
             style = Tipo.Secundario,
             color = Marca.TintaSuave,
         )

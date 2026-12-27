@@ -674,7 +674,7 @@ struct V4InicioContenido: View {
         let ciudades: [String] = CompradorLogica.ciudadesPresentes(eventos)
         let base: [EventoCatalogo] = CompradorLogica.filtrarInicio(eventos, filtro, ahora: ahora)
         let total: CGFloat = min(medidas.ancho, Adaptable.anchoContenido)
-        let izquierdo: CGFloat = (total * (acostado ? 0.42 : 0.46)).rounded()
+        let izquierdo: CGFloat = (total * (acostado ? 0.5 : 0.46)).rounded()
         let derecho: CGFloat = max(0, total - izquierdo)
         let disposicion: V4DisposicionInicio = .dosPaneles(acostado: acostado)
         let s: V4SeccionesInicio = V4InicioLogica.secciones(base, ahora: ahora)

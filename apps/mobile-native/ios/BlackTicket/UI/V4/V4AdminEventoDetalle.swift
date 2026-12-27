@@ -333,11 +333,39 @@ struct V4AdminEventoDetalleView: View {
 
     private var disponibles: Int? { totales?.disponibles ?? ficha.disponibles }
 
+    private func renglonDeCifra(_ modulo: String, _ titulo: String, _ valor: String) -> some View {
+        let c: V4Colores = piel.v4
+        return HStack(spacing: V4Espacio.s3) {
+            V4IconoModulo(modulo, lado: 36)
+            Text(titulo)
+                .font(V4Rol.etiqueta.font)
+                .foregroundStyle(c.tx2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(valor)
+                .v4(.cifraS)
+                .foregroundStyle(c.tx)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, V4Espacio.s4)
+        .padding(.vertical, V4Espacio.s3)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(titulo): \(valor)")
+    }
+
     @ViewBuilder private var mosaicos: some View {
         let apilados: Bool = tamanoLetra.isAccessibilitySize
         let valorEntero: (Int?) -> String = { (n: Int?) -> String in n.map { (v: Int) -> String in Formato.entero(v) } ?? "—" }
         VStack(spacing: V4Espacio.s3) {
-            if apilados {
+            if gestionarAlLado {
+                // Media columna del iPad acostado: tres mosaicos partían «Disponibles»; en renglones cabe entero.
+                V4AdminGrupo {
+                    renglonDeCifra("boletos", "Disponibles", valorEntero(disponibles))
+                    V4AdminFilete(sangria: V4Espacio.s4)
+                    renglonDeCifra("a_atorados", "Apartados", valorEntero(totales?.apartados))
+                    V4AdminFilete(sangria: V4Espacio.s4)
+                    renglonDeCifra("puerta", "Ya entraron", valorEntero(totales?.adentro))
+                }
+            } else if apilados {
                 V4AdminMosaico(modulo: "boletos", valor: valorEntero(disponibles), titulo: "Disponibles")
                 V4AdminMosaico(
                     modulo: "a_atorados", valor: valorEntero(totales?.apartados), titulo: "Apartados")
@@ -944,6 +972,7 @@ struct V4AdminTarjetaVendidos: View {
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(Color.white.opacity(0.78))
                     .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -1184,6 +1213,8 @@ struct V4AdminVentasPorDia: View {
                                 }
                             }
                         }
+                        // Las fechas de abajo caben sin encimarse; con letra grande la lista las repite completas.
+                        .dynamicTypeSize(...DynamicTypeSize.large)
                         .frame(height: 140)
                         .accessibilityHidden(true)
                     }

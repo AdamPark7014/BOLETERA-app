@@ -83,6 +83,8 @@ struct PuertaEnVivoView: View {
                 pieActualizado(datos)
             }
             .padding(.horizontal, 16)
+            // Acostado, la primera tarjeta baja lo suficiente para no quedar bajo el velo de la cabecera.
+            .padding(.top, claseVertical == .compact ? 16 : 0)
             .padding(.bottom, 24)
             // En el iPad el contenido no se estira de lado a lado: queda en la columna única de la puerta (PU-15).
             .columnaPuerta()
@@ -194,7 +196,7 @@ private struct AnilloEnVivoPuerta: View {
         }
         .padding(.top, V4Espacio.s7)
         .padding(.bottom, V4Espacio.s5)
-        .padding(.horizontal, V4Espacio.s3)
+        .padding(.horizontal, compacto ? V4Espacio.s6 : V4Espacio.s3)
         .frame(maxWidth: .infinity)
         .background {
             forma.fill(V4Negro.boleto)

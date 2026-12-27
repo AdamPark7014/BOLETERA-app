@@ -1,5 +1,6 @@
 package mx.boletera.mobile
 
+import mx.boletera.mobile.data.Aparato
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -181,6 +182,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         Apariencia.iniciar(this)
+        mx.boletera.mobile.data.Aparato.esTableta = resources.configuration.smallestScreenWidthDp >= 600
         // El fondo de la ventana sigue el tema ELEGIDO (Apariencia), no el negro fijo de themes.xml: con Marfil la app
         // ya no arranca negra y salta a claro. Se pone antes del primer cuadro y se mantiene al cambiar de tema.
         pintarFondoDeVentana(Apariencia.resolverOscuro(sistemaEnOscuro()))
@@ -3153,7 +3155,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             // Venció la sesión de una persona del equipo: la pantalla de Entrar lo dice con sus palabras (no «Cerraste sesión»).
             _authUi.value = AuthUi()
         } else {
-            _authUi.value = AuthUi(aviso = "Cerraste sesión. Tus boletos guardados siguen en el teléfono.")
+            _authUi.value = AuthUi(aviso = "Cerraste sesión. Tus boletos guardados siguen en el ${Aparato.nombre}.")
         }
         _avisoContrasenaQuitada.value = false
         publicarSesion()

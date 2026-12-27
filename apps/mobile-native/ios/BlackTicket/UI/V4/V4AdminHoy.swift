@@ -1291,7 +1291,7 @@ private struct V4AdminFilaDeEvento: View {
                     Text(ficha.titulo)
                         .font(V4Rol.fuerte.font)
                         .foregroundStyle(c.tx)
-                        .lineLimit(2)
+                        .v4Lineas(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let vendidos = ficha.vendidos, let capacidad = ficha.capacidad, capacidad > 0 {
                         Text("\(Formato.pct(parte: vendidos, total: capacidad)) %")

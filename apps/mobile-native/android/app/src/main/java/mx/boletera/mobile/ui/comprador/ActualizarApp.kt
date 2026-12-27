@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.comprador
 
+import mx.boletera.mobile.data.Aparato
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -90,7 +91,7 @@ fun ActualizarAppScreen(mensaje: String, urlTienda: String) {
             Spacer(Modifier.height(Esp.XL))
             BotonBT("Actualizar", onClick = { abrirTienda(contexto, urlTienda) }, icono = Ph.ArrowCircleUp)
             Text(
-                "Tus boletos guardados siguen en tu teléfono.",
+                "Tus boletos guardados siguen en tu ${Aparato.nombre}.",
                 style = Tipo.Secundario,
                 color = piel.tintaSuave,
                 textAlign = TextAlign.Center,

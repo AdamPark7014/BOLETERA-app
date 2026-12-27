@@ -105,6 +105,7 @@ struct V4PerfilComprador: View {
                 .padding(.top, V4Espacio.s6)
                 .padding(.bottom, V4Espacio.s8)
             }
+            .contenidoCentrado(maximo: Adaptable.anchoPanel)
         }
         .scrollIndicators(.hidden)
         .background(c.bg.ignoresSafeArea())

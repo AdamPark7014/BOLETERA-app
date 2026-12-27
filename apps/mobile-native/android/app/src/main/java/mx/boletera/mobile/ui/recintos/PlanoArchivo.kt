@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.data.Aparato
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -196,7 +197,7 @@ fun rememberSelectoresDePlano(
             } catch (e: PlanoInvalido) {
                 fallar.value(e.message ?: ReglasPlano.MENSAJE_ILEGIBLE)
             } catch (e: OutOfMemoryError) {
-                fallar.value("La foto es demasiado grande para este teléfono. Prueba con una más chica o un PDF.")
+                fallar.value("La foto es demasiado grande para este ${Aparato.nombre}. Prueba con una más chica o un PDF.")
             } catch (e: Exception) {
                 fallar.value(ReglasPlano.MENSAJE_ILEGIBLE)
             } finally {

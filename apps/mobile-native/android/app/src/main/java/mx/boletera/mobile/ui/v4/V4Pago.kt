@@ -432,6 +432,7 @@ private fun V4PagoBarra(
     onVolver: () -> Unit,
 ) {
     val c = LocalV4.current
+    val grande = letraGrande()
     Box(
         Modifier
             .fillMaxWidth()
@@ -447,8 +448,9 @@ private fun V4PagoBarra(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = 112.dp)
+                // Con letra grande el reloj crece y el título centrado quedaba pegado a él: va junto a «Volver».
+                .align(if (grande) Alignment.CenterStart else Alignment.Center)
+                .padding(start = if (grande) 60.dp else 112.dp, end = 112.dp)
                 .semantics { heading() },
         )
         Box(Modifier.align(Alignment.CenterEnd)) {

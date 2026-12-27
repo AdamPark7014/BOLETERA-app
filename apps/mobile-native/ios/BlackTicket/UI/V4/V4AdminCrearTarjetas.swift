@@ -121,7 +121,7 @@ struct V4AdminBorradorArte: View {
         let c: V4Colores = piel.v4
         let conCartel: Bool = modelo.cartelVista != nil
         V4Tarjeta(relleno: V4Espacio.s5) {
-            HStack(alignment: .top, spacing: V4Espacio.s4) {
+            V4FilaAdaptable(alineacion: .top, espacio: V4Espacio.s4) {
                 poster(c)
                 VStack(alignment: .leading, spacing: V4Espacio.s2) {
                     if conCartel {

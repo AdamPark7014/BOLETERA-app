@@ -43,7 +43,7 @@ fun presentacionDePase(r: ResultadoPuerta.Pase, zona: TimeZone = FormatoEquipo.z
     if (r.aMano) {
         return PresentacionPase(titulo, "A MANO", "$titulo · A MANO", TonoVeredicto.VERDE, "Dejado pasar a mano: queda registrado a tu nombre.")
     }
-    val lista = r.listaMs?.let { "la lista del teléfono (de las ${horaDelDia(it, zona)})" } ?: "la lista del teléfono"
+    val lista = r.listaMs?.let { "la lista del ${Aparato.nombre} (de las ${horaDelDia(it, zona)})" } ?: "la lista del ${Aparato.nombre}"
     return if (r.firmaVerificada) {
         PresentacionPase(
             titulo, "SIN SEÑAL", "$titulo · SIN SEÑAL", TonoVeredicto.VERDE,
@@ -146,7 +146,7 @@ data class ChipSenal(val texto: String, val tono: TonoVeredicto)
  */
 fun chipDeSenal(hayRed: Boolean, pendientes: Int, sincronizando: Boolean, hayLista: Boolean): ChipSenal? = when {
     !hayRed && pendientes > 0 -> ChipSenal("Sin señal · ${miles(pendientes)} por enviar", TonoVeredicto.AMBAR)
-    !hayRed && hayLista -> ChipSenal("Sin señal · validando en el teléfono", TonoVeredicto.AMBAR)
+    !hayRed && hayLista -> ChipSenal("Sin señal · validando en el ${Aparato.nombre}", TonoVeredicto.AMBAR)
     !hayRed -> ChipSenal("Sin señal · sin lista descargada", TonoVeredicto.ROJO)
     sincronizando -> ChipSenal("Sincronizando ${miles(pendientes)}…", TonoVeredicto.AMBAR)
     pendientes > 0 -> ChipSenal("${miles(pendientes)} por enviar", TonoVeredicto.AMBAR)
@@ -472,7 +472,7 @@ fun datosDeVeredicto(r: ResultadoPuerta, ahoraMs: Long = System.currentTimeMilli
             tipo = tipo,
             palabra = if (sinPoderComprobar) "PIDE ID" else p.palabra,
             subtitulo = when {
-                sinPoderComprobar -> r.listaMs?.let { "Pasa según la lista del teléfono (${horaDelDia(it, zona)})" } ?: "Pasa según la lista del teléfono"
+                sinPoderComprobar -> r.listaMs?.let { "Pasa según la lista del ${Aparato.nombre} (${horaDelDia(it, zona)})" } ?: "Pasa según la lista del ${Aparato.nombre}"
                 else -> p.explicacion
             },
             pastilla = if (r.sinRed && !sinPoderComprobar) "sin señal" else null,

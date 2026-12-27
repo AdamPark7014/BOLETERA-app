@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.promotor
 
+import mx.boletera.mobile.data.Aparato
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Context
@@ -47,7 +48,7 @@ internal suspend fun guardarCsv(
     } else {
         false
     }
-    ArchivoGuardado(uri, nombre, if (enDescargas) "la carpeta Descargas" else "tu teléfono")
+    ArchivoGuardado(uri, nombre, if (enDescargas) "la carpeta Descargas" else "tu ${Aparato.nombre}")
 }
 
 /** Android 10 o más: Descargas con MediaStore, sin permisos. */

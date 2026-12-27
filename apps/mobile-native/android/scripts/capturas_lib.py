@@ -34,7 +34,16 @@ except Exception:  # pragma: no cover
 ADB = os.environ.get("ADB", "adb")
 PAQUETE = os.environ.get("PAQUETE", "mx.boletera.mobile.debug")
 ACTIVIDAD = f"{PAQUETE}/mx.boletera.mobile.MainActivity"
-DENSIDAD = 420 / 160.0  # px por dp con la densidad 420 del guion
+_densidad = None
+
+
+def densidad() -> float:
+    """Px por dp de la pantalla de ahora: el guion cambia `wm density` por forma (420 en teléfono, 320 en tableta, 410 acostado)."""
+    global _densidad
+    if _densidad is None:
+        numeros = re.findall(r"(\d+)", sh("wm density"))
+        _densidad = (int(numeros[-1]) if numeros else 420) / 160.0
+    return _densidad
 
 
 def ahora() -> float:
@@ -820,10 +829,11 @@ class Pantalla:
                     continue
                 out.append(f"se pisan «{a.etiqueta[:30]}» y «{b.etiqueta[:30]}»")
         # blancos táctiles menores de 44 dp
-        minimo = int(44 * DENSIDAD)
+        dp = densidad()
+        minimo = int(44 * dp)
         for n in self.visibles():
             if n.clickable and n.enabled and (n.w < minimo or n.h < minimo) and (n.text or n.desc):
-                out.append(f"blanco táctil chico ({int(n.w / DENSIDAD)}x{int(n.h / DENSIDAD)} dp) «{n.etiqueta[:30]}»")
+                out.append(f"blanco táctil chico ({int(n.w / dp)}x{int(n.h / dp)} dp) «{n.etiqueta[:30]}»")
         # fuera de la pantalla
         for n in self.nodos:
             if (n.text or n.desc) and (n.l < -2 or n.r > self.W + 2) and n.w > 0:

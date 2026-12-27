@@ -627,7 +627,9 @@ struct V4AdminRecintoBloquear: View {
                 }
             }
             .padding(.vertical, 2)
+            .padding(.trailing, V4FilaDeLado.aire)
         }
+        .v4SigueDeLado()
     }
 
     private var tarjetaDeLugares: some View {

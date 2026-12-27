@@ -67,6 +67,7 @@ struct V4AdminMasView: View {
                 .foregroundStyle(V4Oro.c300)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
+                .dynamicTypeSize(...DynamicTypeSize.large)
                 .frame(width: 62, height: 62)
                 .background(Circle().fill(V4Negro.marca))
                 .overlay(Circle().strokeBorder(V4Oro.c500, lineWidth: 1.5))
@@ -148,19 +149,18 @@ struct V4AdminCuentaView: View {
     let alAtras: () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: V4Espacio.s3) {
-                V4BotonRedondo(glifo: "caret-left", etiqueta: "Atrás", accion: alAtras)
-                Text("Tu cuenta")
-                    .v4(.seccion)
-                    .foregroundStyle(piel.v4.tx)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            .padding(.horizontal, V4Espacio.margen)
-            .padding(.vertical, V4Espacio.s2)
-            PerfilEquipoView(conTitulo: false, estiloV4: true)
+        let cabecera = HStack(spacing: V4Espacio.s3) {
+            V4BotonRedondo(glifo: "caret-left", etiqueta: "Atrás", accion: alAtras)
+            Text("Tu cuenta")
+                .v4(.seccion)
+                .foregroundStyle(piel.v4.tx)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
         }
+        .padding(.horizontal, V4Espacio.margen)
+        .padding(.vertical, V4Espacio.s2)
+        .background(piel.fondo)
+        PerfilEquipoView(conTitulo: false, estiloV4: true, encabezado: AnyView(cabecera))
         .background(piel.fondo.ignoresSafeArea())
     }
 }

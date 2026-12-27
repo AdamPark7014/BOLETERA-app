@@ -153,7 +153,7 @@ struct AjustesDeRecordatoriosView: View {
                 if encendido && !permitido && estado != .notDetermined {
                     VStack(alignment: .leading, spacing: Esp.s) {
                         BannerAviso(
-                            texto: "Las notificaciones de Black Ticket están apagadas en este teléfono. Actívalas en Ajustes para recibir los recordatorios.",
+                            texto: "Las notificaciones de Black Ticket están apagadas en este \(TextosSalida.aparatoActual()). Actívalas en Ajustes para recibir los recordatorios.",
                             tipo: .aviso
                         )
                         BotonBT(titulo: "Abrir Ajustes", estilo: .secundario, icono: "ph_gear") {

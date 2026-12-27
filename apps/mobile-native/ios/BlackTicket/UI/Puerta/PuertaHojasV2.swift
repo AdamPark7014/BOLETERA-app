@@ -407,6 +407,7 @@ struct BarraDeshacerPuertaView: View {
                         textos(entrada, unRenglon: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         botonDeshacer
+                            .layoutPriority(1)
                     }
                 }
             }
@@ -454,7 +455,9 @@ struct BarraDeshacerPuertaView: View {
                 }
                 Text("Deshacer")
                     .font(Tipo.cuerpoNegrita)
-                    .fixedSize(horizontal: false, vertical: true)
+                    // Una sola palabra: nunca se parte («Deshac / er»).
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             .foregroundStyle(piel.sobreAcento)
             .padding(.horizontal, 16)

@@ -285,9 +285,11 @@ struct V4MapaZonasChips: View {
                         boton(chip, c).id(chip.id)
                     }
                 }
-                .padding(.horizontal, V4Espacio.margen)
+                .padding(.leading, V4Espacio.margen)
+                .padding(.trailing, V4FilaDeLado.aire)
                 .padding(.vertical, V4Espacio.s1)
             }
+            .v4SigueDeLado()
             .onChange(of: chips.first(where: { (z: V4ChipDeZona) -> Bool in z.elegida })?.id) { _, id in
                 guard let id else { return }
                 withAnimation(V4Mov.suave) { lector.scrollTo(id, anchor: .center) }

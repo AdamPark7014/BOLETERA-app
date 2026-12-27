@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.data.Aparato
 import mx.boletera.mobile.ui.comprador.letraGrande
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -170,7 +171,7 @@ fun EditorMapa(
     if (preguntarSalir) {
         ConfirmacionBT(
             titulo = "¿Salir sin guardar?",
-            mensaje = "Hay cambios en este teléfono que no están en el servidor. Si sales ahora se pierden.",
+            mensaje = "Hay cambios en este ${Aparato.nombre} que no están en el servidor. Si sales ahora se pierden.",
             textoAccion = "Salir sin guardar",
             onConfirmar = { preguntarSalir = false; onAtras() },
             onCancelar = { preguntarSalir = false },
@@ -546,7 +547,7 @@ private fun HojaAjustesZona(vm: EditorVM, zonaId: String, onCerrar: () -> Unit) 
     }
 }
 
-internal const val TEXTO_AJUSTES_SIN_GUARDAR = "Estos cambios quedan en el borrador de este teléfono. Guárdalos para que no se pierdan."
+internal val TEXTO_AJUSTES_SIN_GUARDAR: String get() = "Estos cambios quedan en el borrador de este ${Aparato.nombre}. Guárdalos para que no se pierdan."
 internal const val TEXTO_NIVEL_DE_PRECIO = "El 1 es la zona más cara. Sirve para sugerir precios cuando armas un evento."
 internal const val TEXTO_PROTEGER_DE_LA_IA = "La IA no podrá cambiar esta zona (solo su color)."
 

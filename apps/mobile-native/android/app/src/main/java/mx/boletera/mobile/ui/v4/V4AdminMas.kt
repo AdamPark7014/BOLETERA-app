@@ -76,8 +76,9 @@ internal fun MasV4(
                 }
             }
             modulos.chunked(columnas).forEach { fila ->
-                // En dos columnas, el último que queda solo ocupa todo el ancho: no deja un hueco a su lado.
-                if (columnas == 2 && fila.size == 1) {
+                // En dos columnas, el último que queda solo ocupa todo el ancho: no deja un hueco a su lado. Con letra muy grande van todos
+                // así, uno por renglón, con el ícono al lado: apilados cabían cuatro módulos por pantalla.
+                if (columnas <= 2 && fila.size == 1) {
                     val m = fila.first()
                     V4Tarjeta(Modifier.fillMaxWidth(), onClick = m.onClick, relleno = PaddingValues(16.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

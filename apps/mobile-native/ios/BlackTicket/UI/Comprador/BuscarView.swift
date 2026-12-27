@@ -216,8 +216,8 @@ struct BuscarView: View {
             .background(piel.fondo)
     }
 
-    /// Teléfono vertical con el sistema v2: Buscar se ve en el sistema v4 (maquetas 10 y 11). iPad y teléfono acostado siguen igual.
-    private var usaV4: Bool { piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) }
+    /// Con el sistema v2, Buscar se ve en el sistema v4 (maquetas 10 y 11) en cualquier tamaño: con más ancho, más columnas.
+    private var usaV4: Bool { piel.v2 }
 
     var body: some View {
         NavigationStack(path: $ruta) {
@@ -657,7 +657,7 @@ struct BuscarView: View {
 
 // MARK: Buscar en el sistema v4 (maquetas 10 y 11)
 
-/// Solo la presentación del iPhone vertical: la búsqueda (inteligente con su caída a la normal), las sugerencias, los filtros, los
+/// Solo la presentación: la búsqueda (inteligente con su caída a la normal), las sugerencias, los filtros, los
 /// recientes, los anuncios de VoiceOver y las rutas son los de arriba, sin cambios.
 extension BuscarView {
     fileprivate var raizV4: some View {
@@ -668,6 +668,7 @@ extension BuscarView {
             }
             .padding(.top, V4Espacio.s2)
             .padding(.bottom, V4Espacio.s8)
+            .compradorAnchoLegible()
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
@@ -682,8 +683,8 @@ extension BuscarView {
 
     private func cabeceraV4(_ c: V4Colores) -> some View {
         VStack(alignment: .leading, spacing: V4Espacio.s3) {
-            // Con el teclado el título cede su lugar: el campo y lo que sugiere necesitan el espacio.
-            if !campoEnfocado {
+            // Con el teclado o el teléfono acostado el título cede su lugar: el campo y los resultados necesitan el espacio.
+            if !campoEnfocado && medidas.alto >= 500 {
                 Text("Buscar")
                     .v4(.titulo)
                     .foregroundStyle(c.tx)
@@ -708,6 +709,7 @@ extension BuscarView {
         .padding(.top, V4Espacio.s2)
         .padding(.bottom, V4Espacio.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .compradorAnchoLegible()
         .background(c.bg)
         .animation(.easeOut(duration: 0.15), value: campoEnfocado)
     }

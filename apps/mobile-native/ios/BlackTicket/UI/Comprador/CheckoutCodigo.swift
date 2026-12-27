@@ -57,6 +57,7 @@ struct CheckoutCodigo: View {
                 HStack(spacing: V4Espacio.s3) {
                     V4Glifo("tag", .regular, tam: 22).foregroundStyle(c.tx2)
                     Text("¿Tienes un código de descuento?")
+                        .multilineTextAlignment(.leading)
                         .font(V4Rol.fuerte.font)
                         .foregroundStyle(c.tx)
                         .frame(maxWidth: .infinity, alignment: .leading)

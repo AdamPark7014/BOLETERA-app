@@ -23,7 +23,7 @@ struct NegCalendarioView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBarBT(titulo: "Calendario", subtitulo: subtitulo, alAtras: alAtras)
+            TopBarBT(titulo: "Calendario", subtitulo: subtitulo, alAtras: alAtras, margen: V4Espacio.margen)
             ScrollView {
                 VStack(spacing: Esp.m) {
                     navegador
@@ -32,7 +32,7 @@ struct NegCalendarioView: View {
                         cuerpo(m)
                     }
                 }
-                .padding(.horizontal, Esp.margen)
+                .padding(.horizontal, V4Espacio.margen)
                 .padding(.bottom, Esp.xl)
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)

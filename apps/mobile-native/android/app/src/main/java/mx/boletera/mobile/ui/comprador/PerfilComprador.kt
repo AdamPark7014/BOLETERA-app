@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.comprador
 
+import mx.boletera.mobile.data.Aparato
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -313,7 +314,7 @@ fun PerfilCompradorScreen(
     if (verSalir) {
         ConfirmacionBT(
             titulo = "¿Cerrar sesión?",
-            mensaje = "Saldrás de tu cuenta en este teléfono. Para volver a entrar te mandamos un código a tu correo.",
+            mensaje = "Saldrás de tu cuenta en este ${Aparato.nombre}. Para volver a entrar te mandamos un código a tu correo.",
             textoAccion = "Cerrar sesión",
             onConfirmar = { verSalir = false; onSalir() },
             onCancelar = { verSalir = false },

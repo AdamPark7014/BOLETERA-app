@@ -53,14 +53,14 @@ struct NegReembolsosView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if conTitulo { TopBarBT(titulo: "Reembolsos", subtitulo: subtitulo) }
+            if conTitulo { TopBarBT(titulo: "Reembolsos", subtitulo: subtitulo, margen: V4Espacio.margen) }
             NegChips(opciones: NegFiltroReembolsos.allCases, elegido: filtro, titulo: { (f: NegFiltroReembolsos) -> String in f.titulo }) {
                 (f: NegFiltroReembolsos) in filtro = f
             }
             .padding(.bottom, Esp.s)
             ScrollView {
                 VStack(spacing: Esp.s) { cuerpo }
-                    .padding(.horizontal, Esp.margen)
+                    .padding(.horizontal, V4Espacio.margen)
                     .padding(.bottom, Esp.xl)
                     .frame(maxWidth: 720)
                     .frame(maxWidth: .infinity)

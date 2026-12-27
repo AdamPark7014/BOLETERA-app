@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import mx.boletera.mobile.data.Aparato
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -130,7 +131,7 @@ fun V4BuscarScreen(
     val dictar = rememberDictado(
         onTexto = { teclado?.hide(); onDictado(it) },
         noDisponible = {
-            Toast.makeText(ctx, "Este teléfono no tiene dictado por voz. Escribe lo que buscas.", Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, "Este ${Aparato.nombre} no tiene dictado por voz. Escribe lo que buscas.", Toast.LENGTH_LONG).show()
         },
     )
 

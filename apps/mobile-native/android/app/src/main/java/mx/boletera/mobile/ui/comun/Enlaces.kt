@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.comun
 
+import mx.boletera.mobile.data.Aparato
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -71,7 +72,7 @@ fun abrirEnCalendario(contexto: Context, titulo: String, lugar: String?, inicioM
     try {
         contexto.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(contexto, "No encontramos una app de calendario en este teléfono.", Toast.LENGTH_LONG).show()
+        Toast.makeText(contexto, "No encontramos una app de calendario en este ${Aparato.nombre}.", Toast.LENGTH_LONG).show()
     }
 }
 

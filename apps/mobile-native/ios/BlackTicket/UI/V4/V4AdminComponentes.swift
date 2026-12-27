@@ -365,6 +365,8 @@ struct V4AdminAnillo: View {
                     }
                 }
                 .padding(grosor + 4)
+                // El anillo no crece con la letra: la cifra tampoco, o quedaba en «…%».
+                .dynamicTypeSize(...DynamicTypeSize.large)
             }
         }
         .frame(width: lado, height: lado)

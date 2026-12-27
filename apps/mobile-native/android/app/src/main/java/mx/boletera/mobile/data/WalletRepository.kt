@@ -202,7 +202,7 @@ class WalletRepository(context: Context) {
                 Resultado(local, sincronizada = false, aviso = "Sin conexión · mostrando tu copia guardada")
             } else {
                 throw if (e is WalletException) e else WalletException(
-                    "No se pudo obtener el boleto y no hay copia guardada en este teléfono.",
+                    "No se pudo obtener el boleto y no hay copia guardada en este ${Aparato.nombre}.",
                 )
             }
         }

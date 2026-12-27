@@ -179,11 +179,9 @@ struct PromotorRaizView: View {
                 // pone el suyo, y su fondo llega junto a las áreas seguras.
                 PerfilEquipoView(
                     cifras: PromotorCifrasPerfil.cifrasDelTotal(eventos.estado.valor), gruposExtra: gruposDelPerfil, conTitulo: false,
-                    columnaUnica: PromotorMedidas.anchoMaximo, estiloV4: true
+                    columnaUnica: PromotorMedidas.anchoMaximo, estiloV4: true,
+                    encabezado: AnyView(V4PromotorTituloPerfil())
                 )
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    V4PromotorTituloPerfil()
-                }
                 .toolbar(.hidden, for: .navigationBar)
             }
         }

@@ -62,7 +62,7 @@ struct DatosYSeguridadView: View {
         .hojaConfirmacion(
             $confirmandoSalida,
             titulo: "¿Cerrar sesión en todos lados?",
-            mensaje: "Saldrás de este teléfono y de cualquier otro aparato o navegador donde hayas entrado. Tus boletos no se pierden: al volver a entrar los ves igual.",
+            mensaje: "Saldrás de este \(TextosSalida.aparatoActual()) y de cualquier otro aparato o navegador donde hayas entrado. Tus boletos no se pierden: al volver a entrar los ves igual.",
             textoAccion: "Cerrar en todos lados",
             peligro: true
         ) {
@@ -158,7 +158,7 @@ struct DatosYSeguridadView: View {
                     Rectangle().fill(piel.v4.line).frame(height: 1)
                     FilaDeSeguridad(
                         glifo: "sign-out", titulo: "Cerrar sesión en todos lados",
-                        detalle: "Sales de este teléfono y de cualquier otro aparato",
+                        detalle: "Sales de este \(TextosSalida.aparatoActual()) y de cualquier otro aparato",
                         peligro: true, cargando: saliendo
                     ) {
                         errorAlSalir = nil
@@ -314,7 +314,7 @@ private struct ContrasenaHoja: View {
     private var explicacion: String {
         conCodigo
             ? "Te mandamos un código de 6 dígitos a \(correo ?? "tu correo"). Con él creas tu contraseña."
-            : "Al cambiarla cerramos tu sesión en los demás aparatos, y este teléfono sigue entrando."
+            : "Al cambiarla cerramos tu sesión en los demás aparatos, y este \(TextosSalida.aparatoActual()) sigue entrando."
     }
 
     private var textoDelBoton: String {

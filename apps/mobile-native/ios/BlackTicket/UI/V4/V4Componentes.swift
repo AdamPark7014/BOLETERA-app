@@ -247,6 +247,45 @@ extension String {
     var sinPuntoAlInicio: String { replacingOccurrences(of: " · ", with: "\u{00A0}· ") }
 }
 
+/// Datos cortos separados por «·»: en un renglón si caben; si no, uno debajo del otro, sin dejar el punto colgando.
+struct V4Renglones: View {
+    let partes: [String]
+
+    init(_ partes: [String]) { self.partes = partes }
+
+    var body: some View {
+        let junto: String = partes.joined(separator: " · ")
+        ViewThatFits(in: .horizontal) {
+            Text(junto).lineLimit(1)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(partes.enumerated()), id: \.offset) { (_: Int, parte: String) in
+                    Text(parte).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(junto)
+    }
+}
+
+/// Una fila que se desliza de lado: la orilla derecha se desvanece y avisa que hay más. La fila deja `V4FilaDeLado.aire` al final.
+enum V4FilaDeLado {
+    static let aire: CGFloat = 24
+}
+
+extension View {
+    func v4SigueDeLado() -> some View {
+        mask {
+            HStack(spacing: 0) {
+                Rectangle().fill(Color.black)
+                LinearGradient(colors: [Color.black, Color.black.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: V4FilaDeLado.aire)
+            }
+        }
+    }
+}
+
 // MARK: Segmentado
 
 /// Segmentado de dos a cuatro opciones (Plano | 3D, Hoy | 7 días | 30 días, Precio | Ocupación): pista `bg2` y pastilla de tarjeta
@@ -295,6 +334,8 @@ struct V4Segmentado: View {
                 .accessibilityAddTraits(activa ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
             }
         }
+        // Hasta aquí crece: más allá, una opción larga se encogía sola y quedaba más chica que sus vecinas.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(3)
         .background {
             if sobreArte {

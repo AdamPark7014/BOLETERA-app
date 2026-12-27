@@ -866,16 +866,13 @@ struct AdminOrdenDetalleView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !accionesEnLaPagina, let detalle = modelo.pantalla.valor {
-                VStack(spacing: 0) {
-                    Divider().overlay(piel.borde)
-                    acciones(detalle)
-                        .frame(maxWidth: Adaptable.anchoPanel)
-                        .padding(.horizontal, Esp.margen)
-                        .padding(.top, Esp.m)
-                        .padding(.bottom, Esp.s)
-                }
-                .frame(maxWidth: .infinity)
-                .background(piel.fondo)
+                acciones(detalle)
+                    .frame(maxWidth: Adaptable.anchoPanel)
+                    .padding(.horizontal, Esp.margen)
+                    .padding(.top, Esp.s)
+                    .padding(.bottom, Esp.s)
+                    .frame(maxWidth: .infinity)
+                    .v4PieFundido(fondo: piel.fondo)
             }
         }
         .adminHoja(esHoja: !incrustado)

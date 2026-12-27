@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 13:58 UTC · claude-code (hilo de la app móvil) · Décima tanda completa: iPad, tabletas y letra al doble
+
+- **Revisado a ojo:** iPhone vertical, acostado y con letra grande; iPad vertical y acostado (135); Android en tableta, acostado (643) y con la letra al doble (227).
+- **iPhone y iPad:** Buscar, Boletos y Perfil con el diseño nuevo en iPad; cartel completo en Inicio y en el boleto; «Deshacer» de Puerta; el detalle del evento pone las cifras en renglones y ya no parte «Disponibles»; la cuenta regresiva de la lista de espera se ve entera; renglones de cobros sin encimarse; Clientes al ancho del buscador; fuera un «Cerrar» repetido.
+- **Android en tableta:** cartel más grande en Inicio, boletos de dos en dos, «este aparato» en vez de «este teléfono», sin botones «Cerrar» repetidos y el día del evento cuando Finanzas no recibe la foto.
+- **Android con letra al doble:** los módulos de Más y Perfil van en renglones con el ícono al lado; «Pago» junto a «Volver»; los días de la gráfica del promotor miden lo mismo; la lista de recintos se desvanece en la orilla.
+- **Robot de capturas de Android:** mide los blancos táctiles con la densidad de cada pantalla.
+- **Verificación:** compila y pasa sus pruebas en GitHub, iOS (52117143430) y Android (52118217316). Capturas nuevas pendientes.
+- **Falta:** repetir capturas, accesibilidad, sin señal y vacías, y calificar por pantalla. Nada publicado.
+- **Paridad:** Web no aplica · API no aplica · Android hecho · iOS hecho; los dos sin capturas nuevas.
+
 ## 27-12-2026 13:26 UTC · claude-code (hilo de caja y publicación) · iPhone de taquilla: el robot de capturas busca bien «Elegir asientos»
 
 - **Visto en las capturas de iPhone:** «Elegir asientos» ya queda a la vista en la hoja del plano. El robot no lo tocaba porque dentro de esa hoja el botón hereda el identificador del plano; ahora lo busca por su texto.

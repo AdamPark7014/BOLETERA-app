@@ -360,7 +360,7 @@ class ValidadorLocal(
             ?: return ValidacionLocal(
                 ResultadoPuerta.Rechazo(
                     titulo = "NO ESTÁ EN LA LISTA",
-                    detalle = "Este boleto no está en la lista del teléfono.",
+                    detalle = "Este boleto no está en la lista del ${Aparato.nombre}.",
                     consejo = "Puede ser una compra posterior a la descarga o un QR falso. Revisa con supervisión.",
                     codigo = qr.ticketId,
                     sinRed = true,
@@ -437,7 +437,7 @@ class ValidadorLocal(
                         ResultadoPuerta.Rechazo(
                             titulo = "YA ENTRÓ",
                             detalle = if (previo != null) {
-                                "Este boleto ya entró ${haceCuanto(isoDeMs(previo.ms), ahoraMs) ?: "hace un momento"}, en este teléfono."
+                                "Este boleto ya entró ${haceCuanto(isoDeMs(previo.ms), ahoraMs) ?: "hace un momento"}, en este ${Aparato.nombre}."
                             } else {
                                 "Este boleto ya estaba usado al descargar la lista."
                             },
@@ -502,7 +502,7 @@ class ValidadorLocal(
         return ResultadoPuerta.Rechazo(
             titulo = if (previo.manual) "YA SE DEJÓ PASAR A MANO" else "REVISA",
             detalle = if (previo.manual) {
-                "Se dejó pasar a mano $cuando, en este teléfono."
+                "Se dejó pasar a mano $cuando, en este ${Aparato.nombre}."
             } else {
                 "Ya entró una vez sin comprobar, $cuando. Revisa al cliente y decide."
             },

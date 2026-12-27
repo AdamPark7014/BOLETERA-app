@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui
 
+import mx.boletera.mobile.data.Aparato
 import mx.boletera.mobile.ui.v4.v4Desplazable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -411,7 +412,7 @@ fun PerfilEquipoScreen(
     if (verSalir) {
         ConfirmacionBT(
             titulo = "¿Cerrar sesión?",
-            mensaje = "Saldrás de tu cuenta en este teléfono. Para volver a entrar necesitas tu correo y tu contraseña.",
+            mensaje = "Saldrás de tu cuenta en este ${Aparato.nombre}. Para volver a entrar necesitas tu correo y tu contraseña.",
             textoAccion = "Cerrar sesión",
             onConfirmar = { verSalir = false; onSalir() },
             onCancelar = { verSalir = false },
@@ -425,7 +426,7 @@ fun PerfilEquipoScreen(
                 OpcionHoja(
                     titulo = it.etiqueta,
                     detalle = when (it) {
-                        ModoApariencia.AUTOMATICO -> "Sigue el modo de tu teléfono"
+                        ModoApariencia.AUTOMATICO -> "Sigue el modo de tu ${Aparato.nombre}"
                         ModoApariencia.CLARO -> "Fondo claro, como de día"
                         ModoApariencia.OSCURO -> "Fondo oscuro, para el evento de noche"
                     },

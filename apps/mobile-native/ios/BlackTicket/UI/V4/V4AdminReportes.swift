@@ -107,6 +107,7 @@ struct V4AdminReportesView: View {
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
     @Environment(SessionStore.self) private var sesion
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     @State private var periodo: AdminPeriodo = .sieteDias
     @State private var seccion: NegSeccionReportes
@@ -167,6 +168,8 @@ struct V4AdminReportesView: View {
 
     // MARK: Encabezado
 
+    private var letraGrande: Bool { Adaptable.esLetraGrande(tamanoLetra) }
+
     private var encabezado: some View {
         let c: V4Colores = piel.v4
         return VStack(alignment: .leading, spacing: V4Espacio.s3) {
@@ -175,9 +178,11 @@ struct V4AdminReportesView: View {
                     V4BotonRedondo(glifo: "caret-left", etiqueta: "Atrás", accion: alAtras)
                 }
                 V4AdminTitulo(titulo: "Reportes", identificador: "admin.reportes.titulo") {
-                    organizacion
+                    if !letraGrande { organizacion }
                 }
             }
+            // Con letra grande baja a su renglón: a un lado, el título quedaba en «Repor…».
+            if letraGrande { organizacion }
             V4Segmentado(opciones: AdminPeriodo.allCases.map { (p: AdminPeriodo) -> String in p.titulo }, seleccion: indiceDePeriodo)
             if secciones.count > 1 {
                 V4AdminPestanasSubrayadas(
@@ -220,7 +225,7 @@ struct V4AdminReportesView: View {
                 .frame(minHeight: V4Espacio.toque)
                 .contentShape(Rectangle())
             }
-            .frame(maxWidth: 190, alignment: .trailing)
+            .frame(maxWidth: letraGrande ? .infinity : 190, alignment: letraGrande ? .leading : .trailing)
             .accessibilityLabel("Organización: \(orgNombre ?? "la tuya")")
             .accessibilityHint("Elige de qué organización ver los reportes")
         } else if let nombre = orgNombre, !nombre.isEmpty {
@@ -229,7 +234,7 @@ struct V4AdminReportesView: View {
                 .foregroundStyle(c.tx2)
                 .lineLimit(2)
                 .multilineTextAlignment(.trailing)
-                .frame(maxWidth: 190, alignment: .trailing)
+                .frame(maxWidth: letraGrande ? .infinity : 190, alignment: letraGrande ? .leading : .trailing)
         }
     }
 
@@ -288,7 +293,9 @@ struct V4AdminPestanasSubrayadas: View {
                     .accessibilityAddTraits(activa ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
                 }
             }
+            .padding(.trailing, V4FilaDeLado.aire)
         }
+        .v4SigueDeLado()
         .overlay(alignment: .bottom) {
             Rectangle().fill(c.line).frame(height: 1)
         }
@@ -907,10 +914,12 @@ struct V4AdminBarrasVentas: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .fixedSize(horizontal: dias.count > 7, vertical: false)
-                        .frame(maxWidth: .infinity)
+                        // `minWidth: 0`: sin él, treinta rótulos de ancho fijo ensanchaban la pantalla entera con letra grande.
+                        .frame(minWidth: 0, maxWidth: .infinity)
                 }
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(etiquetaAccesible)
     }
