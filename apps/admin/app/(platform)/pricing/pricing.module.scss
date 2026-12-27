@@ -133,3 +133,20 @@
   border-color: transparent;
   background: linear-gradient(135deg, rgba(166, 138, 107, 0.14) 0%, var(--card) 60%);
 }
+
+// Teléfono: cada precio dice cuál es, en su renglón.
+@media (max-width: 760px) {
+  :global([data-marco-unico]) td[data-etiqueta] {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    text-align: right;
+
+    &::before {
+      content: attr(data-etiqueta);
+      color: var(--v4-tx-3);
+      font-weight: 400;
+    }
+  }
+}

@@ -43,6 +43,8 @@ import {
   type PendingRow,
 } from './_lib/derive';
 import { confidenceLabel, describeHistoryReason, directionLabel, factorLabel } from './_lib/labels';
+import { motivoDelPrecio } from '@/lib/motivo-precio';
+import { usePanelNuevo } from '../../sistema/_panel/contexto';
 import {
   useApplyRecommendations,
   useOfferPriceHistory,
@@ -819,21 +821,28 @@ function RecommendationItem({
   onApply: () => void;
   onRetryHistory: () => void;
 }) {
+  const nuevo = usePanelNuevo();
+  const motivo = nuevo ? motivoDelPrecio(item.direction, item.factors) : null;
   const actionable = isActionable(item);
-  const label = item.zone === item.name ? item.name : `${item.zone} · ${item.name}`;
+  // «preferente · Preferente»: la zona y la oferta se llaman igual, se dice una vez.
+  const mismoNombre = item.zone.localeCompare(item.name, 'es', { sensitivity: 'base' }) === 0;
+  const label =
+    item.zone === item.name || (nuevo && mismoNombre) ? item.name : `${item.zone} · ${item.name}`;
   const delta = item.deltaPercent;
-  const width = Math.min(100, (Math.abs(delta) / 30) * 100);
+  const width = Math.min(100, (Math.abs(delta) / 0.3) * 100);
   return (
     <>
       <tr className={open ? local.rowOpen : undefined}>
         <td>
           <strong>{label}</strong>
           <p className={styles.rowMeta}>
-            Confianza {confidenceLabel(item.confidence).toLowerCase()}
+            {motivo ?? `Confianza ${confidenceLabel(item.confidence).toLowerCase()}`}
           </p>
         </td>
-        <td className={styles.num}>{formatCurrency(item.currentPrice)}</td>
-        <td className={styles.num}>
+        <td className={styles.num} data-etiqueta="Vigente">
+          {formatCurrency(item.currentPrice)}
+        </td>
+        <td className={styles.num} data-etiqueta="Sugerido">
           <strong>{formatCurrency(item.recommendedPrice)}</strong>
         </td>
         <td style={{ minWidth: 160 }}>
