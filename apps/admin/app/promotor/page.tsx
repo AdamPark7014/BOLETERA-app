@@ -11,6 +11,7 @@ import {
   type NumbersModule,
 } from '@/components/event-numbers/EventNumbers';
 import { ApiError } from '@/lib/api';
+import { eventoInicial } from '@/lib/evento-inicial';
 import { logoutSession } from '@/lib/http';
 import {
   downloadSalesCsv,
@@ -86,7 +87,7 @@ function Portal() {
     const left = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
     nav.scrollLeft = Math.max(0, left);
   }, [moduleId]);
-  const eventId = params.get('e') ?? events?.[0]?.id ?? null;
+  const eventId = params.get('e') ?? eventoInicial(events ?? [])?.id ?? null;
 
   useEffect(() => {
     if (session.status === 'unauthenticated') router.replace('/login');

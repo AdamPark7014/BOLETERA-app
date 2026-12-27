@@ -410,7 +410,32 @@ describe('Promotor por evento · servicio', () => {
     m.event.findMany.mockResolvedValue([]);
     const svc = new PromoterPortalService(m as never, audit as never);
     await svc.listEvents({ sub: 'g1', role: 'VENUE_MANAGER', organizationId: 'org1' });
-    expect(m.event.findMany.mock.calls[0][0].where).toEqual({ organizationId: 'org1' });
+    // Las dos consultas (próximos y pasados) van con el mismo candado de organización.
+    expect(m.event.findMany).toHaveBeenCalledTimes(2);
+    for (const [q] of m.event.findMany.mock.calls)
+      expect(q.where.AND[0]).toEqual({ organizationId: 'org1' });
+  });
+
+  it('con cientos de eventos viejos, los próximos entran primero y los pasados llenan lo que sobra', async () => {
+    const m = prismaMock(null);
+    const ev = (id: string, startsAt: string) => ({ id, startsAt, timezone: 'UTC', offers: [] });
+    m.event.findMany.mockImplementation(({ where, take }: any) =>
+      Promise.resolve(
+        where.AND[1].startsAt.gte
+          ? Array.from({ length: 150 }, (_, i) => ev(`prox${i}`, '2030-01-01'))
+          : Array.from({ length: 400 }, (_, i) => ev(`pas${i}`, '2020-01-01')).slice(0, take)
+      )
+    );
+    const svc = new PromoterPortalService(m as never, audit as never);
+    const lista = await svc.listEvents({
+      sub: 'u1',
+      role: 'VENUE_MANAGER',
+      organizationId: 'org1',
+    });
+    expect(lista).toHaveLength(200);
+    expect(lista[0].id).toBe('pas49');
+    expect(lista[50].id).toBe('prox0');
+    expect(m.event.findMany.mock.calls[1][0].orderBy).toEqual({ startsAt: 'desc' });
   });
 
   it('el promotor no recibe reembolsos ni comisión: ni siquiera se consultan', async () => {

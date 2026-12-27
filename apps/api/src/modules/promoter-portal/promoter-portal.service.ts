@@ -57,6 +57,9 @@ export function generatePassword(length = 12): string {
   return out;
 }
 
+/** Tope de la lista de eventos del portal. */
+const MAX_EVENTOS = 200;
+
 /**
  * Portal del promotor y alta de promotores por evento (regla de Adam, 12-12-2026).
  * El promotor ve solo los eventos que le dieron (EventPromoterAccess) y nunca el cargo por servicio ni la comisión:
@@ -136,21 +139,35 @@ export class PromoterPortalService {
       : actor.role === 'SUPER_ADMIN'
         ? {}
         : { organizationId: actor.organizationId ?? '__sin_organizacion__' };
-    const events = await this.prisma.event.findMany({
-      where,
+    const select = {
+      id: true,
+      title: true,
+      image: true,
+      status: true,
+      startsAt: true,
+      timezone: true,
+      venue: { select: { name: true, city: true, timezone: true } },
+      offers: { select: { totalQuantity: true, soldQuantity: true } },
+    } satisfies Prisma.EventSelect;
+    // Primero los que vienen: ordenados desde el más viejo, con más de 200 eventos los próximos no salían. Lo que sobra
+    // del tope se llena con los más recientes de los pasados. Uno de anoche todavía cuenta como próximo.
+    const corte = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const proximos = await this.prisma.event.findMany({
+      where: { AND: [where, { startsAt: { gte: corte } }] },
       orderBy: { startsAt: 'asc' },
-      take: 200,
-      select: {
-        id: true,
-        title: true,
-        image: true,
-        status: true,
-        startsAt: true,
-        timezone: true,
-        venue: { select: { name: true, city: true, timezone: true } },
-        offers: { select: { totalQuantity: true, soldQuantity: true } },
-      },
+      take: MAX_EVENTOS,
+      select,
     });
+    const pasados =
+      proximos.length < MAX_EVENTOS
+        ? await this.prisma.event.findMany({
+            where: { AND: [where, { startsAt: { lt: corte } }] },
+            orderBy: { startsAt: 'desc' },
+            take: MAX_EVENTOS - proximos.length,
+            select,
+          })
+        : [];
+    const events = [...pasados.reverse(), ...proximos];
     return events.map(({ offers, ...e }) => ({
       ...e,
       // Zona en que se dice la hora del evento (Event.timezone, luego la del recinto): «20:00 · hora de Cancún».

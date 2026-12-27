@@ -25,7 +25,9 @@ describe('PromoterPortalService · zona horaria del evento', () => {
   });
 
   function buildList(events: unknown[]) {
-    const prisma = { event: { findMany: jest.fn().mockResolvedValue(events) } };
+    // La segunda consulta es la de los pasados: aquí no hay.
+    const findMany = jest.fn().mockResolvedValue([]).mockResolvedValueOnce(events);
+    const prisma = { event: { findMany } };
     return { prisma, service: new PromoterPortalService(prisma as never, audit as never) };
   }
 
