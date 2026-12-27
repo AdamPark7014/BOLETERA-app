@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 12:45 UTC · claude-code (hilo tienda y panel) · Tienda y panel nuevos: revisión a ojo y correcciones
+
+- Todo sigue apagado (`TIENDA_GRANDE`, `SISTEMA_UNICO`) y no se desplegó nada. Commits `b8c1ed9f` (tanda anterior) y `fa0ded8a`.
+- Panel: el título ya no se corta al editar un evento; la barra lateral de escritorio trae Clientes, Calendario, Recintos y
+  Reportes según el perfil; los cobros sin boleto salen del más viejo al más nuevo; los avisos de zona agotada dicen el
+  evento; si falta la cuenta de depósito, es lo primero en Organización; recintos y pestañas más limpios en tableta.
+- Tienda: tarjetas del mismo ancho en «También te puede gustar», precios del más barato al más caro, calendario con un punto
+  por categoría y desde la semana actual en teléfono, encabezado sin encimarse, fotos 3D más ligeras.
+- API: la etiqueta de los avisos de inventario ahora es «zona — evento» (`metrics.service.ts`).
+- Medición antes de estas correcciones: tienda 7.9 a 8.5, panel 8.4 a 9.6. A ojo: tienda 5.5 a 6.5, panel 5 a 5.5.
+- Verificado: pruebas web 279 y panel 237 en verde, tipos y formato limpios. Pendiente: volver a medir y segunda revisión a ojo.
+
 ## 27-12-2026 12:30 UTC · claude-code (hilo de la app móvil) · Décima tanda, parte de Android: 21 detalles vistos en 831 capturas
 
 - **Revisado a ojo:** 831 capturas de Android (acostado, tableta vertical y horizontal, letra 2.0).
