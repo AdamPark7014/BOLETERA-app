@@ -3,7 +3,7 @@
 import { friendlyError } from '@/lib/errors';
 import { formatDateTime } from '@boletera/ui';
 import { formatTime as uiTime } from '@boletera/ui';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Badge,
@@ -101,6 +101,11 @@ const LETRAS_MOTIVO = 8;
 const SIN_LEER = 'No se pudieron leer las ventas guardadas en esta caja. Recarga antes de cerrar.';
 
 const SISTEMA = process.env.NEXT_PUBLIC_SISTEMA_UNICO === '1';
+/** Sistema único: con el interruptor apagado (lo normal) ni su código ni su CSS viajan. */
+const CorteSistema =
+  process.env.NEXT_PUBLIC_SISTEMA_UNICO === '1'
+    ? lazy(() => import('@/components/sistema/Corte').then((m) => ({ default: m.Corte })))
+    : null;
 
 /** Por qué no se puede cerrar ni entregar el turno ahora; null si se puede. */
 async function loQueImpideCerrar(): Promise<string | null> {
@@ -565,6 +570,225 @@ export default function CortePage() {
   const totalMethods = report
     ? Object.values(report.byMethod ?? {}).reduce((s, a) => s + Number(a), 0)
     : 0;
+
+  const textoDeCerradoCon = cerradoCon
+    ? cerradoCon.sinLeer
+      ? 'Cerrado sin poder leer las ventas sin red de esta caja. Queda anotado en el corte.'
+      : `Cerrado con ${cerradoCon.cuantas} ${
+          cerradoCon.cuantas === 1 ? 'venta por revisar' : 'ventas por revisar'
+        }, ${money(cerradoCon.total)}. Administración las ve en «esperan tu decisión».`
+    : null;
+
+  const dialogos = (
+    <>
+      <ManagerPinDialog
+        open={prompt === 'DROP'}
+        title="Retiro parcial de efectivo"
+        detail="El importe sale del cajón y se descuenta del esperado en caja."
+        confirmLabel="Registrar retiro"
+        onCancel={() => setPrompt(null)}
+        onConfirm={(pin) => doDrop(pin)}
+      >
+        <div className={styles.inlineFields}>
+          <Input
+            id="drop-amount"
+            type="number"
+            label="Importe a retirar"
+            min={0}
+            step="0.01"
+            value={dropAmount}
+            onChange={(e) => setDropAmount(e.target.value)}
+            inputSize="lg"
+          />
+          <Input
+            id="drop-note"
+            label="Nota del retiro"
+            value={dropNote}
+            onChange={(e) => setDropNote(e.target.value)}
+          />
+        </div>
+      </ManagerPinDialog>
+
+      <ManagerPinDialog
+        open={prompt === 'CLOSE'}
+        title={
+          ciego ? 'El conteo no cuadra' : `Cerrar turno con diferencia de ${money(shownVariance)}`
+        }
+        detail={
+          ciego
+            ? `Contaste ${money(shownCounted)} y la diferencia pasa de ${money(
+                variancePinThreshold
+              )}. Vuelve a contar o pide a gerencia que autorice el cierre.`
+            : `Esperado ${money(shownExpected)} · contado ${money(shownCounted)}. Una diferencia mayor a ${money(
+                variancePinThreshold
+              )} requiere autorización de gerencia.`
+        }
+        confirmLabel="Cerrar turno"
+        danger
+        onCancel={() => setPrompt(null)}
+        onConfirm={(pin) => closeShift(pin)}
+      />
+
+      <ManagerPinDialog
+        open={prompt === 'PENDIENTES'}
+        title="Cerrar con ventas por revisar"
+        detail={
+          ilegible
+            ? 'No se pudo leer la lista de ventas sin red de esta caja. El corte queda marcado así.'
+            : `${cuantasSinRegistrar === 1 ? '1 venta' : `${cuantasSinRegistrar} ventas`} por ${money(
+                montoSinRegistrar
+              )} ${cuantasSinRegistrar === 1 ? 'queda' : 'quedan'} en la lista de esta caja y administración ${
+                cuantasSinRegistrar === 1 ? 'la' : 'las'
+              } verá en «esperan tu decisión».`
+        }
+        confirmLabel="Cerrar corte"
+        onCancel={() => setPrompt(null)}
+        onConfirm={async (pin) => {
+          if (motivo.trim().length < LETRAS_MOTIVO) {
+            throw new Error(`Escribe el motivo: al menos ${LETRAS_MOTIVO} letras.`);
+          }
+          await closeShift(pin, { motivo: motivo.trim() });
+        }}
+      >
+        <Input
+          id="corte-motivo"
+          label="Motivo"
+          value={motivo}
+          onChange={(e) => setMotivo(e.target.value)}
+          placeholder="Por qué se cierra así"
+          inputSize="lg"
+        />
+      </ManagerPinDialog>
+
+      {SISTEMA ? (
+        <ManagerPinDialog
+          open={prompt === 'SIN_ASENTAR'}
+          title="Faltan devoluciones por registrar"
+          detail={sinAsentar}
+          confirmLabel="Cerrar corte"
+          onCancel={() => setPrompt(null)}
+          onConfirm={(pin) => closeShift(pin)}
+        />
+      ) : null}
+
+      <ManagerPinDialog
+        open={prompt === 'HANDOFF'}
+        title="Cambiar de cajero"
+        detail="Se cierra el turno actual con el efectivo contado y se abre uno nuevo."
+        confirmLabel="Entregar"
+        onCancel={() => setPrompt(null)}
+        onConfirm={(pin) => doHandoff(pin)}
+      >
+        <div className={styles.inlineFields}>
+          <Input
+            id="handoff-cashier"
+            label="Cajero entrante (correo)"
+            value={handoffCashier}
+            onChange={(e) => setHandoffCashier(e.target.value)}
+            placeholder="Correo del cajero que recibe"
+          />
+        </div>
+      </ManagerPinDialog>
+    </>
+  );
+
+  if (CorteSistema) {
+    const hayDeTerminal =
+      deTerminal.lista.length || deTerminal.devueltas.length || deTerminal.sinCobro.length;
+    return (
+      <PosShell
+        title="Corte de caja"
+        backHref="/"
+        size="md"
+        hotkeys={hotkeys}
+        escapeGoesBack={false}
+        hotkeysEnabled={!prompt && !resolviendo}
+        variant="sistema"
+      >
+        <Suspense fallback={null}>
+          <CorteSistema
+            m={{
+              cargado,
+              cajero: cashierName,
+              aviso: toast,
+              reporte: report,
+              porRevisar:
+                enCola || hayDeTerminal ? (
+                  <>
+                    {enCola ? <PorRevisar ventas={enCola} alPreguntar={setResolviendo} /> : null}
+                    {hayDeTerminal ? (
+                      <CobrosDeCorte
+                        lista={deTerminal.lista}
+                        devueltas={deTerminal.devueltas}
+                        sinCobro={deTerminal.sinCobro}
+                        conVenta={SISTEMA}
+                      />
+                    ) : null}
+                  </>
+                ) : null,
+              ventasDelTurno:
+                anulaAqui && report && !closed ? (
+                  <VentasDelTurno
+                    ventas={report.recentSales ?? []}
+                    sinRed={sinRed}
+                    onCambio={refresh}
+                  />
+                ) : null,
+              porDenominacion: useDenominations,
+              onPorDenominacion: setUseDenominations,
+              cuentas: counts,
+              onCuenta: (denominacion, piezas) => {
+                setCountTouched(true);
+                setCounts((c) => ({ ...c, [String(denominacion)]: piezas }));
+              },
+              total: manualCounted,
+              onTotal: setManualCounted,
+              hayConteo: hasCount,
+              ciego,
+              esperado: shownExpected,
+              contado: shownCounted,
+              diferencia: shownVariance,
+              pideGerente: needsPin,
+              aparte: closed ? 0 : efectivoFuera,
+              cobroQueFrena,
+              bloqueo: !bloqueado
+                ? []
+                : [
+                    ...(ilegible ? [SIN_LEER] : textosDeBloqueo(bloqueo)),
+                    ...(deTerminal.lista.length
+                      ? [avisoDeTerminal(deTerminal.lista, money, SISTEMA) ?? '']
+                      : []),
+                  ].filter(Boolean),
+              verVentas: Boolean(enCola?.length),
+              sinRed,
+              cerrando: loading,
+              onRetiro: () => setPrompt('DROP'),
+              onCambiarCajero: () => setPrompt('HANDOFF'),
+              onCerrar: () => (needsPin ? setPrompt('CLOSE') : void closeShift()),
+              onCerrarConGerente: () => {
+                setMotivo('');
+                setPrompt('PENDIENTES');
+              },
+              cerrado: closed,
+              entregado: handoffDone,
+              dicho: [
+                ...devueltasDichas.map(lineaDeDevuelta),
+                ...(textoDeCerradoCon ? [textoDeCerradoCon] : []),
+              ],
+              onImprimir: () => void printCorte({ ...(report ?? {}), ...(closedReport ?? {}) }),
+              onSalir: () => router.push('/login'),
+              onAbrirTurno: () => router.push('/login'),
+              cortes: zReports.map((z) => ({
+                ...z,
+                quien: terminalDisplay(z.terminalName, z.cashierId),
+              })),
+            }}
+          />
+        </Suspense>
+        {dialogos}
+      </PosShell>
+    );
+  }
 
   return (
     <PosShell
@@ -1033,15 +1257,7 @@ export default function CortePage() {
                   {lineaDeDevuelta(v)}
                 </p>
               ))}
-              {cerradoCon ? (
-                <p className={styles.marcado}>
-                  {cerradoCon.sinLeer
-                    ? 'Cerrado sin poder leer las ventas sin red de esta caja. Queda anotado en el corte.'
-                    : `Cerrado con ${cerradoCon.cuantas} ${
-                        cerradoCon.cuantas === 1 ? 'venta por revisar' : 'ventas por revisar'
-                      }, ${money(cerradoCon.total)}. Administración las ve en «esperan tu decisión».`}
-                </p>
-              ) : null}
+              {textoDeCerradoCon ? <p className={styles.marcado}>{textoDeCerradoCon}</p> : null}
               <div className={styles.doneActions}>
                 <TicketButton
                   fullWidth
@@ -1103,114 +1319,7 @@ export default function CortePage() {
         </div>
       </div>
 
-      <ManagerPinDialog
-        open={prompt === 'DROP'}
-        title="Retiro parcial de efectivo"
-        detail="El importe sale del cajón y se descuenta del esperado en caja."
-        confirmLabel="Registrar retiro"
-        onCancel={() => setPrompt(null)}
-        onConfirm={(pin) => doDrop(pin)}
-      >
-        <div className={styles.inlineFields}>
-          <Input
-            id="drop-amount"
-            type="number"
-            label="Importe a retirar"
-            min={0}
-            step="0.01"
-            value={dropAmount}
-            onChange={(e) => setDropAmount(e.target.value)}
-            inputSize="lg"
-          />
-          <Input
-            id="drop-note"
-            label="Nota del retiro"
-            value={dropNote}
-            onChange={(e) => setDropNote(e.target.value)}
-          />
-        </div>
-      </ManagerPinDialog>
-
-      <ManagerPinDialog
-        open={prompt === 'CLOSE'}
-        title={
-          ciego ? 'El conteo no cuadra' : `Cerrar turno con diferencia de ${money(shownVariance)}`
-        }
-        detail={
-          ciego
-            ? `Contaste ${money(shownCounted)} y la diferencia pasa de ${money(
-                variancePinThreshold
-              )}. Vuelve a contar o pide a gerencia que autorice el cierre.`
-            : `Esperado ${money(shownExpected)} · contado ${money(shownCounted)}. Una diferencia mayor a ${money(
-                variancePinThreshold
-              )} requiere autorización de gerencia.`
-        }
-        confirmLabel="Cerrar turno"
-        danger
-        onCancel={() => setPrompt(null)}
-        onConfirm={(pin) => closeShift(pin)}
-      />
-
-      <ManagerPinDialog
-        open={prompt === 'PENDIENTES'}
-        title="Cerrar con ventas por revisar"
-        detail={
-          ilegible
-            ? 'No se pudo leer la lista de ventas sin red de esta caja. El corte queda marcado así.'
-            : `${cuantasSinRegistrar === 1 ? '1 venta' : `${cuantasSinRegistrar} ventas`} por ${money(
-                montoSinRegistrar
-              )} ${cuantasSinRegistrar === 1 ? 'queda' : 'quedan'} en la lista de esta caja y administración ${
-                cuantasSinRegistrar === 1 ? 'la' : 'las'
-              } verá en «esperan tu decisión».`
-        }
-        confirmLabel="Cerrar corte"
-        onCancel={() => setPrompt(null)}
-        onConfirm={async (pin) => {
-          if (motivo.trim().length < LETRAS_MOTIVO) {
-            throw new Error(`Escribe el motivo: al menos ${LETRAS_MOTIVO} letras.`);
-          }
-          await closeShift(pin, { motivo: motivo.trim() });
-        }}
-      >
-        <Input
-          id="corte-motivo"
-          label="Motivo"
-          value={motivo}
-          onChange={(e) => setMotivo(e.target.value)}
-          placeholder="Por qué se cierra así"
-          inputSize="lg"
-        />
-      </ManagerPinDialog>
-
-      {SISTEMA ? (
-        <ManagerPinDialog
-          open={prompt === 'SIN_ASENTAR'}
-          title="Faltan devoluciones por registrar"
-          detail={sinAsentar}
-          confirmLabel="Cerrar corte"
-          onCancel={() => setPrompt(null)}
-          onConfirm={(pin) => closeShift(pin)}
-        />
-      ) : null}
-
-      <ManagerPinDialog
-        open={prompt === 'HANDOFF'}
-        title="Cambiar de cajero"
-        detail="Se cierra el turno actual con el efectivo contado y se abre uno nuevo."
-        confirmLabel="Entregar"
-        onCancel={() => setPrompt(null)}
-        onConfirm={(pin) => doHandoff(pin)}
-      >
-        <div className={styles.inlineFields}>
-          <Input
-            id="handoff-cashier"
-            label="Cajero entrante (correo)"
-            value={handoffCashier}
-            onChange={(e) => setHandoffCashier(e.target.value)}
-            placeholder="Correo del cajero que recibe"
-          />
-        </div>
-      </ManagerPinDialog>
+      {dialogos}
     </PosShell>
   );
 }

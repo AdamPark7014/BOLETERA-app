@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 14:12 UTC · claude-code (hilo de caja y publicación) · Corte de la caja nueva (apagado)
+
+- **Faltaba:** con la caja nueva encendida, «Corte» todavía abría la pantalla anterior. Ahora tiene la suya: `apps/taquilla/components/sistema/Corte.tsx`.
+- **Solo cambia lo que se ve.** Conteo, cierre, retiro, cambio de cajero, PIN, ventas por revisar, cobros de terminal e impresión siguen en `apps/taquilla/app/corte/page.tsx`, los mismos para las dos pantallas. Con el interruptor apagado se ve la de siempre. La API no se tocó.
+- **El corte a ciegas** respeta el ajuste actual (lo que debe haber se dice al cerrar). Contar en dos pasos es otro trabajo y no va aquí.
+- **Prueba:** tipos en verde. La prueba táctil cuenta un billete y revisa que se diga si cuadra; no cierra el turno. Falta ver las capturas y calificar.
+
 ## 27-12-2026 13:58 UTC · claude-code (hilo de la app móvil) · Décima tanda completa: iPad, tabletas y letra al doble
 
 - **Revisado a ojo:** iPhone vertical, acostado y con letra grande; iPad vertical y acostado (135); Android en tableta, acostado (643) y con la letra al doble (227).

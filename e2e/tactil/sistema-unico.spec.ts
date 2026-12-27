@@ -208,6 +208,14 @@ for (const tema of ['claro', 'oscuro'] as const) {
       await page.waitForLoadState('networkidle').catch(() => undefined);
       await revisar(page, paso, carpeta);
     }
+
+    // Corte: al contar se dice si cuadra. No se cierra: el turno lo usan las demás pruebas.
+    const cerrar = page.getByRole('button', { name: 'Cerrar corte' });
+    await expect(cerrar).toBeDisabled();
+    await page.getByRole('button', { name: 'Agregar uno de $500' }).tap();
+    await expect(page.getByText(/^(Faltan|Sobran) \$|^Cuadra$/)).toBeVisible();
+    await expect(cerrar).toBeEnabled();
+    await revisar(page, '9-corte-contado', carpeta);
   });
 }
 
