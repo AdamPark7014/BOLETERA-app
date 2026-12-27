@@ -726,7 +726,7 @@ private fun TarjetaDeBoleto(
             InicialesDePuerta(b.titular)
             Column(Modifier.weight(1f)) {
                 Text(b.titular ?: "Sin nombre", color = c.tx, style = V4Letra.Section.copy(fontSize = 20.sp, lineHeight = 26.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                b.correo?.let { Text(it, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                b.correo?.let { Text(it, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
             Spacer(Modifier.width(8.dp))
             V4Insignia(b.estadoLegible, tonoDeBoletoBuscado(b.estado))

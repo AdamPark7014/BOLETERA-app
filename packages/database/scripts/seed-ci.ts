@@ -32,7 +32,9 @@ import {
   Currency,
   SalesChannel,
   OrderStatus,
+  PaymentGateway,
   PaymentMethod,
+  PaymentStatus,
 } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { EVENT_STOCK_IMAGES, defaultSiteContent } from '@boletera/shared';
@@ -200,6 +202,20 @@ async function vender(c: Compra) {
   // Una orden no puede ser del futuro: con «hoy a las 9:00» y el seed corrido a las 8:00 se queda en «hace un minuto».
   const creada = deseada.getTime() > Date.now() - 60_000 ? new Date(Date.now() - 60_000) : deseada;
   const subtotal = c.precio * c.cantidad;
+  // Sin el cobro, «Cancelar evento» decía «6 órdenes · $0.00 que se devuelven».
+  const enEfectivo = c.cobro === PaymentMethod.CASH;
+  const cobro = await prisma.payment.create({
+    data: {
+      gateway: enEfectivo ? PaymentGateway.CASH : PaymentGateway.BANORTE,
+      externalId: `ci-${c.publicId}`,
+      status: PaymentStatus.COMPLETED,
+      amount: subtotal,
+      currency: Currency.MXN,
+      method: c.cobro ?? PaymentMethod.CARD,
+      processedAt: creada,
+      createdAt: creada,
+    },
+  });
   const orden = await prisma.order.create({
     data: {
       publicId: c.publicId,
@@ -220,6 +236,7 @@ async function vender(c: Compra) {
       completedAt: creada,
       createdAt: creada,
       expiresAt: new Date(creada.getTime() + 24 * 3_600_000),
+      paymentId: cobro.id,
       items: {
         create: [
           {

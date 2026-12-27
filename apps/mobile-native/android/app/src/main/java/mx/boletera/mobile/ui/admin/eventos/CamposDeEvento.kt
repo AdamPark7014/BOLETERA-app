@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -75,6 +76,7 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.GrupoBT
 import mx.boletera.mobile.ui.v4.V4GrupoAdmin
+import mx.boletera.mobile.ui.v4.sinPuntoAlInicio
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.Tipo
@@ -159,6 +161,7 @@ private fun CampoQueSeToca(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), content = contenido)
+            Spacer(Modifier.width(8.dp))
             alFinal()
         }
         val abajo = error ?: ayuda
@@ -213,7 +216,7 @@ internal fun CampoDeFecha(
         },
     ) {
         Texto(
-            if (texto.isBlank()) "Elegir fecha y hora" else texto,
+            if (texto.isBlank()) "Elegir fecha y hora" else texto.sinPuntoAlInicio(),
             color = if (texto.isBlank()) piel.tintaSuave else piel.tinta,
             peso = FontWeight.Medium,
             tabular = true,

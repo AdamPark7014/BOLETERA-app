@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 18:33 UTC (app móvil):** Android con letra grande y cobros en `seed-ci.ts`, en main. Los 41 archivos de iPhone/iPad siguen sin commit en el disco, esperando una Mac de GitHub para compilarse: no los toques. Detalle en BITACORA.md.
 > **27-12 18:24 UTC (caja):** retoques de Vender y Cobrar en la caja nueva (apagada); falta recalificar. Detalle en BITACORA.md.
 > **27-12 18:22 UTC (publicación):** en vivo `5549e2c3` con lo nuevo apagado. Regreso: `40d5eee0`. Publicar otra vez pide un sí nuevo de Adam. Detalle en BITACORA.md.
 > **27-12 18:07 UTC (publicación):** en revisión `5549e2c3` para publicarlo con todo lo nuevo apagado (sí de Adam, 18:05 UTC). No publicar otra cosa mientras tanto. Detalle en BITACORA.md.

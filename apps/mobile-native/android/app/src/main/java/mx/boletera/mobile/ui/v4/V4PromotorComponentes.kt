@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -125,11 +126,31 @@ fun V4BarrasPorDia(
     // Los renglones de la cifra y del día crecen con la letra: la gráfica también, y la barra conserva su alto.
     val escala = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
     val zonaDeBarras = alto - 22.dp - 20.dp
+    // Con letra grande las cifras no caben una junto a otra («$7.2…»): sale completa solo la del día resaltado, o la más alta.
+    val conLetraGrande = mx.boletera.mobile.ui.comprador.letraGrande()
+    val conCifra = if ((valores.getOrNull(resaltada) ?: 0.0) > 0.0) resaltada else valores.indices.maxByOrNull { valores[it] } ?: -1
     Row(modifier.fillMaxWidth().height(alto + 42.dp * (escala - 1f)), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         valores.forEachIndexed { i, v ->
             val es = i == resaltada
             Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                if (v > 0.0) {
+                if (v > 0.0 && conLetraGrande) {
+                    if (i == conCifra) {
+                        val lado = when (i) {
+                            0 -> Alignment.Start
+                            valores.lastIndex -> Alignment.End
+                            else -> Alignment.CenterHorizontally
+                        }
+                        Text(
+                            cifras.getOrElse(i) { "" },
+                            color = if (es) c.tx else c.tx2,
+                            style = V4Letra.MetaStrong.copy(fontFeatureSettings = "tnum"),
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.fillMaxWidth().wrapContentWidth(lado, unbounded = true),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                    }
+                } else if (v > 0.0) {
                     mx.boletera.mobile.ui.comun.TextoQueSeEncoge(
                         cifras.getOrElse(i) { "" },
                         V4Letra.MetaStrong.copy(fontFeatureSettings = "tnum"),

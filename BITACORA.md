@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 18:33 UTC · claude-code (hilo de la app móvil) · Android con letra grande y cobros en los datos de prueba
+
+- **Revisado a ojo:** 92 capturas de Android con la letra al doble.
+- **Android:** al crear un evento, el precio y el cupo de cada zona van debajo del nombre, que se partía («Genera / l»); los renglones de «Evento creado» van en dos líneas; en «Ventas por día» del promotor la cifra sale completa; la fecha ya no toca el ícono del calendario; el correo se lee completo en Buscar de la puerta.
+- **Datos de prueba de GitHub (`seed-ci.ts`):** cada orden trae su cobro. Sin él, «Cancelar evento» decía «6 órdenes · $0.00».
+- **Verificación:** Android compila y pasa sus pruebas (52144066686). Los datos de prueba se comprueban en la corrida de capturas que sigue a este commit.
+- **Falta:** iPhone y iPad (41 archivos listos en disco) esperan una Mac de GitHub para compilarse; van en otro commit. Nada publicado.
+- **Paridad:** Web no aplica · API no aplica · Android hecho · iOS pendiente (compilar y subir).
+
 ## 27-12-2026 18:24 UTC · claude-code (hilo de caja y publicación) · Vender y Cobrar en la caja nueva (apagado)
 
 - **Notas de `9c27b693`:** teléfono 7.2, tableta 9.5, computadora 9.4. Lo grave que queda son las tres excepciones de diseño que decide Adam (sin barra inferior al vender, cuatro formas de pago en un renglón, butacas de color contadas como botones).

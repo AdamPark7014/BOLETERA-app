@@ -127,6 +127,7 @@ import mx.boletera.mobile.ui.v4.V4Tema
 import mx.boletera.mobile.ui.v4.V4Tono
 import mx.boletera.mobile.ui.v4.v4Sombra
 import mx.boletera.mobile.ui.v4.V4PildoraDeOrigen
+import mx.boletera.mobile.ui.v4.sinPuntoAlInicio
 
 private enum class RutaDeCreacion { ELEGIR, IA, REVISAR, MANUAL, LISTO }
 
@@ -953,21 +954,26 @@ private fun ResumenDelBorrador(b: BorradorDeEvento, recinto: String?, zona: Stri
                 FechaLocal.etiqueta(b.inicio).ifBlank { "Sin fecha" },
                 // La hora se dice en la del recinto: «Hora de Cancún» cuando no es la de Ciudad de México.
                 zona?.takeIf { FechaLocal.esValida(b.inicio) }?.let { AdminFechaZona.notaDeLocal(it, b.inicio) },
-            ).joinToString(" · "),
+            ).joinToString(" · ").sinPuntoAlInicio(),
             color = c.tx2,
             style = V4Letra.Body,
         )
         Text(recinto ?: "Sin recinto", color = c.tx2, style = V4Letra.Body)
         V4Linea(Modifier.padding(vertical = 4.dp))
         b.zonas.forEach { z ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(z.nombre.ifBlank { "Sin nombre" }, color = c.tx, style = V4Letra.Strong, modifier = Modifier.weight(1f), maxLines = 2)
-                Text(
-                    textoDePrecioDeZona(z.precio) + " · " + textoDeCupoDeZona(z.cupo),
-                    color = c.tx2,
-                    style = V4Letra.Label,
-                    maxLines = 2,
-                )
+            val nombre = z.nombre.ifBlank { "Sin nombre" }
+            val detalle = textoDePrecioDeZona(z.precio) + " · " + textoDeCupoDeZona(z.cupo)
+            // Con letra grande el precio baja a su renglón: a la derecha partía el nombre («Genera / l»).
+            if (mx.boletera.mobile.ui.comprador.letraGrande()) {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(nombre, color = c.tx, style = V4Letra.Strong)
+                    Text(detalle.sinPuntoAlInicio(), color = c.tx2, style = V4Letra.Label)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(nombre, color = c.tx, style = V4Letra.Strong, modifier = Modifier.weight(1f), maxLines = 2)
+                    Text(detalle, color = c.tx2, style = V4Letra.Label, maxLines = 2)
+                }
             }
         }
         V4Linea(Modifier.padding(vertical = 4.dp))
@@ -1106,8 +1112,15 @@ private fun FilaDeCreado(titulo: String, valor: String, hecho: Boolean) {
             V4Icono(if (hecho) V4Gl.Check else V4Gl.Clock, c.card, tam = 16.dp)
         }
         Spacer(Modifier.width(14.dp))
-        Text(titulo, color = c.tx, style = V4Letra.Strong, modifier = Modifier.weight(1f), maxLines = 2)
-        Spacer(Modifier.width(8.dp))
-        Text(valor, color = c.tx2, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (mx.boletera.mobile.ui.comprador.letraGrande()) {
+            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Text(titulo, color = c.tx, style = V4Letra.Strong)
+                Text(valor, color = c.tx2, style = V4Letra.Body)
+            }
+        } else {
+            Text(titulo, color = c.tx, style = V4Letra.Strong, modifier = Modifier.weight(1f), maxLines = 2)
+            Spacer(Modifier.width(8.dp))
+            Text(valor, color = c.tx2, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
