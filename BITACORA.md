@@ -3,6 +3,11 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 13:17 UTC · claude-code (hilo de caja y publicación) · Puerta de la caja nueva, revisada a ojo (apagada)
+
+- **Corregido en Puerta:** el aviso de lista sin descargar va a todo lo ancho en el teléfono, las tarjetas que se abren llevan flecha y ya no dejan un hueco abajo, y la fecha se escribe igual que en Vender.
+- **La prueba** ya no revisa botones dentro de tarjetas cerradas. Falta ver Corte.
+
 ## 27-12-2026 12:57 UTC · claude-code (hilo de caja y publicación) · caja nueva: menú del teléfono y prueba de las otras cuatro pantallas
 
 - **Corregido:** en el teléfono, «Entregar» se salía de su pastilla en el menú de abajo.

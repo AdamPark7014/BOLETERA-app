@@ -118,7 +118,7 @@ async function revisar(page: Page, paso: string, carpeta: (nombre: string) => st
   const malos = await page.evaluate(() => {
     const salida: string[] = [];
     for (const b of document.querySelectorAll<HTMLElement>('.bts button, .bts a[href]')) {
-      if (b.closest('[aria-hidden="true"], [inert]')) continue;
+      if (b.closest('[aria-hidden="true"], [inert], details:not([open]) > :not(summary)')) continue;
       if (getComputedStyle(b).visibility === 'hidden' || !b.getClientRects().length) continue;
       b.scrollIntoView({ block: 'center', inline: 'center' });
       const r = b.getBoundingClientRect();

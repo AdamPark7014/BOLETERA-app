@@ -55,7 +55,7 @@ function dia(iso?: string | null): string {
   if (!iso) return '';
   const w = eventWhen(iso, null);
   if (!w) return '';
-  return w.today ? 'Hoy' : formatEventDate(iso, w.zone).toLowerCase();
+  return w.today ? 'Hoy' : formatEventDate(iso, w.zone);
 }
 
 function canal(c?: string | null): string {

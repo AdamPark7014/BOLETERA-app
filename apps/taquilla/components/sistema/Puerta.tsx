@@ -359,7 +359,7 @@ function PuertaAbierta({ m }: { m: ModeloPuerta }) {
   const sub = evento
     ? [
         cuando
-          ? `${cuando.today ? 'Hoy' : formatEventDate(evento.startsAt, cuando.zone).toLowerCase()} · ${cuando.time}`
+          ? `${cuando.today ? 'Hoy' : formatEventDate(evento.startsAt, cuando.zone)} · ${cuando.time}`
           : '',
         cuando?.note ?? '',
         evento.title,
