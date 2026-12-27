@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 21:53 UTC · claude-code (hilo de caja y publicación) · Publicado `fccfdd4a`
+
+- **Permiso de Adam:** «Si sube todo y publica y continúa mejorando todo visualmente y en funciones» (27-12, 21:05 UTC). Interruptores apagados y sin cobro real.
+- **Qué lleva:** todo `main` hasta `fccfdd4a`, con los botones de Precios que dicen lo que hacen. Sin migraciones.
+- **Antes:** CI y Táctil en verde; pantallas de hoy 63 de 63 (corrida 52173460761); imagen 52173464158 (el primer armado falló al bajar una letra de Google y se relanzó), sha256 correcta.
+- **Después:** seis servicios en `fccfdd4a`, API sana, 0 errores en registros; siete páginas en vivo a 390 y 1536 con 200 y sin desborde. El texto nuevo del botón está en el paquete en línea.
+- **Sin comprobar en vivo:** el botón de Precios con sesión (pide la cuenta de Adam) y una venta. El capataz no se corrió sobre las pantallas de hoy.
+- **Regreso:** `BT_TAG=5549e2c3`.
+- **Notado:** en la entrada de la caja de hoy, en teléfono, «En línea» se parte en dos renglones.
+
 ## 27-12-2026 22:20 UTC · claude-code (hilo de la tienda y el panel) · Buscar con accesos directos, menú del panel en tableta y portal del promotor
 
 - **Tienda nueva (apagada), `6b6ce142`, `c623ab55`:** en Buscar, el artista, la ciudad o el recinto que coincide sale arriba con enlace a su página; un solo buscador en pantallas anchas; el dorado queda para la acción. En el inicio, los recintos van en una sola fila con «Ver recintos».
