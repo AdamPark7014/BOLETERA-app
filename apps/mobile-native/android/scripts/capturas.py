@@ -1378,7 +1378,7 @@ def crear_evento_paso_a_paso(p) -> None:
     if p.tocar("Siguiente", t=8, exacto=True):
         p.captura("crear-evento-revisar", ["Paso 4 de 4", "Así queda"], t=15)
         if p.tocar("Crear evento", t=8, exacto=True):
-            p.captura("crear-evento-creado", ["Evento creado", "Quedó como borrador", "Falta publicarlo"], t=90, extra_espera=2)
+            p.captura("crear-evento-creado", ["Evento creado", "Quedó como borrador"], t=90, extra_espera=2)
             p.volcar()
             if not p.tocar_si_hay("Cerrar", campo="desc"):
                 p.atras()
@@ -1478,8 +1478,9 @@ def admin(p: Pantalla) -> None:
             if p.tocar("Gestionar", t=40, exacto=True, ymax=alto_chips) and p.tocar("Editar evento", t=15):
                 # Maquetas 50 y 51: tarjeta del evento, publicación con su anillo, filas de «Evento», «Venta» y «Más».
                 p.captura("editar-evento", ["Revisar y publicar", "Ver la revisión", "Publicación", "Revisión del evento"], t=30, extra_espera=1.5)
-                p.bajar(0.5)
-                p.captura("editar-evento-abajo", ["Duplicar evento", "Cancelar evento", "Canales de venta"], t=10)
+                p.bajar(0.6)
+                p.bajar(0.6)
+                p.captura("editar-evento-abajo", ["Duplicar evento", "Cancelar evento", "Canales de venta", "Tipos de comprador"], t=10)
                 p.al_inicio()
                 # Fechas del evento: la lista, una fecha y «Agregar fechas». Solo se mira.
                 p.volcar()
@@ -1633,7 +1634,7 @@ def admin(p: Pantalla) -> None:
         time.sleep(1)
     with Paso(p, "artistas", rec):
         abrir_modulo(p, "Artistas")
-        p.captura("artistas", ["Buscar por nombre o género", "Todavía no hay artistas"], t=30, extra_espera=1.5)
+        p.captura("artistas", ["Buscar por nombre o género", "Todavía no hay artistas", "Nuevo artista"], t=30, extra_espera=1.5)
         if p.tocar_si_hay("Banda de Prueba", exacto=True):
             p.captura("artistas-ficha", ["Biografía"], t=10, extra_espera=1.5)
             p.atras()

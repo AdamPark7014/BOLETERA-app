@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -157,7 +156,7 @@ internal fun V4CompraScreen(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(desplazado)
+                    .v4Desplazable(desplazado)
                     .padding(horizontal = V4Dim.Pad, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {

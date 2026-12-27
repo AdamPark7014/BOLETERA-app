@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +37,7 @@ import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4Icono
 import mx.boletera.mobile.ui.v4.V4IconoVector
 import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.v4Desplazable
 
 /** Por dónde entra el editor del mapa: mirando el plano, directo al 3D o directo a bloquear lugares. */
 enum class InicioDelEditor { MAPA, VER_3D, BLOQUEAR }
@@ -87,7 +86,7 @@ internal fun FichaDeRecinto(
     }
     val enDosColumnas = conTitulo && v.dosPaneles
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(top = 4.dp, bottom = 28.dp).navigationBarsPadding(),
+        modifier.v4Desplazable().padding(horizontal = V4Dim.Pad).padding(top = 4.dp, bottom = 28.dp).navigationBarsPadding(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (conTitulo) {

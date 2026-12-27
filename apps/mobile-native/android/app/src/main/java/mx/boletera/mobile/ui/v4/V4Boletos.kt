@@ -131,7 +131,7 @@ fun V4BoletosScreen(
             ) {
                 val lista = rememberLazyListState()
                 LazyColumn(
-                    Modifier.fillMaxSize().v4VeloDeBarraDeEstado(lista),
+                    Modifier.fillMaxSize().v4OrillaDeAbajo(lista).v4VeloDeBarraDeEstado(lista),
                     state = lista,
                     contentPadding = PaddingValues(start = V4Dim.Pad, end = V4Dim.Pad, top = arriba + 12.dp, bottom = 32.dp),
                 ) {
@@ -208,6 +208,7 @@ fun V4BoletosScreen(
                                     glifo = V4Gl.Ticket,
                                     titulo = "Todavía no hay boletos aquí",
                                     detalle = "Cuando compres un boleto lo verás en esta pestaña, con su QR listo para la puerta.",
+                                    modulo = "boletos",
                                     boton = "Ver cartelera",
                                     onBoton = onVerCartelera,
                                 )
@@ -217,11 +218,11 @@ fun V4BoletosScreen(
                         else -> {
                             val visibles = if (pestana == 0) proximos else pasados
                             if (visibles.isEmpty()) item(key = "nada") {
-                                Text(
-                                    if (pestana == 0) "No tienes boletos de eventos que vengan." else "Todavía no hay eventos pasados.",
-                                    color = c.tx2,
-                                    style = V4Letra.Body,
-                                    modifier = Modifier.padding(top = V4Dim.GapSec, bottom = 8.dp),
+                                V4Estado(
+                                    glifo = V4Gl.TicketFill,
+                                    titulo = if (pestana == 0) "Sin eventos próximos" else "Sin eventos pasados",
+                                    detalle = if (pestana == 0) "Aquí verás los boletos de lo que viene." else "Aquí quedan los boletos de lo que ya viste.",
+                                    modulo = "boletos",
                                 )
                             } else {
                                 item(key = "aire") { Spacer(Modifier.height(20.dp)) }

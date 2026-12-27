@@ -12,6 +12,7 @@ import mx.boletera.mobile.data.Wallet
 import mx.boletera.mobile.data.ZonaDelEvento
 import mx.boletera.mobile.data.parseArteEvento
 import mx.boletera.mobile.ui.Fuentes
+import mx.boletera.mobile.ui.comun.sinConectores
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -237,7 +238,7 @@ fun primerNombre(nombre: String?, correo: String?): String {
 
 fun iniciales(nombre: String?, correo: String?): String {
     val base = nombre?.takeIf { it.isNotBlank() } ?: correo ?: "?"
-    return base.split(' ', '@', '.').filter { it.isNotBlank() }.take(2)
+    return sinConectores(base.split(' ', '@', '.').filter { it.isNotBlank() }).take(2)
         .joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
 }
 

@@ -11,12 +11,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -80,6 +78,8 @@ import mx.boletera.mobile.ui.v4.V4Tarjeta
 import mx.boletera.mobile.ui.v4.V4CampoDeBusqueda
 import mx.boletera.mobile.ui.v4.V4EstadoVacioCentrado
 import mx.boletera.mobile.ui.v4.V4Tono
+import mx.boletera.mobile.ui.v4.v4Desplazable
+import mx.boletera.mobile.ui.v4.v4OrillasDeLista
 import mx.boletera.mobile.ui.taquilla.AlturaBoton
 import mx.boletera.mobile.ui.taquilla.AlturaBotonPrincipal
 import mx.boletera.mobile.ui.taquilla.BotonContorno
@@ -222,7 +222,7 @@ private fun ConteoEnVivo(v: PuertaEnVivo, cifras: CifrasEnVivo, estadoDeEnvio: S
     val c = LocalV4.current
     ColumnaCentrada(Modifier, maximo = MedidasEquipo.COLUMNA_MAX_DP.dp) {
     Column(
-        Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxHeight().v4Desplazable().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // El mismo estado de envío que el encabezado y el Perfil: «Sin señal · 3 por enviar» / «Todo enviado». Va en su propia
@@ -546,8 +546,10 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
                 } else {
                     val grupos = remember(r.datos) { agruparPorTitular(r.datos) }
                     val ahoraBusqueda = System.currentTimeMillis()
+                    val lista = androidx.compose.foundation.lazy.rememberLazyListState()
                     LazyColumn(
-                        Modifier.fillMaxSize(),
+                        Modifier.fillMaxSize().v4OrillasDeLista(lista),
+                        state = lista,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -589,7 +591,7 @@ private fun UltimosEscaneosDeBuscar(vm: PuertaViewModel) {
     // Las horas de lectura se dicen en la hora del recinto de la función elegida.
     val zonaDelRecinto = ZonaDelEvento.zona(vm.funcionActual()?.zona)
     val recientes = vm.historial.take(5)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxSize().v4Desplazable().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text("Últimos escaneos", color = c.tx, style = V4Letra.Section, modifier = Modifier.padding(bottom = 10.dp))
         V4Tarjeta(Modifier.fillMaxWidth()) {
             recientes.forEachIndexed { i, r ->

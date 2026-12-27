@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +37,7 @@ import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.v4.V4EstiloBoton
 import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Oro
+import mx.boletera.mobile.ui.v4.v4Desplazable
 
 private val ORDEN = listOf(EstadoMapa.BORRADOR, EstadoMapa.REVISION, EstadoMapa.PUBLICADO, EstadoMapa.ARCHIVO)
 
@@ -63,7 +62,7 @@ internal fun FlujoPublicacion(vm: EditorVM, onAtras: () -> Unit, onSesionVencida
         val pasos = ReglasFlujo.pasos(f)
         val ocupado = vm.ocupado != null
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad),
+            Modifier.weight(1f).fillMaxWidth().v4Desplazable().padding(horizontal = V4Dim.Pad),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             LineaDeEstados(f.estado)

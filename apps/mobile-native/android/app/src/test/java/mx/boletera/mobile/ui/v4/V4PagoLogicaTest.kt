@@ -13,6 +13,7 @@ class V4PagoLogicaTest {
     @Test
     fun inicialesDelNombreOdelCorreo() {
         assertEquals("AL", V4PagoLogica.iniciales("Ana López Pérez", "ana@correo.com"))
+        assertEquals("CP", V4PagoLogica.iniciales("Comprador de Prueba", ""))
         assertEquals("A", V4PagoLogica.iniciales("ana", "x@y.com"))
         assertEquals("M", V4PagoLogica.iniciales("   ", "mario@correo.com"))
         assertEquals("", V4PagoLogica.iniciales("", ""))

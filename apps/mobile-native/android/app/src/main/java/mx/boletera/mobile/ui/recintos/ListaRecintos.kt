@@ -139,7 +139,7 @@ private fun FilaRecinto(r: Recinto, silueta: Silueta?, descargando: Boolean, ele
         MiniaturaRecinto(silueta, Modifier.size(76.dp), descargando)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(r.nombre, style = V4Letra.Strong.copy(fontSize = 17.sp), color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (subtitulo.isNotBlank()) Text(subtitulo, style = V4Letra.Label, color = c.tx2, maxLines = if (ancha) 2 else 1, overflow = TextOverflow.Ellipsis)
+            if (subtitulo.isNotBlank()) Text(subtitulo, style = V4Letra.Label, color = c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             ChipEstado(r.estadoMapa.takeIf { r.tieneMapa }, r.version)
         }

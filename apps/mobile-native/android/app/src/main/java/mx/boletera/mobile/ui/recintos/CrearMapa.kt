@@ -24,10 +24,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -73,6 +71,7 @@ import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Oro
 import mx.boletera.mobile.ui.v4.V4PieDeCrear
 import mx.boletera.mobile.ui.v4.V4Tarjeta
+import mx.boletera.mobile.ui.v4.v4Desplazable
 
 /* Las tres maneras de crear el mapa de un recinto: plantilla, descripción (escrita o dictada) y foto o PDF de un plano (maquetas 124 a 129). */
 
@@ -119,7 +118,7 @@ fun CrearMapaMenu(
     Column(Modifier.fillMaxSize().background(c.bg)) {
         BarraRec(if (reemplaza) "Otro mapa" else "Crear el mapa", subtitulo = nombre, onAtras = onAtras)
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
+            Modifier.weight(1f).v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
@@ -194,7 +193,7 @@ fun CrearMapaPlantilla(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
             return@Column
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
+            Modifier.weight(1f).v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             PlantillaMapa.entries.forEach { p ->
@@ -266,7 +265,7 @@ fun CrearMapaDescribir(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
             return@Column
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
+            Modifier.weight(1f).v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             CampoLargo(
@@ -346,7 +345,7 @@ fun CrearMapaPlano(vm: EditorVM, onAtras: () -> Unit, onDescribir: () -> Unit = 
         }
         val falla = vm.falla
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
+            Modifier.weight(1f).v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (p == null) {
@@ -423,7 +422,7 @@ private fun LeyendoPlano(vm: EditorVM, plano: PlanoElegido?) {
     val c = LocalV4.current
     val p = vm.pensando
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
+        Modifier.fillMaxSize().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         BoxWithConstraints(

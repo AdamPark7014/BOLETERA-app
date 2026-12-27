@@ -910,10 +910,11 @@ private fun V4ContenidoDeCompra(compra: V4Compra) {
             compra.lineas.forEachIndexed { i, (rotulo, valor) ->
                 val ultima = i == compra.lineas.lastIndex && compra.lineas.size > 1
                 if (letraGrande()) {
-                    // Con letra grande «1 boleto × $800.00» ya ocupa toda la fila y el importe quedaba pegado: rótulo arriba, importe a la derecha.
-                    Column(Modifier.fillMaxWidth()) {
-                        Text(rotulo, color = if (ultima) c.tx else c.tx2, style = if (ultima) V4Letra.LabelStrong else V4Letra.Label)
-                        Text(valor, color = c.tx, style = if (ultima) V4Letra.LabelStrong else V4Letra.Label, modifier = Modifier.align(Alignment.End))
+                    // En el mismo renglón si caben los dos; si no, el importe baja al siguiente.
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(rotulo, color = if (ultima) c.tx else c.tx2, style = if (ultima) V4Letra.LabelStrong else V4Letra.Label, modifier = Modifier.padding(end = 16.dp))
+                        Text(valor, color = c.tx, style = if (ultima) V4Letra.LabelStrong else V4Letra.Label)
                     }
                 } else {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

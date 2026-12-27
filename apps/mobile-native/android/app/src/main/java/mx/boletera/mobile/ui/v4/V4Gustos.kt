@@ -83,8 +83,12 @@ fun V4PrimeraVezScreen(
             letra >= 1.5f -> 2
             // Pocos gustos: dos columnas con foto grande, sin hueco a la derecha ni media pantalla vacía.
             v4Forma() == V4Forma.TELEFONO -> if (gustos.size <= 6) 2 else 3
+            // Todos en un renglón o en renglones parejos: ninguna tarjeta sola en el segundo.
+            gustos.size == 5 -> 5
+            gustos.size == 6 -> 3
             else -> 4
         }
+        val enTelefono = v4Forma() == V4Forma.TELEFONO
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             LazyVerticalGrid(
                 GridCells.Fixed(columnas),
@@ -112,9 +116,10 @@ fun V4PrimeraVezScreen(
                     }
                 }
             }
-            V4Linea()
+            // En tableta la columna no llega a las orillas: una franja de otro tono se vería como un parche.
+            if (enTelefono) V4Linea()
             Row(
-                Modifier.fillMaxWidth().background(c.card).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().background(if (enTelefono) c.card else c.bg).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

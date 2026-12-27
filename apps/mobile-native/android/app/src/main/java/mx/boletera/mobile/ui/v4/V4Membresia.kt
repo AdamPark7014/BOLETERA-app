@@ -20,12 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -103,7 +101,7 @@ fun V4MembresiaScreen(
                 V4EncabezadoDeMembresia(if (enPago) "Método de pago" else "Membresía", atras)
                 when {
                     plan == null -> Column(
-                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 28.dp),
+                        Modifier.weight(1f).fillMaxWidth().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = 28.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) { V4SinPlanes(ui, onReintentar) }
                     dosPaneles -> Row(
@@ -126,7 +124,7 @@ fun V4MembresiaScreen(
                     }
                     else -> {
                         Column(
-                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 28.dp),
+                            Modifier.weight(1f).fillMaxWidth().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = 28.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             if (enPago) {
@@ -158,21 +156,14 @@ fun V4MembresiaScreen(
 @Composable
 private fun V4PanelDeMembresia(modifier: Modifier, contenido: @Composable () -> Unit) {
     Column(
-        modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 28.dp),
+        modifier.fillMaxHeight().v4Desplazable().padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) { contenido() }
 }
 
 @Composable
 private fun V4EncabezadoDeMembresia(titulo: String, onVolver: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        V4BotonIcono(V4Gl.CaretLeft, "Volver", onVolver)
-        Text(titulo, color = LocalV4.current.tx, style = V4Letra.Title, modifier = Modifier.weight(1f).semantics { heading() })
-    }
+    V4PantallaTitulo(titulo, "", onVolver, Modifier.padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 12.dp))
 }
 
 @Composable

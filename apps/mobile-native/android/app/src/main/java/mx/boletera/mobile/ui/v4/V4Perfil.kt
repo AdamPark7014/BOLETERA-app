@@ -176,7 +176,7 @@ fun V4PerfilScreen(
             V4PerfilFila("Acerca de Black Ticket", onClick = onAcercaDe),
         )
 
-        LazyColumn(Modifier.fillMaxSize().v4VeloDeBarraDeEstado(lista), state = lista, contentPadding = PaddingValues(bottom = 32.dp)) {
+        LazyColumn(Modifier.fillMaxSize().v4OrillaDeAbajo(lista).v4VeloDeBarraDeEstado(lista), state = lista, contentPadding = PaddingValues(bottom = 32.dp)) {
             item(key = "cabecera") { V4PerfilCabecera(nombre, correo, iniciales) }
             item(key = "accesos") { V4PerfilAccesos(accesos, Modifier.padding(horizontal = V4Dim.Pad).padding(top = 24.dp)) }
             if (perfilesDeTrabajo.isNotEmpty()) {

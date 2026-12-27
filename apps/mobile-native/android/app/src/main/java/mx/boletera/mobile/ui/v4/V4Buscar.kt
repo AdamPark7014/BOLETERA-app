@@ -204,8 +204,10 @@ fun V4BuscarScreen(
                 }
             }
 
+            val listaDeResultados = androidx.compose.foundation.lazy.rememberLazyListState()
             LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
+                Modifier.weight(1f).fillMaxWidth().v4OrillasDeLista(listaDeResultados),
+                state = listaDeResultados,
                 contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec),
             ) {
@@ -388,6 +390,7 @@ private fun LazyListScope.conResultados(
             V4Estado(
                 glifo = V4Gl.LupaFill,
                 titulo = "Ningún resultado cumple los filtros",
+                modulo = "buscar",
                 detalle = "Hay ${estado.resultados.size} para «${estado.consulta.trim()}» sin filtrar.",
                 boton = if (filtros.activos > 0) "Quitar filtros" else null,
                 onBoton = if (filtros.activos > 0) onQuitarFiltros else null,

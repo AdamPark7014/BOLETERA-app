@@ -342,9 +342,9 @@ internal fun CrearEventoPantalla(
                         enFila = ancho,
                         anchoMaximo = if (ancho) null else V4Dim.AnchoLectura,
                         nota = if (cartel != null) {
-                            "Se crea como borrador y tu cartel queda como su arte. Nadie lo ve hasta que lo publiques."
+                            "Tu cartel queda como su arte. Nadie lo ve hasta que lo publiques."
                         } else {
-                            "Se crea como borrador: nadie lo ve hasta que lo publiques."
+                            "Nadie lo ve hasta que lo publiques."
                         },
                         pie = {
                             MensajeDeAccion(accionCrear)
@@ -750,7 +750,7 @@ private fun PantallaPedirBorrador(
                             etiqueta = "Tu frase",
                             lineas = 5,
                             lineasMax = 12,
-                            ayuda = "Di el artista o el nombre, el día, el recinto y los precios. Lo que no digas lo pregunto después.",
+                            ayuda = "Artista o nombre, día, recinto y precios.",
                             enfoque = enfoque,
                             habilitado = !armando,
                             teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
@@ -1000,7 +1000,7 @@ private fun PantallaEventoCreado(
     val ev = (evento.estado as? EstadoCarga.Listo)?.dato
     val arte = (arteCarga.estado as? EstadoCarga.Listo)?.dato
     val recinto = ev?.let { e -> recintos.firstOrNull { it.id == e.recintoId } }
-    val botonesEnPie = !compacto && !ancho
+    val botonesEnPie = !compacto
     val botones: @Composable ColumnScope.() -> Unit = {
         V4Boton("Publicar", alPublicar, icono = V4AdminGl.Difundir)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1073,7 +1073,7 @@ private fun PantallaEventoCreado(
                 FilaDeCreado("Zonas y precios", resumenDeZonasCreadas(ev.zonas.size, ev.aforo), hecho = ev.zonas.isNotEmpty())
             }
         }
-        Text("Falta publicarlo para que la gente lo vea y compre. Antes reviso que no falte nada.", color = c.tx2, style = V4Letra.Body, modifier = Modifier.padding(horizontal = 4.dp))
+        Text("Nadie lo ve hasta que lo publiques.", color = c.tx2, style = V4Letra.Body, modifier = Modifier.padding(horizontal = 4.dp))
         if (!botonesEnPie) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), content = botones)
     }
     if (hojaDeArte) {

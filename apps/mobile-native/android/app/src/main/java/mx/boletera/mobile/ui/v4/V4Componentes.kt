@@ -387,16 +387,14 @@ fun V4Segmentado(
                     .clip(forma)
                     .background(fondo)
                     .selectable(selected = activo, role = Role.Tab, onClick = { onElegir(i) })
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = if (opciones.size >= 4) 6.dp else 10.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    texto,
-                    color = if (activo) c.tx else if (sobreArte) Color.White.copy(alpha = 0.86f) else c.tx3,
-                    style = if (activo) V4Letra.LabelStrong else V4Letra.Label,
-                    textAlign = TextAlign.Center,
-                    maxLines = 3,
-                )
+                val tinta = if (activo) c.tx else if (sobreArte) Color.White.copy(alpha = 0.86f) else c.tx3
+                val letra = if (activo) V4Letra.LabelStrong else V4Letra.Label
+                // Una sola palabra se encoge un poco antes que partirse («Reembolso / s»); con varias, baja de renglón.
+                if (' ' in texto) Text(texto, color = tinta, style = letra, textAlign = TextAlign.Center, maxLines = 3)
+                else mx.boletera.mobile.ui.comun.TextoQueSeEncoge(texto, letra, tinta)
             }
         }
     }

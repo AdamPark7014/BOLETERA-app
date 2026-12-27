@@ -476,7 +476,7 @@ fun V4InicioScreen(
         if (!forma.acostada) {
             // Teléfono vertical: la columna de siempre. Tableta vertical: una sola columna centrada a 704 dp.
             LazyColumn(
-                Modifier.widthIn(max = if (forma == V4Forma.TABLET_V) V4Forma.ANCHO_TABLET_V + V4Dim.Pad * 2 else Dp.Unspecified).fillMaxSize().v4VeloDeBarraDeEstado(desplazamiento, oscuro = sobreLaFoto),
+                Modifier.widthIn(max = if (forma == V4Forma.TABLET_V) V4Forma.ANCHO_TABLET_V + V4Dim.Pad * 2 else Dp.Unspecified).fillMaxSize().v4OrillaDeAbajo(desplazamiento).v4VeloDeBarraDeEstado(desplazamiento, oscuro = sobreLaFoto),
                 state = desplazamiento,
                 contentPadding = if (conPortada) PaddingValues(bottom = 28.dp) else relleno,
                 verticalArrangement = separacion,
@@ -491,9 +491,12 @@ fun V4InicioScreen(
             // Acostada: a la izquierda tu próximo evento y sus accesos; a la derecha la cartelera. En teléfono acostado la ciudad y la
             // lupa pasan a la derecha y el saludo se quita para no gastar el poco alto que hay.
             val tabletaH = forma == V4Forma.TABLET_H
+            val izquierda = androidx.compose.foundation.lazy.rememberLazyListState()
+            val derecha = androidx.compose.foundation.lazy.rememberLazyListState()
             Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LazyColumn(
-                    Modifier.weight(if (tabletaH) 0.5f else 0.46f).fillMaxHeight(),
+                    Modifier.weight(if (tabletaH) 0.5f else 0.46f).fillMaxHeight().v4OrillaDeAbajo(izquierda),
+                    state = izquierda,
                     contentPadding = relleno,
                     verticalArrangement = separacion,
                 ) {
@@ -501,7 +504,8 @@ fun V4InicioScreen(
                     hero()
                 }
                 LazyColumn(
-                    Modifier.weight(if (tabletaH) 0.5f else 0.54f).fillMaxHeight(),
+                    Modifier.weight(if (tabletaH) 0.5f else 0.54f).fillMaxHeight().v4OrillaDeAbajo(derecha),
+                    state = derecha,
                     contentPadding = relleno,
                     verticalArrangement = separacion,
                 ) {

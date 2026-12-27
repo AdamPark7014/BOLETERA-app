@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -30,10 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -121,16 +118,7 @@ internal fun V4FechasPantalla(
     V4Tema(columna = false) {
         val c = LocalV4.current
         Column(Modifier.fillMaxSize()) {
-            Box(
-                Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = 8.dp).heightIn(min = 48.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                V4BotonIcono(V4Gl.CaretLeft, "Volver", onVolver, Modifier.align(Alignment.CenterStart), tam = 48.dp)
-                Text(
-                    "Fechas", color = c.tx, style = V4Letra.Section, maxLines = 1, textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 56.dp).semantics { heading() },
-                )
-            }
+            V4BarraAdmin("Fechas", Modifier.padding(top = 8.dp), onAtras = onVolver, aire = 8.dp)
             PullTodo(
                 refrescando = fechas.refrescando,
                 alJalar = { alcance.launch { fechas.cargar(conIndicador = true) } },

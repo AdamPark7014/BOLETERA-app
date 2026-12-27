@@ -127,7 +127,7 @@ internal fun V4FacturacionPantalla(
             val dosColumnas = maxWidth >= 840.dp && LocalDensity.current.fontScale < 1.6f
             val puedeFacturar = dato?.perfil != null && !soloLectura
             Column(Modifier.fillMaxSize()) {
-                V4BarraAdmin("Facturación", onAtras = onCerrar) {
+                V4BarraAdmin("Facturación", Modifier.widthIn(max = if (dosColumnas) 1080.dp + V4Dim.Pad * 2 else 704.dp + V4Dim.Pad * 2).align(Alignment.CenterHorizontally), onAtras = onCerrar, aire = 8.dp) {
                     if (dosColumnas && puedeFacturar) V4Boton("Facturar una orden", { aviso = null; factura = true }, icono = V4Gl.Plus, anchoCompleto = false, alto = 48.dp)
                 }
                 PullTodo(
@@ -349,9 +349,9 @@ private fun diaCorto(iso: String?): String? = FormatoEquipo.diaYMes(iso)?.let { 
 private fun Comprobantes(lista: List<Comprobante>, modifier: Modifier, onAbrir: (Comprobante) -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(V4Dim.TituloAContenido)) {
         V4SeccionConCuenta("Comprobantes", cuentaDeComprobantes(lista.size))
-        V4Tarjeta {
+        V4Tarjeta(Modifier.fillMaxWidth()) {
             if (lista.isEmpty()) {
-                Text("Todavía no hay facturas.", color = LocalV4.current.tx2, style = V4Letra.Body, modifier = Modifier.padding(20.dp))
+                V4Estado(glifo = V4Gl.Receipt, titulo = "Sin facturas todavía", detalle = "Aquí aparecen las que emitas.", modulo = "ordenes")
             }
             lista.forEachIndexed { i, f ->
                 FilaConImporte(

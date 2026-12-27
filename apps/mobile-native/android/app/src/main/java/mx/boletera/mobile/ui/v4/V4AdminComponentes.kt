@@ -608,7 +608,7 @@ private fun AnilloDeEvento(e: EventoVista) {
             grosor = 7.dp,
             esperado = e.esperado,
         ) {
-            Text("${e.porcentaje} %", color = c.tx, style = V4Letra.FigS.copy(fontSize = 16.sp, lineHeight = 20.sp), maxLines = 1)
+            TextoQueSeEncoge("${e.porcentaje} %", V4Letra.FigS.copy(fontSize = 16.sp, lineHeight = 20.sp), c.tx, Modifier.padding(horizontal = 9.dp))
         }
         Spacer(Modifier.height(4.dp))
         Text(

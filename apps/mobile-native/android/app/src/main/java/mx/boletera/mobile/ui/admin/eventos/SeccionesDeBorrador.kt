@@ -159,7 +159,7 @@ internal fun TarjetaDatosDelBorrador(
             etiqueta = "Descripción (opcional)",
             lineas = 4,
             lineasMax = 10,
-            ayuda = "Qué va a pasar, quién se presenta y qué debe saber quien compra.",
+            marcador = "Qué va a pasar y quién se presenta",
             teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         )
         V4CampoForm(
@@ -220,7 +220,6 @@ internal fun TarjetaFechaYRecinto(
             "Abre la venta", b.abreVenta, { onCambio(b.copy(abreVenta = it)) }, m,
             marcador = "Al publicar",
             error = faltaDe(faltas, CampoDelBorrador.ABRE_VENTA, mostrar),
-            ayuda = "Vacío: se vende en cuanto publiques.",
             opcional = true, zonaHoraria = zona,
         )
     }
@@ -514,7 +513,7 @@ internal fun TarjetaExtrasDelBorrador(
         if (conArtistas) EditorDeArtistas(b, onCambio)
         Text("Otras funciones", color = c.tx2, style = V4Letra.LabelStrong)
         if (b.funciones.isEmpty()) {
-            Text("Si el mismo evento se repite otro día, agrégalo aquí y se crea una función por fecha.", color = c.tx2, style = V4Letra.Label)
+            Text("El mismo evento en otro día u otra hora.", color = c.tx2, style = V4Letra.Label)
         }
         b.funciones.forEachIndexed { i, f ->
             key(i, b.funciones.size) {

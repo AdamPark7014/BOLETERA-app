@@ -186,9 +186,9 @@ private fun RecintoListo(r: RecintoPublico, desplazamiento: ScrollState, onVolve
                 Modifier.weight(1f).widthIn(max = V4Forma.ANCHO_CONTENIDO).fillMaxWidth().padding(horizontal = V4Dim.Pad),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight().v4Desplazable(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     V4ImagenEvento(
-                        r.imagen, r.nombre,
+                        r.portada(), r.nombre,
                         Modifier.fillMaxWidth().height(if (v4Forma().esTableta) 280.dp else 150.dp).clip(RoundedCornerShape(V4Dim.RXl)),
                         foco = Alignment.Center,
                     )
@@ -197,7 +197,7 @@ private fun RecintoListo(r: RecintoPublico, desplazamiento: ScrollState, onVolve
                     DatosDelLugar(r)
                     Spacer(Modifier.navigationBarsPadding().height(16.dp))
                 }
-                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight().v4Desplazable(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     ProximosDelRecinto(r, onAbrirEvento)
                     Spacer(Modifier.navigationBarsPadding().height(16.dp))
                 }
@@ -207,6 +207,9 @@ private fun RecintoListo(r: RecintoPublico, desplazamiento: ScrollState, onVolve
         RecintoVertical(r, desplazamiento, onVolver, compartir, onAbrirEvento, onVer3D)
     }
 }
+
+/** La foto del recinto; si no tiene, el arte de su próximo evento (nunca una franja de color vacía). */
+private fun RecintoPublico.portada(): String? = imagen?.takeIf { it.isNotBlank() } ?: eventos.firstNotNullOfOrNull { e -> e.image?.takeIf { it.isNotBlank() } }
 
 @Composable
 private fun RecintoVertical(
@@ -224,7 +227,7 @@ private fun RecintoVertical(
         Column(Modifier.fillMaxSize().verticalScroll(desplazamiento), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.clip(RoundedCornerShape(bottomStart = V4Dim.RXl, bottomEnd = V4Dim.RXl))) {
                 V4ImagenEvento(
-                    r.imagen, r.nombre,
+                    r.portada(), r.nombre,
                     Modifier.fillMaxWidth().height(if (v4Forma().esTableta) 380.dp else 280.dp),
                     foco = Alignment.Center,
                     tituloDeRespaldo = false,

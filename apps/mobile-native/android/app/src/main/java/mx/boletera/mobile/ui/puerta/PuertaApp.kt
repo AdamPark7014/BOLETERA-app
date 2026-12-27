@@ -80,6 +80,7 @@ import mx.boletera.mobile.ui.v4.V4Oro
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.admin.PosterDeEvento
 import mx.boletera.mobile.ui.v4.V4BarraInferior
+import mx.boletera.mobile.ui.v4.V4DesvanecidoAbajo
 import mx.boletera.mobile.ui.v4.v4DesvanecerArriba
 import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4GlEquipo
@@ -757,7 +758,7 @@ private fun ElegirFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: Stri
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                         LazyColumn(
                             Modifier.widthIn(max = MedidasEquipo.COLUMNA_MAX_DP.dp).fillMaxHeight(),
-                            contentPadding = PaddingValues(16.dp),
+                            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 32.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             item {
@@ -780,6 +781,7 @@ private fun ElegirFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: Stri
                                 items(resto, key = { it.id }) { funcion -> FilaFuncionCompacta(funcion) { vm.elegirFuncion(funcion.id) } }
                             }
                         }
+                        V4DesvanecidoAbajo(c.bg)
                     }
                 }
             }

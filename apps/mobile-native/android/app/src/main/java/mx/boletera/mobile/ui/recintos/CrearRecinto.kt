@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +29,7 @@ import mx.boletera.mobile.ui.v4.V4CampoForm
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.v4.V4PieDeCrear
 import mx.boletera.mobile.ui.v4.V4TarjetaDeFormulario
+import mx.boletera.mobile.ui.v4.v4Desplazable
 
 /** «Nuevo recinto»: los mismos datos que iOS y el API (`POST admin/venues`): nombre, dirección, ciudad y estado, y el aforo si se sabe. El mapa se arma después. */
 @Composable
@@ -57,7 +56,7 @@ fun CrearRecinto(vm: RecintosVM, onAtras: () -> Unit, onCreado: (id: String, nom
     Column(Modifier.fillMaxSize().background(c.bg)) {
         BarraRec("Nuevo recinto", subtitulo = "Después armas su mapa", onAtras = onAtras)
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
+            Modifier.weight(1f).fillMaxWidth().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             V4TarjetaDeFormulario(titulo = "El recinto") {

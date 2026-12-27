@@ -150,7 +150,8 @@ internal fun PantallaDeOrganizacion(
     contenido: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        V4BarraAdmin(titulo, subtitulo = subtitulo, onAtras = onAtras)
+        // El título va en la misma columna centrada que el contenido: en tableta quedaba solo en la orilla izquierda.
+        V4BarraAdmin(titulo, Modifier.widthIn(max = ANCHO_MAXIMO_CONTENIDO_DP.dp).align(Alignment.CenterHorizontally), subtitulo = subtitulo, onAtras = onAtras)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier

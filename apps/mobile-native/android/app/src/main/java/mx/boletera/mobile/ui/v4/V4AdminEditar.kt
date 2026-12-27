@@ -108,23 +108,8 @@ internal fun V4EditarEventoPantalla(
 ) {
     val alcance = rememberCoroutineScope()
     V4Tema(columna = false) {
-        val c = LocalV4.current
         Column(Modifier.fillMaxSize()) {
-            Box(
-                Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = 8.dp).heightIn(min = 48.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                V4BotonIcono(V4Gl.CaretLeft, "Volver", alCerrar, Modifier.align(Alignment.CenterStart), tam = 48.dp)
-                Text(
-                    "Editar evento",
-                    color = c.tx,
-                    style = V4Letra.Section,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 56.dp).semantics { heading() },
-                )
-            }
+            V4BarraAdmin("Editar evento", Modifier.padding(top = 8.dp), onAtras = alCerrar, aire = 8.dp)
             PullTodo(
                 refrescando = evento.refrescando,
                 alJalar = { alcance.launch { evento.cargar(conIndicador = true); publicacion.cargar() } },

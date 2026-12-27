@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 03:38 UTC · claude-code (hilo de la app móvil) · Quinta tanda, Android: tableta, orillas suaves y letra grande
+
+- **Tableta horizontal:** al elegir lugares en 3D el recinto va a la izquierda y la compra en un panel a la derecha; «Tu boleto» lleva portada baja para que el QR quepa sin deslizar; Entrar, «¿Qué te gusta ver?», Facturación y las pantallas de la organización quedan alineadas a su contenido; «Evento creado» deja los botones fijos abajo; el promotor usa el mismo riel flotante que los demás.
+- **Orillas suaves:** Inicio, Boletos, Buscar, Perfil, Membresía, recintos, puerta, entregar y compra se desvanecen en lugar de cortarse.
+- **Letra grande:** opciones de una palabra que encogen en vez de partirse, datos del evento apilados y desglose del precio en un renglón cuando cabe.
+- **Vacíos con ícono 3D** en Buscar, Boletos y Facturación; la página del recinto usa el arte de su próximo evento si no tiene foto.
+- **Verificación:** probado como parche sin subir, compilación y pruebas unitarias en verde (52051298450). **Los arreglos de tableta no se han visto en capturas.** Capturas revisadas de la tanda anterior: teléfono 52044438536, tableta 52044443288 (salvo 11 de taquilla) y letra 1.3 52044447245 (taquilla en parte).
+- **Falta:** la parte de iPhone de esta tanda (esperando máquina en 52049186479), capturas nuevas, tableta vertical, teléfono horizontal, letra 2.0 y calificar. Nada publicado.
+- **Paridad:** Web no aplica · API no aplica · Android hecho, sin capturas · iOS en prueba.
+
 ## 27-12-2026 03:40 UTC · claude-code (hilo de caja y publicación) · Publicado `40d5eee0`, caja de Android comprobada y cobro con letra grande
 
 - **Adam (27-12):** aprobó publicar lo que ya estaba listo. Ese permiso ya se usó; la próxima publicación necesita otro.

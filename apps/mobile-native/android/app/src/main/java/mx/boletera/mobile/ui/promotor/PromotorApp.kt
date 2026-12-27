@@ -13,10 +13,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -67,7 +64,6 @@ import mx.boletera.mobile.ui.admin.AvisoDeActualizacion
 import mx.boletera.mobile.ui.admin.BarraEquipo
 import mx.boletera.mobile.ui.admin.Carga
 import mx.boletera.mobile.ui.admin.Cifra
-import mx.boletera.mobile.ui.admin.DestinoEquipo
 import mx.boletera.mobile.ui.admin.Esqueleto
 import mx.boletera.mobile.ui.admin.EstadoCarga
 import mx.boletera.mobile.ui.admin.EstadoError
@@ -75,7 +71,6 @@ import mx.boletera.mobile.ui.admin.GestionDeEvento
 import mx.boletera.mobile.ui.admin.PosterDeEvento
 import mx.boletera.mobile.ui.admin.ANCHO_MAXIMO_CONTENIDO_DP
 import mx.boletera.mobile.ui.admin.PullTodo
-import mx.boletera.mobile.ui.admin.RielEquipo
 import mx.boletera.mobile.ui.admin.Texto
 import mx.boletera.mobile.ui.admin.rememberCarga
 import mx.boletera.mobile.ui.comun.BotonBT
@@ -91,6 +86,7 @@ import mx.boletera.mobile.ui.comun.escribirCorreo
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4BarraInferior
 import mx.boletera.mobile.ui.v4.V4DesvanecidoAbajo
+import mx.boletera.mobile.ui.v4.V4RielFlotante
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.v4.V4EquipoTema
 import mx.boletera.mobile.ui.v4.V4FacturacionPantalla
@@ -184,11 +180,6 @@ private fun PromotorRaiz(
     // Ventas y Entradas muestran la misma pantalla de inicio con su salida («Actualizar» y «Escribir a Black Ticket»).
     val visibles = listOf(PESTANA_VENTAS, PESTANA_ENTRADAS, PESTANA_PERFIL)
     val pestanaActual = if (pestana in visibles) pestana else PESTANA_VENTAS
-    val destinos = listOf(
-        DestinoEquipo("Ventas", Icons.AutoMirrored.Outlined.ShowChart, VerdePromotor, iconoInactivo = piel.tintaSuave),
-        DestinoEquipo("Entradas", Icons.Outlined.Groups, VerdePromotor, iconoInactivo = piel.tintaSuave),
-        DestinoEquipo("Perfil", Icons.Outlined.Person, VerdePromotor, iconoInactivo = piel.tintaSuave),
-    )
     // La barra flotante del diseño v4 (la misma del comprador): Ventas · Entradas · Perfil.
     val pestanasV4 = listOf(
         V4Pestana(PESTANA_VENTAS.toString(), "Ventas", V4GlEquipo.ChartLineUpRegular, V4GlEquipo.ChartLineUpFill),
@@ -229,7 +220,12 @@ private fun PromotorRaiz(
     ) { pad ->
         Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
         if (conRiel) {
-            RielEquipo(visibles.map { destinos[it] }, visibles.indexOf(pestanaActual), { pestana = visibles[it] }, Modifier.fillMaxHeight())
+            // El mismo riel flotante de Taquilla y Puerta.
+            V4RielFlotante(
+                pestanas = pestanasV4,
+                actual = pestanaActual.toString(),
+                onIr = { ruta -> ruta.toIntOrNull()?.takeIf { it in visibles }?.let { pestana = it } },
+            )
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
             if (pestanaActual == PESTANA_PERFIL) {

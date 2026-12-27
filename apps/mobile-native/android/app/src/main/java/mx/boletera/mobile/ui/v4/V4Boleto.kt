@@ -313,7 +313,7 @@ private fun V4PaginaDelBoleto(
 ) {
     val vigente = boleto.esUtilizable && !evento.cancelado
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 32.dp),
+        Modifier.fillMaxSize().v4Desplazable().padding(top = 4.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // Lo primero que se lee, antes del QR: cancelado o con nueva fecha, y lo que pasa con la pantalla o con la acción.
@@ -351,6 +351,8 @@ private fun V4BoletoTarjeta(
     sincronizada: Boolean,
     titular: String,
     ladoMax: Dp = 184.dp,
+    /** Tableta horizontal: portada baja, para que el QR quepa entero sin deslizar. */
+    portadaBaja: Boolean = false,
     onTitular: (() -> Unit)?,
 ) {
     val c = LocalV4.current
@@ -375,7 +377,7 @@ private fun V4BoletoTarjeta(
                 if (modo == V4ModoDeImagen.TILE || (arte != null && modo == V4ModoDeImagen.CARTEL)) {
                     V4BoletoCabeza(evento.title, evento.startsAt, evento.venue, imagen, arte, modo, ancho, evento.timezone)
                 } else {
-                    V4BoletoPortada(evento, imagen, ancho)
+                    V4BoletoPortada(evento, imagen, ancho, portadaBaja)
                 }
                 Box(Modifier.padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 12.dp, bottom = 10.dp)) { V4CeldasDelBoleto(boleto) }
                 V4Perforacion(c.bg)
@@ -399,13 +401,13 @@ private fun V4BoletoTarjeta(
 
 /** La foto del evento a todo lo ancho, con el nombre, cuándo y dónde sobre su parte de abajo, que se funde con el negro del boleto. */
 @Composable
-private fun V4BoletoPortada(evento: WalletEvent, imagen: String?, ancho: Dp) {
+private fun V4BoletoPortada(evento: WalletEvent, imagen: String?, ancho: Dp, baja: Boolean = false) {
     val partes = remember(evento.title) { V4BoletoLogica.partirTitulo(evento.title) }
     val donde = listOfNotNull(
         V4EventoLogica.diaYHora24(evento.startsAt, evento.timezone).takeIf { it.isNotEmpty() },
         recintoCorto(evento.venue)?.takeIf { it.isNotBlank() },
     ).joinToString(" · ")
-    Box(Modifier.fillMaxWidth().heightIn(min = (ancho * 0.6f).coerceIn(200.dp, 300.dp))) {
+    Box(Modifier.fillMaxWidth().heightIn(min = if (baja) 136.dp else (ancho * 0.6f).coerceIn(200.dp, 300.dp))) {
         V4ImagenEvento(
             url = imagen,
             titulo = evento.title,
@@ -421,7 +423,7 @@ private fun V4BoletoPortada(evento: WalletEvent, imagen: String?, ancho: Dp) {
             ),
         )
         Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 96.dp, bottom = 4.dp),
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = V4Dim.Pad, end = V4Dim.Pad, top = if (baja) 40.dp else 96.dp, bottom = 4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
@@ -1070,6 +1072,7 @@ private fun V4BoletoAcostado(
     val imagen = visual.imagen ?: evento.image
     val cambiarTitular: (() -> Unit)? = onTitular?.let { f -> { f(actual) } }
     if (forma == V4Forma.TABLET_H) {
+        val pocoAlto = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 840
         Row(
             Modifier.fillMaxSize().statusBarsPadding().padding(start = 12.dp, end = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -1083,7 +1086,8 @@ private fun V4BoletoAcostado(
                     vigente = vigente,
                     sincronizada = sincronizada,
                     titular = titular,
-                    ladoMax = 236.dp,
+                    ladoMax = if (pocoAlto) 204.dp else 236.dp,
+                    portadaBaja = pocoAlto,
                     onTitular = cambiarTitular,
                 )
             }

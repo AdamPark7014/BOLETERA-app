@@ -374,7 +374,7 @@ private fun V4Portada(carteles: List<String>, compacta: Boolean, modifier: Modif
                 "Tu lugar\nte espera",
                 color = Color.White,
                 style = V4Letra.Display,
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = V4Dim.Pad, end = V4Dim.Pad, bottom = 52.dp).semantics { heading() },
+                modifier = Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = V4Dim.Pad, end = V4Dim.Pad, bottom = 52.dp).semantics { heading() },
             )
         }
     }
@@ -514,8 +514,8 @@ private fun V4PantallaEntrar(
                 toco = true
                 if (ReglasAlta.errorCorreo(correo) == null) { foco.clearFocus(); onOlvide(correo.trim()) } else enfocarCorreo.requestFocus()
             }
-            if (letraGrande()) {
-                // Letra grande: un enlace por renglón, a todo el ancho y sin tocarse (en dos columnas se pegaban uno con otro).
+            if (letraGrande() || horizontal) {
+                // Letra grande o forma angosta de la tableta: un enlace por renglón, a todo el ancho y sin tocarse (en dos columnas se pegaban uno con otro).
                 Column(Modifier.fillMaxWidth()) {
                     V4Enlace("Mejor entro con un código", { oculto = null; onCambiarModo() }, Modifier.fillMaxWidth())
                     V4Enlace("¿Olvidaste tu contraseña?", alOlvidar, Modifier.fillMaxWidth())

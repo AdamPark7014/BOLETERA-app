@@ -151,7 +151,8 @@ internal fun PantallaMapa(
     // Teléfono acostado (o pantalla ancha y baja): el mapa ocupa casi todo y la hoja pasa a un panel a la derecha. Con la barra de
     // arriba y la hoja de abajo, el mapa se quedaba en una tira de ~200 dp inservible (SISTEMA-V2 §5.3, horizontal).
     val pantalla = LocalConfiguration.current
-    val acostado = pantalla.screenWidthDp > pantalla.screenHeightDp && pantalla.screenHeightDp < 480
+    // La tableta horizontal también: con la hoja abajo, el recinto en 3D quedaba en una franja de 60 dp.
+    val acostado = pantalla.screenWidthDp > pantalla.screenHeightDp && (pantalla.screenHeightDp < 480 || pantalla.screenWidthDp >= 840)
     val con3D = hayVista3D(mapaUi, zonas)
     if (acostado) {
         Row(Modifier.fillMaxSize().background(c.bg)) {

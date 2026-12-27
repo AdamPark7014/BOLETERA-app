@@ -122,18 +122,18 @@ fun V4BarrasPorDia(
 ) {
     val c = LocalV4.current
     val maximo = (valores.maxOrNull() ?: 0.0).takeIf { it > 0.0 } ?: 1.0
+    // Los renglones de la cifra y del día crecen con la letra: la gráfica también, y la barra conserva su alto.
+    val escala = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
     val zonaDeBarras = alto - 22.dp - 20.dp
-    Row(modifier.fillMaxWidth().height(alto), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier.fillMaxWidth().height(alto + 42.dp * (escala - 1f)), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         valores.forEachIndexed { i, v ->
             val es = i == resaltada
             Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                 if (v > 0.0) {
-                    Text(
+                    mx.boletera.mobile.ui.comun.TextoQueSeEncoge(
                         cifras.getOrElse(i) { "" },
-                        color = if (es) c.tx else c.tx2,
-                        style = V4Letra.MetaStrong.copy(fontFeatureSettings = "tnum"),
-                        maxLines = 1,
-                        softWrap = false,
+                        V4Letra.MetaStrong.copy(fontFeatureSettings = "tnum"),
+                        if (es) c.tx else c.tx2,
                     )
                     Spacer(Modifier.height(4.dp))
                 }

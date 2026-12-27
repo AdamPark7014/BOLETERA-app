@@ -54,6 +54,7 @@ import mx.boletera.mobile.ui.v4.V4Segmentado
 import mx.boletera.mobile.ui.v4.V4Tarjeta
 import mx.boletera.mobile.ui.v4.V4Tono
 import mx.boletera.mobile.ui.v4.V4Fuentes
+import mx.boletera.mobile.ui.v4.v4OrillasDeLista
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
@@ -220,7 +221,7 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                         alcance.launch { lista.animateScrollToItem(0) }
                     }
                     LazyColumn(
-                        Modifier.fillMaxSize(),
+                        Modifier.fillMaxSize().v4OrillasDeLista(lista),
                         state = lista,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),

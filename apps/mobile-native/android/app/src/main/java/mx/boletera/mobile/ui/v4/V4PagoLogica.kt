@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import mx.boletera.mobile.ui.comun.sinConectores
 import java.time.Instant
 import java.util.Locale
 
@@ -28,7 +29,8 @@ object V4PagoLogica {
     /** Las iniciales del círculo del comprador: «Ana López Pérez» → «AL». Sin nombre, la inicial del correo; sin nada, vacío. */
     fun iniciales(nombre: String, correo: String): String {
         val palabras = nombre.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-        val letras = palabras.take(2).mapNotNull { it.firstOrNull() }
+        // Los conectores no cuentan, igual que en el Perfil: «Comprador de Prueba» es CP en las dos pantallas.
+        val letras = sinConectores(palabras).take(2).mapNotNull { it.firstOrNull() }
         if (letras.isNotEmpty()) return letras.joinToString("").uppercase()
         val primera = correo.trim().firstOrNull() ?: return ""
         return primera.toString().uppercase()

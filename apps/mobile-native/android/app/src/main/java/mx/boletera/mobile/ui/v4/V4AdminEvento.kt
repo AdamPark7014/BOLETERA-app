@@ -505,7 +505,7 @@ internal fun V4BarraPlegadaDeEvento(
 internal fun V4ResumenDeEvento(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrdenes: (() -> Unit)?) {
     val c = LocalV4.current
     val tx = r.totales
-    val letraEnorme = LocalDensity.current.fontScale > 1.3f
+    val letraEnorme = LocalDensity.current.fontScale >= 1.25f
     val ev = remember(r, ritmo) {
         EventoVista(r.id, r.titulo, r.imagen, r.empieza, r.estado, r.lugar, tx.vendidos, tx.capacidad, ritmo, r.zona)
     }

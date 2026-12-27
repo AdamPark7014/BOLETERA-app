@@ -53,6 +53,7 @@ import mx.boletera.mobile.ui.v4.V4Icono
 import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Oro
 import mx.boletera.mobile.ui.v4.V4Segmentado
+import mx.boletera.mobile.ui.v4.v4Desplazable
 
 private enum class HojaBloqueo { Bloquear, Liberar }
 
@@ -111,7 +112,7 @@ private fun ColumnScope.ElegirEvento(eventos: List<EventoDelRecinto>, vm: Editor
     val c = LocalV4.current
     BarraRec("¿De qué evento?", subtitulo = vm.nombre, onAtras = onAtras)
     Column(
-        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
+        Modifier.weight(1f).fillMaxWidth().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Los lugares se bloquean para un solo evento; los demás no se tocan.", style = V4Letra.Body, color = c.tx2)

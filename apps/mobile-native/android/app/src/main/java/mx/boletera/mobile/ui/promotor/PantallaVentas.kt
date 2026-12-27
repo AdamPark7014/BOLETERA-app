@@ -374,6 +374,7 @@ private fun ChipDeRitmo(estado: EstadoDeRitmo) {
 @Composable
 private fun LeyendaDeRitmo() {
     val c = LocalV4.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(18.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(VerdePromotor))
         Spacer(Modifier.width(6.dp))
@@ -384,8 +385,8 @@ private fun LeyendaDeRitmo() {
         }
         Spacer(Modifier.width(6.dp))
         Text("Esperado", color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 1, softWrap = false)
-        Spacer(Modifier.weight(1f))
-        Text("Boletos acumulados hoy", color = c.tx3, style = V4Letra.Meta.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+        Text("Boletos acumulados hoy", color = c.tx3, style = V4Letra.Meta.copy(fontSize = 13.sp))
     }
 }
 

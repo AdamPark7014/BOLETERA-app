@@ -199,7 +199,7 @@ internal fun V4BarrasDeDias(puntos: List<PuntoDeSerie>, modifier: Modifier = Mod
             }
             if (puntos[indiceMax].valor > 0.0) {
                 val centro = ranura * indiceMax + ranura / 2
-                val ancho = 56.dp
+                val ancho = 56.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 2f)
                 val x = (centro - ancho / 2).coerceIn(0.dp, (maxWidth - ancho).coerceAtLeast(0.dp))
                 Text(
                     v4DineroCompacto(puntos[indiceMax].valor),

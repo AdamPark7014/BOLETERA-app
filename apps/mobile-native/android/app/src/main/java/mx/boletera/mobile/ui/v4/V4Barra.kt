@@ -164,6 +164,43 @@ fun V4BarraInferior(
     }
 }
 
+/** Lo mismo que [v4Desplazable] para una lista: se apaga arriba si ya se movió y abajo si falta por ver. */
+@Composable
+internal fun Modifier.v4OrillasDeLista(estado: androidx.compose.foundation.lazy.LazyListState): Modifier {
+    val fondo = LocalV4.current.bg
+    return drawWithContent {
+        drawContent()
+        val alto = 24.dp.toPx().coerceAtMost(size.height / 2f)
+        if (estado.canScrollBackward) {
+            drawRect(Brush.verticalGradient(listOf(fondo, fondo.copy(alpha = 0f)), startY = 0f, endY = alto), size = Size(size.width, alto))
+        }
+        if (estado.canScrollForward) {
+            drawRect(
+                Brush.verticalGradient(listOf(fondo.copy(alpha = 0f), fondo), startY = size.height - alto, endY = size.height),
+                topLeft = Offset(0f, size.height - alto),
+                size = Size(size.width, alto),
+            )
+        }
+    }
+}
+
+/** Solo la orilla de abajo de una lista, para las que ya traen su velo bajo la barra de estado. */
+@Composable
+internal fun Modifier.v4OrillaDeAbajo(estado: androidx.compose.foundation.lazy.LazyListState): Modifier {
+    val fondo = LocalV4.current.bg
+    return drawWithContent {
+        drawContent()
+        if (estado.canScrollForward) {
+            val alto = 24.dp.toPx().coerceAtMost(size.height / 2f)
+            drawRect(
+                Brush.verticalGradient(listOf(fondo.copy(alpha = 0f), fondo), startY = size.height - alto, endY = size.height),
+                topLeft = Offset(0f, size.height - alto),
+                size = Size(size.width, alto),
+            )
+        }
+    }
+}
+
 /**
  * Columna que se desplaza sin cortes en seco: lo que sube bajo el título se desvanece (solo cuando ya se movió) y lo que falta por
  * ver se apaga en la orilla de abajo (solo cuando hay más).

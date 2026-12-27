@@ -17,10 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -163,7 +161,7 @@ fun V4DatosYSeguridadScreen(
             }
             Column(Modifier.fillMaxSize()) {
                 Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                    Modifier.weight(1f).fillMaxWidth().v4Desplazable()
                         .padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec),
                 ) {
@@ -199,6 +197,7 @@ fun V4DatosYSeguridadScreen(
                                 icono = R.drawable.ph_lock_fill,
                                 titulo = "Contraseña",
                                 detalle = "Cambiarla o crear una",
+                                modulo = "seguridad",
                                 onClick = { aviso = null; verContrasena = true },
                             )
                             V4Linea()
@@ -307,6 +306,8 @@ private fun V4FilaDeSeguridad(
     detalle: String,
     onClick: () -> Unit,
     peligro: Boolean = false,
+    /** Clave del ícono 3D; sin ella, el glifo en su cuadro. */
+    modulo: String? = null,
 ) {
     val c = LocalV4.current
     Row(
@@ -314,8 +315,9 @@ private fun V4FilaDeSeguridad(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(V4Dim.RSm)).background(c.bg2), contentAlignment = Alignment.Center) {
-            V4Icono(icono, c.tx2, tam = 22.dp)
+        if (modulo != null) V4IconoModulo(modulo, tam = 40.dp)
+        else Box(Modifier.size(40.dp).clip(RoundedCornerShape(V4Dim.RSm)).background(if (peligro) c.badBg else c.bg2), contentAlignment = Alignment.Center) {
+            V4Icono(icono, if (peligro) c.bad else c.tx2, tam = 22.dp)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
