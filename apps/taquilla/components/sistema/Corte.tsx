@@ -395,16 +395,13 @@ function Terminado({ m }: { m: ModeloCorte }) {
 
 export function Corte({ m }: { m: ModeloCorte }) {
   const r = m.reporte;
-  const sub = [m.cajero, r?.startTime ? `abierta ${hora(r.startTime)}` : '']
-    .filter(Boolean)
-    .join(' · ');
   return (
     <CajaMarco activo="/corte" clase="p-corte">
       {(caja) => (
         <>
           <Cabecera
             titulo="Corte de caja"
-            sub={sub}
+            sub={m.cajero}
             acciones={m.cerrado ? null : <PildoraCaja caja={caja} />}
           />
           {m.aviso ? (

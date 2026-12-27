@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 14:49 UTC · claude-code (hilo de caja y publicación) · Corte: hora del turno y conteo (apagado)
+
+- **Hora:** en Corte, el título decía «abierta 14:28» y la etiqueta de la caja «abierta 08:28». `hora()` usaba la zona del equipo; ahora usa `formatTime`, la misma de la etiqueta. También corrige Buscar y Entregar. El título ya no repite la hora.
+- **Conteo:** el campo de piezas tiene borde visible y queda a 8 px de sus botones. En teléfono y tableta lo contado va bajo su billete, así «$1,000» ya no topa con el botón de quitar.
+- **Prueba:** la táctil de `7d2bea3d` pasó completa (15 de 15, corrida 52120918028) con Corte abierto y contado. Falta la calificación con estos arreglos.
+
 ## 27-12-2026 14:12 UTC · claude-code (hilo de caja y publicación) · Corte de la caja nueva (apagado)
 
 - **Faltaba:** con la caja nueva encendida, «Corte» todavía abría la pantalla anterior. Ahora tiene la suya: `apps/taquilla/components/sistema/Corte.tsx`.

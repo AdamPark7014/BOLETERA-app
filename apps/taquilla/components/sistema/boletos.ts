@@ -1,5 +1,7 @@
 /** Cómo se dicen los boletos en Entregar, Buscar y Puerta. El API manda `Sección-Fila-Asiento`; general, `GA`. */
 
+import { formatTime } from '@boletera/ui';
+
 export type BoletoDicho = { zona: string; linea: string; numero: string | null };
 
 export function boletoDe(seatInfo: string | null | undefined): BoletoDicho {
@@ -54,12 +56,9 @@ export function iniciales2(nombre: string | null | undefined): string {
   return ((p[0]?.[0] ?? '·') + (p.length > 1 ? (p[p.length - 1]?.[0] ?? '') : '')).toUpperCase();
 }
 
+/** Hora de la caja, la misma de la píldora del turno: no depende de la zona con que quedó puesto el equipo. */
 export function hora(iso: string): string {
-  return new Date(iso).toLocaleTimeString('es-MX', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+  return formatTime(iso);
 }
 
 const ESTADOS: Record<string, string> = {
