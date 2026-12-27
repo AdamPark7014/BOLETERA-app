@@ -178,6 +178,8 @@ export function PortadaGrande({
               categorias={enOrdenDeMenu(p.categorias).map((c) => c.clave)}
             />
           ) : null}
+        </div>
+        <div className="solo-ancho solo-escritorio">
           {p.ciudades.length >= 2 ? (
             <Ciudades lista={p.ciudades} propia={p.ciudadPropia} elegida={Boolean(ciudad)} />
           ) : null}
@@ -185,13 +187,13 @@ export function PortadaGrande({
           {p.artistas.length ? <Artistas lista={p.artistas} /> : null}
         </div>
         {giras ? <Giras destacada={p.destacada} otras={p.giras} /> : null}
-        <div className="solo-ancho">
+        <div className="solo-ancho solo-escritorio">
           {p.teatro.length ? <Teatro lista={p.teatro} /> : null}
           {p.familia.length ? <Familia lista={p.familia} /> : null}
         </div>
         {p.ultimos.length ? <Ultimos lista={p.ultimos} /> : null}
         {p.hero.length >= 2 ? (
-          <div className="solo-ancho">
+          <div className="solo-ancho solo-escritorio">
             <App eventos={p.hero} />
           </div>
         ) : null}

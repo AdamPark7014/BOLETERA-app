@@ -51,7 +51,7 @@ html:has(.btg) body {
 
 @media (max-width: 699px) {
   .btg .hero .slide > .foto {
-    --baja: max(0px, calc(170px - var(--fy-tel, 0.5) * clamp(640px, 91svh, 1200px)));
+    --baja: max(0px, calc(170px - var(--fy-tel, 0.5) * clamp(640px, calc(100svh - 112px), 1200px)));
   }
 }
 
@@ -2189,6 +2189,12 @@ html:has(.btg) body {
 .btg .solo-ancho {
   display: contents;
 }
+/* En tableta sigue el calendario; lo demás se abre desde el menú. */
+@media (max-width: 1099px) {
+  .btg .solo-escritorio {
+    display: none;
+  }
+}
 @media (max-width: 720px) {
   .btg .solo-ancho,
   .btg .solo-ancho-enlace {
@@ -2199,10 +2205,12 @@ html:has(.btg) body {
     grid-template-columns: minmax(0, 1fr) 52px;
     gap: 4px;
     padding: 4px;
+    border-color: #8a8592;
     border-radius: 999px;
   }
   .btg .busca .campo {
     min-height: 52px;
+    padding-inline: 17px;
     border: 0;
     border-radius: 999px;
     background: transparent;
@@ -2223,9 +2231,47 @@ html:has(.btg) body {
     width: 52px;
     padding: 0;
     border-radius: 50%;
-    font-size: 0;
+  }
+  .btg .busca-tx {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .btg .busca .btn .ic {
     margin: 0;
   }
+  /* Dos preventas se asoman en la pantalla: la foto baja y el reloj se compacta. */
+  .btg .pre-c > .foto {
+    aspect-ratio: 16 / 6;
+  }
+  .btg .pre-c .cuerpo {
+    gap: 0.25rem;
+    padding: 0.75rem 1rem 1rem;
+  }
+  .btg .fila h3 {
+    text-wrap: balance;
+  }
+}
+
+/* Las franjas con fondo propio ya traen su aire: con relleno y margen completos el hueco entre secciones era el triple. */
+.btg #preventas,
+.btg #calendario {
+  padding-block: calc(var(--sec) * 0.6);
+}
+.btg #preventas + .solo-ancho > #calendario {
+  margin-top: 0;
+}
+
+/* Apartado vacío: debajo van los próximos eventos; con boletos apartados no salen. */
+.bgc-sigue {
+  display: none;
+}
+main[data-vacio] ~ .bgc-sigue {
+  display: block;
+  padding-bottom: clamp(48px, 6vw, 96px);
+}
+main[data-vacio]:has(~ .bgc-sigue) {
+  padding-bottom: 8px;
 }

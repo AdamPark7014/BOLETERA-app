@@ -156,7 +156,7 @@ export function Buscador({
         </div>
         <button className="btn btn-oro" type="submit">
           <Ico id="lupa" />
-          Buscar
+          <span className="busca-tx">Buscar</span>
         </button>
       </form>
       {atajos.length ? (

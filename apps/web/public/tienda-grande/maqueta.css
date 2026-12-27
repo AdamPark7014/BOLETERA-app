@@ -957,7 +957,7 @@ html:has(.btg) {
 /* ---- maqueta/portada.css ---- */
 .btg .hero {
   position: relative;
-  height: clamp(640px, 91svh, 1200px);
+  height: clamp(640px, calc(100svh - 112px), 1200px);
   overflow: hidden;
   background: #050506;
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { adminApi } from '@/lib/api';
+import { ApiError, adminApi } from '@/lib/api';
 
 type Punto = [number, number];
 type Caja = { minX: number; minY: number; maxX: number; maxY: number };
@@ -18,14 +18,37 @@ export type ResumenMapa = {
 // Una sola lectura por recinto y por sesión de pantalla: volver a la lista no vuelve a pedirlo.
 const memoria = new Map<string, Promise<ResumenMapa | null>>();
 
+// Los planos se piden de a uno y con pausa: recorrer la lista rápido pasaba el tope del API (429) y esos recintos se
+// quedaban sin dibujo, y con el tope lleno fallaba también lo demás del panel.
+const PAUSA_MS = 220;
+const ESPERA_429_MS = 6_000;
+const pausa = (ms: number) => new Promise<void>((listo) => setTimeout(listo, ms));
+let fila: Promise<unknown> = Promise.resolve();
+
+function enFila<T>(pedir: () => Promise<T>): Promise<T> {
+  const turno = fila.then(async () => {
+    try {
+      return await pedir();
+    } catch (causa) {
+      if (!(causa instanceof ApiError) || causa.status !== 429) throw causa;
+      await pausa(ESPERA_429_MS);
+      return pedir();
+    }
+  });
+  fila = turno.catch(() => null).then(() => pausa(PAUSA_MS));
+  return turno;
+}
+
 function leer(token: string, venueId: string): Promise<ResumenMapa | null> {
   const hecho = memoria.get(venueId);
   if (hecho) return hecho;
   // `view=summary`: sin butacas; por zona solo su contorno (casco de las butacas) y su color. Pesa unos KB, no los
   // ~7 MB del plano completo.
-  const pedido = adminApi<{ layout?: { summary?: ResumenMapa } }>(
-    `/venues/${venueId}/layout?view=summary`,
-    token
+  const pedido = enFila(() =>
+    adminApi<{ layout?: { summary?: ResumenMapa } }>(
+      `/venues/${venueId}/layout?view=summary`,
+      token
+    )
   )
     .then((data) => data?.layout?.summary ?? null)
     .catch(() => {

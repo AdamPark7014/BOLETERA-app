@@ -445,6 +445,7 @@ a.cifra:focus-visible {
 
 // Panel nuevo: buscador arriba y un renglón por recinto, que abre la ficha entero.
 .barra {
+  --lista-campo: #8b8b96;
   display: flex;
   flex-wrap: wrap;
   gap: 12px;

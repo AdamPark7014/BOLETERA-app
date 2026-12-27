@@ -434,6 +434,11 @@
   font: var(--body-sm);
   cursor: pointer;
 
+  :global([data-marco-unico]) &:hover {
+    border-color: var(--text-secondary);
+    background: var(--ink-raised);
+  }
+
   @media (pointer: coarse) {
     min-height: 44px;
     border-radius: 22px;
@@ -453,6 +458,10 @@
   color: var(--text);
   font: var(--body-sm);
   text-decoration: none;
+
+  :global([data-marco-unico]) &:hover {
+    border-color: var(--text-secondary);
+  }
 
   > span:first-child {
     display: grid;
