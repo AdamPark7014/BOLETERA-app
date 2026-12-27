@@ -83,8 +83,8 @@ struct PuertaEnVivoView: View {
                 pieActualizado(datos)
             }
             .padding(.horizontal, 16)
-            // Acostado, la primera tarjeta baja lo suficiente para no quedar bajo el velo de la cabecera.
-            .padding(.top, claseVertical == .compact ? 16 : 0)
+            // La primera tarjeta baja lo suficiente para no quedar bajo el velo de la cabecera.
+            .padding(.top, 16)
             .padding(.bottom, 24)
             // En el iPad el contenido no se estira de lado a lado: queda en la columna única de la puerta (PU-15).
             .columnaPuerta()

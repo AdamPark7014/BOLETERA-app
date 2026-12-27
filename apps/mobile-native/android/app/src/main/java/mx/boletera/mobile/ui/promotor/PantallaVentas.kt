@@ -77,7 +77,7 @@ import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Linea
 import mx.boletera.mobile.ui.v4.V4BarrasPorDia
 import mx.boletera.mobile.ui.v4.V4Tarjeta
-import mx.boletera.mobile.ui.v4.pesosCompactos
+import mx.boletera.mobile.ui.v4.v4DineroCompacto
 import mx.boletera.mobile.ui.v4.ultimosDiasDeVentas
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.style.TextOverflow
@@ -289,7 +289,7 @@ private fun VentasPorDiaV4(r: ResumenEvento) {
         Spacer(Modifier.height(Esp.M))
         V4BarrasPorDia(
             valores = dias.map { it.ingreso },
-            cifras = dias.map { pesosCompactos(it.ingreso) },
+            cifras = dias.map { v4DineroCompacto(it.ingreso) },
             rotulos = dias.map { if (it.esHoy) "hoy" else it.rotulo },
             resaltada = dias.lastIndex,
             color = VerdePromotor,

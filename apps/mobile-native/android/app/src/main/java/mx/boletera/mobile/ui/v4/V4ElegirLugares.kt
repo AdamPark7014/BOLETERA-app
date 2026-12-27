@@ -323,7 +323,7 @@ internal fun V4ElegirLugares(
                             .padding(horizontal = V4Dim.Pad, vertical = 16.dp),
                     ) {
                         if (elegida == null) {
-                            Text("Elige tu lugar en el mapa", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
+                            Text("Elige tu lugar en el mapa", color = c.tx, style = V4Letra.Section.equilibrada(), modifier = Modifier.semantics { heading() })
                             if (resumenZonas.isNotEmpty()) {
                                 Text(resumenZonas, color = c.tx3, style = V4Letra.Body, modifier = Modifier.padding(top = 4.dp))
                             }
@@ -728,7 +728,7 @@ private fun V4HojaDelPlano(
 private fun V4HojaEnReposo(resumenZonas: String, onVerZonas: () -> Unit) {
     val c = LocalV4.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Elige tu lugar en el mapa", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
+        Text("Elige tu lugar en el mapa", color = c.tx, style = V4Letra.Section.equilibrada(), modifier = Modifier.semantics { heading() })
         if (resumenZonas.isNotEmpty()) Text(resumenZonas, color = c.tx3, style = V4Letra.Body)
         Row(
             Modifier

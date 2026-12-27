@@ -350,7 +350,9 @@ struct HojaCodigoManualPuertaView: View {
                 .accessibilityIdentifier("puerta.codigo.problema")
         }
         if !modelo.hayRed {
-            Text("Sin señal: un código escrito necesita señal. Con la cámara se valida con la lista del teléfono.")
+            Text(PuertaFormatos.delAparato(
+                "Sin señal: un código escrito necesita señal. Con la cámara se valida con la lista del teléfono.",
+                aparato: TextosSalida.aparatoActual()))
                 .font(Tipo.secundario)
                 .foregroundStyle(piel.aviso)
                 .fixedSize(horizontal: false, vertical: true)

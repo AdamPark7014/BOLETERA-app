@@ -112,6 +112,12 @@ class AdminDecisionesTest {
     }
 
     @Test
+    fun laZonaDiceSuEventoEntreParentesis() {
+        assertEquals("General (Gala en el Foro)", zonaConEvento("General — Gala en el Foro"))
+        assertEquals("VIP", zonaConEvento("VIP"))
+    }
+
+    @Test
     fun laPaginaDeOrdenesTraeElTotalYLoCobrado() {
         val p = parsePaginaOrdenes("""{"total":7,"data":[{"id":"a","chargedAmount":"3348","expectedAmount":"1"},{"id":"b","chargedAmount":null,"expectedAmount":"5"}]}""")
         assertEquals(7, p.totalDeFilas)

@@ -126,8 +126,8 @@ fun V4EstadoVacioCentrado(titulo: String, texto: String, modifier: Modifier = Mo
                 contentAlignment = Alignment.Center,
             ) { V4Icono(LUPA, c.tx2, tam = 30.dp) }
             Spacer(Modifier.size(10.dp))
-            Text(titulo, color = c.tx, style = V4Letra.Section, textAlign = TextAlign.Center)
-            Text(texto, color = c.tx2, style = V4Letra.Body, textAlign = TextAlign.Center)
+            Text(titulo, color = c.tx, style = V4Letra.Section.equilibrada(), textAlign = TextAlign.Center)
+            Text(texto, color = c.tx2, style = V4Letra.Body.equilibrada(), textAlign = TextAlign.Center)
         }
     }
 }

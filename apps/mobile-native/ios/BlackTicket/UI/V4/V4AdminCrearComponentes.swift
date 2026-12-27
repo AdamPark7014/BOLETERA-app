@@ -234,7 +234,8 @@ struct V4AdminCrearMarco<Contenido: View, Pie: View>: View {
                     }
                     .frame(width: 380)
                 }
-                .frame(maxWidth: 1180)
+                // El mismo ancho útil que el contenido: el botón termina donde terminan las tarjetas.
+                .frame(maxWidth: 1180 - 2 * V4Espacio.margen)
             } else {
                 VStack(spacing: V4Espacio.s2) {
                     if let nota {
@@ -246,7 +247,7 @@ struct V4AdminCrearMarco<Contenido: View, Pie: View>: View {
                     }
                     pie()
                 }
-                .frame(maxWidth: Adaptable.anchoPanel)
+                .frame(maxWidth: Adaptable.anchoPanel - 2 * V4Espacio.margen)
             }
         }
         .padding(.horizontal, V4Espacio.margen)

@@ -215,7 +215,7 @@ private fun FilaDeComprador(c: Comprador, onClick: () -> Unit) {
                 c.correo?.let { if (c.titulo != it) Texto(it, tam = 14.sp, color = piel.tintaSuave, maxLineas = if (apilada) 3 else 1) }
                 val ultima = FormatoEquipo.fechaHora24(c.ultimaCompra)
                 Texto(
-                    listOfNotNull(cuantos(c.ordenes.size, "orden", "órdenes"), c.boletos.takeIf { it > 0 }?.let { FormatoEquipo.boletos(it) }, ultima.takeIf { it.isNotBlank() }).joinToString("\u00A0· "),
+                    listOfNotNull(cuantos(c.ordenes.size, "orden", "órdenes"), c.boletos.takeIf { it > 0 }?.let { FormatoEquipo.boletos(it) }, ultima.takeIf { it.isNotBlank() }).joinToString("\u00A0· ") { it.replace(' ', '\u00A0') },
                     tam = 12.sp,
                     color = piel.tintaSuave,
                     maxLineas = if (apilada) 4 else 2,

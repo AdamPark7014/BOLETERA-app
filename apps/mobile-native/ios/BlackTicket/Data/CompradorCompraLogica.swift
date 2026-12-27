@@ -399,7 +399,10 @@ enum CompraJuntos {
             if let asiento { numeros[clave]?.append(asiento) }
         }
         return orden.map { (clave: String) -> String in
-            let lista: [String] = numeros[clave] ?? []
+            // En orden de lugar («3, 5»), no en el que los apartó el servidor.
+            let lista: [String] = (numeros[clave] ?? []).sorted { (a: String, b: String) -> Bool in
+                a.compare(b, options: .numeric) == .orderedAscending
+            }
             if lista.isEmpty { return clave }
             return clave + " · " + (lista.count == 1 ? "Asiento " : "Asientos ") + lista.joined(separator: ", ")
         }

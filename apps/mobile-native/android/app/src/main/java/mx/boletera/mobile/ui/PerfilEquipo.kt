@@ -184,7 +184,9 @@ fun PerfilEquipoScreen(
             // Con letra grande los datos suman cuatro renglones: el avatar se alinea con el primero, no con el centro (PR-A4-06).
             // Con letra muy grande (más de 1.3) el avatar va arriba y los datos usan todo el ancho: el nombre, el correo y el rol ya no
             // se parten en la columna angosta que dejaba el avatar (A6-PROMOTOR-08, A6-PUERTA-06, A6-TAQUILLA-23).
-            val apilado = LocalDensity.current.fontScale > 1.3f
+            // En la columna angosta de la tableta acostada también: el nombre se partía en dos renglones habiendo alto de sobra.
+            val columnaDeTableta = dosColumnas && cfg.screenHeightDp >= 600
+            val apilado = LocalDensity.current.fontScale > 1.3f || columnaDeTableta
             val datos: @Composable ColumnScope.() -> Unit = {
                 Text(
                     nombre?.takeIf { it.isNotBlank() } ?: "Tu cuenta",
@@ -228,7 +230,7 @@ fun PerfilEquipoScreen(
             /* Tres cifras que llena cada perfil. */
             if (cifras.isNotEmpty()) {
                 Spacer(Modifier.height(Esp.L))
-                CifrasDelPerfil(cifras.take(3))
+                CifrasDelPerfil(cifras.take(3), unaPorFila = columnaDeTableta)
                 if (avisoDeCifras != null) {
                     Spacer(Modifier.height(Esp.S))
                     avisoDeCifras()
@@ -532,10 +534,10 @@ fun cifrasApiladas(fontScale: Float, valores: List<String>): Boolean =
 
 /** Hasta tres cifras en una tarjeta, con filetes entre ellas (verticales, o horizontales si van apiladas). */
 @Composable
-private fun CifrasDelPerfil(cifras: List<CifraPerfil>) {
+private fun CifrasDelPerfil(cifras: List<CifraPerfil>, unaPorFila: Boolean = false) {
     val piel = LocalPiel.current
     val forma = RoundedCornerShape(Radio.Tarjeta)
-    val apiladas = cifrasApiladas(LocalDensity.current.fontScale, cifras.map { it.valor })
+    val apiladas = unaPorFila || cifrasApiladas(LocalDensity.current.fontScale, cifras.map { it.valor })
     if (apiladas) {
         Column(
             Modifier

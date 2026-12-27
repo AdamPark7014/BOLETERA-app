@@ -433,7 +433,7 @@ private fun FilaDeDecision(d: Decision, ahora: Long, conLinea: Boolean, onClick:
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(d.titulo, color = c.tx, style = V4Letra.Strong, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (d.detalle.isNotBlank()) Text(d.detalle, color = c.tx2, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (d.detalle.isNotBlank()) Text(d.detalle, color = c.tx2, style = V4Letra.Meta, maxLines = if (LocalDensity.current.fontScale >= 1.3f) 5 else 2, overflow = TextOverflow.Ellipsis)
         }
         if (d.monto != null || hace.isNotEmpty()) {
             Spacer(Modifier.width(10.dp))

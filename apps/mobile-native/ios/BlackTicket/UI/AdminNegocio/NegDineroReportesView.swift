@@ -99,7 +99,7 @@ struct NegLiquidacionesContenido: View {
                 if let a = NegArchivos.escribirCsv(nombre: nombre, texto: texto) {
                     archivo = a
                 } else {
-                    mensaje = MensajeHoja.error("No pudimos preparar el archivo. Revisa que haya espacio en el teléfono.")
+                    mensaje = MensajeHoja.error("No pudimos preparar el archivo. Revisa que haya espacio en este \(TextosSalida.aparatoActual()).")
                 }
             }
             .padding(.top, Esp.s)
@@ -276,7 +276,7 @@ struct NegConciliacionContenido: View {
             if let a = NegArchivos.escribirCsv(nombre: nombre, texto: texto) {
                 archivo = a
             } else {
-                mensaje = MensajeHoja.error("No pudimos preparar el archivo. Revisa que haya espacio en el teléfono.")
+                mensaje = MensajeHoja.error("No pudimos preparar el archivo. Revisa que haya espacio en este \(TextosSalida.aparatoActual()).")
             }
         }
         .padding(.top, Esp.s)

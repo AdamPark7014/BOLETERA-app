@@ -46,7 +46,8 @@ struct V4EstadoPantalla: View {
                 .minimumScaleFactor(0.8)
                 .accessibilityAddTraits(.isHeader)
             if let detalle, !detalle.isEmpty {
-                Text(detalle)
+                Text(detalle.sinPalabraSola)
+                    .accessibilityLabel(detalle)
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx2)
                     .multilineTextAlignment(.center)

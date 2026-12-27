@@ -372,7 +372,7 @@ struct V4AdminVentasContenido: View {
             V4AdminCargando(texto: "Cargando ventas…")
         case .fallo(let mensaje, let sinSenal):
             V4AdminMensaje(
-                glifo: "warning", titulo: sinSenal ? "Sin señal" : "No se pudieron cargar las ventas", detalle: mensaje,
+                glifo: sinSenal ? "wifi-slash" : "warning", titulo: sinSenal ? "Sin señal" : "No se pudieron cargar las ventas", detalle: mensaje,
                 tono: sinSenal ? .aviso : .malo, accionTitulo: "Reintentar",
                 accion: { Task { await cargarResumen(limpiar: true) } })
         case .listo(let r):
@@ -839,7 +839,7 @@ struct V4AdminVentasContenido: View {
                 if let a = NegArchivos.escribirCsv(nombre: nombre, texto: texto) {
                     archivo = a
                 } else {
-                    mensaje = MensajeHoja.error("No pudimos preparar el archivo. Revisa que haya espacio en el teléfono.")
+                    mensaje = MensajeHoja.error("No pudimos preparar el archivo. Revisa que haya espacio en este \(TextosSalida.aparatoActual()).")
                 }
             } label: {
                 HStack(spacing: V4Espacio.s2) {

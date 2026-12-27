@@ -34,8 +34,8 @@ final class CajasTests: XCTestCase {
     func testLasCajasDicenQuienYDesdeCuando() throws {
         let c: [CajaAbierta] = try abiertas()
         XCTAssertEqual(c.map { (x: CajaAbierta) -> String in x.id }, ["a", "b"])
-        XCTAssertEqual(Cajas.quienYDesde(c[0], ahora: ahora), "Luis Cervantes · desde las 10:58")
-        XCTAssertEqual(Cajas.quienYDesde(c[1], ahora: ahora), "Sin nombre · desde el 23 dic, 10:58")
+        XCTAssertEqual(Cajas.quienYDesde(c[0], ahora: ahora), "Luis Cervantes · desde\u{00A0}las\u{00A0}10:58")
+        XCTAssertEqual(Cajas.quienYDesde(c[1], ahora: ahora), "Sin nombre · desde\u{00A0}el\u{00A0}23\u{00A0}dic,\u{00A0}10:58")
         XCTAssertEqual(Cajas.tiempo(c[0].inicio, ahora: ahora), "6 h 32 min")
         XCTAssertEqual(Cajas.tiempo(c[1].inicio, ahora: ahora), "3 días")
         XCTAssertFalse(Cajas.olvidada(c[0].inicio, ahora: ahora))

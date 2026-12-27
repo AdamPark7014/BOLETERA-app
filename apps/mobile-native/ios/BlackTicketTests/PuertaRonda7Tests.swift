@@ -103,6 +103,10 @@ final class PuertaR7TextosDelAparatoTests: XCTestCase {
             PuertaFormatos.delAparato("Incluye 2 escaneos de este teléfono por enviar.", aparato: "iPad"),
             "Incluye 2 escaneos de este iPad por enviar."
         )
+        XCTAssertEqual(
+            PuertaFormatos.delAparato("Este boleto ya entró, en este teléfono.", aparato: "iPad"),
+            "Este boleto ya entró, en este iPad."
+        )
     }
 }
 

@@ -245,6 +245,16 @@ extension View {
 extension String {
     /// Al partirse en renglones, ninguno empieza con el punto medio («Comprar · 1 boleto»).
     var sinPuntoAlInicio: String { replacingOccurrences(of: " · ", with: "\u{00A0}· ") }
+
+    /// En una frase de varios renglones, la última palabra nunca queda sola: baja acompañada de la anterior («abra la / venta.»).
+    /// Las frases cortas y los finales largos se quedan como están. Quien lo pinte deja el texto original en VoiceOver.
+    var sinPalabraSola: String {
+        let palabras: [Substring] = split(separator: " ")
+        guard palabras.count >= 5, let ultimo = lastIndex(of: " ") else { return self }
+        let cola: Int = palabras[palabras.count - 1].count + palabras[palabras.count - 2].count
+        guard cola <= 20 else { return self }
+        return String(self[..<ultimo]) + "\u{00A0}" + String(self[index(after: ultimo)...])
+    }
 }
 
 /// Datos cortos separados por «·»: en un renglón si caben; si no, uno debajo del otro, sin dejar el punto colgando.

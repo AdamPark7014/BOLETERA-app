@@ -152,13 +152,15 @@ internal fun PantallaDeOrganizacion(
     Column(Modifier.fillMaxSize()) {
         // El título va en la misma columna centrada que el contenido: en tableta quedaba solo en la orilla izquierda.
         V4BarraAdmin(titulo, Modifier.widthIn(max = ANCHO_MAXIMO_CONTENIDO_DP.dp).align(Alignment.CenterHorizontally), subtitulo = subtitulo, onAtras = onAtras)
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        // El aire va fuera de lo que se desliza: al bajar, el contenido ya no se pega al subtítulo.
+        Box(Modifier.weight(1f).fillMaxWidth().padding(top = Esp.S), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier
                     .widthIn(max = ANCHO_MAXIMO_CONTENIDO_DP.dp)
                     .fillMaxSize()
                     .v4Desplazable()
-                    .padding(horizontal = V4Dim.Pad, vertical = Esp.S),
+                    .padding(horizontal = V4Dim.Pad)
+                    .padding(bottom = Esp.S),
                 verticalArrangement = Arrangement.spacedBy(Esp.M),
             ) {
                 contenido()

@@ -680,9 +680,22 @@ struct PuertaEscanerView: View {
         VStack(spacing: Esp.s) {
             BarraDeshacerPuertaView(modelo: modelo)
             ayudasDeEscaneo
-            SelectorModoPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
-            HStack(spacing: Esp.m) { botonesRapidos }
+            if sonidoJuntoAlModo {
+                HStack(spacing: Esp.s) {
+                    SelectorModoPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
+                    botonRapido(.sonido).fixedSize()
+                }
+            } else {
+                SelectorModoPuerta(modelo: modelo, sobreCamara: true).pielSobreCamara()
+                HStack(spacing: Esp.m) { botonesRapidos }
+            }
         }
+    }
+
+    /// Si el único botón rápido es el sonido, va junto a «Entrada / Salida»: solo, dejaba un renglón casi vacío.
+    private var sonidoJuntoAlModo: Bool {
+        !Adaptable.esLetraGrande(tamanoDeLetra)
+            && ControlesDeEscanerPuerta.botones(hayCamara: !sinCamara, tieneLinterna: tieneLinterna, esIpad: esIpad) == [.sonido]
     }
 
     /// «Mi puerta», el zoom y «Código»: las ayudas de la puerta v2, en un renglón (o apiladas si la letra es muy grande).

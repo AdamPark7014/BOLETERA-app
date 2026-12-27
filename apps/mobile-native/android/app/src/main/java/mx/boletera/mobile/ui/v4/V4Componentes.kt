@@ -565,8 +565,8 @@ fun V4Estado(
                 V4Icono(glifo, tinte, tam = 28.dp)
             }
         }
-        Text(titulo, color = c.tx, style = V4Letra.Section, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-        Text(detalle, color = c.tx2, style = V4Letra.Body, textAlign = TextAlign.Center)
+        Text(titulo, color = c.tx, style = V4Letra.Section.equilibrada(), textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Text(detalle, color = c.tx2, style = V4Letra.Body.equilibrada(), textAlign = TextAlign.Center)
         if (boton != null && onBoton != null) {
             V4Boton(boton, onBoton, Modifier.padding(top = 8.dp), icono = iconoBoton, anchoCompleto = false)
         }

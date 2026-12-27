@@ -132,12 +132,20 @@ enum AdminDecisiones {
         return lista.filter { (n: String) -> Bool in vistos.insert(n).inserted }
     }
 
+    /// «General — Gala en el Foro» → «General (Gala en el Foro)»: junto a otro nombre no se confunde.
+    static func zonaConEvento(_ nombre: String) -> String {
+        let partes: [String] = nombre.components(separatedBy: " — ")
+        guard partes.count == 2, !partes[0].isEmpty, !partes[1].isEmpty else { return nombre }
+        return "\(partes[0]) (\(partes[1]))"
+    }
+
     /// «Inventario bajo — VIP» son el aviso y a quién le toca.
     private static func tituloYNombre(_ a: AdminAlerta) -> (titulo: String, nombre: String) {
         let partes: [String] = a.titulo.components(separatedBy: " — ")
         let resto: String = partes.count > 1 ? partes.dropFirst().joined(separator: " — ") : a.titulo
         let etiqueta: String = (a.etiquetaEntidad ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return (partes[0].trimmingCharacters(in: .whitespaces), etiqueta.isEmpty ? resto.trimmingCharacters(in: .whitespaces) : etiqueta)
+        let nombre: String = etiqueta.isEmpty ? resto.trimmingCharacters(in: .whitespaces) : etiqueta
+        return (partes[0].trimmingCharacters(in: .whitespaces), zonaConEvento(nombre))
     }
 
     /// La lista en orden: el dinero cobrado sin boleto, los reembolsos pedidos (el más viejo arriba), las ventas sin red, los

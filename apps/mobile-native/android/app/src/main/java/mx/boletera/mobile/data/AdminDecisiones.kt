@@ -98,6 +98,12 @@ private fun quienCompro(o: OrdenAdmin): String = o.comprador?.trim()?.takeIf { i
 
 private fun juntar(vararg partes: String?): String = partes.filterNot { it.isNullOrBlank() }.joinToString(" · ")
 
+/** «General — Gala en el Foro» → «General (Gala en el Foro)». */
+internal fun zonaConEvento(nombre: String): String {
+    val partes = nombre.split(" — ", limit = 2)
+    return if (partes.size == 2 && partes.none { it.isBlank() }) "${partes[0].trim()} (${partes[1].trim()})" else nombre
+}
+
 /** «Diego y Karla», «Diego, Karla y 3 más». */
 internal fun nombresJuntos(lista: List<String>, total: Int): String {
     val dos = lista.take(2)
@@ -105,12 +111,12 @@ internal fun nombresJuntos(lista: List<String>, total: Int): String {
     return if (resto > 0) "${dos.joinToString(", ")} y $resto más" else dos.joinToString(" y ")
 }
 
-/** «Inventario bajo — VIP» son el aviso y a quién le toca. */
+/** «Inventario bajo — VIP» son el aviso y a quién le toca. «General — Gala» se dice «General (Gala)»: junto a otro nombre no se confunde. */
 private fun tituloYNombre(a: AlertaOperativa): Pair<String, String> {
     val titulo = (if (a.dominio == "inventory") textoDeAlertaDeInventario(a).first else a.titulo)
     val partes = titulo.split(" — ", limit = 2)
     val nombre = a.etiqueta.ifBlank { partes.getOrNull(1) ?: titulo }
-    return partes[0].trim() to nombre.trim()
+    return partes[0].trim() to zonaConEvento(nombre.trim())
 }
 
 /**

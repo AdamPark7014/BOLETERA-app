@@ -19,6 +19,12 @@ final class CompraJuntosLogicaTests: XCTestCase {
         XCTAssertEqual(CompraJuntos.aviso, "No hay lugares juntos. Estos son los más cercanos.")
     }
 
+    func testLaUltimaPalabraNoQuedaSola() {
+        XCTAssertEqual("Listo para cuando abra la venta.".sinPalabraSola, "Listo para cuando abra la\u{00A0}venta.")
+        XCTAssertEqual("Aún no hay".sinPalabraSola, "Aún no hay")
+        XCTAssertEqual("".sinPalabraSola, "")
+    }
+
     func testLosLugaresSeAgrupanPorZonaYFila() {
         let lineas = CompraJuntos.lineasDeLugares([
             "Platea 103 · Fila C · Asiento 7",
@@ -27,6 +33,9 @@ final class CompraJuntosLogicaTests: XCTestCase {
             "Pista",
         ])
         XCTAssertEqual(lineas, ["Platea 103 · Fila C · Asientos 7, 8", "Platea 103 · Fila D · Asiento 1", "Pista"])
+        XCTAssertEqual(
+            CompraJuntos.lineasDeLugares(["Mezanine · Fila A · Asiento 10", "Mezanine · Fila A · Asiento 3"]),
+            ["Mezanine · Fila A · Asientos 3, 10"])
         XCTAssertEqual(CompraJuntos.lineasDeLugares([]), [])
     }
 

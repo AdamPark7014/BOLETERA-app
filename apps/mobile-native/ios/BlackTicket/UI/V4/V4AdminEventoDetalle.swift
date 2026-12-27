@@ -402,7 +402,7 @@ struct V4AdminEventoDetalleView: View {
                     tono: .aviso)
             } else if !resumen.pantalla.sinPermiso {
                 V4AdminMensaje(
-                    glifo: "warning", titulo: sinSenal ? "Sin señal" : "No se pudo cargar", detalle: mensaje,
+                    glifo: sinSenal ? "wifi-slash" : "warning", titulo: sinSenal ? "Sin señal" : "No se pudo cargar", detalle: mensaje,
                     tono: sinSenal ? .aviso : .malo, accionTitulo: "Reintentar",
                     accion: { Task { await resumen.cargar(api: api, id: ficha.id) } })
             }

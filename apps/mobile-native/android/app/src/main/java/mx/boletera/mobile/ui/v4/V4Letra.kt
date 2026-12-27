@@ -4,6 +4,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.R
@@ -39,6 +40,9 @@ object V4Fuentes {
         Font(R.font.geist_mono_500, FontWeight.SemiBold),
     )
 }
+
+/** Renglones parejos para frases cortas y centradas: sin una palabra sola en el último renglón. */
+internal fun TextStyle.equilibrada(): TextStyle = copy(lineBreak = LineBreak.Heading)
 
 /**
  * Papeles de letra (`.t-*` de `tokens.css`). El mínimo en apps es 12 sp (solo la etiqueta de la barra); el cuerpo, 16.

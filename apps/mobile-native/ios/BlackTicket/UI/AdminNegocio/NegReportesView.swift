@@ -407,7 +407,7 @@ private struct NegVentasContenido: View {
                 if let a = NegArchivos.escribirCsv(nombre: nombre, texto: texto) {
                     archivo = a
                 } else {
-                    mensaje = MensajeHoja.error("No pudimos preparar el archivo. Revisa que haya espacio en el teléfono.")
+                    mensaje = MensajeHoja.error("No pudimos preparar el archivo. Revisa que haya espacio en este \(TextosSalida.aparatoActual()).")
                 }
             }
             Text("Ventas, canales, ocupación y cupones del periodo, listos para Excel.")
@@ -571,7 +571,7 @@ struct NegAnaliticaHoja: View {
         if let f = NegArchivos.escribirCsv(nombre: nombre, texto: NegCSV.analiticaLocal(a)) {
             archivo = f
         } else {
-            mensaje = MensajeHoja.error("No pudimos preparar el archivo. Revisa que haya espacio en el teléfono.")
+            mensaje = MensajeHoja.error("No pudimos preparar el archivo. Revisa que haya espacio en este \(TextosSalida.aparatoActual()).")
         }
     }
 }

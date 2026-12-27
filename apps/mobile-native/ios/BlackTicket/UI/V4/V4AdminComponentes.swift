@@ -429,7 +429,8 @@ struct V4AdminMensaje: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if let detalle, !detalle.isEmpty {
-                Text(detalle)
+                Text(detalle.sinPalabraSola)
+                    .accessibilityLabel(detalle)
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx2)
                     .multilineTextAlignment(.center)
@@ -530,7 +531,7 @@ struct V4AdminCarga<Valor, Contenido: View>: View {
             V4AdminCargando(texto: textoCargando)
         case .fallo(let mensaje, let sinSenal):
             V4AdminMensaje(
-                glifo: "warning", titulo: sinSenal ? "Sin señal" : "No se pudo cargar", detalle: mensaje,
+                glifo: sinSenal ? "wifi-slash" : "warning", titulo: sinSenal ? "Sin señal" : "No se pudo cargar", detalle: mensaje,
                 tono: sinSenal ? .aviso : .malo,
                 accionTitulo: reintentar == nil ? nil : "Reintentar", accion: reintentar)
         case .listo(let valor):

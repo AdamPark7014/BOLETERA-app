@@ -62,6 +62,7 @@ extension PuertaFormatos {
             ("la lista del teléfono", "la lista de este \(aparato)"),
             ("validando en el teléfono", "validando en este \(aparato)"),
             ("de este teléfono", "de este \(aparato)"),
+            ("en este teléfono", "en este \(aparato)"),
             ("en el teléfono", "en este \(aparato)"),
         ]
         for cambio in cambios {

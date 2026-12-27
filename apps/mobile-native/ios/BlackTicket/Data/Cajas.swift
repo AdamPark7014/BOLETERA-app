@@ -251,7 +251,9 @@ enum Cajas {
     static func quienYDesde(_ c: CajaAbierta, ahora: Date) -> String {
         let m: String = momento(c.inicio, ahora: ahora)
         if m.isEmpty { return c.cajero }
-        return "\(c.cajero) · desde \(m.contains(",") ? "el" : "las") \(m)"
+        // Espacios que no se parten: la hora no se queda sola en otro renglón.
+        let desde: String = "desde \(m.contains(",") ? "el" : "las") \(m)".replacingOccurrences(of: " ", with: "\u{00A0}")
+        return "\(c.cajero) · \(desde)"
     }
 
     static func ventas(_ n: Int) -> String { n == 1 ? "1 venta" : "\(Formato.entero(n)) ventas" }

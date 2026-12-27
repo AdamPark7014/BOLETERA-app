@@ -124,8 +124,8 @@ struct NegCompradoresView: View {
                     .btRol(BtLetra.caption)
                     .foregroundStyle(piel.bt.text2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                // En el iPad van de dos en dos, a lo ancho del buscador: una columna angosta al centro no se alineaba con nada.
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: Esp.s, alignment: .top)], spacing: Esp.s) {
+                // En el iPad van de dos en dos, a lo ancho del buscador. Tres por renglón partían el nombre y el importe («$10,40 / 0»).
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: Esp.s, alignment: .top)], spacing: Esp.s) {
                     ForEach(directorio.compradores) { (c: NegComprador) in
                         Button { abierto = c } label: { fila(c) }
                             .buttonStyle(EstiloPresionado())
@@ -168,6 +168,7 @@ struct NegCompradoresView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text(Formato.pesos(c.gastado)).btRol(BtLetra.figure).foregroundStyle(piel.bt.text1)
+                    .lineLimit(1).fixedSize(horizontal: true, vertical: false)
             }
         }
         .accessibilityElement(children: .combine)

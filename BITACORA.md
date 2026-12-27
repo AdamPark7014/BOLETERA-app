@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 15:51 UTC · claude-code (hilo de la app móvil) · Undécima tanda: letra grande, tabletas y textos
+
+- **Revisado a ojo:** Android en teléfono (242), tableta acostada (177) y letra al doble (201); iPad acostado (191) y estados de carga, error y sin señal en iPhone (38).
+- **Android:** ninguna palabra sola en el último renglón de los avisos; con letra grande el valor va debajo del título en Perfil; perfil en tableta con la foto arriba y las cifras en renglones; las letras del plano no crecen de más; «Por orden» va en el detalle del cobro; importes cortos del promotor («$7.2 k»).
+- **iPhone y iPad:** Clientes de dos en dos en iPad, sin partir nombres ni importes; el ícono de sin señal en todas las pantallas del admin; «este iPad» en veredictos, últimos escaneos y archivos; el sonido junto a «Entrada / Salida»; la primera tarjeta de En vivo ya no toca la cabecera; el botón de Crear evento termina donde terminan las tarjetas; los asientos sueltos salen en orden.
+- **Las dos:** «desde las 10:58» no se parte y la zona dice su evento entre paréntesis.
+- **Robot de capturas de Android:** 15 pantallas que se saltaban en tableta y con letra grande.
+- **Verificación:** compila y pasa sus pruebas en GitHub, Android (52125732406) y iOS (52130471125). La primera corrida de Android falló al descargar una dependencia; se repitió sin cambios y pasó.
+- **Falta:** iPad de pie, letra grande y accesibilidad en iPhone; repetir las capturas de esta tanda y calificar por pantalla. Nada publicado.
+- **Paridad:** Web no aplica · API no aplica · Android hecho · iOS hecho; los dos sin capturas nuevas.
+
 ## 27-12-2026 15:50 UTC · claude-code (hilo de caja y publicación) · Prueba del cierre en el Corte nuevo
 
 - La prueba táctil de la venta mixta ahora sigue hasta el corte: escribe lo que debe haber, revisa «Cuadra», cierra y comprueba un solo cierre aceptado por la API y «Turno cerrado». Se corre en los cinco tamaños, contra la base de prueba.

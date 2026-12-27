@@ -501,7 +501,9 @@ def comprador(p: Pantalla) -> None:
         p.volcar()
         if p.hay(["Abrir QR"]):
             p.captura("inicio-con-boleto", ["Tu próximo evento", "Abrir QR"], t=10)
-        n = p.buscar_bajando("Mis gustos", ymin=0.12)
+        tableta_h = os.environ.get("PANTALLA") == "tablet-h"
+        p.x_scroll = 0.78 if tableta_h else None  # dos columnas: «Para ti» va en la derecha
+        n = p.buscar_bajando("Mis gustos", ymin=0.05 if tableta_h else 0.12)
         if n is None:
             p.omitir("inicio-para-ti", "no vi «Para ti» en Inicio", p.pantallazo())
         else:
@@ -514,6 +516,7 @@ def comprador(p: Pantalla) -> None:
                 p.volcar()
                 if p.hay(["Lo ves porque"]):
                     p.atras()
+        p.x_scroll = None
         p.bajar(0.5)
         p.captura("inicio-medio", ["Ver todo", "desde $", "Esta semana"], t=15)
         p.al_final()
@@ -601,6 +604,8 @@ def comprador(p: Pantalla) -> None:
                 for _ in range(veces):
                     sh(f"input swipe {int(p.W * 0.72)} {int(p.H * 0.60)} {int(p.W * 0.72)} {int(p.H * 0.10)} 600")
                     time.sleep(1.0)
+        elif os.environ.get("PANTALLA") == "tablet-h":
+            p.x_scroll = 0.86  # al centro está el plano: el dedo lo tocaba y abría el mapa completo
         if hh:
             hh(1)
         else:
@@ -621,6 +626,7 @@ def comprador(p: Pantalla) -> None:
 
     # La página del recinto, desde el renglón del lugar en la ficha; al terminar, la ficha queda como estaba (arriba).
     with Paso(p, "recinto", rec):
+        p.x_scroll = 0.86 if os.environ.get("PANTALLA") == "tablet-h" else None
         n = p.buscar_bajando("Foro Central", max_pasos=4)
         if not n:
             p.omitir("recinto-pagina", "no vi «Foro Central» en la ficha", p.pantallazo())
@@ -635,6 +641,7 @@ def comprador(p: Pantalla) -> None:
                 p.omitir("recinto-pagina", "no abrió la página del recinto", p.pantallazo())
         p.esperar(["Elegir lugares", "Ver mapa y elegir", "Elegir boletos"], t=15)
         p.al_inicio()
+        p.x_scroll = None
 
     with Paso(p, "plano", lambda: (p.atras(), p.atras())):
         if not p.tocar(["Elegir lugares", "Ver mapa y elegir", "Elegir boletos"], t=15):
@@ -645,7 +652,8 @@ def comprador(p: Pantalla) -> None:
         time.sleep(1.5)
         p.captura("plano-2d", ["Acercar el mapa", "Mapa del recinto"], t=60, extra_espera=2)
         # zonas
-        if p.tocar("Ver todas las zonas", t=8):
+        # Tableta acostada: la lista de zonas ya está a la vista, al lado del plano.
+        if p.tocar_si_hay("Ver todas las zonas") or p.buscar("Pista general", exacto=True, campo="text"):
             p.captura("plano-zonas", ["Platea", "Pista general"], t=10)
             # El nombre sale dos veces: en el encabezado del nivel (no se toca) y en la fila de la zona; se toca la de abajo.
             p.volcar()
@@ -669,7 +677,8 @@ def comprador(p: Pantalla) -> None:
             for ox, oy in probes:
                 p.tocar_xy(m.cx + ox, m.cy + oy)
                 p.volcar()
-                if p.hay([re.compile(r"Comprar . 1 boleto"), "Quitar", "Asiento"]):
+                # «Fila C · Asiento 7» es la hoja; «Platea, Fila C · Asiento 7», una butaca del plano sin elegir.
+                if p.hay([re.compile(r"Comprar . 1 boleto"), re.compile(r"^Fila \S+ · Asiento \d+$"), "Continuar al pago"]):
                     elegido = True
                     break
         if elegido:
@@ -735,7 +744,7 @@ def comprador(p: Pantalla) -> None:
         volver_al_inicio(p, "comprador")
         abrir_evento_por_busqueda(p, "concierto", "Concierto de Prueba 2026")
         p.esperar(["Concierto de Prueba 2026"], t=30)
-        if os.environ.get("PANTALLA") == "telefono-h":
+        if os.environ.get("PANTALLA") in ("telefono-h", "tablet-h"):
             p.x_scroll = 0.72
         p.buscar_bajando(["Elige tu zona", "Elige una zona"], max_pasos=5)  # con letra grande queda debajo del doblez
         p.captura("ficha-sin-mapa", ["Elige tu zona", "Elige una zona"], t=15, extra_espera=1.5)
@@ -795,7 +804,14 @@ def comprador(p: Pantalla) -> None:
         p.volcar()
         # La tercera tarjeta queda fuera, a la derecha: se desliza la fila de fechas hacia la izquierda.
         fila = p.buscar("Elige tu fecha")
-        if fila:
+        # Muy abajo, el dedo caía en la barra de gestos y salía de la app.
+        for _ in range(3):
+            if fila and fila[0].t < p.H * 0.6:
+                break
+            p.bajar(0.3)
+            p.volcar()
+            fila = p.buscar("Elige tu fecha")
+        if fila and fila[0].t < p.H * 0.75:
             y = fila[0].t + int(p.H * 0.08)
             for _ in range(3):  # con letra al doble cada tarjeta ocupa casi todo el ancho
                 sh(f"input swipe {int(p.W * 0.85)} {y} {int(p.W * 0.15)} {y} 500")
@@ -925,9 +941,11 @@ def comprador(p: Pantalla) -> None:
         if not tocar_titulo(p, "Gala en el Foro"):
             raise RuntimeError("no encontré «Gala en el Foro»")
         p.esperar(["Elige tu lugar", "Elegir lugares"], t=40)
-        p.bajar(0.35)
+        tableta_h = os.environ.get("PANTALLA") == "tablet-h"
+        if not tableta_h:  # ahí la tarjeta «Elige tu lugar» ya está arriba, a la izquierda
+            p.bajar(0.35)
         p.volcar()
-        if p.tocar_si_hay("3D", exacto=True, ymin=0.2, ymax=0.9):
+        if p.tocar_si_hay("3D", exacto=True, ymin=0.05 if tableta_h else 0.2, ymax=0.9):
             p.esperar_que_no("Preparando el 3D", t=30)
             ok3d = p.esperar(["Explorar en 3D", "Recentrar el recinto"], t=150, campo="ambos")
             sonda_3d(p, "ficha-3d-inline")
@@ -968,12 +986,14 @@ def comprador(p: Pantalla) -> None:
         p.volcar()
         if p.tocar_si_hay("Gala en el Foro", ymin=0.12):
             p.captura("noche-ficha-arriba", ["Elegir lugares", "Elige tu lugar"], t=40, extra_espera=1.5)
+            p.x_scroll = 0.86 if os.environ.get("PANTALLA") == "tablet-h" else None
             p.bajar(0.5)
             p.volcar()
             p.tocar_si_hay("Plano", exacto=True, ymin=0.15, ymax=0.9)
             time.sleep(1.5)
             p.captura("noche-ficha-medio", ["Mapa completo", "Cómo llegar", "Añadir al calendario", "Taquilla", "reventa"], t=12)
             p.al_inicio()
+            p.x_scroll = None
             if p.tocar(["Elegir lugares", "Ver mapa y elegir"], t=15):
                 p.volcar()
                 p.tocar_si_hay("Plano", exacto=True, ymax=0.6)
@@ -1049,6 +1069,13 @@ def exigir_en_pago(p: Pantalla, cuando: str, esperados: dict) -> None:
             break
         previa = p.firma()
         p.bajar(0.4)
+    if faltan:  # el último deslizamiento no se había leído, y lo de arriba se lee otra vez desde el principio
+        for _ in range(2):
+            p.volcar()
+            faltan = {k: q for k, q in faltan.items() if not p.buscar(q)}
+            p.al_inicio()
+        p.volcar()
+        faltan = {k: q for k, q in faltan.items() if not p.buscar(q)}
     if faltan:
         p.evidencia(f"giro-falla-{cuando}")
         raise RuntimeError(f"{cuando}: se perdió {', '.join(faltan)}")
@@ -1431,6 +1458,12 @@ def crear_evento_paso_a_paso(p) -> None:
             cerrar_teclado(p)
             p.al_inicio()
     if p.tocar("Siguiente", t=8, exacto=True):
+        time.sleep(1)
+        p.volcar()
+        if p.buscar("no tiene cupo"):  # la segunda zona llegó sin cupo y el aviso la abrió: se le pone, como haría la persona
+            escribir_bajo_etiqueta(p, "Cupo", "50")
+            cerrar_teclado(p)
+            p.tocar("Siguiente", t=8, exacto=True)
         p.captura("crear-evento-revisar", ["Paso 4 de 4", "Así queda"], t=15)
         if p.tocar("Crear evento", t=8, exacto=True):
             p.captura("crear-evento-creado", ["Evento creado", "Quedó como borrador"], t=90, extra_espera=2)
@@ -1515,7 +1548,7 @@ def admin(p: Pantalla) -> None:
                 time.sleep(1.2)
                 p.captura(f"evento-{nz(chip)}", marcas, t=15)
                 if chip == "Gestionar":
-                    for _ in range(3 if poco else 1):
+                    for _ in range(3 if (poco or dos) else 1):
                         p.bajar(0.5)
                     p.captura("evento-gestionar-abajo", ["Cupones", "Promotores", "Estado de cuenta", "Exportar", "Meta de ventas"], t=10)
             else:
@@ -2035,6 +2068,8 @@ def finanzas(p: Pantalla) -> None:
     ):
         with Paso(p, nombre, rec):
             abrir_modulo(p, modulo)
+            if not p.esperar(marcas, t=15):  # letra al doble: el simulador llena la primera pantalla
+                p.buscar_bajando(marcas, max_pasos=5)
             p.captura(nombre, marcas, t=30, extra_espera=1.5)
             p.al_final()
             p.volcar()

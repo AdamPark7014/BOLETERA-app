@@ -292,10 +292,12 @@ private fun FilaDeValor(titulo: String, detalle: String?, valor: String, apagado
     val c = LocalV4.current
     // «10 % · mín $15 · máx $250»: la cifra se queda a la derecha y los topes pasan al detalle.
     val piezas = valor.split(" · ", limit = 2)
-    val abajo = listOfNotNull(detalle, piezas.getOrNull(1)?.replaceFirstChar { it.uppercase() }).joinToString("\n")
+    // «$150 por orden»: la cifra sola a la derecha y «Por orden» en el detalle; juntas se partían en dos renglones.
+    val porOrden = piezas[0].endsWith(" por orden")
+    val abajo = listOfNotNull(detalle, "Por orden".takeIf { porOrden }, piezas.getOrNull(1)?.replaceFirstChar { it.uppercase() }).joinToString("\n")
     val apilada = LocalDensity.current.fontScale >= 1.6f
     val cifra: @Composable (Modifier) -> Unit = { m ->
-        Text(piezas[0], color = if (apagado) c.tx3 else c.tx, style = if (apagado) V4Letra.Label else V4Letra.FigS, textAlign = if (apilada) TextAlign.Start else TextAlign.End, modifier = m)
+        Text(piezas[0].removeSuffix(" por orden"), color = if (apagado) c.tx3 else c.tx, style = if (apagado) V4Letra.Label else V4Letra.FigS, textAlign = if (apilada) TextAlign.Start else TextAlign.End, modifier = m)
     }
     Column(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "Cambiar", onClick = onClick) else Modifier)) {
         if (conLinea) Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(c.line))

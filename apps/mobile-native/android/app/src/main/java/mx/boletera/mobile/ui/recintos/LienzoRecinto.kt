@@ -227,7 +227,9 @@ fun LienzoRecinto(
                 peligro = c4.bad, fondo = c4.card,
             )
             // Rótulos: el nombre de cada zona en una etiqueta sobre su borde de arriba (fuera de las butacas, donde se lee), y el escenario.
-            val estiloZona = Tipo.Etiqueta.copy(fontSize = 11.sp, lineHeight = 14.sp)
+            // Con tope: a 2.0 las etiquetas tapaban las zonas que nombran y salían cortadas.
+            val letraDelPlano = minOf(fontScale, 1.3f) / fontScale
+            val estiloZona = Tipo.Etiqueta.copy(fontSize = (11f * letraDelPlano).sp, lineHeight = (14f * letraDelPlano).sp)
             // Solo cuando el plano se toca o se mira grande: en la miniatura de la ficha los nombres taparían el dibujo.
             // La elegida primero (siempre se ve) y luego de arriba abajo: la que choca con otra etiqueta ya puesta se omite (la leyenda la nombra).
             val ocupadas = ArrayList<FloatArray>()

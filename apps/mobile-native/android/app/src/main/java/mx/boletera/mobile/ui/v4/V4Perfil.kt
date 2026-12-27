@@ -338,6 +338,7 @@ private fun V4PerfilGrupo(titulo: String, filas: List<V4PerfilFila>, modifier: M
 private fun V4PerfilFilaVista(fila: V4PerfilFila, ultima: Boolean) {
     val c = LocalV4.current
     val conIcono = fila.modulo != null || fila.tile != null
+    val valorAbajo = LocalDensity.current.fontScale >= 1.3f
     Column(
         Modifier
             .fillMaxWidth()
@@ -356,8 +357,10 @@ private fun V4PerfilFilaVista(fila: V4PerfilFila, ultima: Boolean) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(fila.titulo, color = c.tx, style = V4Letra.Strong)
                 if (fila.subtitulo != null) Text(fila.subtitulo, color = c.tx2, style = V4Letra.Body)
+                // Con letra grande el valor baja debajo del título: a un lado partía las palabras («Aparie-ncia»).
+                if (valorAbajo && fila.valor != null) Text(fila.valor, color = c.tx2, style = V4Letra.Body)
             }
-            if (fila.valor != null) {
+            if (!valorAbajo && fila.valor != null) {
                 Spacer(Modifier.width(12.dp))
                 Text(fila.valor, color = c.tx2, style = V4Letra.Body, textAlign = TextAlign.End)
             }

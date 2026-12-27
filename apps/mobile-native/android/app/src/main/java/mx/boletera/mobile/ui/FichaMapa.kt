@@ -12,6 +12,7 @@ import mx.boletera.mobile.ui.v4.V4EventoLogica
 import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4Icono
 import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.equilibrada
 import mx.boletera.mobile.ui.v4.V4Tema
 import mx.boletera.mobile.ui.v4.v4Sombra
 import androidx.activity.compose.BackHandler
@@ -455,7 +456,7 @@ private fun HojaReposo(resumenZonas: String, onVerZonas: () -> Unit, modifier: M
         modifier.fillMaxWidth().padding(horizontal = Adaptable.Margen).padding(bottom = Esp.M).navigationBarsPadding(),
         verticalArrangement = if (lateral) Arrangement.spacedBy(Esp.Mini, Alignment.CenterVertically) else Arrangement.spacedBy(Esp.Mini),
     ) {
-        Text("Elige tu lugar en el mapa", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
+        Text("Elige tu lugar en el mapa", color = c.tx, style = V4Letra.Section.equilibrada(), modifier = Modifier.semantics { heading() })
         if (resumenZonas.isNotEmpty()) Text(resumenZonas, color = c.tx2, style = V4Letra.Body)
         Row(
             Modifier

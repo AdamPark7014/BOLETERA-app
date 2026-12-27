@@ -367,7 +367,7 @@ struct VeredictoPuertaView: View {
                 TarjetaPuertaBuena(puerta: puertaBuena, colores: col)
                     .padding(.top, Esp.s)
             } else if let detalle = a.detalle {
-                Text(V4Hora.a24(detalle))
+                Text(PuertaFormatos.delAparato(V4Hora.a24(detalle), aparato: TextosSalida.aparatoActual()))
                     // Lo que se lee a un metro: la orden de PIDE ID (28), el motivo de un rechazo o aviso (22). En un pase el detalle
                     // es de apoyo (17).
                     .font(Font.custom(a.familia == .pase ? V4Fuente.medium : V4Fuente.semibold, size: tamanoDelDetalle(a.familia), relativeTo: .body))
@@ -377,7 +377,7 @@ struct VeredictoPuertaView: View {
                     .padding(.top, Esp.s)
             }
             if let textoConsejo = V4PuertaTextos.consejo(puertaBuena: puertaBuena, consejo: a.consejo) {
-                Text(V4Hora.a24(textoConsejo))
+                Text(PuertaFormatos.delAparato(V4Hora.a24(textoConsejo), aparato: TextosSalida.aparatoActual()))
                     .font(Font.custom(V4Fuente.regular, size: a.familia == .pideId ? 17 : 18, relativeTo: .body))
                     .foregroundStyle(col.letra.opacity(0.92))
                     .multilineTextAlignment(.center)

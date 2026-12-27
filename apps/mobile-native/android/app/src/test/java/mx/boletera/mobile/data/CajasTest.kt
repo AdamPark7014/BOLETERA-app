@@ -34,8 +34,8 @@ class CajasTest {
     @Test
     fun `las cajas abiertas dicen quien, desde cuando y cuanto llevan`() {
         assertEquals(listOf("a", "b"), cajas.map { it.id })
-        assertEquals("Luis Cervantes · desde las 10:58", quienYDesde(cajas[0], ahora))
-        assertEquals("Sin nombre · desde el 23 dic, 10:58", quienYDesde(cajas[1], ahora))
+        assertEquals("Luis Cervantes · desde\u00A0las\u00A010:58", quienYDesde(cajas[0], ahora))
+        assertEquals("Sin nombre · desde\u00A0el\u00A023\u00A0dic,\u00A010:58", quienYDesde(cajas[1], ahora))
         assertEquals("6 h 32 min", tiempoAbierta(cajas[0].inicio, ahora))
         assertEquals("3 días", tiempoAbierta(cajas[1].inicio, ahora))
         assertFalse(cajaOlvidada(cajas[0].inicio, ahora))

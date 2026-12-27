@@ -126,6 +126,11 @@ final class AdminDecisionesTests: XCTestCase {
         XCTAssertNil(p.filas[1].cobrado)
     }
 
+    func testLaZonaDiceSuEventoEntreParentesis() {
+        XCTAssertEqual(AdminDecisiones.zonaConEvento("General — Gala en el Foro"), "General (Gala en el Foro)")
+        XCTAssertEqual(AdminDecisiones.zonaConEvento("VIP"), "VIP")
+    }
+
     func testPorDevolverNoSumaMonedasYEnCeroNoSeEnsena() throws {
         let p = try XCTUnwrap(try AdminPorDevolver.leer(Data(#"""
         {"count":3,"amounts":[{"currency":"MXN","amount":3348},{"currency":"USD","amount":50}],"since":"2026-12-23T18:00:00Z"}

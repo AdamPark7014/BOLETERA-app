@@ -638,7 +638,7 @@ private fun V4BoletoCodigo(evento: WalletEvent, boleto: WalletTicket, lado: Dp, 
             Text(
                 V4BoletoLogica.listo(sincronizada),
                 color = if (sincronizada) Color.White else n.warn,
-                style = V4Letra.LabelStrong,
+                style = V4Letra.LabelStrong.equilibrada(),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.align(Alignment.CenterVertically),
             )
@@ -1099,7 +1099,8 @@ private fun V4BoletoAcostado(
                     titulo = etiquetaBoleto(indice + 1, boletos.size),
                     subtitulo = V4BoletoLogica.ubicacionCorta(actual.section, actual.row, actual.ubicacion),
                     onVolver = onVolver,
-                    onMas = onMas,
+                    // Todo lo del menú «…» ya está a la vista en este panel: no se repite.
+                    onMas = null,
                 )
                 V4AvisosDelBoleto(evento, captura, yaPaso, aviso, error)
                 if (boletos.size > 1) V4BoletosDeLaCompra(boletos, indice, titularFallback) { indice = it }

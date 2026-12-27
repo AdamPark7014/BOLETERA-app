@@ -715,6 +715,8 @@ private struct FilaHistorialPuertaView: View {
 
     private var renglon: RenglonHistorial { registro.renglon }
     private var color: Color { ColoresPuerta.letra(renglon.tono, piel) }
+    /// Lo principal, con el aparato real: en un iPad dice «en este iPad».
+    private var principal: String { PuertaFormatos.delAparato(renglon.principal, aparato: TextosSalida.aparatoActual()) }
 
     /// La hora del teléfono; con fecha si fue otro día.
     private var hora: String { V4Hora.a24(ReglasPuerta.horaDeHistorial(registro.ms, ahoraMs: ahoraMs)) }
@@ -732,7 +734,7 @@ private struct FilaHistorialPuertaView: View {
                     .font(Tipo.cuerpoNegrita)
                     .foregroundStyle(color)
                 // Hasta tres renglones: lo importante («Este boleto ya se escaneó a…») no se corta con puntos suspensivos.
-                Text(V4Hora.a24(PuertaFormatos.unificarHoras(renglon.principal)))
+                Text(V4Hora.a24(PuertaFormatos.unificarHoras(principal)))
                     .font(Tipo.cuerpo)
                     .foregroundStyle(piel.tinta)
                     .lineLimit(3)
@@ -765,7 +767,7 @@ private struct FilaHistorialPuertaView: View {
     /// renglón y a todo el ancho. Nada se parte letra por letra ni se corta con «…».
     private var filaApilada: some View {
         let lineas: [HistorialPuertaR8.LineaApilada] = HistorialPuertaR8.lineasApiladas(
-            titulo: renglon.titulo, principal: renglon.principal, apoyo: renglon.apoyo,
+            titulo: renglon.titulo, principal: principal, apoyo: renglon.apoyo,
             modo: registro.etiquetaDeModo, hora: hora
         )
         return HStack(alignment: .top, spacing: Esp.m - 4) {
@@ -853,7 +855,7 @@ private struct FilaHistorialPuertaView: View {
             .frame(minHeight: Alto.fila)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
-                "\(registro.etiquetaDeModo.map { $0 + ". " } ?? "")\(hora). \(renglon.titulo). \(renglon.principal)"
+                "\(registro.etiquetaDeModo.map { $0 + ". " } ?? "")\(hora). \(renglon.titulo). \(principal)"
                     + (renglon.apoyo.map { ". " + $0 } ?? "")
             )
             botonDeshacer

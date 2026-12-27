@@ -188,7 +188,8 @@ fun momentoDeCaja(iso: String?, ahora: Long): String {
 fun quienYDesde(c: CajaAbierta, ahora: Long): String {
     val momento = momentoDeCaja(c.inicio, ahora)
     if (momento.isEmpty()) return c.cajero
-    return "${c.cajero} · desde ${if (',' in momento) "el" else "las"} $momento"
+    // Espacios que no se parten: la hora no se queda sola en otro renglón.
+    return "${c.cajero} · " + "desde ${if (',' in momento) "el" else "las"} $momento".replace(' ', '\u00A0')
 }
 
 enum class ResultadoDeCorte { CUADRO, FALTAN, SOBRAN, SIN_CONTEO }
