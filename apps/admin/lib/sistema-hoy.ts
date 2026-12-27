@@ -348,8 +348,11 @@ const HORA_MX = new Intl.DateTimeFormat('es-MX', {
   minute: '2-digit',
   hourCycle: 'h23',
 });
+/** Con una semana o menos ya no hay tiempo de esperar a que el ritmo se corrija solo. */
+const DIAS_URGENTE = 7;
+
 /** Días de calendario (hora de México) que faltan para la función; 0 = hoy. */
-function diasPara(iso: string, ahora: number): number {
+export function diasPara(iso: string, ahora: number): number {
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return Number.POSITIVE_INFINITY;
   return Math.round((Date.parse(DIA_MX.format(t)) - Date.parse(DIA_MX.format(ahora))) / 86_400_000);
@@ -357,8 +360,8 @@ function diasPara(iso: string, ahora: number): number {
 
 /**
  * La palabra y el color del avance de un evento, con los mismos cortes que las alertas del API. Sin ventas
- * no hay verde ni azul; con ventas y sin con qué comparar dice «En venta», del mismo verde que en la ficha: sin vender nada va atrasado a un día
- * de la función o cuando a estas alturas ya debía llevar 30 % o más.
+ * no hay verde ni azul; con ventas y sin con qué comparar dice «En venta», del mismo verde que en la ficha. El rojo se
+ * guarda para lo que ya no espera: va muy abajo y la función es en 7 días o menos. Con más tiempo, ámbar.
  */
 export function ritmoDe(
   fila: { paceDelta: number; expectedPace: number } | undefined,
@@ -369,14 +372,15 @@ export function ritmoDe(
   if (!publicado) return { texto: 'Sin publicar', tono: 'gris', esperado: null };
   const esperado =
     fila && fila.expectedPace > 0 ? Math.round(Math.min(1, fila.expectedPace) * 100) : null;
+  const dias = diasPara(evento.empieza, ahora);
   if (evento.vendidos <= 0) {
-    return diasPara(evento.empieza, ahora) <= 1 || (esperado ?? 0) >= 30
-      ? { texto: 'Atrasado', tono: 'bad', esperado }
-      : { texto: 'Sin ventas aún', tono: 'gris', esperado };
+    if (dias <= 1 || (dias <= DIAS_URGENTE && (esperado ?? 0) >= 30))
+      return { texto: 'Atrasado', tono: 'bad', esperado };
+    return { texto: 'Sin ventas aún', tono: (esperado ?? 0) >= 10 ? 'warn' : 'gris', esperado };
   }
   if (!fila || esperado == null) return { texto: 'En venta', tono: 'ok', esperado: null };
   const desvio = Math.round(fila.paceDelta * 100);
-  if (desvio <= -30) return { texto: 'Atrasado', tono: 'bad', esperado };
+  if (desvio <= -30 && dias <= DIAS_URGENTE) return { texto: 'Atrasado', tono: 'bad', esperado };
   if (desvio <= -10) return { texto: 'Vigilar', tono: 'warn', esperado };
   if (desvio >= 5) return { texto: 'Adelantado', tono: 'ok', esperado };
   return { texto: 'Al corriente', tono: 'info', esperado };

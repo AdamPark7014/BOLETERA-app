@@ -15,7 +15,7 @@ import { adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { useEventSalesPace } from '@/lib/queries/metrics';
 import { useSession } from '@/lib/use-session';
-import { ritmoDe } from '@/lib/sistema-hoy';
+import { diasPara, ritmoDe } from '@/lib/sistema-hoy';
 import { WEB_URL } from '@/lib/web-url';
 import { VistaTienda } from './VistaTienda';
 import { EventoArte } from '../../(platform)/_listas/EventoArte';
@@ -129,6 +129,10 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
   }, [buscando]);
 
   const borrador = clasif.borradores.find((e) => Date.parse(e.empieza) >= ahora);
+  // Una función de hoy o mañana sin un solo boleto va antes que cualquier borrador.
+  const sinVender = clasif.proximos.filter(
+    (e) => e.vendidas <= 0 && diasPara(e.empieza, ahora) <= 1
+  );
   const enVenta = clasif.proximos.length;
   const nBorradores = clasif.borradores.length;
   const sub = eventos.data
@@ -232,7 +236,26 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
             ))}
           </nav>
 
-          {ver === 'proximos' && borrador && !filtrando ? (
+          {ver === 'proximos' && sinVender[0] && !filtrando ? (
+            <section className="card sig">
+              <div>
+                <p className="kick">
+                  Lo siguiente ·{' '}
+                  {diasPara(sinVender[0].empieza, ahora) <= 0 ? 'es hoy' : 'es mañana'}
+                </p>
+                <b className="tt">«{sinVender[0].titulo}» no ha vendido ningún boleto</b>
+                <p className="sub">
+                  La función es el {cuandoEn(sinVender[0].empieza, sinVender[0].zona)}.
+                  {sinVender.length > 1
+                    ? ` Hay ${sinVender.length - 1} más así entre hoy y mañana.`
+                    : ''}
+                </p>
+              </div>
+              <Link href={`/events/${sinVender[0].id}?seccion=canales`} className="btn pri">
+                Ver canales de venta
+              </Link>
+            </section>
+          ) : ver === 'proximos' && borrador && !filtrando ? (
             <section className="card sig">
               <div>
                 <p className="kick">Lo siguiente · sin publicar</p>

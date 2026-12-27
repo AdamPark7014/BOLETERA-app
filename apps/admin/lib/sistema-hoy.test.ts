@@ -173,9 +173,13 @@ test('hace cuánto y cuándo ya es viejo', () => {
 
 test('el avance del evento usa los cortes del API', () => {
   const e = { vendidos: 10, empieza: '2027-01-20T02:00:00Z' };
-  const con = (paceDelta: number) =>
-    ritmoDe({ paceDelta, expectedPace: 0.5 }, true, e, AHORA).texto;
-  assert.equal(con(-0.85), 'Atrasado');
+  const cerca = { vendidos: 10, empieza: '2026-12-30T02:00:00Z' };
+  const con = (paceDelta: number, evento = e) =>
+    ritmoDe({ paceDelta, expectedPace: 0.5 }, true, evento, AHORA).texto;
+  // El rojo se guarda para la última semana: con tiempo por delante se vigila.
+  assert.equal(con(-0.85, cerca), 'Atrasado');
+  assert.equal(con(-0.85), 'Vigilar');
+  assert.equal(con(-0.2, cerca), 'Vigilar');
   assert.equal(con(-0.2), 'Vigilar');
   assert.equal(con(0.02), 'Al corriente');
   assert.equal(con(0.08), 'Adelantado');
@@ -200,12 +204,22 @@ test('sin ventas o sin con qué comparar, nunca en verde ni azul', () => {
   });
 });
 
-test('sin vender nada cuando ya debía llevar 30 % o más, va atrasado aunque falten semanas', () => {
-  const lejos = { vendidos: 0, empieza: '2027-01-20T02:00:00Z' };
-  const con = (expectedPace: number) =>
-    ritmoDe({ paceDelta: -expectedPace, expectedPace }, true, lejos, AHORA).texto;
-  assert.equal(con(0.4), 'Atrasado');
-  assert.equal(con(0.2), 'Sin ventas aún');
+test('sin vender nada: rojo en la última semana si ya debía llevar 30 %, ámbar si aún hay tiempo', () => {
+  const con = (expectedPace: number, empieza: string) => {
+    const r = ritmoDe(
+      { paceDelta: -expectedPace, expectedPace },
+      true,
+      { vendidos: 0, empieza },
+      AHORA
+    );
+    return `${r.texto} ${r.tono}`;
+  };
+  const lejos = '2027-01-20T02:00:00Z';
+  const cerca = '2026-12-30T02:00:00Z';
+  assert.equal(con(0.4, cerca), 'Atrasado bad');
+  assert.equal(con(0.2, cerca), 'Sin ventas aún warn');
+  assert.equal(con(0.4, lejos), 'Sin ventas aún warn');
+  assert.equal(con(0.05, lejos), 'Sin ventas aún gris');
 });
 
 test('decisiones: avisa de lo que abre hoy sin vender, no de lo de mañana ni de borradores', () => {
