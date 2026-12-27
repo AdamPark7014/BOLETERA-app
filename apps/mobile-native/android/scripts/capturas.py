@@ -2261,10 +2261,15 @@ def taquilla(p: Pantalla) -> None:
                     time.sleep(1.2)
                 p.volcar()
                 fila = p.buscar("Elegir lugar exacto", ymin=0.2, ymax=0.95)
-                if not fila:
-                    p.bajar(0.3)
+                for _ in range(3):
+                    if fila:
+                        break
+                    # El dedo empieza a media lista: con una zona elegida la barra de cobro crece y `bajar` empezaría sobre ella, sin mover nada.
+                    sh(f"input swipe {p.W // 3} {int(p.H * 0.58)} {p.W // 3} {int(p.H * 0.28)} 650")
+                    time.sleep(1.1)
                     p.volcar()
-                    fila = p.buscar("Elegir lugar exacto", ymin=0.1, ymax=0.95)
+                    # Arriba de la barra de cobro, para que el toque caiga en la fila y no en «Cobrar».
+                    fila = p.buscar("Elegir lugar exacto", ymin=0.1, ymax=0.66)
                 if not fila:
                     p.omitir("vender-lugar-fila", "no sale la fila «Elegir lugar exacto» en Vender", p.pantallazo())
                 else:

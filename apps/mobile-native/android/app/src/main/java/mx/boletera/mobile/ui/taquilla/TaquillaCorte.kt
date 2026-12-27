@@ -505,7 +505,8 @@ private fun FilaDeVentaReciente(vm: TaquillaViewModel, v: PosVentaReciente) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(titulo, color = c.tx, style = V4Letra.Strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(detalle, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                // Sin tope de renglones: con letra grande se perdía lo cobrado con tarjeta de una venta mixta («$100 ef. + $900…»).
+                Text(detalle, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 15.sp))
                 Folio(v.folio, Modifier.fillMaxWidth(), tamano = 13.sp, color = c.tx3, peso = FontWeight.Normal)
             }
             Spacer(Modifier.width(10.dp))

@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 05:30 UTC · claude-code (hilo de caja y publicación) · Caja vista en Android con letra grande y en iPhone; «Últimas ventas» completas
+
+- **Android con letra 1.3 (52058970353):** el teclado del cierre queda en el mismo lugar antes y después del primer dígito, y el turno cierra en «Cuadra» ($4,000 vendidos, $2,600 esperados y contados).
+- **Corregido en Android:** el detalle de «Últimas ventas» ya no tiene tope de renglones; con letra grande se perdía lo cobrado con tarjeta de una venta mixta. Compila y pasa las pruebas (52061636378); falta verlo en capturas.
+- **Robot de Android:** en teléfono no llegaba a «Elegir lugar exacto» porque deslizaba sobre la barra de cobro. Corregido.
+- **iPhone (52055678526):** «Cobrar» se ve completo y nada queda debajo del reloj; tarjeta y mixto llegan a «Cobrado». El recorrido se detuvo antes del Corte: tras cancelar la hoja en Mixto, el robot no volvía a elegir «Efectivo». La app no falla. El arreglo del robot está en prueba (52062322979).
+- **Paridad:** Web no aplica · API no aplica · Android hecho, falta captura · iOS no aplica (el detalle de la venta se arma distinto).
+
 ## 27-12-2026 05:15 UTC · claude-code (hilo de caja y publicación) · Dos pruebas del API fallaban de 23:00 a 24:00 de México
 
 - **Qué pasó:** el CI de `4e6e2ffe` salió en rojo a las 05:01 UTC. `liberar-boleto.db` y `ticket-holder.db` creaban la función «dentro de una hora», que a esa hora ya es mañana, y la lista de la puerta solo trae claves el día del evento.
