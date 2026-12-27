@@ -74,10 +74,10 @@ struct BoletoDetalleView: View {
     /// El diseño v4 (maqueta 06): teléfono vertical con letra normal. El teléfono acostado, el iPad y la letra de accesibilidad siguen con
     /// la pantalla de siempre.
     private var usaV4: Bool {
-        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && !enHorizontal && !Adaptable.esLetraGrande(tamano)
+        piel.v2 && (Adaptable.esLetraGrande(tamano) || (V4InicioContenido.aplica(ancho: medidas.ancho) && !enHorizontal))
     }
     /// El diseño v4 en tableta y con el teléfono acostado (maqueta 93): el boleto a la izquierda; a la derecha, los boletos de la compra,
-    /// las acciones y los datos. Letra de accesibilidad: la pantalla de siempre.
+    /// las acciones y los datos. Con letra de accesibilidad, una sola columna (`usaV4`).
     private var usaV4Ancho: Bool {
         piel.v2 && !Adaptable.esLetraGrande(tamano) && !(V4InicioContenido.aplica(ancho: medidas.ancho) && !enHorizontal)
     }
@@ -963,7 +963,7 @@ extension BoletoDetalleView {
 
     private func carruselV4(_ cartera: Wallet) -> some View {
         let lista: [WalletTicket] = boletos
-        let ancho: CGFloat = max(280, medidas.ancho - 2 * V4Espacio.margen)
+        let ancho: CGFloat = max(280, min(medidas.ancho, Adaptable.anchoForma) - 2 * V4Espacio.margen)
         let evento: WalletEvent = cartera.event
         let ficha: EventoCatalogo? = V4InicioLogica.evento(id: evento.id, en: modelo.catalogo)
         let zona: TimeZone = V4InicioBoletoLogica.zona(ficha?.timezone ?? evento.timezone)

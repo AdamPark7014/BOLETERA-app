@@ -19,9 +19,6 @@ struct ReventaComprarHoja: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @Environment(SessionStore.self) private var sesion
-    @Environment(\.medidasComprador) private var medidas
-    @Environment(\.verticalSizeClass) private var claseVertical
-    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     let anuncio: ReventaAnuncio
     /// Se llama una sola vez cuando el pago quedó confirmado, con el folio de la orden nueva si se conoce.
@@ -44,9 +41,7 @@ struct ReventaComprarHoja: View {
     @State private var intentoDeRevision = 0
 
     /// La hoja v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue la de siempre.
-    private var usaV4: Bool {
-        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamanoLetra)
-    }
+    private var usaV4: Bool { piel.v2 }
 
     var body: some View {
         ScrollView {

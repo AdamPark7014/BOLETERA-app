@@ -102,8 +102,9 @@ struct BotonCerrarSesion: View {
             .padding(.horizontal, Esp.m)
             .frame(maxWidth: .infinity, minHeight: alto)
             .background {
+                // El rojo queda en el ícono y en la confirmación; el borde grueso es solo para taquilla y puerta, por contraste.
                 RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
-                    .stroke(piel.rojoCierre, lineWidth: 2)
+                    .stroke(piel.esQuiosco ? piel.rojoCierre : piel.borde, lineWidth: piel.esQuiosco ? 2 : 1)
             }
             .contentShape(Rectangle())
             .opacity(habilitado ? 1 : 0.55)

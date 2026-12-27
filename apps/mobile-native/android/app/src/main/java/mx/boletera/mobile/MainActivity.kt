@@ -897,7 +897,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val vendibles = remember(cartera.carteras, ahora) {
                     cartera.carteras
                         .filter { !eventoYaPaso(it.event.startsAt, ahora) }
-                        .flatMap { w -> w.tickets.map { V4Vendible(w.event.title, w.event.startsAt, it, w.event.timezone) } }
+                        .flatMap { w -> w.tickets.map { V4Vendible(w.event.title, w.event.startsAt, it, w.event.timezone, w.event.id) } }
                         .filter { it.ticket.esUtilizable }
                         .distinctBy { it.ticket.id }
                 }

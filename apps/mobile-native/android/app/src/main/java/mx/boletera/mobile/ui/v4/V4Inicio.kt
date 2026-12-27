@@ -866,6 +866,8 @@ private fun V4ListaDeEventos(
 @Composable
 private fun V4FilaEvento(e: EventoCard, conLinea: Boolean, onClick: () -> Unit) {
     val c = LocalV4.current
+    // Con letra grande el precio baja con el texto: al lado, el nombre se quedaba en «Concierto de Prueb…».
+    val apilada = letraGrande()
     val sub = listOfNotNull(diaLargo(e.inicio, e.zonaHoraria).takeIf { it.isNotEmpty() }, lugarDeTarjeta(e)).joinToString(" · ")
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Ver ${e.titulo}", onClick = onClick)) {
         if (conLinea) V4Linea(Modifier.padding(start = 16.dp + 56.dp + 14.dp))
@@ -884,9 +886,14 @@ private fun V4FilaEvento(e: EventoCard, conLinea: Boolean, onClick: () -> Unit) 
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(e.titulo, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (sub.isNotEmpty()) Text(sub, color = c.tx3, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(e.titulo, color = c.tx, style = V4Letra.Strong, maxLines = if (apilada) 4 else 2, overflow = TextOverflow.Ellipsis)
+                if (sub.isNotEmpty()) Text(sub.sinPuntoAlInicio(), color = c.tx3, style = V4Letra.Meta, maxLines = if (apilada) 4 else 2, overflow = TextOverflow.Ellipsis)
+                if (apilada) {
+                    if (e.agotado) V4Insignia("Agotado", V4Tono.Atencion)
+                    else e.precioDesde?.let { Text("desde ${precio(it)}", color = c.tx, style = V4Letra.CifraTexto) }
+                }
             }
+            if (apilada) return@Row
             Spacer(Modifier.width(12.dp))
             if (e.agotado) {
                 V4Insignia("Agotado", V4Tono.Atencion)

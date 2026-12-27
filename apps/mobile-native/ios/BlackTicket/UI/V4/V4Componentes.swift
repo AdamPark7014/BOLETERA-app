@@ -145,7 +145,7 @@ struct V4Boton: View {
                 } else if let glifo {
                     V4Glifo(glifo, .relleno, tam: 20)
                 }
-                Text(titulo)
+                Text(titulo.sinPuntoAlInicio)
             }
         }
         .buttonStyle(V4EstiloDeBoton(estilo: estilo, alto: alto, ancho: ancho))
@@ -211,12 +211,49 @@ struct V4Chip: View {
     }
 }
 
+// MARK: Letra grande
+
+/// Una fila que, con letra de accesibilidad, pasa a columna: el ícono o el cartel arriba y el texto a todo el ancho.
+struct V4FilaAdaptable<Contenido: View>: View {
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
+    var alineacion: VerticalAlignment = .center
+    var espacio: CGFloat = V4Espacio.s3
+    @ViewBuilder var contenido: () -> Contenido
+
+    var body: some View {
+        let acomodo: AnyLayout = Adaptable.esLetraGrande(tamanoDeLetra)
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: V4Espacio.s3))
+            : AnyLayout(HStackLayout(alignment: alineacion, spacing: espacio))
+        acomodo { contenido() }
+    }
+}
+
+private struct V4Lineas: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
+    let maximo: Int
+
+    func body(content: Content) -> some View {
+        content.lineLimit(Adaptable.esLetraGrande(tamanoDeLetra) ? nil : maximo)
+    }
+}
+
+extension View {
+    /// `lineLimit` con letra normal; con letra de accesibilidad el texto va completo.
+    func v4Lineas(_ maximo: Int) -> some View { modifier(V4Lineas(maximo: maximo)) }
+}
+
+extension String {
+    /// Al partirse en renglones, ninguno empieza con el punto medio («Comprar · 1 boleto»).
+    var sinPuntoAlInicio: String { replacingOccurrences(of: " · ", with: "\u{00A0}· ") }
+}
+
 // MARK: Segmentado
 
 /// Segmentado de dos a cuatro opciones (Plano | 3D, Hoy | 7 días | 30 días, Precio | Ocupación): pista `bg2` y pastilla de tarjeta
 /// que se desliza. Cada opción es un objetivo táctil de 44 pt de alto.
 struct V4Segmentado: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     @Namespace private var espacio
     let opciones: [String]
     @Binding var seleccion: Int
@@ -240,7 +277,7 @@ struct V4Segmentado: View {
                         .font(activa ? .custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline) : V4Rol.etiqueta.font)
                         .foregroundStyle(activa ? c.tx : c.tx2)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(Adaptable.esLetraGrande(tamanoDeLetra) ? 0.6 : 0.8)
                         .frame(maxWidth: .infinity, minHeight: alto - 6)
                         .background {
                             if activa {

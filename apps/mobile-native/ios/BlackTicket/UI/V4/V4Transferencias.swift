@@ -56,13 +56,13 @@ struct V4HojaTitulo: View {
                 Text(titulo)
                     .v4(.titulo)
                     .foregroundStyle(c.tx)
-                    .lineLimit(2)
+                    .v4Lineas(2)
                     .minimumScaleFactor(0.8)
                     .accessibilityAddTraits(.isHeader)
                 Text(subtitulo)
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx2)
-                    .lineLimit(2)
+                    .v4Lineas(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -139,7 +139,7 @@ struct V4TransferenciaFila: View {
         let detalle: String = V4TransferenciasLogica.detalle(inicio: transferencia.inicio, zona: transferencia.zona, zonaHorariaId: transferencia.zonaHorariaId)
         V4Tarjeta(relleno: V4Espacio.s4, radio: V4Radio.xl) {
             VStack(alignment: .leading, spacing: V4Espacio.s4) {
-                HStack(alignment: .top, spacing: V4Espacio.s4) {
+                V4FilaAdaptable(alineacion: .top, espacio: V4Espacio.s4) {
                     ZStack {
                         Circle().fill(par.fondo)
                         V4Glifo(V4TransferenciasLogica.glifo(enviada: enviada), .relleno, tam: 26)
@@ -151,19 +151,19 @@ struct V4TransferenciaFila: View {
                         Text(nombre)
                             .v4(.cifraS)
                             .foregroundStyle(c.tx)
-                            .lineLimit(2)
+                            .v4Lineas(2)
                             .fixedSize(horizontal: false, vertical: true)
                         if !detalle.isEmpty {
                             Text(detalle)
                                 .font(V4Rol.cuerpo.font)
                                 .foregroundStyle(c.tx2)
-                                .lineLimit(2)
+                                .v4Lineas(2)
                         }
                         if enviada {
                             Text("Para \(correoEnmascaradoParaMostrar(transferencia.correo))")
                                 .font(V4Rol.cuerpo.font)
                                 .foregroundStyle(c.tx2)
-                                .lineLimit(1)
+                                .v4Lineas(1)
                         }
                         Text(transferencia.estado.texto(enviada: enviada))
                             .font(V4Rol.fuerte.font)
@@ -208,7 +208,7 @@ struct V4TransferenciaExito: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
-        HStack(spacing: V4Espacio.s3) {
+        V4FilaAdaptable {
             V4Glifo("check-circle", .relleno, tam: 24).foregroundStyle(c.ok)
             Text(texto)
                 .font(V4Rol.fuerte.font)

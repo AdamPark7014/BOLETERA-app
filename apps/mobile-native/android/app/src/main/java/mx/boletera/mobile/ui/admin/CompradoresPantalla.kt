@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.admin
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -71,6 +72,7 @@ private const val PAGINAS_DE_COMPRADORES = 4
  * Compradores (sección de Órdenes): quién compró, cuánto y cuándo, armado con las órdenes recientes; el buscador pregunta al API
  * por nombre, correo o folio. Tocar a alguien abre sus órdenes y sus boletos, y desde ahí se reenvían.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun CompradoresPantalla(
     admin: AdminApi,
@@ -122,7 +124,7 @@ internal fun CompradoresPantalla(
                         pista = "Nombre, correo o folio",
                         onBuscar = { buscado = texto.trim() },
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OrdenDeCompradores.entries.forEach { o -> V4ChipFiltro(o.etiqueta, activo = o == orden, onClick = { orden = o }) }
                     }
                 }
@@ -210,10 +212,10 @@ private fun FilaDeComprador(c: Comprador, onClick: () -> Unit) {
             V4AvatarIniciales(inicialesDe(c.nombre, c.correo), v4MatizDe(clave), Modifier.padding(end = Esp.M), tam = 44.dp)
             Column(Modifier.weight(1f).padding(end = Esp.S)) {
                 Texto(c.titulo, peso = FontWeight.SemiBold, maxLineas = if (apilada) 3 else 1)
-                c.correo?.let { if (c.titulo != it) Texto(it, tam = 14.sp, color = piel.tintaSuave, maxLineas = 1) }
+                c.correo?.let { if (c.titulo != it) Texto(it, tam = 14.sp, color = piel.tintaSuave, maxLineas = if (apilada) 3 else 1) }
                 val ultima = FormatoEquipo.fechaHora24(c.ultimaCompra)
                 Texto(
-                    listOfNotNull(cuantos(c.ordenes.size, "orden", "órdenes"), c.boletos.takeIf { it > 0 }?.let { FormatoEquipo.boletos(it) }, ultima.takeIf { it.isNotBlank() }).joinToString(" · "),
+                    listOfNotNull(cuantos(c.ordenes.size, "orden", "órdenes"), c.boletos.takeIf { it > 0 }?.let { FormatoEquipo.boletos(it) }, ultima.takeIf { it.isNotBlank() }).joinToString("\u00A0· "),
                     tam = 12.sp,
                     color = piel.tintaSuave,
                     maxLineas = if (apilada) 4 else 2,

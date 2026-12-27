@@ -32,10 +32,13 @@ extension View {
     }
 }
 
-/// El título de la pantalla cuando su encabezado ya se fue hacia arriba; `nil` mientras se ve.
+/// `nil` mientras el encabezado se ve; vacío cuando ya se fue el botón de volver, y el título cuando también se fue el título grande.
 private struct V4CuentaTituloFuera: PreferenceKey {
     static let defaultValue: String? = nil
-    static func reduce(value: inout String?, nextValue: () -> String?) { value = value ?? nextValue() }
+    static func reduce(value: inout String?, nextValue: () -> String?) { 
+        let otro: String? = nextValue()
+        if (otro?.count ?? -1) > (value?.count ?? -1) { value = otro }
+    }
 }
 
 /// Al bajar, volver y el nombre de la pantalla se quedan arriba en una barra compacta, como en las listas del sistema: antes el botón
@@ -90,12 +93,19 @@ struct V4CuentaEncabezado: View {
                     GeometryReader { (g: GeometryProxy) in
                         let arriba: CGFloat = MainActor.assumeIsolated { AreaSegura.arriba }
                         Color.clear.preference(
-                            key: V4CuentaTituloFuera.self, value: g.frame(in: .global).midY < arriba ? titulo : nil)
+                            key: V4CuentaTituloFuera.self, value: g.frame(in: .global).midY < arriba ? "" : nil)
                     }
                 }
             VStack(alignment: .leading, spacing: V4Espacio.s1) {
                 V4TextoSinCortes(titulo, rol: .titulo, maxLineas: 3)
                     .foregroundStyle(c.tx)
+                    .background {
+                        GeometryReader { (g: GeometryProxy) in
+                            let arriba: CGFloat = MainActor.assumeIsolated { AreaSegura.arriba }
+                            Color.clear.preference(
+                                key: V4CuentaTituloFuera.self, value: g.frame(in: .global).maxY < arriba + 52 ? titulo : nil)
+                        }
+                    }
                     .accessibilityAddTraits(.isHeader)
                 if !subtitulo.isEmpty {
                     Text(subtitulo)

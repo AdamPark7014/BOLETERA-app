@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import androidx.compose.foundation.rememberScrollState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -125,6 +126,7 @@ internal fun V4FacturacionPantalla(
         val c = LocalV4.current
         BoxWithConstraints(Modifier.fillMaxSize().background(c.bg).pointerInput(Unit) {}.barrasYTeclado()) {
             val dosColumnas = maxWidth >= 840.dp && LocalDensity.current.fontScale < 1.6f
+            val rueda = rememberScrollState()
             val puedeFacturar = dato?.perfil != null && !soloLectura
             Column(Modifier.fillMaxSize()) {
                 V4BarraAdmin("Facturación", Modifier.widthIn(max = if (dosColumnas) 1080.dp + V4Dim.Pad * 2 else 704.dp + V4Dim.Pad * 2).align(Alignment.CenterHorizontally), onAtras = onCerrar, aire = 8.dp) {
@@ -136,7 +138,7 @@ internal fun V4FacturacionPantalla(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 ) {
                     Column(
-                        Modifier.fillMaxSize().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 32.dp),
+                        Modifier.fillMaxSize().v4Desplazable(rueda).padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
@@ -163,7 +165,7 @@ internal fun V4FacturacionPantalla(
                                         modifier = ancho, boton = if (soloLectura) null else "Agregar datos fiscales", onBoton = { editaDatos = true }, modulo = "ordenes",
                                     )
                                     dosColumnas -> Row(ancho, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                                        lista(Modifier.weight(1.15f))
+                                        lista(Modifier.weight(1.15f).v4SeQueda(rueda))
                                         if (!soloLectura) DatosEnTarjeta(api, org, e.dato.perfil, version, alSinSesion, hecho, Modifier.weight(1f))
                                         else if (e.dato.perfil != null) Emisor(e.dato.perfil, Modifier.weight(1f))
                                     }

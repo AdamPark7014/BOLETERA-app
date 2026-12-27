@@ -35,23 +35,24 @@ struct V4PrimeraVezView: View {
                         .padding(.horizontal, V4Espacio.s1)
                         .accessibilityAddTraits(.isHeader)
                     // A dos columnas, un gusto que se queda solo al final ocupa todo el ancho: sin hueco a la derecha.
-                    let n: Int = numeroDeColumnas(geo.size.width)
+                    let n: Int = numeroDeColumnas(geo.size)
+                    let alto: CGFloat = altoDeTarjeta(geo.size, columnas: n)
                     let solo: V4GustoConFoto? = n == 2 && gustos.count % 2 == 1 ? gustos.last : nil
                     VStack(spacing: 10) {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: n), spacing: 10) {
                             ForEach(solo == nil ? gustos : Array(gustos.dropLast())) { (g: V4GustoConFoto) in
-                                V4TarjetaDeGusto(gusto: g, elegido: elegidos.contains(g.nombre), ancho: n == 2 ? 220 : 180) { alternar(g.nombre) }
+                                V4TarjetaDeGusto(gusto: g, elegido: elegidos.contains(g.nombre), ancho: n == 2 ? max(220, geo.size.width / 2) : max(180, alto), alto: alto) { alternar(g.nombre) }
                             }
                         }
                         if let solo {
-                            V4TarjetaDeGusto(gusto: solo, elegido: elegidos.contains(solo.nombre), ancho: 420) { alternar(solo.nombre) }
+                            V4TarjetaDeGusto(gusto: solo, elegido: elegidos.contains(solo.nombre), ancho: max(420, min(geo.size.width, 760)), alto: alto) { alternar(solo.nombre) }
                         }
                     }
                 }
                 .padding(.horizontal, V4Espacio.s4)
                 .padding(.top, V4Espacio.s8)
                 .padding(.bottom, V4Espacio.s6)
-                .frame(maxWidth: 760)
+                .frame(maxWidth: esTabletaAcostada(geo.size) ? Adaptable.anchoContenido : 760)
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
@@ -61,9 +62,20 @@ struct V4PrimeraVezView: View {
         .interactiveDismissDisabled()
     }
 
-    private func numeroDeColumnas(_ ancho: CGFloat) -> Int {
+    private func esTabletaAcostada(_ t: CGSize) -> Bool { t.width > t.height && t.height >= 600 }
+
+    /// En iPad los carteles crecen para llenar la pantalla: con el alto del teléfono quedaban dos tercios vacíos.
+    private func altoDeTarjeta(_ t: CGSize, columnas: Int) -> CGFloat {
+        guard t.width >= 600, t.height >= 600 else { return 148 }
+        if columnas == 5 { return 340 }
+        return esTabletaAcostada(t) ? 220 : 260
+    }
+
+    private func numeroDeColumnas(_ t: CGSize) -> Int {
         if Adaptable.escalaDeLetra(tamano) >= 1.5 { return 2 }
-        if ancho >= 600 { return 4 }
+        if esTabletaAcostada(t) { return gustos.count == 5 ? 5 : 4 }
+        if t.width >= 600 && t.height >= 600 { return gustos.count <= 6 ? 2 : 3 }
+        if t.width >= 600 { return 4 }
         // Pocos gustos en el teléfono: dos columnas con foto grande.
         return gustos.count <= 6 ? 2 : 3
     }
@@ -111,6 +123,7 @@ private struct V4TarjetaDeGusto: View {
     let elegido: Bool
     /// Ancho de la foto que se pide (la tarjeta de todo el ancho necesita una más grande para no verse borrosa).
     let ancho: CGFloat
+    var alto: CGFloat = 148
     let alTocar: () -> Void
 
     var body: some View {
@@ -118,7 +131,7 @@ private struct V4TarjetaDeGusto: View {
         Button(action: alTocar) {
             V4Arte(V4Imagen.fuente(gusto.evento, variante: "card", ancho: ancho, escala: escala), glifo: V4Imagen.glifo(gusto.evento))
                 .frame(maxWidth: .infinity)
-                .frame(height: elegido ? 136 : 148)
+                .frame(height: elegido ? alto - 12 : alto)
                 .overlay(alignment: .bottom) {
                     LinearGradient(colors: [Color.black.opacity(0), Color.black.opacity(0.85)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 82)

@@ -392,8 +392,8 @@ class V4AdminLogicaTest {
     @Test
     fun laFechaYElRecintoSoloSePartenEnLosPuntosMediosNuncaDentroDeUnTramo() {
         val nbsp = '\u00A0'
-        assertEquals("dom${nbsp}10${nbsp}ene · 20:00 · en${nbsp}20${nbsp}días", v4SinPartirTramos("dom 10 ene · 20:00 · en 20 días"))
-        assertEquals("Foro${nbsp}Central · Ciudad${nbsp}de${nbsp}México", v4SinPartirTramos("Foro Central · Ciudad de México"))
+        assertEquals("dom${nbsp}10${nbsp}ene${nbsp}· 20:00${nbsp}· en${nbsp}20${nbsp}días", v4SinPartirTramos("dom 10 ene · 20:00 · en 20 días"))
+        assertEquals("Foro${nbsp}Central${nbsp}· Ciudad${nbsp}de${nbsp}México", v4SinPartirTramos("Foro Central · Ciudad de México"))
         assertEquals("", v4SinPartirTramos(""))
         // Lo que cuenta es que el texto no cambie salvo por los espacios duros.
         assertEquals("Hoy 21 dic", v4SinPartirTramos("Hoy 21 dic").replace(nbsp, ' '))

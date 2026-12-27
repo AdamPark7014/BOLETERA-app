@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import mx.boletera.mobile.ui.comprador.letraGrande
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -316,7 +317,7 @@ internal fun V4CampoBusqueda(
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
             if (valor.isEmpty()) {
-                Text(pista, color = c.tx3, style = V4Letra.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(pista, color = c.tx3, style = V4Letra.Body, maxLines = if (letraGrande()) 2 else 1, overflow = TextOverflow.Ellipsis)
             }
             BasicTextField(
                 value = valor,
@@ -473,11 +474,14 @@ internal fun V4Dona(
 @Composable
 internal fun V4AvatarIniciales(iniciales: String, @Suppress("UNUSED_PARAMETER") matiz: Float, modifier: Modifier = Modifier, tam: Dp = 44.dp) {
     val c = LocalV4.current
+    // No crecen con la letra del teléfono: el círculo mide lo mismo y «MO» se quedaba en «M».
+    val letra = with(LocalDensity.current) { (tam * 0.36f).toSp() }
+    val renglon = with(LocalDensity.current) { (tam * 0.42f).toSp() }
     Box(modifier.size(tam).clip(CircleShape).background(c.bg2), contentAlignment = Alignment.Center) {
         Text(
             iniciales,
             color = c.tx,
-            style = V4Letra.FigS.copy(fontSize = (tam.value * 0.36f).sp, lineHeight = (tam.value * 0.42f).sp),
+            style = V4Letra.FigS.copy(fontSize = letra, lineHeight = renglon),
             maxLines = 1,
         )
     }

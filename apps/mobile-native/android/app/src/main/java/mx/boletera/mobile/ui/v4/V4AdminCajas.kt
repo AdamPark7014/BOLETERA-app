@@ -423,7 +423,7 @@ private fun HojaDeSinRed(
                         listOfNotNull(
                             listOfNotNull(v.forma.takeIf { v.cliente != null }, v.detalle).joinToString(" · ").takeIf { it.isNotEmpty() },
                             listOfNotNull(v.caja, v.cajero, momentoDeCaja(v.creada, ahora).takeIf { it.isNotEmpty() }).joinToString(" · ").takeIf { it.isNotEmpty() },
-                        ).forEach { Text(it, color = c.tx2, style = V4Letra.Meta, modifier = Modifier.padding(top = 4.dp)) }
+                        ).forEach { Text(it.sinPuntoAlInicio(), color = c.tx2, style = V4Letra.Meta, modifier = Modifier.padding(top = 4.dp)) }
                         v.razon?.let { Text(it, color = c.warn, style = V4Letra.Label, modifier = Modifier.padding(top = 8.dp)) }
                         if (abierta == v.id) {
                             V4Campo(

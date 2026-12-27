@@ -190,6 +190,8 @@ struct V4AdminEventoDetalleView: View {
                     }
                     .padding(.leading, V4Espacio.s4)
                     .padding(.top, arriba + V4Espacio.s1)
+                    .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
+                    .frame(maxWidth: .infinity)
                 }
             }
             .onChange(of: anchoTotal, initial: true) { _, nuevo in
@@ -757,8 +759,9 @@ struct V4AdminHeroEvento: View {
         // El alto lo manda el texto (con un mínimo): arriba se deja el sitio del botón de regreso, así el chip de estado nunca queda
         // debajo de él aunque el título ocupe varios renglones.
         textos
+            .frame(maxWidth: tarjeta ? CGFloat.infinity : Adaptable.anchoPanel, alignment: .leading)
             .padding(.top, tarjeta ? V4Espacio.s6 : areaSuperior + 60)
-            .frame(maxWidth: .infinity, minHeight: altoMinimo, alignment: .bottomLeading)
+            .frame(maxWidth: .infinity, minHeight: altoMinimo, alignment: .bottom)
             .background(alignment: .trailing) {
                 V4Arte(
                     V4AdminLogica.fuenteDeArte(

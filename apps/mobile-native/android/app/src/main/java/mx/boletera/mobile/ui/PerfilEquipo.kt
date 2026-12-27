@@ -581,7 +581,8 @@ private fun CifrasDelPerfil(cifras: List<CifraPerfil>) {
                     style = Tipo.Etiqueta,
                     color = piel.tintaSuave,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
+                    // «Del aforo de todos tus eventos» pide tres renglones en columnas de 90 dp; con dos se quedaba sin «eventos».
+                    maxLines = 4,
                 )
             }
         }

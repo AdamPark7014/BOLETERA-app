@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -1024,7 +1025,9 @@ private fun V4ListaDeZonas(
         Text("Zonas", color = c.tx, style = V4Letra.Section, modifier = Modifier.weight(1f).semantics { heading() })
         V4BotonIcono(V4Gl.X, "Cerrar la lista de zonas", onCerrar, tam = 40.dp)
     }
-    LazyColumn(Modifier.fillMaxWidth().padding(top = 4.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+    // En el panel la lista termina junto a la tarjeta de la zona: se apaga en la orilla en vez de cortar un renglón a la mitad.
+    val lista = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxWidth().padding(top = 4.dp).then(if (conTitulo) Modifier else Modifier.v4OrillaDeAbajo(lista)), state = lista, contentPadding = PaddingValues(bottom = 8.dp)) {
         niveles.forEach { n ->
             // Un nivel con una sola sección que se llama igual que él («VIP» / «VIP») va en un solo renglón: sin encabezado repetido.
             val unSoloRenglon = n.zonas.size == 1 &&

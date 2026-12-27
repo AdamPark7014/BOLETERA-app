@@ -243,9 +243,9 @@ struct V4AdminBorradorFecha: View {
         let errorFin: String? = AdminEvCrearReglas.mensajeDe(faltas, campo: .fin, mostrar: mostrar)
         let errorVenta: String? = AdminEvCrearReglas.mensajeDe(faltas, campo: .abreVenta, mostrar: mostrar)
         let errorRecinto: String? = AdminEvCrearReglas.mensajeDe(faltas, campo: .recinto, mostrar: mostrar)
+        // Dos fechas por renglón solo si a cada una le tocan 230 pt: en la mitad de un iPad vertical van de una en una.
         let columnas: [GridItem] = [
-            GridItem(.flexible(), spacing: V4Espacio.s4, alignment: .top),
-            GridItem(.flexible(), spacing: V4Espacio.s4, alignment: .top),
+            GridItem(.adaptive(minimum: 230), spacing: V4Espacio.s4, alignment: .top),
         ]
         V4AdminCrearTarjeta(titulo: "Fecha y recinto", subtitulo: ancho ? nil : "Las horas son las del recinto.") {
             let fechas = Group {

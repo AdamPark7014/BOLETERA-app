@@ -128,7 +128,7 @@ struct V4MapaCabecera: View {
                     Text(subtitulo)
                         .font(V4Rol.cuerpo.font)
                         .foregroundStyle(c.tx2)
-                        .lineLimit(1)
+                        .v4Lineas(1)
                 }
             }
         }
@@ -415,7 +415,7 @@ struct V4MapaResumen: View {
                     HStack(alignment: .top, spacing: V4Espacio.s2) {
                         V4Glifo("sparkle", .relleno, tam: 16)
                             .foregroundStyle(c.goldText)
-                        Text("Sin elegir asientos, te damos los mejores lugares juntos que haya.")
+                        Text("Sin elegir, te damos los mejores lugares juntos.")
                             .font(V4Rol.meta.font)
                             .foregroundStyle(c.tx2)
                             .fixedSize(horizontal: false, vertical: true)

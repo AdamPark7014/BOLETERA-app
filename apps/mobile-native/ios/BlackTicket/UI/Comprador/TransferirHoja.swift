@@ -16,9 +16,6 @@ struct TransferirHoja: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @Environment(SessionStore.self) private var sesion
-    @Environment(\.medidasComprador) private var medidas
-    @Environment(\.verticalSizeClass) private var claseVertical
-    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     let boleto: BoletoResumen
     /// Se llama una sola vez, cuando el servidor aceptó la transferencia.
@@ -34,9 +31,7 @@ struct TransferirHoja: View {
     private static let maximoMensaje = 300
 
     /// La hoja v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue la de siempre.
-    private var usaV4: Bool {
-        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamanoLetra)
-    }
+    private var usaV4: Bool { piel.v2 }
 
     var body: some View {
         ScrollView {

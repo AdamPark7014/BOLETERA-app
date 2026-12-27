@@ -126,7 +126,7 @@ struct PromotorSalaHoja: View {
                 icono: "ph_chat_circle",
                 titulo: verResueltas ? SalaLogica.sinResueltos : SalaLogica.sinHilos,
                 detalle: verResueltas ? SalaLogica.sinResueltosTexto : SalaLogica.sinHilosTexto,
-                color: piel.bt.text2)
+                color: piel.bt.text2, modulo: "soporte")
         } else {
             GrupoBT(filas: visibles.map { (h: SalaHilo) -> DatosFila in fila(h) })
         }

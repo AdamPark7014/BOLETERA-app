@@ -231,7 +231,7 @@ private fun HoyContenido(
             // Tableta horizontal: las ventas a la izquierda; lo que espera decisión y los eventos, a la derecha.
             if (LocalConfiguration.current.let { it.screenWidthDp >= 900 && it.screenHeightDp >= 480 }) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(V4Dim.GapSec)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec)) { devolver(); ventas() }
+                    Column(Modifier.weight(1f).v4SeQueda(scroll), verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec)) { devolver(); ventas() }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec)) { decidir(); losEventos() }
                 }
             } else {

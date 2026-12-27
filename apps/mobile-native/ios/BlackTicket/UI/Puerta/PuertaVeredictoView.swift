@@ -30,6 +30,7 @@ struct VeredictoPuertaView: View {
     @Environment(\.accessibilityVoiceOverEnabled) var voiceOverActivo
     @Environment(\.accessibilityReduceMotion) var reducirMovimiento
     @Environment(\.verticalSizeClass) var altoClase
+    @Environment(\.dynamicTypeSize) var tamanoDeLetra
 
     private var aspecto: AspectoVeredicto {
         ConstructorDeAspecto.de(veredicto, puertas: puertas, ahoraMs: PuertaSinRed.ahoraMs())
@@ -184,7 +185,8 @@ struct VeredictoPuertaView: View {
         let puntos: CGFloat = ReglasPalabra.puntos(
             anchoA100: masAncha, anchoDisponible: ancho, altoDisponible: alto, renglones: lineas.count
         )
-        let lado: CGFloat = min(a.familia == .pase ? 134 : 106, max(64, alto * 0.17))
+        // Con letra grande el anillo se achica: el motivo y qué hacer valen más que el dibujo.
+        let lado: CGFloat = Adaptable.esLetraGrande(tamanoDeLetra) ? 60 : min(a.familia == .pase ? 134 : 106, max(64, alto * 0.17))
         let columna = VStack(spacing: 0) {
             Spacer(minLength: 0)
             contenido(a, col, lineas: lineas, puntos: puntos, lado: lado, cierre: cierre)
@@ -204,11 +206,19 @@ struct VeredictoPuertaView: View {
                 columna
                 ScrollView {
                     contenido(a, col, lineas: lineas, puntos: puntos, lado: lado, cierre: cierre)
-                        .padding(.vertical, Esp.m)
+                        .padding(.top, Esp.s)
+                        .padding(.bottom, Esp.xl)
                         .frame(maxWidth: .infinity)
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.visible)
+                // Lo que sigue abajo se desvanece: un renglón cortado a la mitad parece un error.
+                .mask {
+                    VStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(colors: [Color.black, Color.black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                    }
+                }
             }
         )
     }
@@ -239,7 +249,7 @@ struct VeredictoPuertaView: View {
     private func contenido(
         _ a: AspectoVeredicto, _ col: BtVeredictoColor, lineas: [String], puntos: CGFloat, lado: CGFloat, cierre: Double?
     ) -> some View {
-        VStack(spacing: V4Espacio.s5) {
+        VStack(spacing: Adaptable.esLetraGrande(tamanoDeLetra) ? V4Espacio.s3 : V4Espacio.s5) {
             // Con el teléfono acostado no sobra altura: el anillo se omite (la palabra y el color ya lo dicen).
             if altoClase != .compact {
                 anilloDelVeredicto(a, col, lado: lado, cierre: cierre)
@@ -501,7 +511,7 @@ private struct BotonDeVeredicto: View {
     private var claro: Bool { familia == .pase || familia == .pideId }
 
     var body: some View {
-        Text(texto)
+        Text(texto.sinPuntoAlInicio)
             .font(Font.custom(V4Fuente.semibold, size: 18, relativeTo: .body))
             .foregroundStyle(claro ? V4Oro.c200 : colores.fondo)
             .multilineTextAlignment(.center)

@@ -77,7 +77,7 @@ struct V4PantallaTitulo: View {
                 Text(titulo)
                     .v4(.display)
                     .foregroundStyle(c.tx)
-                    .lineLimit(2)
+                    .v4Lineas(2)
                     .minimumScaleFactor(0.8)
                     .accessibilityAddTraits(.isHeader)
                 if !subtitulo.isEmpty {
@@ -106,14 +106,14 @@ struct V4ReventaAnuncio: View {
         Button(action: accion) {
             V4Tarjeta(relleno: V4Espacio.s4, radio: V4Radio.xl) {
                 VStack(alignment: .leading, spacing: V4Espacio.s4) {
-                    HStack(alignment: .top, spacing: V4Espacio.s4) {
+                    V4FilaAdaptable(alineacion: .top, espacio: V4Espacio.s4) {
                         cartel
                         VStack(alignment: .leading, spacing: V4Espacio.s2) {
                             Text(anuncio.evento ?? "Evento")
                                 .v4(.cifraM)
                                 .foregroundStyle(c.tx)
                                 .multilineTextAlignment(.leading)
-                                .lineLimit(2)
+                                .v4Lineas(2)
                                 .fixedSize(horizontal: false, vertical: true)
                             if Formato.fecha(anuncio.empiezaEn) != nil {
                                 linea(glifo: "calendar-dots", texto: Formato.fechaHoraDelEvento(anuncio.empiezaEn, zonaId: anuncio.zonaHorariaId), c)
@@ -171,7 +171,7 @@ struct V4ReventaAnuncio: View {
                 .font(V4Rol.cuerpo.font)
                 .foregroundStyle(c.tx2)
                 // Dos renglones: «sáb 12 dic · 9:00 p. m. · hora de Cancún» no se corta con puntos suspensivos.
-                .lineLimit(2)
+                .v4Lineas(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -182,7 +182,7 @@ struct V4ReventaAnuncio: View {
             Text("Reventa oficial · Verificado · QR nuevo al comprar")
                 .font(V4Rol.etiqueta.font)
                 .foregroundStyle(c.ok)
-                .lineLimit(2)
+                .v4Lineas(2)
                 .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
         }
@@ -198,25 +198,23 @@ struct V4ReventaAnuncio: View {
 /// Un boleto propio con «Poner en venta».
 struct V4ReventaVendible: View {
     @Environment(\.piel) private var piel
+    @Environment(\.displayScale) private var escala
     let vendible: ReventaVendible
+    /// El evento en la cartelera, por su foto. Sin él (o sin foto), el respaldo de siempre con el glifo del boleto.
+    var evento: EventoCatalogo? = nil
     let accion: () -> Void
 
     var body: some View {
         let c: V4Colores = piel.v4
         V4Tarjeta(relleno: V4Espacio.s4, radio: V4Radio.xl) {
             VStack(alignment: .leading, spacing: V4Espacio.s4) {
-                HStack(alignment: .top, spacing: V4Espacio.s4) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 56 * V4Radio.tile, style: .continuous).fill(V4Negro.boleto)
-                        V4Glifo("ticket", .relleno, tam: 28).foregroundStyle(V4Oro.c200)
-                    }
-                    .frame(width: 56, height: 56)
-                    .accessibilityHidden(true)
+                V4FilaAdaptable(alineacion: .top, espacio: V4Espacio.s4) {
+                    cartel
                     VStack(alignment: .leading, spacing: V4Espacio.s1) {
                         Text(vendible.evento)
                             .v4(.cifraS)
                             .foregroundStyle(c.tx)
-                            .lineLimit(2)
+                            .v4Lineas(2)
                             .fixedSize(horizontal: false, vertical: true)
                         if Formato.fecha(vendible.empiezaEn) != nil {
                             Text(Formato.fechaHoraDelEvento(vendible.empiezaEn, zonaId: vendible.zonaHorariaId))
@@ -234,6 +232,16 @@ struct V4ReventaVendible: View {
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private var cartel: some View {
+        let fuente: V4ArteFuente = evento.map { (e: EventoCatalogo) -> V4ArteFuente in
+            V4Imagen.fuente(e, variante: "poster", ancho: 64, escala: escala)
+        } ?? V4ArteFuente(url: nil)
+        return V4Arte(fuente, glifo: "ticket")
+            .frame(width: 64, height: 84)
+            .clipShape(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
+            .accessibilityHidden(true)
     }
 }
 
@@ -284,12 +292,12 @@ struct V4ReventaVenta: View {
         let c: V4Colores = piel.v4
         V4Tarjeta(relleno: V4Espacio.s4, radio: V4Radio.xl) {
             VStack(alignment: .leading, spacing: V4Espacio.s4) {
-                HStack(alignment: .top, spacing: V4Espacio.s3) {
+                V4FilaAdaptable(alineacion: .top) {
                     VStack(alignment: .leading, spacing: V4Espacio.s1) {
                         Text(venta.evento ?? "Evento")
                             .v4(.cifraS)
                             .foregroundStyle(c.tx)
-                            .lineLimit(2)
+                            .v4Lineas(2)
                             .fixedSize(horizontal: false, vertical: true)
                         if Formato.fecha(venta.empiezaEn) != nil {
                             Text(Formato.fechaHoraDelEvento(venta.empiezaEn, zonaId: venta.zonaHorariaId))
@@ -300,7 +308,7 @@ struct V4ReventaVenta: View {
                             Text(lugar)
                                 .font(V4Rol.cuerpo.font)
                                 .foregroundStyle(c.tx2)
-                                .lineLimit(2)
+                                .v4Lineas(2)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -354,24 +362,24 @@ struct V4HojaCabecera: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
-        HStack(alignment: .center, spacing: V4Espacio.s4) {
+        V4FilaAdaptable(espacio: V4Espacio.s4) {
             V4IconoDeAccion(clave: "reventa", glifo: "arrows-left-right", color: V4Modulos.esmeralda, lado: 64)
             VStack(alignment: .leading, spacing: V4Espacio.s1) {
                 Text(titulo)
                     .v4(.titulo)
                     .foregroundStyle(c.tx)
-                    .lineLimit(2)
+                    .v4Lineas(2)
                     .minimumScaleFactor(0.8)
                     .accessibilityAddTraits(.isHeader)
                 Text(evento)
                     .font(V4Rol.fuerte.font)
                     .foregroundStyle(c.tx2)
-                    .lineLimit(2)
+                    .v4Lineas(2)
                 if let detalle, !detalle.isEmpty {
                     Text(detalle)
                         .font(V4Rol.cuerpo.font)
                         .foregroundStyle(c.tx2)
-                        .lineLimit(2)
+                        .v4Lineas(2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

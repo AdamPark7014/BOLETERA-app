@@ -334,7 +334,7 @@ struct V4PromotorRitmo: View {
 
     private func leyenda(puntos: [V4PromotorPunto]) -> some View {
         let c: V4Colores = piel.v4
-        return HStack(spacing: V4Espacio.s3) {
+        return V4FilaAdaptable {
             HStack(spacing: 6) {
                 Capsule(style: .continuous)
                     .fill(tinte.ev)
@@ -348,7 +348,7 @@ struct V4PromotorRitmo: View {
             Text(V4PromotorTexto.leyendaDeLaCurva(dias: V4PromotorCurva.diasConVentas(puntos)))
                 .font(Font.custom(V4Fuente.medium, size: 12.5, relativeTo: .caption))
                 .foregroundStyle(c.tx3)
-                .lineLimit(1)
+                .v4Lineas(1)
         }
     }
 
@@ -749,6 +749,7 @@ struct V4PromotorAcciones: View {
 struct V4PromotorDiasTarjeta: View {
     @Environment(\.piel) private var piel
     @Environment(\.v4Tinte) private var tinte
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let dias: [PromotorDia]
     @Binding var metrica: PromotorMetrica
 
@@ -790,7 +791,9 @@ struct V4PromotorDiasTarjeta: View {
         // Con uno a tres días la barra tiene ancho fijo; con el automático, un solo día era un bloque de dos tercios del ancho.
         let anchoBarra: MarkDimension = PromotorEtiquetasGrafica.anchoDeBarra(puntos: puntos.count)
             .map { (ancho: CGFloat) -> MarkDimension in .fixed(ancho) } ?? .automatic
-        let cada: Int = PromotorEtiquetasGrafica.cadaCuantosDias(puntos: puntos.count)
+        // Con letra grande caben tres fechas; más se enciman.
+        let normal: Int = PromotorEtiquetasGrafica.cadaCuantosDias(puntos: puntos.count)
+        let cada: Int = Adaptable.esLetraGrande(tamanoLetra) ? max(normal, (puntos.count + 2) / 3) : normal
         return Chart(puntos) { (punto: PromotorPuntoDia) in
             BarMark(
                 x: .value("Día", punto.fecha, unit: .day),

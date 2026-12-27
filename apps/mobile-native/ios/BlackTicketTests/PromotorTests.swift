@@ -341,7 +341,7 @@ final class PromotorTests: XCTestCase {
     func testEtiquetaDeDia() {
         let etiqueta = PromotorFechas.etiquetaDia("2026-12-12")
         XCTAssertTrue(etiqueta.contains("12"), etiqueta)
-        XCTAssertTrue(etiqueta.lowercased().contains("dic"), etiqueta)
+        XCTAssertTrue(etiqueta.lowercased().contains("12 dic"), etiqueta)
         XCTAssertEqual(PromotorFechas.etiquetaDia("xx"), "xx")
         XCTAssertEqual(PromotorFechas.etiquetaDia(nil), "")
     }

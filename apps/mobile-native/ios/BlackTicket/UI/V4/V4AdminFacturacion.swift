@@ -47,13 +47,15 @@ struct V4AdminFacturacionView: View {
         GeometryReader { (g: GeometryProxy) in
             let dosColumnas: Bool = g.size.width >= Adaptable.corteExpandida && !Adaptable.esLetraGrande(tamanoLetra)
             VStack(spacing: 0) {
-                V4AdminBarraEdicion(titulo: "Facturación", alAtras: alAtras)
+                V4AdminBarraEdicion(titulo: "Facturación", dosColumnas: dosColumnas, alAtras: alAtras)
                     .overlay(alignment: .topTrailing) {
                         if dosColumnas && leida?.perfil != nil && !soloLectura {
                             V4Boton(titulo: "Facturar una orden", glifo: "plus", alto: 48, ancho: false) { abrir(.facturar) }
                                 .accessibilityIdentifier("facturacion.facturar")
                                 .padding(.top, V4Espacio.s2)
-                                .padding(.trailing, V4Espacio.margen)
+                                .frame(maxWidth: dosColumnas ? 1080 : Adaptable.anchoPanel, alignment: .trailing)
+                                .frame(maxWidth: .infinity)
+                                .padding(.horizontal, V4Espacio.margen)
                         }
                     }
                 contenido(dosColumnas: dosColumnas)

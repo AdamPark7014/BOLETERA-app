@@ -82,7 +82,7 @@ class V4CartelDeReventa(val imagen: String?, val arte: ArteEvento?)
 
 /** Un boleto del teléfono que se puede poner en venta, con el evento al que pertenece. */
 @Immutable
-class V4Vendible(val evento: String, val inicio: String?, val ticket: WalletTicket, val zona: String? = null)
+class V4Vendible(val evento: String, val inicio: String?, val ticket: WalletTicket, val zona: String? = null, val eventoId: String? = null)
 
 /** Lo que pasa con la compra que se está haciendo (el anuncio abierto en la hoja). */
 @Immutable
@@ -208,6 +208,7 @@ fun V4ReventaScreen(
                     PESTANA_VENDER -> pestanaVender(
                         sesionIniciada = sesionIniciada,
                         vendibles = vendibles,
+                        cartelDeEvento = cartelDeEvento,
                         clabe = clabe,
                         onGuardarClabe = onGuardarClabe,
                         onPoner = { vendibleAbierto = it },
@@ -456,6 +457,7 @@ private fun V4LineaConGlifo(glifo: Int, texto: String) {
 private fun androidx.compose.foundation.lazy.LazyListScope.pestanaVender(
     sesionIniciada: Boolean,
     vendibles: List<V4Vendible>,
+    cartelDeEvento: (String?, String?) -> V4CartelDeReventa?,
     clabe: V4ReventaClabe,
     onGuardarClabe: (String) -> Unit,
     onPoner: (V4Vendible) -> Unit,
@@ -484,7 +486,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.pestanaVender(
             )
         }
     } else {
-        items(vendibles, key = { "vendible-${it.ticket.id}" }) { vendible -> V4TarjetaDeVendible(vendible, onPoner = { onPoner(vendible) }) }
+        items(vendibles, key = { "vendible-${it.ticket.id}" }) { vendible -> V4TarjetaDeVendible(vendible, cartelDeEvento(vendible.eventoId, vendible.evento), onPoner = { onPoner(vendible) }) }
     }
 }
 
@@ -576,13 +578,23 @@ private fun V4TarjetaDeClabe(clabe: V4ReventaClabe, onGuardar: (String) -> Unit)
 
 /** Un boleto propio con «Poner en venta». */
 @Composable
-private fun V4TarjetaDeVendible(vendible: V4Vendible, onPoner: () -> Unit) {
+private fun V4TarjetaDeVendible(vendible: V4Vendible, cartel: V4CartelDeReventa?, onPoner: () -> Unit) {
     val c = LocalV4.current
     val cuando = remember(vendible.inicio, vendible.zona) { V4InicioBoletoLogica.fechaYHoraEn(vendible.inicio, vendible.zona) }
     V4Tarjeta(radio = V4Dim.RXl, relleno = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                V4MosaicoNegro(V4Gl.TicketFill)
+                Box(Modifier.size(width = 64.dp, height = 84.dp).clip(RoundedCornerShape(V4Dim.RMd))) {
+                    V4ImagenEvento(
+                        url = cartel?.imagen,
+                        titulo = vendible.evento,
+                        modifier = Modifier.fillMaxSize(),
+                        arte = cartel?.arte,
+                        uso = UsoArte.TARJETA,
+                        anchoPx = 240,
+                        tituloDeRespaldo = false,
+                    )
+                }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(vendible.evento, color = c.tx, style = V4Letra.FigS, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (cuando.isNotEmpty()) Text(cuando, color = c.tx2, style = V4Letra.Body)

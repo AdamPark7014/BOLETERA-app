@@ -90,7 +90,12 @@ fun V4PrimeraVezScreen(
             else -> 4
         }
         val enTelefono = v4Forma() == V4Forma.TELEFONO
-        val altoDeTarjeta = if (v4Forma() == V4Forma.TABLET_V) 260.dp else 148.dp
+        val altoDeTarjeta = when (v4Forma()) {
+            V4Forma.TABLET_V -> 260.dp
+            // Acostada van en un renglón: carteles altos, no fichas de teléfono con media pantalla vacía debajo.
+            V4Forma.TABLET_H -> if (gustos.size == 5) 340.dp else 220.dp
+            else -> 148.dp
+        }
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             LazyVerticalGrid(
                 GridCells.Fixed(columnas),

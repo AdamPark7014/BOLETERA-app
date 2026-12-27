@@ -270,7 +270,7 @@ fun CrearMapaDescribir(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
         ) {
             CampoLargo(
                 valor = texto, onCambio = { texto = it.take(1500); error = null },
-                etiqueta = "Cuenta cómo es la sala: tipo, lugares, zonas y nombres.",
+                etiqueta = "Tipo, lugares, zonas y nombres",
                 minAlto = 140.dp, error = error, alDictar = dictar,
             )
             if (sinDictado) AvisoLinea("Este teléfono no tiene dictado por voz. Escribe la descripción con el teclado.")

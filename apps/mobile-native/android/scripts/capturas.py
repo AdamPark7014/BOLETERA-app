@@ -357,7 +357,12 @@ def elegir_tema(p: Pantalla, nombre: str) -> bool:
 def ida_y_vuelta_a_la_ficha(p: Pantalla, prefijo: str = "") -> None:
     """De la portada de Inicio a su ficha y de regreso: la hora y la batería se leen sobre la foto al entrar y al volver."""
     p.volcar()
-    if not p.tocar_si_hay("Ver lugares", exacto=True, ymin=0.1, ymax=0.9):
+    # Con boleto y pantalla ancha no hay portada: la tarjeta «Destacado» abre la misma ficha.
+    abierta = p.tocar_si_hay("Ver lugares", exacto=True, ymin=0.1, ymax=0.9)
+    if not abierta and p.buscar_bajando(["Destacado", "DESTACADO"], max_pasos=4, ymin=0.1, ymax=0.75):
+        p.volcar()
+        abierta = tocar_titulo(p, "Función de hoy")
+    if not abierta:
         p.omitir(prefijo + "inicio-ficha", "no vi «Ver lugares» en la portada", p.pantallazo())
         return
     p.captura(prefijo + "inicio-ficha", ["Elegir lugares", "Elige tu lugar", "Elegir boletos", "Añadir al calendario"], t=40, extra_espera=1.5)
@@ -1084,8 +1089,9 @@ def giro_en_pago(p: Pantalla) -> None:
         raise RuntimeError("después de comprar, la pestaña «Inicio» no abre Inicio")
     n = p.buscar_bajando("Concierto de Prueba", ymin=0.12)
     if n is None:
-        raise RuntimeError("no encontré «Concierto de Prueba» en Inicio")
-    p.tocar_nodo(n)
+        abrir_evento_por_busqueda(p, "concierto", "Concierto de Prueba 2026")
+    else:
+        p.tocar_nodo(n)
     if p.esperar(["Elige tu zona"], t=40) is None:
         raise RuntimeError("no se abrió la ficha de «Concierto de Prueba»")
     # VIP: un boleto pasa del mínimo para meses sin intereses.
@@ -1158,16 +1164,25 @@ def compra(p: Pantalla) -> None:
 
     with Paso(p, "compra", rec):
         n = p.buscar_bajando("Concierto de Prueba", ymin=0.12, max_pasos=20 if os.environ.get("PANTALLA") == "telefono-h" else 8)
-        if n is None:
-            raise RuntimeError("no encontré «Concierto de Prueba» en Inicio")
-        p.tocar_nodo(n)
+        if n is None:  # tableta y teléfono acostado: Inicio enseña menos eventos
+            abrir_evento_por_busqueda(p, "concierto", "Concierto de Prueba 2026")
+        else:
+            p.tocar_nodo(n)
         p.captura("compra-ficha", ["Elige tu zona", "Este evento no tiene mapa"], t=40, extra_espera=1.5)
         p.volcar()
-        fila = p.buscar("General", ymin=0.2, ymax=0.95) or []
-        if not fila:
+        # La barra «Elige una zona» tapa hasta un tercio de la pantalla con letra grande: la fila se busca por encima de ella.
+        if os.environ.get("PANTALLA") in ("telefono-h", "tablet-h"):
+            p.x_scroll = 0.72
+        fila = p.buscar("General", ymin=0.2, ymax=0.7) or []
+        for _ in range(4):
+            if fila:
+                break
             p.bajar(0.4)
             p.volcar()
+            fila = p.buscar("General", ymin=0.2, ymax=0.7) or []
+        if not fila:
             fila = p.buscar("General", ymin=0.2, ymax=0.95) or []
+        p.x_scroll = None
         if not fila:
             raise RuntimeError("no vi la zona «General»")
         p.tocar_nodo(fila[0])
@@ -1538,6 +1553,11 @@ def admin(p: Pantalla) -> None:
                 p.captura("editar-evento-abajo", ["Duplicar evento", "Cancelar evento", "Canales de venta", "Tipos de comprador"], t=10)
                 p.al_inicio()
                 # Fechas del evento: la lista, una fecha y «Agregar fechas». Solo se mira.
+                # La fila vive en «Gestionar», una pantalla antes.
+                p.atras()
+                time.sleep(1.5)
+                al_centro()
+                p.buscar_bajando("Fechas", max_pasos=3, exacto=True, ymin=0.2, ymax=0.85)
                 p.volcar()
                 if p.tocar_si_hay("Fechas", exacto=True):
                     p.captura("fechas", ["Agregar fechas"], t=25, extra_espera=1.5)
@@ -1557,6 +1577,7 @@ def admin(p: Pantalla) -> None:
                     p.al_inicio()
                 else:
                     p.omitir("fechas", "no vi la fila «Fechas»", p.pantallazo())
+                p.buscar_bajando(["Revisar y publicar"], max_pasos=3, ymin=0.2, ymax=0.85)
                 # Maqueta 52: la hoja de la lista de comprobación.
                 p.volcar()
                 if p.tocar_si_hay("Revisar y publicar") or p.tocar_si_hay("Ver la revisión"):
@@ -1585,6 +1606,12 @@ def admin(p: Pantalla) -> None:
             time.sleep(1)
         p.volcar()
         fila = p.buscar(re.compile(r"ORD-|CI-ORD"), ymin=0.3, ymax=0.97 if poco else 0.9)
+        for _ in range(3 if poco else 1):  # acostado, el folio de la primera orden queda debajo del doblez
+            if fila:
+                break
+            p.bajar(0.35)
+            p.volcar()
+            fila = p.buscar(re.compile(r"ORD-|CI-ORD"), ymin=0.3, ymax=0.97 if poco else 0.9)
         if fila:
             p.tocar_nodo(fila[0])
             p.captura("orden-detalle", ["Boletos de la orden", "Método de pago", "Subtotal", "Copiar"], t=25, extra_espera=1)

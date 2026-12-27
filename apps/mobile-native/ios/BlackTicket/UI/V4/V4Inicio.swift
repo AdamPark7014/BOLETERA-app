@@ -431,8 +431,11 @@ struct V4FilaEvento: View {
     let ahora: Date
     /// El ancho que le dieron a la fila. En un panel angosto (teléfono acostado) el precio baja bajo el texto en vez de apretarlo.
     @State private var anchoDeLaFila: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
 
-    private var angosta: Bool { anchoDeLaFila > 0 && anchoDeLaFila < V4FilaEvento.anchoMinimoParaElPrecioALaDerecha }
+    private var angosta: Bool {
+        Adaptable.esLetraGrande(tamanoDeLetra) || (anchoDeLaFila > 0 && anchoDeLaFila < V4FilaEvento.anchoMinimoParaElPrecioALaDerecha)
+    }
 
     /// Debajo de este ancho (pt) no caben la miniatura de 72, el título y el precio en una sola fila sin partir palabras.
     static let anchoMinimoParaElPrecioALaDerecha: CGFloat = 300
@@ -448,12 +451,12 @@ struct V4FilaEvento: View {
                     .clipShape(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
                     .saturation(agotado ? 0.4 : 1)
                 VStack(alignment: .leading, spacing: 2) {
-                    V4TextoSinCortes(evento.title, rol: V4Rol.fuerte, maxLineas: 2)
+                    V4TextoSinCortes(evento.title, rol: V4Rol.fuerte, maxLineas: Adaptable.esLetraGrande(tamanoDeLetra) ? 5 : 2)
                         .foregroundStyle(c.tx)
                     Text(CompradorLogica.lineaTarjeta(evento))
                         .font(V4Rol.meta.font)
                         .foregroundStyle(c.tx3)
-                        .lineLimit(2)
+                        .v4Lineas(2)
                         .multilineTextAlignment(.leading)
                     if let venta = InicioMaquetaLogica.avisoDeVenta(evento, ahora: ahora) {
                         Text(venta)

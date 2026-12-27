@@ -1,5 +1,7 @@
 package mx.boletera.mobile.ui.admin.organizacion
 
+import mx.boletera.mobile.ui.v4.sinPuntoAlInicio
+import mx.boletera.mobile.ui.comprador.letraGrande
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -154,8 +156,9 @@ private fun FilaDeArtista(a: ArtistaAdmin, onClick: () -> Unit) {
     ) {
         ImagenRedonda(a.imagen, a.nombre, 48.dp)
         Column(Modifier.weight(1f)) {
-            Texto(a.nombre, peso = FontWeight.SemiBold, maxLineas = 1)
-            Texto(a.resumen, tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
+            val renglones = if (letraGrande()) 3 else 1
+            Texto(a.nombre, peso = FontWeight.SemiBold, maxLineas = renglones)
+            Texto(a.resumen.sinPuntoAlInicio(), tam = 14.sp, color = piel.tintaSuave, maxLineas = renglones)
         }
     }
 }

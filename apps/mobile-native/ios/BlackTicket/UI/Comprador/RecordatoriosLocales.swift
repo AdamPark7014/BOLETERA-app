@@ -135,7 +135,7 @@ struct AjustesDeRecordatoriosView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Esp.m) {
                 V4CuentaEncabezado(titulo: "Recordatorios") { cerrar() }
-                HStack(spacing: Esp.s + Esp.mini) {
+                V4FilaAdaptable(espacio: Esp.s + Esp.mini) {
                     V4IconoModulo("recordatorios", lado: 40)
                         .accessibilityHidden(true)
                     Toggle(isOn: Binding(get: { encendido }, set: { (nuevo: Bool) in Task { await cambiar(nuevo) } })) {

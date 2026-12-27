@@ -112,16 +112,21 @@ enum Formato {
         return f
     }
 
+    /// «mié 30 dic»: la plantilla del sistema en español escribe «mié., 30 de dic.» y en la misma pantalla salían las dos formas.
+    static func corta(_ texto: String) -> String {
+        texto.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: "").replacingOccurrences(of: " de ", with: " ")
+    }
+
     /// «12 dic» (en hora de México, o en la `zona` que se pida: la del recinto de un evento).
     static func diaMes(_ iso: String?, zona z: TimeZone? = nil) -> String {
         guard let d = fecha(iso) else { return "" }
-        return formateador("d MMM", zona: z).string(from: d).replacingOccurrences(of: ".", with: "")
+        return corta(formateador("d MMM", zona: z).string(from: d))
     }
 
     /// «sáb 12 dic · 21:00» (en hora de México, o en la `zona` que se pida: la del recinto de un evento).
     static func fechaHora(_ iso: String?, zona z: TimeZone? = nil) -> String {
         guard let d = fecha(iso) else { return "Fecha por confirmar" }
-        let dia = formateador("EEE d MMM", zona: z).string(from: d).replacingOccurrences(of: ".", with: "")
+        let dia = corta(formateador("EEE d MMM", zona: z).string(from: d))
         return "\(dia) · \(hora(d, zona: z))"
     }
 

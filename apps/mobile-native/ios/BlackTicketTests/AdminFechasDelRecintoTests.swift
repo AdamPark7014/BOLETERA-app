@@ -76,7 +76,7 @@ final class AdminFechasDelRecintoTests: XCTestCase {
         let iso = "2027-07-02T03:00:00.000Z"
         let enTijuana = limpio(Formato.fechaHora(iso, zona: zona(tijuana)))
         XCTAssertTrue(enTijuana.contains("20:00"), enTijuana)
-        XCTAssertTrue(enTijuana.contains("1 de jul"), enTijuana)
+        XCTAssertTrue(enTijuana.contains("1 jul"), enTijuana)
         let enMexico = limpio(Formato.fechaHora(iso))
         XCTAssertTrue(enMexico.contains("21:00"), enMexico)
         XCTAssertEqual(limpio(Formato.fechaHora(iso, zona: zona(mexico))), enMexico)
@@ -87,7 +87,7 @@ final class AdminFechasDelRecintoTests: XCTestCase {
         let iso = "2027-07-02T01:00:00.000Z"
         let enCancun = limpio(Formato.fechaHora(iso, zona: zona(cancun)))
         XCTAssertTrue(enCancun.contains("20:00"), enCancun)
-        XCTAssertTrue(enCancun.contains("1 de jul"), enCancun)
+        XCTAssertTrue(enCancun.contains("1 jul"), enCancun)
         XCTAssertTrue(limpio(Formato.fechaHora(iso)).contains("19:00"))
     }
 

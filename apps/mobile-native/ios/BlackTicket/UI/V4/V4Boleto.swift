@@ -83,15 +83,17 @@ struct V4BoletoBarra: View {
                 Text(titulo)
                     .font(Font.custom(V4Fuente.semibold, size: 20, relativeTo: .title3))
                     .foregroundStyle(c.tx)
-                    .lineLimit(1)
+                    .v4Lineas(1)
+                    .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.8)
                     .accessibilityAddTraits(.isHeader)
                 if !subtitulo.isEmpty {
                     Text(subtitulo)
                         .font(V4Rol.cuerpo.font)
                         .foregroundStyle(c.tx2)
-                        .lineLimit(1)
+                        .v4Lineas(1)
                         .minimumScaleFactor(0.8)
+                        .multilineTextAlignment(.center)
                 }
             }
             .padding(.horizontal, 64)
@@ -213,7 +215,7 @@ struct V4BoletoCodigo: View {
             Text(V4BoletoLogica.listo(sincronizada: sincronizada))
                 .font(Font.custom(V4Fuente.semibold, size: 15, relativeTo: .subheadline))
                 .foregroundStyle(sincronizada ? Color.white : c.warn)
-                .lineLimit(2)
+                .v4Lineas(2)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -360,14 +362,14 @@ struct V4BoletoTarjeta: View {
                 Text(secundario)
                     .font(V4Rol.fuerte.font)
                     .foregroundStyle(V4Oro.c300)
-                    .lineLimit(2)
+                    .v4Lineas(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !donde.isEmpty {
                 Text(donde)
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(Color.white.opacity(0.82))
-                    .lineLimit(3)
+                    .v4Lineas(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let credito = datos.credito {
@@ -410,7 +412,7 @@ struct V4BoletoTarjeta: View {
                     Text(secundario)
                         .font(V4Rol.fuerte.font)
                         .foregroundStyle(V4Oro.c300)
-                        .lineLimit(2)
+                        .v4Lineas(2)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.trailing, reservaDelCartel)
                 }
@@ -421,14 +423,14 @@ struct V4BoletoTarjeta: View {
                             .font(V4Rol.fuerte.font)
                             .foregroundStyle(Color.white)
                             // Dos renglones: con «· hora de Cancún» detrás la fecha no se corta con puntos suspensivos.
-                            .lineLimit(2)
+                            .v4Lineas(2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if let recinto = datos.recinto, !recinto.isEmpty {
                         Text(recinto)
                             .font(V4Rol.cuerpo.font)
                             .foregroundStyle(Color.white.opacity(0.72))
-                            .lineLimit(2)
+                            .v4Lineas(2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -471,6 +473,7 @@ struct V4BoletoTarjeta: View {
         }
         .foregroundStyle(Color.white.opacity(0.78))
         .lineLimit(1)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .frame(maxWidth: ancho * 0.46, alignment: .trailing)
         .padding(.horizontal, V4Espacio.s2)
         .padding(.vertical, 2)
@@ -500,7 +503,7 @@ struct V4BoletoTarjeta: View {
         let lista: [CeldaBoleto] = datos.celdas.isEmpty
             ? [CeldaBoleto(etiqueta: "Acceso", valor: datos.ubicacion)]
             : datos.celdas
-        return HStack(alignment: .top, spacing: V4Espacio.s4) {
+        return V4FilaAdaptable(alineacion: .top, espacio: V4Espacio.s4) {
             ForEach(lista, id: \.etiqueta) { (celda: CeldaBoleto) in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(celda.etiqueta)
@@ -517,13 +520,13 @@ struct V4BoletoTarjeta: View {
                 .layoutPriority(celda.etiqueta == "Zona" || celda.etiqueta == "Acceso" ? 1 : 2)
                 .accessibilityElement(children: .combine)
             }
-            if lista.count < 3 { Spacer(minLength: 0) }
+            if lista.count < 3 { Spacer(minLength: 0).frame(maxHeight: 0) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var titular: some View {
-        HStack(alignment: .center, spacing: V4Espacio.s3) {
+        V4FilaAdaptable {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Titular")
                     .font(V4Rol.etiqueta.font)
@@ -741,7 +744,7 @@ struct V4BoletoDetalles: View {
     }
 
     private var tipo: some View {
-        HStack(alignment: .center, spacing: V4Espacio.s3) {
+        V4FilaAdaptable {
             dato(titulo: "Tipo de boleto", valor: tipoAMostrar ?? (boleto.ticketType ?? "General"))
             if let comprador = boleto.buyerType {
                 V4Chip(texto: comprador, tono: .neutro)

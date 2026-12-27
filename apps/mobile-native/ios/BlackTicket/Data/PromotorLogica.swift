@@ -126,7 +126,7 @@ enum PromotorFechas {
         formateador.locale = Formato.idioma
         formateador.timeZone = calendario.timeZone
         formateador.setLocalizedDateFormatFromTemplate("EEE d MMM")
-        return formateador.string(from: fecha).replacingOccurrences(of: ".", with: "")
+        return Formato.corta(formateador.string(from: fecha))
     }
 }
 

@@ -452,16 +452,31 @@ struct V4AdminEtiquetaDeCampo: View {
     var conError = false
 
     var body: some View {
-        HStack(alignment: .center, spacing: V4Espacio.s2) {
-            Text(titulo)
-                .font(V4Rol.etiqueta.font)
-                .foregroundStyle(conError ? piel.v4.bad : piel.v4.tx2)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            if let origen {
-                V4AdminOrigenChip(origen: origen)
+        if let origen {
+            // Si el título y la pastilla no caben juntos, la pastilla baja: al lado partía el título letra por letra.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: V4Espacio.s2) {
+                    rotulo.fixedSize()
+                    Spacer(minLength: 0)
+                    V4AdminOrigenChip(origen: origen)
+                }
+                VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                    rotulo.fixedSize(horizontal: false, vertical: true)
+                    V4AdminOrigenChip(origen: origen)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            rotulo
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private var rotulo: some View {
+        Text(titulo)
+            .font(V4Rol.etiqueta.font)
+            .foregroundStyle(conError ? piel.v4.bad : piel.v4.tx2)
     }
 }
 

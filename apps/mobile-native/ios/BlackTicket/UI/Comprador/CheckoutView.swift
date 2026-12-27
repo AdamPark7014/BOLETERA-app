@@ -46,7 +46,7 @@ struct CheckoutView: View {
     /// El pago v4, en cualquier tamaño y posición. Con letra grande el pago se queda en v4 y solo se reacomoda (maqueta 9b); la compra
     /// terminada, que aún no se reacomoda, vuelve a la de siempre.
     private var usaV4: Bool {
-        piel.v2 && !(modelo.fase == .pagado && Adaptable.esLetraGrande(tamano))
+        piel.v2
     }
 
     /// iPhone acostado o iPad horizontal: lo comprado, el total y «Pagar» a la izquierda; los datos y la forma de pago a la derecha.

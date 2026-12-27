@@ -414,12 +414,12 @@ internal fun V4CartelConPie(
         }
         Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 11.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (onOpciones == null) {
-                if (motivo != null) Text(motivo, color = c.goldText, style = V4Letra.LabelStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (motivo != null) Text(motivo, color = c.goldText, style = V4Letra.LabelStrong, maxLines = if (letraGrande()) 3 else 1, overflow = TextOverflow.Ellipsis)
                 Text(titulo, color = c.tx, style = V4Letra.FigS, maxLines = 2, overflow = TextOverflow.Ellipsis)
             } else {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        if (motivo != null) Text(motivo, color = c.goldText, style = V4Letra.LabelStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (motivo != null) Text(motivo, color = c.goldText, style = V4Letra.LabelStrong, maxLines = if (letraGrande()) 3 else 1, overflow = TextOverflow.Ellipsis)
                         Text(titulo, color = c.tx, style = V4Letra.FigS, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     Box(

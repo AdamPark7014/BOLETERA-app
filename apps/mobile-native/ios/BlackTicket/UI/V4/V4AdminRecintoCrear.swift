@@ -192,8 +192,8 @@ struct V4AdminRecintoCrear: View {
             : "Este recinto todavía no tiene mapa. Elige cómo armarlo: después lo ajustas con la IA."
         return VStack(alignment: .leading, spacing: V4Espacio.s4) {
             Text(intro).font(V4Rol.cuerpo.font).foregroundStyle(c.tx2).fixedSize(horizontal: false, vertical: true)
-            disposicion {
-                if modelo.puedeUsarIA {
+            if modelo.puedeUsarIA {
+                disposicion {
                     V4RecOpcion(
                         glifo: "camera", color: V4Modulos.azul, titulo: "Foto o PDF de un plano",
                         detalle: "La IA lee las zonas del dibujo"
@@ -203,12 +203,13 @@ struct V4AdminRecintoCrear: View {
                         detalle: "Escribe o dicta cómo es la sala"
                     ) { paso = .describir }
                 }
-                tarjetaDePlantillas
             }
+            // A lo ancho y con las cuatro en un renglón: en un tercio de iPad decían «Teat…» y «Fest…».
+            tarjetaDePlantillas(ancho)
         }
     }
 
-    private var tarjetaDePlantillas: some View {
+    private func tarjetaDePlantillas(_ ancho: Bool) -> some View {
         let c: V4Colores = piel.v4
         return V4Tarjeta(relleno: V4Espacio.s4) {
             VStack(alignment: .leading, spacing: V4Espacio.s3) {
@@ -220,7 +221,7 @@ struct V4AdminRecintoCrear: View {
                     }
                     Spacer(minLength: 0)
                 }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: V4Espacio.s2), GridItem(.flexible(), spacing: V4Espacio.s2)], spacing: V4Espacio.s2) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: V4Espacio.s2), count: ancho ? 4 : 2), spacing: V4Espacio.s2) {
                     ForEach(PlantillaRecinto.allCases) { (p: PlantillaRecinto) in
                         Button {
                             Haptica.toque(.light)

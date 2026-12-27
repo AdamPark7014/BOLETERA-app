@@ -12,15 +12,12 @@ struct AbonosView: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.dynamicTypeSize) private var tamano
     @Environment(\.medidasComprador) private var medidas
-    @Environment(\.verticalSizeClass) private var claseVertical
     @Environment(\.dismiss) private var cerrar
 
     @State private var modelo = AbonosModelo()
 
     /// Abonos v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue la de siempre.
-    private var usaV4: Bool {
-        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamano)
-    }
+    private var usaV4: Bool { piel.v2 }
 
     private var disposicion: DisposicionAbonos {
         Abonos.disposicion(ancho: medidas.ancho, alto: medidas.alto)
@@ -85,8 +82,7 @@ struct AbonosView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 14) {
                             detalleYOpciones
-                            AbonosBarraPago(modelo: modelo, comprar: comprar)
-                                .tarjeta(piel)
+                            pagoEnTarjeta
                         }
                         .padding(.bottom, Esp.xl)
                     }
@@ -283,10 +279,19 @@ struct AbonosView: View {
             if modelo.elegido != nil {
                 detalleYOpciones
                 if disposicion == .barraEnLinea {
-                    AbonosBarraPago(modelo: modelo, comprar: comprar)
-                        .tarjeta(piel)
+                    pagoEnTarjeta
                 }
             }
+        }
+    }
+
+    /// El total y «Pagar» dentro de la página (tableta o pantalla baja).
+    @ViewBuilder
+    private var pagoEnTarjeta: some View {
+        if usaV4 {
+            V4Tarjeta(relleno: V4Espacio.s4, radio: V4Radio.xl) { V4AbonosBarra(modelo: modelo, comprar: comprar) }
+        } else {
+            AbonosBarraPago(modelo: modelo, comprar: comprar).tarjeta(piel)
         }
     }
 

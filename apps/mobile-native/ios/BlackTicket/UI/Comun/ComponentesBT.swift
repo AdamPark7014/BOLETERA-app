@@ -283,7 +283,7 @@ struct FilaBT: View {
                 if let sub = datos.subtitulo {
                     Text(sub).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
                         .lineLimit(datos.subtituloCompleto ? nil : 3)
-                        .fixedSize(horizontal: false, vertical: datos.subtituloCompleto)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if apilar, let valor = datos.valor {
                     Text(valor).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave).lineLimit(3)

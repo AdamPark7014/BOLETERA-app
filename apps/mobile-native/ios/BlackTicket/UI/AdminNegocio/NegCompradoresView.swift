@@ -157,7 +157,7 @@ struct NegCompradoresView: View {
             HStack(spacing: Esp.m) {
                 V4TaqAvatar(nombre: c.nombre ?? c.titulo, lado: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(c.titulo).btRol(BtLetra.bodyStrong).foregroundStyle(piel.bt.text1).lineLimit(1)
+                    Text(c.titulo).btRol(BtLetra.bodyStrong).foregroundStyle(piel.bt.text1).lineLimit(2)
                     if let correo = c.correo, correo != c.titulo {
                         Text(correo).btRol(BtLetra.caption).foregroundStyle(piel.bt.text2).lineLimit(1)
                     }

@@ -33,7 +33,7 @@ struct OrgPantalla<Dato: Equatable, Contenido: View>: View {
         GeometryReader { (g: GeometryProxy) in
             let dosColumnas: Bool = g.size.width >= Adaptable.corteExpandida && !Adaptable.esLetraGrande(tamanoLetra)
             VStack(spacing: 0) {
-                V4AdminBarraEdicion(titulo: titulo, alAtras: alAtras)
+                V4AdminBarraEdicion(titulo: titulo, dosColumnas: dosColumnas, alAtras: alAtras)
                 if eligeOrg && organizaciones.count > 1 { menu }
                 cuerpo(dosColumnas: dosColumnas)
             }

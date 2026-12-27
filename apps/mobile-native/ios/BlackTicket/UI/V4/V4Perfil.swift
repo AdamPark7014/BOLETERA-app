@@ -384,6 +384,7 @@ struct V4PerfilGrupo: View {
 
 struct V4PerfilFilaVista: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let fila: V4PerfilFila
     let ultima: Bool
 
@@ -409,6 +410,8 @@ struct V4PerfilFilaVista: View {
         }
     }
 
+    private var letraGrande: Bool { Adaptable.esLetraGrande(tamanoDeLetra) }
+
     private var contenido: some View {
         let c: V4Colores = piel.v4
         return HStack(spacing: V4Espacio.s4) {
@@ -427,9 +430,16 @@ struct V4PerfilFilaVista: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                // Con letra grande el valor baja debajo del título: a un lado partía las palabras («Aparien-cia»).
+                if letraGrande, let valor = fila.valor {
+                    Text(valor)
+                        .font(V4Rol.cuerpo.font)
+                        .foregroundStyle(c.tx2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let valor = fila.valor {
+            if !letraGrande, let valor = fila.valor {
                 Text(valor)
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx2)

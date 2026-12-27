@@ -887,10 +887,12 @@ struct HojaHistorialPuertaView: View {
             ScrollView {
                 ListaHistorialPuertaView(modelo: modelo)
                     .padding(.horizontal, Esp.l)
+                    .padding(.bottom, Esp.l)
             }
             V4Boton(titulo: "Cerrar", estilo: .secundario) { cerrar() }
                 .padding(.horizontal, Esp.l)
                 .padding(.vertical, Esp.m)
+                .v4PieFundido(fondo: piel.fondo)
         }
         .background(piel.fondo.ignoresSafeArea())
         .presentationDetents(Adaptable.esLetraGrande(tamanoDeLetra) ? [.large] : [.medium, .large])

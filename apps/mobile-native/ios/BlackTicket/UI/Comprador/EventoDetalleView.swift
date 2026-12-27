@@ -1089,12 +1089,18 @@ struct EventoInfoFila: View {
     let titulo: String
     var detalle: String? = nil
     var accion: String? = nil
+    /// Clave del ícono 3D; sin ella, el plano.
+    var modulo: String? = nil
 
     private var grande: Bool { Adaptable.esLetraGrande(tamano) }
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            IconoCuadro(sistema: icono, color: color, lado: 38)
+            if let modulo, V4IconoModulo.tieneImagen(modulo) {
+                V4IconoModulo(modulo, lado: 38)
+            } else {
+                IconoCuadro(sistema: icono, color: color, lado: 38)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 // La fecha, la hora y la dirección llevan cifras tabulares y, con letra grande, bajan de renglón.
                 Text(titulo)
@@ -1148,7 +1154,7 @@ struct EventoReembolsos: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            IconoCuadro(sistema: "arrow.uturn.backward", color: BtAccion.marca, lado: 38)
+            V4IconoModulo("reembolsos", lado: 38)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Reembolsos")
                     .font(Tipografia.texto(16, .semibold))
@@ -1214,7 +1220,7 @@ struct EventoDatos: View {
                 }
                 if parte != .cuandoDonde {
                     if let horario = evento.boxOfficeHours, !horario.isEmpty {
-                        EventoInfoFila(icono: "clock.fill", color: BtAccion.marca, titulo: "Taquilla", detalle: horario)
+                        EventoInfoFila(icono: "clock.fill", color: BtAccion.marca, titulo: "Taquilla", detalle: horario, modulo: "taquilla")
                     }
                     if let edad = evento.ageSummary, !edad.isEmpty {
                         EventoInfoFila(icono: "person.fill.checkmark", color: BtAccion.marca, titulo: edad)
@@ -1288,8 +1294,8 @@ struct EventoArtistas: View {
     var body: some View {
         if !artistas.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Con".uppercased())
-                    .font(Tipografia.titulo(22))
+                Text("Artistas")
+                    .font(V4Rol.seccion.font)
                     .foregroundStyle(piel.tinta)
                     .accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) {

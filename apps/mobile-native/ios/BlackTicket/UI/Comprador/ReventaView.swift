@@ -45,7 +45,6 @@ struct ReventaView: View {
     @Environment(CompradorNavegacion.self) private var nav
     @Environment(\.dynamicTypeSize) private var tamano
     @Environment(\.medidasComprador) private var medidas
-    @Environment(\.verticalSizeClass) private var claseVertical
 
     let eventId: String?
     let tituloEvento: String?
@@ -74,9 +73,7 @@ struct ReventaView: View {
     }
 
     /// Reventa v4 (teléfono vertical, letra normal); en iPad, iPhone acostado o letra enorme sigue la de siempre.
-    private var usaV4: Bool {
-        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && claseVertical != .compact && !Adaptable.esLetraGrande(tamano)
-    }
+    private var usaV4: Bool { piel.v2 }
 
     var body: some View {
         ScrollView {
@@ -290,7 +287,7 @@ struct ReventaView: View {
             } else {
                 CompradorRejilla(elementos: lista, columnas: columnasDeLista, separacion: usaV4 ? V4Espacio.s3 : Esp.s + Esp.mini) { (vendible: ReventaVendible) in
                     if usaV4 {
-                        V4ReventaVendible(vendible: vendible) {
+                        V4ReventaVendible(vendible: vendible, evento: carteles[vendible.eventoId]) {
                             hoja = .publicar(vendible.resumen)
                         }
                     } else {

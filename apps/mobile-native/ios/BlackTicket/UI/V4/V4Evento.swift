@@ -747,6 +747,7 @@ struct V4EventoRecinto: View {
 /// con lugares apartados, la cuenta atrás y «Continuar al pago». Mismos estados y mismas funciones que `EventoBarraAccion`.
 @MainActor
 struct V4EventoBarraAccion: View {
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
     let modelo: EventoModelo
@@ -787,7 +788,8 @@ struct V4EventoBarraAccion: View {
                         .v4Sombra(2, radio: V4Radio.xxl - 4, c)
                 }
             }
-            .compradorAnchoLegible(Adaptable.anchoForma)
+            // La barra mide lo mismo que la lista de arriba, no 640: en iPad quedaba metida hacia adentro.
+            .compradorAnchoLegible(embebida ? Adaptable.anchoContenido : Adaptable.anchoPanel)
             .padding(.horizontal, embebida ? V4Espacio.margen : V4Espacio.s4)
             .padding(.top, embebida ? V4Espacio.s1 : V4Espacio.s2)
             .padding(.bottom, embebida ? V4Espacio.s1 : V4Espacio.s2)
@@ -853,7 +855,8 @@ struct V4EventoBarraAccion: View {
         let sinMapa: Bool = !embebida && modelo.mapaUi.fase == .sinMapa
         let yaEligiendo: Bool = (embebida || sinMapa) && modelo.zonaAgotadaTocada == nil
         let titulo: String = yaEligiendo ? "Elige una zona" : FichaTresD.botonDeElegir(zonaAgotada: modelo.zonaAgotadaTocada)
-        if let apoyo, !sinMapa {
+        // En la hoja plegada y con letra grande solo cabe el botón; el «desde» ya va en los chips de zona de arriba.
+        if let apoyo, !sinMapa, !(embebida && yaEligiendo && Adaptable.esLetraGrande(tamanoDeLetra)) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: V4Espacio.s3) {
                     apoyoDePrecio(apoyo, c)

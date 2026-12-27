@@ -780,22 +780,20 @@ private fun V4MosaicosDelBoleto(
 }
 
 /**
- * Transferir, Reventa y Más en píldoras, con las mismas reglas de siempre: se apagan igual (boleto que ya no sirve o evento cancelado)
+ * Transferir y Reventa en píldoras (lo demás está a la vista abajo y en los tres puntos de arriba), con las mismas reglas de siempre: se apagan igual (boleto que ya no sirve o evento cancelado)
  * y abren las mismas hojas. Con letra grande, una debajo de otra a todo lo ancho.
  */
 @Composable
-private fun V4AccionesDelBoleto(activo: Boolean, onTransferir: () -> Unit, onVender: () -> Unit, onMas: () -> Unit) {
+private fun V4AccionesDelBoleto(activo: Boolean, onTransferir: () -> Unit, onVender: () -> Unit) {
     if (letraGrande()) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             V4PildoraDeAccion("Transferir", "transferencias", activo, "Transferir este boleto", Modifier.fillMaxWidth(), onTransferir)
             V4PildoraDeAccion("Reventa", "reventa", activo, "Vender este boleto en reventa", Modifier.fillMaxWidth(), onVender)
-            V4PildoraDeAccion("Más", "mas", true, "Más acciones del boleto", Modifier.fillMaxWidth(), onMas)
         }
     } else {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            V4PildoraDeAccion("Transferir", "transferencias", activo, "Transferir este boleto", Modifier.weight(1f, fill = false), onTransferir)
-            V4PildoraDeAccion("Reventa", "reventa", activo, "Vender este boleto en reventa", Modifier.weight(1f, fill = false), onVender)
-            V4PildoraDeAccion("Más", "mas", true, "Más acciones del boleto", Modifier.weight(1f, fill = false), onMas)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            V4PildoraDeAccion("Transferir", "transferencias", activo, "Transferir este boleto", Modifier.weight(1f), onTransferir)
+            V4PildoraDeAccion("Reventa", "reventa", activo, "Vender este boleto en reventa", Modifier.weight(1f), onVender)
         }
     }
 }
@@ -1104,7 +1102,7 @@ private fun V4BoletoAcostado(
                 )
                 V4AvisosDelBoleto(evento, captura, yaPaso, aviso, error)
                 if (boletos.size > 1) V4BoletosDeLaCompra(boletos, indice, titularFallback) { indice = it }
-                V4AccionesDelBoleto(activo = vigente, onTransferir = { onTransferir(actual) }, onVender = { onVender(actual) }, onMas = onMas)
+                V4AccionesDelBoleto(activo = vigente, onTransferir = { onTransferir(actual) }, onVender = { onVender(actual) })
                 if (!lugarDelEvento.isNullOrBlank()) {
                     val comoLlegar = opciones.firstOrNull { it.texto == COMO_LLEGAR }
                     V4TarjetaComoLlegar(recintoCorto(lugarDelEvento).orEmpty(), comoLlegar?.onClick)

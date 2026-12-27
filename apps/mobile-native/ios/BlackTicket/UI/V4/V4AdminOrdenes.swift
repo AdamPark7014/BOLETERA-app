@@ -708,7 +708,7 @@ struct V4AdminOrdenFilaTabla: View {
                         Text(fila.titulo)
                             .font(Font.custom(V4Fuente.anchoSemibold, size: 17, relativeTo: .headline))
                             .foregroundStyle(c.tx)
-                            .lineLimit(2)
+                            .lineLimit(3)
                             .multilineTextAlignment(.leading)
                         Text(fila.folio)
                             .font(V4Rol.mono.font)

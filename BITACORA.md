@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 09:49 UTC · claude-code (hilo de la app móvil) · Novena tanda: iPhone, iPad y Android acostado, letra grande y tableta
+
+- **Revisado a ojo:** 233 capturas de iPhone (oscuro y letra grande), 463 de Android (acostado, letra 2.0 y tableta) y 136 de iPad vertical.
+- **iPhone:** reventa, transferencias, abonos, pago y boleto usan siempre el diseño nuevo, también acostado y con letra grande; fechas «mié 30 dic»; íconos 3D; textos completos con letra grande.
+- **iPad:** al crear un evento, «Abren puertas» salía letra por letra; títulos y botón de volver en la misma línea que el contenido; las cuatro plantillas del mapa se leen completas; carteles grandes en «¿Qué te gusta ver?»; la barra de compra mide lo mismo que la lista.
+- **Android:** rótulos, iniciales y correos completos; la lista de zonas se apaga en la orilla; en tableta la columna corta se queda a la vista al bajar; carteles altos; sin el botón «Más» repetido en el boleto; ningún renglón empieza con «·».
+- **Robot de Android:** abre el evento desde Buscar si no está en Inicio, y encuentra Fechas, la revisión y las órdenes con pantalla baja.
+- **Verificación:** Android en verde (52085453157). iPhone (52086827304): 3,987 de 3,988; la otra esperaba la fecha con el formato anterior, corregida aquí y pendiente del CI de este commit.
+- **Falta:** capturas nuevas de todo esto, iPhone acostado, iPad acostado y accesibilidad; calificar por pantalla. Nada publicado.
+- **Paridad:** Web no aplica · API no aplica · Android hecho, sin capturas nuevas · iOS hecho, sin capturas nuevas.
+
 ## 27-12-2026 09:38 UTC · claude-code (hilo de caja y publicación) · Caja web nueva: prueba completa en verde y página en blanco en estudio
 
 - **Resultado (52086881420):** las 15 pruebas pasan; una venta mixta con el teléfono acostado abrió en blanco y pasó al repetir. Repetida 25 veces (52088495846): 24 bien y 1 con «WebKit encountered an internal error» al cargar la venta justo después de entrar.

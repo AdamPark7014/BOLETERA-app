@@ -103,7 +103,7 @@ struct V4AbonoTarjeta: View {
                         Text(abono.nombre)
                             .v4(.cifraM)
                             .foregroundStyle(abono.agotado ? c.tx2 : c.tx)
-                            .lineLimit(3)
+                            .v4Lineas(3)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                         if let temporada = abono.temporada {
@@ -127,7 +127,7 @@ struct V4AbonoTarjeta: View {
                     Text(descripcion)
                         .font(V4Rol.cuerpo.font)
                         .foregroundStyle(abono.agotado ? c.tx2 : c.tx)
-                        .lineLimit(3)
+                        .v4Lineas(3)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -356,6 +356,8 @@ struct V4AbonosOpciones: View {
             Text(Abonos.textoCantidad(modelo.cantidad))
                 .v4(.cifraM)
                 .foregroundStyle(c.tx)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel("Cantidad: \(Abonos.textoCantidad(modelo.cantidad))")
             boton(glifo: "plus", etiqueta: "Agregar un abono", activo: modelo.puedeAgregar) {
@@ -508,7 +510,7 @@ struct V4AbonoComprado: View {
                 Text(compra.nombre)
                     .v4(.cifraM)
                     .foregroundStyle(c.tx)
-                    .lineLimit(3)
+                    .v4Lineas(3)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(cantidadYTemporada)
                     .font(V4Rol.fuerte.font)

@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.v4
 
+import androidx.compose.foundation.rememberScrollState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -141,8 +142,9 @@ internal fun V4CobrosPantalla(
             ) {
                 BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     val dosColumnas = maxWidth >= 840.dp && LocalDensity.current.fontScale < 1.6f
+                    val rueda = rememberScrollState()
                     Column(
-                        Modifier.fillMaxSize().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 32.dp),
+                        Modifier.fillMaxSize().v4Desplazable(rueda).padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
@@ -172,7 +174,7 @@ internal fun V4CobrosPantalla(
                                 }
                                 if (dosColumnas) {
                                     Row(ancho, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                                        simulador(Modifier.weight(1f))
+                                        simulador(Modifier.weight(1f).v4SeQueda(rueda))
                                         listas(Modifier.weight(1.15f))
                                     }
                                 } else {

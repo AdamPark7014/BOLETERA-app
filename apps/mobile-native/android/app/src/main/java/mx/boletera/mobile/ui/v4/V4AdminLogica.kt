@@ -399,6 +399,9 @@ internal fun v4TextoDelArreglo(a: ArregloDePublicacion, p: PuntoDePublicacion): 
 
 /**
  * Une con espacios duros lo que va dentro de cada tramo separado por « · » («en 20 días», «Ciudad de México»), para que un texto que
- * no cabe en un renglón se parta solo en los puntos medios y nunca deje «días» solo en el renglón de abajo.
+ * no cabe en un renglón se parta solo después de los puntos medios: ni «días» solo abajo, ni un renglón que empiece con «·».
  */
-internal fun v4SinPartirTramos(texto: String): String = texto.split(" · ").joinToString(" · ") { it.replace(' ', '\u00A0') }
+internal fun v4SinPartirTramos(texto: String): String = texto.split(" · ").joinToString("\u00A0· ") { it.replace(' ', '\u00A0') }
+
+/** El punto medio se queda al final del renglón: ninguno empieza con «· ». Lo demás se parte como siempre. */
+internal fun String.sinPuntoAlInicio(): String = replace(" · ", "\u00A0· ")

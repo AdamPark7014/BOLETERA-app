@@ -513,7 +513,9 @@ struct PuertaEscanerView: View {
                 campoDemo.frame(maxWidth: 520)
             }
             #endif
-            if let irABuscar = irABuscar {
+            // Con letra grande y el aviso de «Deshacer» a la vista no caben los dos: por esos segundos queda la pestaña Buscar.
+            let hayDeshacer: Bool = modelo.entradaDeshacible != nil || modelo.avisoDeshacer != nil
+            if let irABuscar = irABuscar, completa || !hayDeshacer {
                 V4Boton(titulo: "Ir a Buscar", glifo: "magnifying-glass", estilo: .principal) {
                     irABuscar()
                 }

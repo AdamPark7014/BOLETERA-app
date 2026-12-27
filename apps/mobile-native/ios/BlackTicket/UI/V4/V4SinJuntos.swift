@@ -7,6 +7,7 @@ import SwiftUI
 @MainActor
 struct V4SinJuntosHoja: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let pendiente: SinJuntos
     /// «Continuar»: revisa que el apartado siga vigente y manda a pagar.
     let alContinuar: () -> Void
@@ -20,7 +21,7 @@ struct V4SinJuntosHoja: View {
                 HStack(alignment: .top, spacing: V4Espacio.s3) {
                     V4Glifo("warning", .relleno, tam: 28)
                         .foregroundStyle(c.warn)
-                    V4TextoSinCortes(CompraJuntos.aviso, rol: .titulo, maxLineas: 4, minimo: 0.8)
+                    V4TextoSinCortes(CompraJuntos.aviso, rol: .titulo, maxLineas: Adaptable.esLetraGrande(tamanoDeLetra) ? 8 : 4, minimo: 0.8)
                         .foregroundStyle(c.tx)
                         .accessibilityAddTraits(.isHeader)
                 }
@@ -72,10 +73,10 @@ struct V4SinJuntosHoja: View {
             .padding(.horizontal, V4Espacio.margen)
             .padding(.top, V4Espacio.s3)
             .padding(.bottom, V4Espacio.s3)
-            .background(c.bg)
+            .v4PieFundido()
         }
         .background(c.bg.ignoresSafeArea())
-        .presentationDetents([.medium, .large])
+        .presentationDetents(Adaptable.esLetraGrande(tamanoDeLetra) ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
         // Hay que decidir: los lugares siguen apartados mientras tanto.
         .interactiveDismissDisabled()

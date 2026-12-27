@@ -127,6 +127,8 @@ extension View {
 struct V4AdminBarraEdicion: View {
     @Environment(\.piel) private var piel
     let titulo: String
+    /// Con dos columnas el contenido llega a 1080; la barra empieza siempre en la misma línea que lo de abajo.
+    var dosColumnas = false
     let alAtras: () -> Void
 
     var body: some View {
@@ -140,7 +142,8 @@ struct V4AdminBarraEdicion: View {
                 .minimumScaleFactor(0.8)
                 .accessibilityAddTraits(.isHeader)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: dosColumnas ? 1080 : Adaptable.anchoPanel, alignment: .leading)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, V4Espacio.margen)
         .padding(.vertical, V4Espacio.s2)
         .v4CabeceraFundida()
@@ -455,8 +458,13 @@ struct V4AdminPieDeHoja<Contenido: View>: View {
         .frame(maxWidth: Adaptable.anchoPanel)
         .frame(maxWidth: .infinity)
         .background {
-            LinearGradient(colors: [c.bg.opacity(0), c.bg, c.bg], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea(edges: .bottom)
+            // Se funde solo en el aire de arriba: la lista ya no se lee detrás del primer renglón del pie.
+            VStack(spacing: 0) {
+                LinearGradient(colors: [c.bg.opacity(0), c.bg], startPoint: .top, endPoint: .bottom)
+                    .frame(height: V4Espacio.s5)
+                c.bg
+            }
+            .ignoresSafeArea(edges: .bottom)
         }
     }
 }

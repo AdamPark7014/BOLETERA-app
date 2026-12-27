@@ -1,5 +1,12 @@
 package mx.boletera.mobile.ui.v4
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -230,6 +237,27 @@ internal fun Modifier.v4Desplazable(
             )
         }
     }.verticalScroll(estado)
+}
+
+/**
+ * En dos columnas de distinto largo, la corta se queda a la vista mientras la larga sigue: sin esto, media tableta quedaba vacía al
+ * bajar. Si la columna es más alta que la pantalla, primero se recorre completa. Solo mueve el dibujo; no cambia medidas.
+ */
+@Composable
+internal fun Modifier.v4SeQueda(estado: ScrollState): Modifier {
+    var propio by remember { mutableIntStateOf(0) }
+    var renglon by remember { mutableIntStateOf(0) }
+    var arriba by remember { mutableIntStateOf(0) }
+    return onPlaced { yo ->
+        propio = yo.size.height
+        yo.parentLayoutCoordinates?.let {
+            renglon = it.size.height
+            arriba = it.positionInParent().y.roundToInt()
+        }
+    }.offset {
+        val sobra = (propio - estado.viewportSize).coerceAtLeast(0)
+        IntOffset(0, (estado.value - arriba - sobra).coerceIn(0, (renglon - propio).coerceAtLeast(0)))
+    }
 }
 
 /** Lo que pasa por debajo se desvanece antes de llegar a la barra, en vez de cortarse en línea recta. No recibe toques. */

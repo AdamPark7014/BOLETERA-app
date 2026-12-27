@@ -39,9 +39,12 @@ struct V4AdminCobrosView: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
-        VStack(spacing: 0) {
-            V4AdminBarraEdicion(titulo: "Comisiones e IVA", alAtras: alAtras)
-            contenido
+        GeometryReader { (g: GeometryProxy) in
+            let dosColumnas: Bool = g.size.width >= Adaptable.corteExpandida && !Adaptable.esLetraGrande(tamanoLetra)
+            VStack(spacing: 0) {
+                V4AdminBarraEdicion(titulo: "Comisiones e IVA", dosColumnas: dosColumnas, alAtras: alAtras)
+                contenido(dosColumnas: dosColumnas)
+            }
         }
         .background(c.bg.ignoresSafeArea())
         .task { await cargar() }
@@ -50,11 +53,9 @@ struct V4AdminCobrosView: View {
         }
     }
 
-    @ViewBuilder private var contenido: some View {
+    @ViewBuilder private func contenido(dosColumnas: Bool) -> some View {
         if let leidos, let tasas {
-            GeometryReader { (g: GeometryProxy) in
-                lista(leidos, tasas, dosColumnas: g.size.width >= Adaptable.corteExpandida && !Adaptable.esLetraGrande(tamanoLetra))
-            }
+            lista(leidos, tasas, dosColumnas: dosColumnas)
         } else if let error {
             V4AdminMensaje(
                 glifo: sinSenal ? "wifi-slash" : "warning", titulo: sinSenal ? "Sin señal" : "No se pudieron abrir las comisiones",

@@ -1,5 +1,7 @@
 package mx.boletera.mobile.ui.admin.eventos
 
+import mx.boletera.mobile.ui.v4.sinPuntoAlInicio
+import mx.boletera.mobile.ui.comprador.letraGrande
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -165,7 +167,7 @@ internal fun V4CampoDeRecinto(
                             Text("Elegir recinto", color = c.tx3, style = V4Letra.Strong)
                         } else {
                             Text(elegido.nombre, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text("${elegido.subtitulo} · ${elegido.textoDelMapa}", color = c.tx2, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text("${elegido.subtitulo} · ${elegido.textoDelMapa}".sinPuntoAlInicio(), color = c.tx2, style = V4Letra.Meta, maxLines = if (letraGrande()) 4 else 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     Box(Modifier.size(V4Dim.Tap), contentAlignment = Alignment.Center) { V4Icono(V4Gl.CaretDown, c.tx2, tam = 20.dp) }
