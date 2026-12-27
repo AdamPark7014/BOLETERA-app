@@ -237,9 +237,15 @@ export function Recintos({ lista }: { lista: Recinto[] }) {
       id="recintos"
       titulo={tresD ? 'Recintos en 3D' : 'Recintos'}
       sub="Antes de pagar, mira dónde vas a estar sentado."
+      lado={
+        <Link className="ver" href="/venues" prefetch={false}>
+          Ver recintos
+        </Link>
+      }
     >
+      {/* Una sola fila: el catálogo completo está a un toque. */}
       <div className="rec" data-scroll-x>
-        {lista.map((r) => (
+        {lista.slice(0, 4).map((r) => (
           <Link key={r.slug} className="rc" href={`/venues/${r.slug}`} prefetch={false}>
             <div className="plano">
               {/* eslint-disable-next-line @next/next/no-img-element -- render propio en webp */}
