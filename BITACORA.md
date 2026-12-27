@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 11:36 UTC · claude-code (hilo de caja y publicación) · caja nueva, segunda ronda de calificación (apagada)
+
+- **Medido con 52099827264** (15 de 15): tableta 7.4, computadora 7.2, teléfono 2.4 (por el rótulo de zona, que el auditor leía sin su fondo blanco).
+- **Corregido:** el rótulo lleva su propio fondo, el campo con el cursor se distingue, títulos de 28 px con el teléfono acostado, 8 px entre las flechas y el contador, y el folio en la misma escala de letra.
+- **Queda por decidir con Adam** (diseño acordado contra la regla): letra de 16 o 18, íconos del menú con color y el menú de abajo durante la venta.
+
 ## 27-12-2026 11:12 UTC · claude-code (hilo de caja y publicación) · caja nueva, primera ronda de calificación (apagada)
 
 - **Primera medición** de las once pantallas en los once tamaños, con las páginas fijas de 52095359070. No llega al 10: lo grave de verdad era el número de la butaca libre en oscuro, a 3:1.
