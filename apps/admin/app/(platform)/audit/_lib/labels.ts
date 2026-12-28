@@ -91,6 +91,7 @@ const ACTION_LABELS: Record<string, string> = {
   PAYMENT_MSI_UPDATED: 'Meses sin intereses cambiados',
   POS_HOLDS_RELEASE: 'Apartados de taquilla liberados',
   POS_SALE_REVIEW: 'Venta de taquilla revisada',
+  POS_SHIFT_CLOSED_FROM_PANEL: 'Caja cerrada desde el panel',
   PRICING_RATES_UPDATED: 'Cargos cambiados',
   PRICING_RECOMMENDATION_APPLIED: 'Precio aplicado',
   REFUND_RESERVED: 'Reembolso apartado',

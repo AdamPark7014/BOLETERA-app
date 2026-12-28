@@ -20,8 +20,8 @@ function createQueryClient(): QueryClient {
         refetchOnWindowFocus: false,
       },
       mutations: {
-        retry: (failureCount, error) => failureCount < 1 && isRetryableError(error),
-        retryDelay: 1_000,
+        // Un reembolso o un corte que se quedó sin respuesta pudo haber pasado: repetirlo lo decide la persona.
+        retry: false,
       },
     },
   });

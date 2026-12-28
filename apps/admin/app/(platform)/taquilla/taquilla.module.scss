@@ -516,3 +516,49 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+// Cerrar desde el panel una caja que quedó abierta (28-12-2026): botón al final del renglón, abajo si no cabe.
+.caja:has(.cierra) {
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  row-gap: 12px;
+  padding-block: 14px;
+}
+.cierra {
+  grid-column: 2 / -1;
+}
+.cerrar {
+  display: grid;
+  gap: 16px;
+  label {
+    display: grid;
+    gap: 6px;
+    color: var(--v4-tx);
+    font: 600 14px/1.3 var(--v4-f-text);
+  }
+  input {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 14px;
+    border: 1px solid var(--v4-line-2, #d6d3cc);
+    border-radius: 12px;
+    background: var(--v4-card);
+    color: var(--v4-tx);
+    font: 400 16px/1.3 var(--v4-f-text);
+    &:focus-visible {
+      outline: 2px solid var(--v4-gold);
+      outline-offset: 2px;
+    }
+    &[aria-invalid='true'] {
+      border-color: var(--v4-bad, #b3261e);
+    }
+  }
+  label:first-of-type input {
+    font-size: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  small {
+    color: var(--v4-tx-2);
+    font: 400 14px/1.4 var(--v4-f-text);
+  }
+}

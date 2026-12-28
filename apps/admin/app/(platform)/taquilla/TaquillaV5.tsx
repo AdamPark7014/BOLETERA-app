@@ -1,16 +1,23 @@
 'use client';
 
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { V4Icon, V4Skeleton } from '@boletera/ui';
 import { http } from '@/lib/http';
 import { hasCapability } from '@/lib/permissions';
-import { useCajasAbiertas, useZReports, type ZReport } from '@/lib/queries/reports';
+import {
+  useCajasAbiertas,
+  useZReports,
+  type CajaAbierta,
+  type ZReport,
+} from '@/lib/queries/reports';
 import { TAQUILLA_URL } from '@/lib/web-url';
 import { AnonymousView, useSession } from '../events/_shared/api-state';
 import { IconoModulo } from '../_v5/IconoModulo';
 import { entero } from '../_v5/numeros';
 import { pesos as dinero } from '../_listas/dinero';
 import { usePanelNuevo } from '../../sistema/_panel/contexto';
+import { CerrarCaja } from './CerrarCaja';
 import { DECIDE_PENDIENTES, PendientesSinRed } from './PendientesSinRed';
 import s from './taquilla.module.scss';
 
@@ -126,7 +133,9 @@ export function TaquillaV5() {
       {DECIDE_PENDIENTES.has(role ?? '') && session.token ? (
         <PendientesSinRed orgId={orgId} />
       ) : null}
-      {veCortes ? <Abiertas orgId={orgId} /> : null}
+      {veCortes ? (
+        <Abiertas orgId={orgId} cierra={nuevo && DECIDE_PENDIENTES.has(role ?? '')} />
+      ) : null}
       <div className={s.rej}>
         {veCortes ? <Cortes orgId={orgId} /> : null}
         <Reglas puedeCambiar={CAMBIA_CIEGO.has(role ?? '')} listo={Boolean(session.token)} />
@@ -333,8 +342,9 @@ function Cortes({ orgId }: { orgId: string | null }) {
 }
 
 /** Cajas abiertas ahora: quién atiende, desde cuándo y cuánto lleva (revisor, 25-12). */
-function Abiertas({ orgId }: { orgId: string | null }) {
+function Abiertas({ orgId, cierra }: { orgId: string | null; cierra: boolean }) {
   const nuevo = usePanelNuevo();
+  const [porCerrar, setPorCerrar] = useState<CajaAbierta | null>(null);
   const q = useCajasAbiertas(orgId);
   const cajas = q.data ?? [];
   return (
@@ -392,11 +402,30 @@ function Abiertas({ orgId }: { orgId: string | null }) {
                     {dinero(c.openingCash)}
                   </span>
                 </div>
+                {cierra ? (
+                  <button
+                    type="button"
+                    className={`${s.btnSec} ${s.cierra}`}
+                    aria-label={`Cerrar caja ${c.terminalName ?? ''}`.trim()}
+                    onClick={() => setPorCerrar(c)}
+                  >
+                    Cerrar caja
+                  </button>
+                ) : null}
               </li>
             );
           })}
         </ul>
       )}
+      {porCerrar ? (
+        <CerrarCaja
+          key={porCerrar.sessionId}
+          caja={porCerrar}
+          desde={cuando(porCerrar.startedAt)}
+          orgId={orgId}
+          onCerrar={() => setPorCerrar(null)}
+        />
+      ) : null}
     </section>
   );
 }
