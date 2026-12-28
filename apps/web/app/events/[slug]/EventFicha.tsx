@@ -49,7 +49,7 @@ import {
   type DatosFicha,
 } from '@/components/grande/ficha/Secciones';
 import type { FichaGrande } from '@/components/grande/ficha/tipos';
-import { colorDe } from '@/components/grande/nombres';
+import { colorDe, yaDiceCiudad } from '@/components/grande/nombres';
 import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 
 export type OfertaFicha = {
@@ -234,7 +234,7 @@ export function EventFicha(p: EventFichaProps) {
   const render3d = renderRecinto(venueName, p.slug);
   // La dirección suele traer ya la ciudad («Monterrey, N. L., Monterrey»): no se repite.
   const direccionRecinto =
-    venueAddress && venueCity && venueAddress.includes(venueCity)
+    venueAddress && yaDiceCiudad(venueAddress, venueCity)
       ? venueAddress
       : [venueAddress, venueCity].filter(Boolean).join(', ');
   const hasOffer = offers.length > 0;

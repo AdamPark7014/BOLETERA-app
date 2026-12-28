@@ -211,7 +211,7 @@ export default async function EventPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdSeguro(jsonLd) }}
       />
-      {grande ? <CabezaGrande ciudad={event.venue?.city} /> : <SiteHeader />}
+      {grande ? <CabezaGrande /> : <SiteHeader />}
       <AffiliateRefCapture refCode={ref} eventId={event.id} />
       <ScriptTema />
       <AbrirArriba />

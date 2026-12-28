@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { fotoArtista, type ArtistaPortada } from '@/lib/tienda/grande';
 import { Marco } from '../comunes';
+import { inicialesDe } from '../Foto';
 import { Bloque } from './Bloque';
 import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 
@@ -33,7 +34,7 @@ export function Escena({ artistas }: { artistas: EnEscena[] }) {
                 }
                 legado={{ ancho: 440, alto: 440 }}
                 className={g.retrato}
-                sinFoto={<span className={g.inicial}>{a.name.slice(0, 1).toUpperCase()}</span>}
+                sinFoto={<span className={g.inicial}>{inicialesDe(a.name)}</span>}
               />
               <b>{a.name}</b>
               <span>{a.role === 'SUPPORT' ? 'Invitado' : (a.genre ?? 'Estelar')}</span>

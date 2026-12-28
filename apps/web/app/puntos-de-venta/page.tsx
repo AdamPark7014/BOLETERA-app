@@ -6,6 +6,7 @@ import { longWhen } from '@/lib/event-display';
 import { zonaDelEvento } from '@/lib/tienda/zona';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { buildHubMetadata } from '@/lib/seo';
+import { tiendaGrande } from '@/lib/tienda/interruptor';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import { TicketState } from '@boletera/ui';
 import hub from '../hub.module.scss';
@@ -51,6 +52,7 @@ export default async function PointsOfSalePage() {
   } catch {
     failed = true;
   }
+  const grande = await tiendaGrande();
   const total = data.cities.reduce((sum, c) => sum + c.points.length, 0);
 
   return (
@@ -135,7 +137,10 @@ export default async function PointsOfSalePage() {
                           {/* La cifra de arriba y la lista cuadran: el resto se ve en el recinto. */}
                           {p.upcomingCount > Math.min(2, p.nextEvents.length) ? (
                             <Link href={`/venues/${p.slug}`} className={styles.more}>
-                              Ver los {p.upcomingCount} eventos
+                              {/* La cifra cuenta fechas; el recinto junta las de un mismo evento. */}
+                              {grande
+                                ? `Ver sus ${p.upcomingCount} fechas`
+                                : `Ver los ${p.upcomingCount} eventos`}
                             </Link>
                           ) : null}
                         </div>

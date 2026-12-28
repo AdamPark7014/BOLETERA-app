@@ -211,6 +211,7 @@ export function Calendario({
                     type="button"
                     data-ida={mes.huecos + i < idas ? '' : undefined}
                     aria-pressed={k === dia}
+                    data-hoy={k === datos.hoy ? '' : undefined}
                     disabled={!info?.total}
                     aria-label={`${n} ${info?.total ?? 0} ${info?.total === 1 ? 'evento' : 'eventos'}, ${fechaLarga(k)}`}
                     onClick={() => {

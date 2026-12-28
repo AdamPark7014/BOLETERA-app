@@ -26,6 +26,7 @@ import {
   Ver,
   type RecintoApi,
 } from './PaginaListas';
+import { yaDiceCiudad } from './nombres';
 import { Pasados } from './Pasados';
 import { PestanasEventos } from './PestanasEventos';
 import { PlanoRecinto } from './recinto/PlanoRecinto';
@@ -84,7 +85,11 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
     {
       icono: 'pin',
       titulo: 'Dirección',
-      texto: [recinto.address, recinto.postalCode ? `CP ${recinto.postalCode}` : '', recinto.city]
+      texto: [
+        recinto.address,
+        recinto.postalCode ? `CP ${recinto.postalCode}` : '',
+        yaDiceCiudad(recinto.address, recinto.city) ? '' : recinto.city,
+      ]
         .filter(Boolean)
         .join(' · '),
       enlace: {

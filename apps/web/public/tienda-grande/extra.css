@@ -2950,3 +2950,10 @@ main[data-vacio]:has(~ .bgc-sigue) {
     display: inline;
   }
 }
+/* Hoy se reconoce en el calendario aunque no tenga funciones. */
+.btg .cal-rej button[data-hoy] {
+  border-color: var(--gold);
+}
+.btg .cal-rej button[data-hoy]:disabled {
+  opacity: 0.7;
+}

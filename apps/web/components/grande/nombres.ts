@@ -42,6 +42,12 @@ export const enOrdenDeMenu = <T extends { clave: string }>(lista: T[]): T[] =>
 /** «CDMX» donde no cabe el nombre entero, como en la maqueta. */
 export const ciudadCorta = (c: string) => (c === 'Ciudad de México' ? 'CDMX' : c);
 
+/** ¿La dirección ya dice la ciudad? «…Azcapotzalco, CDMX, Ciudad de México» la repetía. */
+export const yaDiceCiudad = (direccion?: string | null, ciudad?: string | null) =>
+  !!direccion &&
+  !!ciudad &&
+  (direccion.includes(ciudad) || direccion.endsWith(ciudadCorta(ciudad)));
+
 export const hrefCategoria = (clave: string) => `/categoria/${encodeURIComponent(clave)}`;
 
 export const hrefBuscar = (filtros: Record<string, string | undefined>) => {
