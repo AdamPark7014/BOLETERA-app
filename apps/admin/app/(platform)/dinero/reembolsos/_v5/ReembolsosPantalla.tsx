@@ -370,7 +370,7 @@ function Devolucion({
         <V4Tag tone={plazo?.vencida ? 'bad' : (tonoDevolucion(d.status) as V4Tone)}>
           {plazo?.vencida ? plazo.texto : refundStatusLabel(d.status)}
         </V4Tag>
-        {plazo && !plazo.vencida ? <span className={s.plazo}>{plazo.texto}</span> : null}
+        {plazo && !plazo.vencida ? <span className={s.quedan}>{plazo.texto}</span> : null}
       </td>
       <td className={`${panel.num} ${panel.fuerte} ${s.celdaMonto}`}>−{pesos(d.amount)}</td>
       <td className={s.accion}>
