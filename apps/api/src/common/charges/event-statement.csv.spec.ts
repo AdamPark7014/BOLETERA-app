@@ -15,7 +15,7 @@ function statement(over: Partial<EventStatement> = {}): EventStatement {
     rows: [
       { key: 'TICKET_SALES', label: 'Venta de boletos', amount: 1000, count: 2 },
       { key: 'COMMISSION', label: '+Comisión de Black Ticket', amount: -100 },
-      { key: 'REFUNDS', label: 'Reembolsos (parte del boleto)', amount: -1740.96, vat: 0 },
+      { key: 'REFUNDS', label: 'Reembolsos', amount: -1740.96, vat: 0 },
       { key: 'FEE_X', label: 'Cargo, con coma', amount: 160, vat: 25.6, info: true },
     ],
     fees: [],
