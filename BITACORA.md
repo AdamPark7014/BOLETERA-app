@@ -11,6 +11,14 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Pruebas:** tienda 292, panel 262, tipos limpios. Fotos de la copia local en claro (390, 820, 1366; algunas en 1920) y en oscuro (promotor a 390, administrador a 1366).
 - **Pendiente:** otra ronda de revisores que no escribieron el código. No se publicó nada; los dos diseños siguen apagados.
 
+## 28-12-2026 15:40 UTC · claude-code (hilo de la tienda y el panel) · tercera tanda: lugares, pago y perfiles
+
+- **Tienda nueva** (`007439e9`): los lugares elegidos se dicen con zona, fila y asiento, y en el 3D llevan el letrero «Tus lugares»; la tableta vertical abre en el plano, con los precios por zona arriba; el pago muestra el desglose y «Pagar» sin bajar.
+- **Panel nuevo** (`04fcb840`): portal del promotor por módulos (Resumen, Ventas, Zonas, Aforo, Reportes, Sala, Accesos); en finanzas, Módulos abre con Dinero y Reembolsos usa el nombre corto; Hoy ya no pone seña verde contra un periodo casi vacío (dice «Antes $640.00»); en Equipo, «Dar de baja» va en el menú de cada persona; lo vendido por debajo de 1 % dice «<1 %», no 0.
+- **Compartido con taquilla:** `packages/ui/src/sistema/sistema.scss` acepta `data-v4-suelto` para que una pantalla v4 conserve sus espacios. Sin ese atributo nada cambia.
+- **Pruebas:** tienda 292, panel 262, tipos limpios. Fotos de la copia local en claro (390, 820, 1366; algunas en 1920) y en oscuro (promotor a 390, administrador a 1366).
+- **Pendiente:** otra ronda de revisores que no escribieron el código. No se publicó nada; los dos diseños siguen apagados.
+
 ## 28-12-2026 14:35 UTC · claude-code (hilo de la app móvil) · 1.1.0 (14) en el TestFlight de Adam y siguiente ronda en iPhone y iPad
 
 - **TestFlight:** Adam autorizó subirla a su TestFlight («Si súbela»). La 1.1.0 (14) sale de 0545027f, corrida 52300974569; Apple aceptó la carga. Sin revisión ni tienda.
