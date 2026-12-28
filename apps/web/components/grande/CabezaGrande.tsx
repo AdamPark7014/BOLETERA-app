@@ -32,7 +32,7 @@ async function leerFacetas() {
 /** Las mismas columnas que en la portada, con los recintos con más eventos y «Este fin de semana». */
 async function columnasCompletas(
   categorias: { clave: string }[],
-  ciudades: { nombre: string; href: string }[]
+  ciudades: { nombre: string; href: string; cuenta: number }[]
 ) {
   return columnasDePie({
     categorias,

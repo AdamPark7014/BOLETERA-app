@@ -4,6 +4,7 @@ import { useMemo, useState, type ComponentType } from 'react';
 import type { Seat3D, Venue3DViewerProps } from '@boletera/venue-3d';
 import { flatSeats, normalizeSeatMap } from '@boletera/venue-engine';
 import { detectarEntornoVisor, esTelefonoTactil, visorRealistaActivo } from '@/lib/tienda/visor';
+import { esAireLibre } from '@/lib/tienda/aire-libre';
 import { asientoTipico } from '@/lib/tienda/asiento-tipico';
 import { asientosVisor } from './asientos-visor';
 import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
@@ -24,12 +25,15 @@ export function VistaPorZona({
   zonas,
   zonaDe,
   categoria,
+  recinto,
 }: {
   mapData: unknown;
   zonas: ZonaVista[];
   /** La zona (su clave) a la que pertenece una sección del plano. */
   zonaDe: (slug: string, nombre: string) => string | undefined;
   categoria?: string | null;
+  /** Nombre del recinto: de él sale si se dibuja a cielo abierto. */
+  recinto?: string | null;
 }) {
   const [vista, setVista] = useState<Vista | null>(null);
   const [Visor, setVisor] = useState<ComponentType<Venue3DViewerProps> | null>(null);
@@ -87,6 +91,7 @@ export function VistaPorZona({
               mode="seat"
               realista={visorRealistaActivo(detectarEntornoVisor())}
               ligero={esTelefonoTactil()}
+              aireLibre={esAireLibre(recinto)}
               categoria={categoria ?? undefined}
               chrome={false}
               height={esTelefonoTactil() ? 240 : 360}

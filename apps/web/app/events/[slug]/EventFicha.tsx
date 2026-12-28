@@ -1089,6 +1089,7 @@ export function EventFicha(p: EventFichaProps) {
               ) : null}
               {grande && conMapa ? (
                 <VistaPorZona
+                  recinto={venueName}
                   mapData={mapData}
                   zonas={zonasPrecio}
                   zonaDe={zonaDeSeccion}

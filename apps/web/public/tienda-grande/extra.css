@@ -2680,3 +2680,140 @@ main[data-vacio]:has(~ .bgc-sigue) {
   min-height: 0;
   background: none;
 }
+
+/* El precio con centavos no empuja «Comprar» fuera de la tarjeta: «desde» va arriba del precio. */
+.btg .l-pie .l-precio {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.1;
+}
+.btg .l-pie .l-precio b {
+  margin-left: 0;
+}
+.btg .l-pie .acc {
+  flex: none;
+}
+
+/* Esta semana: la hora con su aviso en un renglón y el recinto en el suyo. */
+.btg .fila .fila-hora {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.btg .fila p + p {
+  margin-top: 2px;
+}
+
+/* «Lo más comprado» en el teléfono: del 2 en adelante, tarjetas como las de la semana, con el número sobre la foto. */
+@media (max-width: 699px) {
+  .btg .rank li:nth-child(n + 2) .pos {
+    position: relative;
+    grid-template-columns: 108px minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--line2);
+    border-radius: var(--r2);
+    background: var(--bg1);
+  }
+  .btg .rank li:nth-child(n + 2) .foto {
+    width: 108px;
+    height: 100%;
+    min-height: 150px;
+    border-radius: 0;
+  }
+  .btg .rank li:nth-child(n + 2) .num {
+    position: absolute;
+    z-index: 2;
+    top: 12px;
+    left: 10px;
+    font-size: 3.25rem;
+    text-align: left;
+    filter: drop-shadow(0 2px 8px rgb(0 0 0 / 90%));
+  }
+  .btg .rank li:nth-child(n + 2) .pos > div:last-child {
+    display: flex;
+    flex-direction: column;
+    padding: 16px 16px 16px 0;
+  }
+  .btg .rank li:nth-child(n + 2) .pos-pie {
+    margin-top: auto;
+    padding-top: 12px;
+  }
+}
+
+/* Tarjetas del mismo renglón: precio y botón a la misma altura. */
+@media (min-width: 700px) {
+  .btg .rank li:nth-child(n + 2) .pos > div:last-child {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  .btg .rank li:nth-child(n + 2) .pos-pie {
+    margin-top: auto;
+    padding-top: 12px;
+  }
+}
+.btg .ult .ul > div:last-child {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+.btg .ult .pos-pie {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+/* En tableta las seis categorías caben enteras: nada se difumina. */
+@media (min-width: 760px) and (max-width: 1099px) {
+  .btg .hdr .tira {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* Los filtros acompañan a los resultados al bajar, con su propio desplazamiento. */
+@media (min-width: 1100px) and (min-height: 560px) {
+  .btg .l-res > .l-filtros {
+    position: sticky;
+    top: calc(var(--hh, 82px) + 16px);
+    max-height: calc(100vh - var(--hh, 82px) - 32px);
+  }
+  .btg .l-res > .l-filtros .l-f-cuerpo {
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(246 223 164 / 35%) transparent;
+  }
+}
+
+/* «Ejemplo» junto a la fecha: con aire, no pegado a la ciudad. */
+.btg p > .ejemplo {
+  margin-left: 4px;
+}
+
+/* Portada: la foto que sale se apaga antes de que entre la otra; dos caras encimadas se leían como un error. */
+.btg .slide {
+  transition:
+    opacity 0.32s ease-in,
+    visibility 0.32s;
+}
+.btg .slide.activa {
+  transition: opacity 0.7s ease-out 0.26s;
+}
+
+/* Preventas: «La venta abre en» va pegado a su reloj aunque la tarjeta tenga menos renglones. */
+.btg .pre-c .cuerpo > p:has(+ .regresiva) {
+  margin-top: auto;
+}
+
+/* Últimos lugares: cuántos boletos quedan va siempre en su renglón, no a veces al lado y a veces abajo. */
+.btg .ult .zonas {
+  flex-wrap: wrap;
+}
+.btg .ult .zonas em {
+  flex-basis: 100%;
+  margin-left: 0;
+}

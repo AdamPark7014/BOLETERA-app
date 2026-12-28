@@ -6,7 +6,6 @@ import { useState } from 'react';
 import { precioCorto } from '@/lib/tienda/precio';
 import { aptoAlFrente } from '@/lib/tienda/portada-curar';
 import { enFinDeSemana, type Portada } from '@/lib/tienda/portada';
-import { unirConPunto } from '@/lib/tienda/separadores';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
 import { colorDe, hrefBuscar } from './nombres';
@@ -153,9 +152,10 @@ export function Semana({
                       <h3>
                         <Nombre titulo={e.titulo} />
                       </h3>
-                      <p>
-                        {unirConPunto([`${e.hora}\u00A0h`, e.recinto])} <Muestra si={e.muestra} />
+                      <p className="fila-hora">
+                        {`${e.hora}\u00A0h`} <Muestra si={e.muestra} />
                       </p>
+                      {e.recinto ? <p>{e.recinto}</p> : null}
                     </div>
                     <div className="precio">
                       {e.agotado ? (

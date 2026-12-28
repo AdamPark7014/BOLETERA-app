@@ -182,7 +182,7 @@ export function CarrilArtistas({ id, artistas }: { id: string; artistas: Artista
             <h3>{a.name}</h3>
             {a.genre ? <p>{a.genre}</p> : null}
             <p className="c">
-              {a.upcomingCount ?? 0} {a.upcomingCount === 1 ? 'fecha' : 'fechas'}
+              {`${a.upcomingCount ?? 0}\u00a0${a.upcomingCount === 1 ? 'fecha' : 'fechas'}`}
             </p>
           </div>
         </Link>

@@ -99,7 +99,7 @@ export function PortadaGrande({
   const atajos = (
     [
       ['semana', 'Esta semana', 'reloj'],
-      ['preventas', 'Preventas abiertas', 'campana'],
+      ['preventas', 'Preventas', 'campana'],
       ['ultimos', 'Últimos lugares', 'boleto'],
       ['familia', 'Para niños', 'globo'],
       ['recintos', 'Planos 3D', 'cubo'],

@@ -364,10 +364,13 @@ export function VenueArchitecture({
   realista = false,
   metro = 1,
   arena = false,
+  aireLibre = false,
 }: {
   realista?: boolean;
   /** Arena: sin las líneas de luz cálida onduladas del muro (son de una sala con escenario al frente). */
   arena?: boolean;
+  /** A cielo abierto (solo con el dibujo realista): sin muros ni techo, y el suelo se extiende más allá de las gradas. */
+  aireLibre?: boolean;
   /** Unidades del mundo por metro (solo con el dibujo realista: la altura de la sala y las luces de pared van en metros). */
   metro?: number;
   seats: LaidOutSeat[];
@@ -377,8 +380,8 @@ export function VenueArchitecture({
   look?: { floor: string | null; wall: string | null; roof: boolean; houseLights: boolean };
 }) {
   const floorColor = look ? look.floor : '#18171b';
-  const wallColor = look ? look.wall : '#9a96a0';
-  const showRoof = look ? look.roof : true;
+  const wallColor = aireLibre ? null : look ? look.wall : '#9a96a0';
+  const showRoof = !aireLibre && (look ? look.roof : true);
   const showHouseLights = look ? look.houseLights && !realista : true;
   const b = useMemo(() => venueBounds(seats, stage), [seats, stage]);
   const wallH = realista ? techoRealista(b, metro) : b.top + Math.max(2, (b.rx + b.rz) * 0.14);
@@ -402,7 +405,7 @@ export function VenueArchitecture({
         ? conResplandor(
             new THREE.MeshStandardMaterial({
               // Piso negro: la sala está a oscuras y casi toda la luz sale del escenario.
-              color: new THREE.Color('#06070a'),
+              color: new THREE.Color(aireLibre ? '#1d2230' : '#06070a'),
               roughness: 0.46,
               metalness: 0.1,
               transparent: true,
@@ -411,7 +414,7 @@ export function VenueArchitecture({
             { ruido: 0.08, ruidoEscala: 0.9, resplandor: 0.9 }
           )
         : null,
-    [realista, floorColor, floorFade]
+    [realista, floorColor, floorFade, aireLibre]
   );
   const madera = useMemo(() => {
     if (!realista) return null;
@@ -439,7 +442,7 @@ export function VenueArchitecture({
   const lineasMuro = useMemo(() => {
     // Solo en una sala grande, con la pared de fondo lejos: en un teatro o un recinto chico el tubo cruza junto a la pantalla y parece una
     // barra suelta.
-    if (!realista || arena || seats.length < 3000) return [];
+    if (!realista || arena || aireLibre || seats.length < 3000) return [];
     const perim = Math.PI * (3 * (b.rx + b.rz) - Math.sqrt((3 * b.rx + b.rz) * (b.rx + 3 * b.rz)));
     const ciclos = Math.max(6, Math.round(perim / (14 * metro)));
     // A 5 y 8.5 m del piso (no sobre la última fila): son las que se ven en los muros junto al escenario, a la altura del ojo.
@@ -472,7 +475,7 @@ export function VenueArchitecture({
     tubos[0]!.dispose();
     tubos[1]!.dispose();
     return [claras, tubos[2]!];
-  }, [realista, arena, seats.length, b, wallH, metro]);
+  }, [realista, arena, aireLibre, seats.length, b, wallH, metro]);
   const ribbonY = b.top + 0.55;
   const ribbonH = Math.max(0.16, (b.rx + b.rz) * 0.012);
   const exitSigns = useMemo(() => {
@@ -511,7 +514,11 @@ export function VenueArchitecture({
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
           position={[b.cx, -0.02, b.cz]}
-          scale={realista ? [b.rx * 1.02, b.rz * 1.02, 1] : undefined}
+          scale={
+            realista
+              ? [b.rx * (aireLibre ? 1.7 : 1.02), b.rz * (aireLibre ? 1.7 : 1.02), 1]
+              : undefined
+          }
           receiveShadow
         >
           {pisoReal ? (

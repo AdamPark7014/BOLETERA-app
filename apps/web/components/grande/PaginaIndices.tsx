@@ -235,7 +235,7 @@ export async function IndiceRecintos({ ciudad }: { ciudad?: string } = {}) {
               aria-current={puesta ? undefined : 'page'}
               scroll={false}
             >
-              Todas
+              Todos
               <small>{completos.length}</small>
             </Link>
             {ciudades.map(([c, n]) => (

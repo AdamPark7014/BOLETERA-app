@@ -10,7 +10,7 @@ export function columnasDePie({
   finde,
 }: {
   categorias: { clave: string }[];
-  ciudades: { nombre: string; href: string }[];
+  ciudades: { nombre: string; href: string; cuenta?: number }[];
   recintos?: { slug: string; nombre: string }[];
   finde?: { desde: string; hasta: string };
 }): ColumnaPie[] {
@@ -41,7 +41,13 @@ export function columnasDePie({
     },
     {
       titulo: 'Ciudades',
-      enlaces: ciudades.slice(0, 6).map((c) => ({ texto: c.nombre, href: c.href })),
+      // Las de más eventos primero; con empate, por nombre: así el pie es el mismo en todas las pantallas.
+      enlaces: [...ciudades]
+        .sort(
+          (a, b) => (b.cuenta ?? 0) - (a.cuenta ?? 0) || a.nombre.localeCompare(b.nombre, 'es-MX')
+        )
+        .slice(0, 6)
+        .map((c) => ({ texto: c.nombre, href: c.href })),
     },
     {
       titulo: 'Recintos',

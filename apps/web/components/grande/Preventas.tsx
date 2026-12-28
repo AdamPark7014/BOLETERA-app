@@ -86,7 +86,7 @@ export function Preventas({ lista, ahora }: { lista: Preventa[]; ahora: string }
                   ))}
                 </div>
                 <Link className="btn btn-linea" href={e.href} prefetch={false}>
-                  Ver preventa <Ico id="flecha" />
+                  {e.abre ? 'Ver evento' : 'Entrar a la preventa'} <Ico id="flecha" />
                 </Link>
               </div>
             </article>

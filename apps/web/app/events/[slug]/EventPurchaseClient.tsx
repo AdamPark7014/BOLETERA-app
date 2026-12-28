@@ -24,6 +24,7 @@ import {
 } from '@/components/seatmap/session';
 import { HoldErrorNotice } from '@/components/seatmap/HoldErrorNotice';
 import { flatSeats, normalizeSeatMap, resolveOfferForSection } from '@boletera/venue-engine';
+import { esAireLibre } from '@/lib/tienda/aire-libre';
 import type { PantallaEscenario, Venue3DViewerProps } from '@boletera/venue-3d';
 import { precioCorto } from '@/lib/tienda/precio';
 import { detectarEntornoVisor, esTelefonoTactil, visorRealistaActivo } from '@/lib/tienda/visor';
@@ -1189,6 +1190,8 @@ export function EventPurchaseClient({
         onSinMemoria={sinMemoria3d}
         onListo={grande ? () => setVisorListo(true) : undefined}
         etiquetasSobreButacas={grande}
+        zonasDeColor={grande}
+        aireLibre={grande && esAireLibre(venueName)}
         pantalla={pantalla}
         height={inmAlto ?? (estrecho ? 400 : 560)}
         currency={currency}

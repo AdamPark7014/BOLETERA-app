@@ -296,6 +296,13 @@ export interface Venue3DViewerProps {
   onSinMemoria?: () => void;
   /** Los rótulos de zona se posan sobre una butaca de su zona (en graderíos curvos el promedio cae en la de enfrente). */
   etiquetasSobreButacas?: boolean;
+  /**
+   * Solo con el dibujo realista: en la vista general cada butaca libre lleva el color de su zona (el mismo de la lista de precios).
+   * Desde un asiento la sala conserva su tapiz. Sin ella, el tapiz de siempre.
+   */
+  zonasDeColor?: boolean;
+  /** Solo con el dibujo realista: recinto a cielo abierto (estadio, explanada, plaza): sin muros ni techo, con el cielo del atardecer. */
+  aireLibre?: boolean;
   /** Avisa una vez, cuando la escena ya pintó sus primeros cuadros: quien lo use puede tapar la espera y quitarla. */
   onListo?: () => void;
 }
@@ -1272,10 +1279,16 @@ function Scene({
   etiquetasZona = true,
   etiquetasSobreButacas = false,
   capaDirecta = false,
+  aireLibre = false,
+  pisoDeZona = false,
 }: {
   etiquetasSobreButacas?: boolean;
   /** El mapa de colores de la capa ya viene hecho para la sala a oscuras (Precio por zona, Ocupación): no se vuelve a «aclarar». */
   capaDirecta?: boolean;
+  /** Recinto a cielo abierto (ver `Venue3DViewerProps.aireLibre`). */
+  aireLibre?: boolean;
+  /** Las zonas de pie llevan su color en el piso. */
+  pisoDeZona?: boolean;
   realista?: boolean;
   pantalla?: PantallaEscenario;
   categoria?: string;
@@ -1392,8 +1405,9 @@ function Scene({
   const metro = (seatSize ?? 0.3) / 0.5;
   // Realista: sala o arena y quién sale en el escenario según el tipo de evento.
   const tipoRecinto = useMemo(
-    () => tipoDeRecinto(venueSeats.length, stageKind),
-    [venueSeats.length, stageKind]
+    // A cielo abierto el escenario es el de una arena: sin proscenio, telones ni ciclorama.
+    () => (aireLibre ? 'arena' : tipoDeRecinto(venueSeats.length, stageKind)),
+    [venueSeats.length, stageKind, aireLibre]
   );
   const elenco = useMemo(() => elencoDeCategoria(categoria), [categoria]);
   // Realista, partido: cuánto piso libre queda entre la cancha y la primera grada (ahí van la mesa de jueces, las bancas, las vallas y los túneles).
@@ -1455,7 +1469,7 @@ function Scene({
         phoneFraming,
         realista,
         // Una arena (concierto o partido) no se ve «desde adentro» de una sala: tiene su vista aérea de siempre.
-        stagePose && tipoRecinto === 'sala'
+        stagePose && (tipoRecinto === 'sala' || aireLibre)
           ? {
               w: stagePose.width,
               d: stagePose.depth,
@@ -1468,7 +1482,7 @@ function Scene({
         pantallaEnMundo && stageKind !== 'field'
           ? { x: pantallaEnMundo.x, y: pantallaEnMundo.arriba, z: pantallaEnMundo.z }
           : undefined,
-        tipoRecinto === 'arena' && stagePose
+        tipoRecinto === 'arena' && stagePose && !aireLibre
           ? {
               concierto: stageKind !== 'field',
               escenario: {
@@ -1489,6 +1503,7 @@ function Scene({
       seatSize,
       tipoRecinto,
       pantallaEnMundo,
+      aireLibre,
     ]
   );
 
@@ -1669,7 +1684,15 @@ function Scene({
     (tipoRecinto === 'arena' || Boolean(gaZones && gaZones.length > 0));
   // Concierto con pista (dibujo realista): haces suaves de la armadura sobre las primeras filas de la gente.
   const hacesPista = useMemo(() => {
-    if (!penumbraDeConcierto || !stagePose || !pantallaEnMundo || !gaZones || gaZones.length === 0)
+    // A cielo abierto, o con cada zona de su color, los haces se leían como niebla: se quedan los del escenario.
+    if (
+      aireLibre ||
+      pisoDeZona ||
+      !penumbraDeConcierto ||
+      !stagePose ||
+      !pantallaEnMundo ||
+      !gaZones?.length
+    )
       return null;
     let hx = bounds0.cx - stagePose.x;
     let hz = bounds0.cz - stagePose.z;
@@ -1686,7 +1709,16 @@ function Scene({
       haciaPista: { x: hx, z: hz },
       ancho: stagePose.width,
     };
-  }, [penumbraDeConcierto, stagePose, pantallaEnMundo, gaZones, bounds0, metro]);
+  }, [
+    aireLibre,
+    pisoDeZona,
+    penumbraDeConcierto,
+    stagePose,
+    pantallaEnMundo,
+    gaZones,
+    bounds0,
+    metro,
+  ]);
   // El público de adorno: desde un asiento (sala llena de ejemplo; los lugares elegidos se quedan libres) y en la portada
   // (`publicoModo: 'lleno'`) sin nada elegido. Al comprar (`'vendidos'`, por omisión) solo hay personas en lo vendido. Nunca con
   // capas de datos o enfoque.
@@ -1735,7 +1767,7 @@ function Scene({
   }, [vistaEjemplo, onEjemplo]);
   // Realista: la luz de la sala la dan el resplandor del escenario y el entorno; las luces generales solo rellenan.
   // La vista general (portada) lleva un poco más de luz de sala que la sentada: el render de Blender se lee mejor así.
-  const kSala = fromSeat ? 1 : 1.55;
+  const kSala = (fromSeat ? 1 : 1.55) * (aireLibre ? 1.25 : 1);
   const L = realista
     ? {
         ...theme.light,
@@ -1766,8 +1798,12 @@ function Scene({
       />
       {realista ? (
         <FondoDegradado
-          arriba={luminancia(theme.background) < 0.3 ? '#02030a' : '#e4e6ea'}
-          abajo={luminancia(theme.background) < 0.3 ? '#080b14' : '#f4f5f6'}
+          arriba={
+            luminancia(theme.background) < 0.3 ? (aireLibre ? '#060d22' : '#02030a') : '#e4e6ea'
+          }
+          abajo={
+            luminancia(theme.background) < 0.3 ? (aireLibre ? '#22305c' : '#080b14') : '#f4f5f6'
+          }
           radio={120}
         />
       ) : null}
@@ -1810,6 +1846,7 @@ function Scene({
       <VenueArchitecture
         realista={realista}
         arena={tipoRecinto === 'arena'}
+        aireLibre={aireLibre}
         metro={metro}
         seats={venueSeats}
         stage={stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }}
@@ -2014,6 +2051,7 @@ function Scene({
           ambiente={pistaDeAdorno}
           realista={realista}
           occupancyColor={occupancyMode ? occupancyColor : undefined}
+          pisoDeZona={pisoDeZona}
           phones={concertMood}
           onPickZone={onPickGaZone}
         />
@@ -2145,6 +2183,18 @@ function Scene({
   );
 }
 
+/** El color de una zona como tela de butaca: el mismo tono de la lista de precios, más hondo para que la luz de la sala no lo deslave. */
+function tapizDeZona(crudo: string): string {
+  const c = new THREE.Color(crudo);
+  const hsl = { h: 0, s: 0, l: 0 };
+  c.getHSL(hsl);
+  c.setHSL(hsl.h, Math.min(0.55, hsl.s * 1.15), Math.min(0.4, hsl.l * 0.58));
+  // La luz cálida de la sala se come el azul: el turquesa salía verde y el lila, rosa. Se le devuelve antes de pintar.
+  c.g = Math.min(1, c.g * 1.08);
+  c.b = Math.min(1, c.b * 1.6);
+  return `#${c.getHexString()}`;
+}
+
 export function Venue3DViewer({
   selectedSeat,
   seats = [],
@@ -2190,6 +2240,8 @@ export function Venue3DViewer({
   onSinMemoria,
   onListo,
   etiquetasSobreButacas,
+  zonasDeColor = false,
+  aireLibre = false,
 }: Venue3DViewerProps) {
   // El ligero manda: sin el dibujo realista (que cuesta más) ni sus efectos.
   const realista = realistaProp && !ligero;
@@ -2465,6 +2517,31 @@ export function Venue3DViewer({
     return heatBySeat.size ? heatBySeat : null;
   }, [heatMode, laidOut, priceRange, precioPorZona, colorZonaPorId]);
 
+  // Vista general con cada zona de su color (sin capa puesta y sin estar sentado).
+  const pintarZonas =
+    zonasDeColor &&
+    precioPorZona &&
+    heatMode === 'off' &&
+    mode !== 'seat' &&
+    cameraCommand?.kind !== 'seatView';
+  const zonasBySeat = useMemo(() => {
+    if (!pintarZonas) return null;
+    const color = new Map<string, string>();
+    const tapices = new Map<string, string>();
+    for (const crudo of colorZonaPorId.values())
+      if (!tapices.has(crudo)) tapices.set(crudo, tapizDeZona(crudo));
+    for (const s of laidOut) {
+      if (s.decorative) continue;
+      if (s.status === 'blocked' || s.visibility?.blocked) color.set(s.id, CAPA_BLOQUEADO);
+      else if (s.status === 'sold' || s.status === 'held') color.set(s.id, CAPA_OCUPADO);
+      else {
+        const crudo = colorZonaPorId.get(s.id) ?? BT.textTertiary;
+        color.set(s.id, tapices.get(crudo) ?? crudo);
+      }
+    }
+    return color;
+  }, [pintarZonas, laidOut, colorZonaPorId]);
+
   // Ocupación por sección: cuánta gente hay en cada lado del recinto.
   const occupancy = useMemo(() => {
     const bySection = new Map<string, { total: number; taken: number }>();
@@ -2520,7 +2597,7 @@ export function Venue3DViewer({
         ? priceHeatBySeat
         : heatMode === 'occupancy'
           ? occupancyHeatBySeat
-          : null;
+          : zonasBySeat;
 
   const hasPricedSeats = Boolean(priceRange && priceRange.max > 0);
   const showHeatToolbar = hasPricedSeats || Boolean(mapData);
@@ -2882,8 +2959,13 @@ export function Venue3DViewer({
             toWorld={toWorld}
             occupancyMode={heatMode === 'occupancy'}
             capaDirecta={
-              realista && (heatMode === 'occupancy' || (heatMode === 'price' && precioPorZona))
+              realista &&
+              (heatMode === 'occupancy' ||
+                (heatMode === 'price' && precioPorZona) ||
+                zonasBySeat !== null)
             }
+            aireLibre={realista && aireLibre}
+            pisoDeZona={zonasBySeat !== null}
             stageKind={stage?.kind}
             onPickGaZone={pickGaZone}
             turnToken={turnToken}

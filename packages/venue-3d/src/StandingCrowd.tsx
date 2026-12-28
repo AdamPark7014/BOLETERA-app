@@ -128,6 +128,7 @@ export function StandingCrowd({
   phones = false,
   ambiente = false,
   realista = false,
+  pisoDeZona = false,
 }: {
   /** Tocar el piso de la zona la elige para comprar por cantidad. */
   onPickZone?: (zone: GaZone3D) => void;
@@ -146,6 +147,8 @@ export function StandingCrowd({
   ambiente?: boolean;
   /** Dibujo realista: piso y gente reciben el resplandor del escenario. */
   realista?: boolean;
+  /** El piso lleva el color de su zona a la vista (con las butacas pintadas por zona), no solo insinuado. */
+  pisoDeZona?: boolean;
 }) {
   const body = useMemo(() => (ambiente ? cuerpoLigero() : bodyGeometry()), [ambiente]);
   const head = useMemo(() => (ambiente ? cabezaLigera() : headGeometry()), [ambiente]);
@@ -316,7 +319,8 @@ export function StandingCrowd({
             : _floor
                 .set(z.color ?? '#8a6a3d')
                 // Piso de pista real: concreto oscuro bajo la gente; el tono de la zona apenas se insinúa.
-                .lerp(new THREE.Color(realista ? '#262330' : '#0e0d0f'), realista ? 0.9 : 0.9)
+                .lerp(new THREE.Color(realista ? '#262330' : '#0e0d0f'), pisoDeZona ? 0.6 : 0.9)
+                .multiplyScalar(pisoDeZona ? 0.42 : 1)
                 .getStyle();
           const m = new THREE.MeshStandardMaterial({
             color,
@@ -333,7 +337,7 @@ export function StandingCrowd({
             mat: realista ? conResplandor(m, { resplandor: 1.8 }) : m,
           };
         }),
-    [zones, toWorld, occupancyColor, realista]
+    [zones, toWorld, occupancyColor, realista, pisoDeZona]
   );
 
   // Realista y de adorno: la gente de la pista son los mismos recortes de personas de espaldas del público de las butacas, de pie (con el

@@ -5,11 +5,12 @@
 // imagen.
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import type { Seat3D, Venue3DViewerProps } from '@boletera/venue-3d';
 import type { SeatMapData } from '@boletera/shared';
 import { API_BASE } from '@/lib/api';
 import { SOBRIOS } from '@/lib/tienda/plano';
+import { esAireLibre } from '@/lib/tienda/aire-libre';
 import { AL_ACERCARSE, precargarAlVer } from '@/lib/tienda/precarga-3d';
 import { dibujoPlano } from '@/lib/tienda/plano-dibujo';
 import { detectarEntornoVisor, esTelefonoTactil, visorRealistaActivo } from '@/lib/tienda/visor';
@@ -23,7 +24,12 @@ const VistaPorZona = dynamic(() => import('../ficha/VistaPorZona').then((m) => m
 type Plano = { mapa: SeatMapData; dibujo: string; zonas: ZonaVista[]; asientos: Seat3D[] };
 type Modo = '3d' | '2d' | 'girar';
 
-const porSeccion = (_slug: string, nombre: string) => nombre;
+/** «Nivel 300 · 301», «Platea 103»… las secciones de un mismo nivel son una sola zona: un color y un botón, no cuarenta. */
+const zonaDeNombre = (nombre: string) => {
+  const [zona = nombre, seccion = ''] = nombre.split(' · ');
+  return /^\d/.test(seccion) ? zona : zona.replace(/\s+\d{2,4}$/, '');
+};
+const porSeccion = (_slug: string, nombre: string) => zonaDeNombre(nombre);
 
 export function PlanoRecinto({
   nombre,
@@ -57,14 +63,18 @@ export function PlanoRecinto({
       // Los colores de la tienda en grande (negro y dorado), no los que traiga el mapa.
       const zonas = new Map<string, ZonaVista>();
       for (const s of normal.sections) {
-        if (!zonas.has(s.name)) {
+        const zona = zonaDeNombre(s.name);
+        if (!zonas.has(zona)) {
           const color = SOBRIOS[zonas.size % SOBRIOS.length]!;
-          zonas.set(s.name, { clave: s.name, nombre: s.name, color });
+          zonas.set(zona, { clave: zona, nombre: zona, color });
         }
       }
       const pintado = {
         ...normal,
-        sections: normal.sections.map((s) => ({ ...s, color: zonas.get(s.name)!.color })),
+        sections: normal.sections.map((s) => ({
+          ...s,
+          color: zonas.get(zonaDeNombre(s.name))!.color,
+        })),
       };
       const svg = dibujoPlano(pintado.sections, pintado.venue?.stage);
       const colores = new Map(pintado.sections.map((s) => [s.id, s.color]));
@@ -119,6 +129,26 @@ export function PlanoRecinto({
     }
   };
   const sede = plano?.mapa.venue;
+  // Sin evento de por medio, la pantalla del escenario lleva el nombre del recinto.
+  const pantalla = useMemo(() => ({ titulo: nombre, color: '#16305f' }), [nombre]);
+  // Las zonas de pie (pista, explanada) también se dibujan: sin ellas el piso queda vacío y sin color.
+  const pistas = useMemo(
+    () =>
+      (plano?.mapa.sections ?? [])
+        .filter(
+          (s) => !s.seats.length && (s.capacity ?? 0) > 0 && (s.shape?.points?.length ?? 0) >= 3
+        )
+        .map((s) => ({
+          id: s.id,
+          name: s.name,
+          points: s.shape!.points,
+          capacity: s.capacity ?? 0,
+          sold: 0,
+          color: s.color,
+          levelId: s.levelId,
+        })),
+    [plano]
+  );
 
   return (
     <div className="l-plano-caja" ref={caja}>
@@ -160,6 +190,9 @@ export function PlanoRecinto({
             <Visor
               mode="orbit"
               realista={visorRealistaActivo(detectarEntornoVisor())}
+              zonasDeColor
+              pantalla={pantalla}
+              aireLibre={esAireLibre(nombre)}
               ligero={esTelefonoTactil()}
               height={esTelefonoTactil() ? 320 : 520}
               seats={plano.asientos}
@@ -174,6 +207,7 @@ export function PlanoRecinto({
               focusPoints={sede?.focusPoints}
               levels={sede?.levels}
               mapData={plano.mapa}
+              gaZones={pistas}
             />
           </div>
         ) : modo === '2d' && plano ? (
@@ -202,7 +236,12 @@ export function PlanoRecinto({
       </figure>
 
       {plano ? (
-        <VistaPorZona mapData={plano.mapa} zonas={plano.zonas} zonaDe={porSeccion} />
+        <VistaPorZona
+          mapData={plano.mapa}
+          zonas={plano.zonas}
+          zonaDe={porSeccion}
+          recinto={nombre}
+        />
       ) : eventoId && modo === '3d' ? (
         <div className="l-acciones">
           <button

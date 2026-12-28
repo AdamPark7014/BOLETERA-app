@@ -621,6 +621,7 @@ export function EscenarioSala({
   );
   const altoCiclo = Math.max(trussY + 2, (techo - py) / metro - H);
   const tex = usePantalla(pantalla);
+  const conArte = Boolean(pantalla?.url);
   // Dónde toca cada músico: al cantante le cae el seguidor y a los demás un charco de color.
   const lugares = useMemo(
     () => (elenco === 'musica' ? lugaresMusicos(Wm, Dm, arena) : null),
@@ -647,11 +648,12 @@ export function EscenarioSala({
   const texAlas = useMemo(() => {
     if (!arena || !tex) return null;
     const t = tex.clone();
-    t.repeat.set(0.2, 1);
-    t.offset.set(0.66, 0);
+    // Solo con título no hay arte que repetir a los lados: se toma la orilla lisa, no un pedazo de letras.
+    t.repeat.set(conArte ? 0.2 : 0.05, 1);
+    t.offset.set(conArte ? 0.66 : 0.01, 0);
     t.needsUpdate = true;
     return t;
-  }, [arena, tex]);
+  }, [arena, tex, conArte]);
   // Telones, filos de la pantalla y vigas: cada juego comparte material, así que va en una sola geometría.
   const telones = useMemo(
     () =>

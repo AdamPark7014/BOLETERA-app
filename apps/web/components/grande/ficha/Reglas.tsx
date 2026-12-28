@@ -22,7 +22,7 @@ export function Reglas({
 }) {
   const conEdad = Boolean((edadMinima && edadMinima > 0) || resumenEdad);
   return (
-    <Bloque id="reglas" titulo="Reglas y edades">
+    <Bloque id="reglas" titulo={conEdad ? 'Reglas y edades' : 'Reglas'}>
       <div className={g.reglas} data-edad={conEdad ? '' : undefined}>
         {conEdad ? (
           <div className={g.edad}>

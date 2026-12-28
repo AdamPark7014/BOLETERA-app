@@ -64,7 +64,9 @@ export function Pie({
         <div className="pie-legal">
           <span>
             © {anio} Black Ticket
-            {muestra ? ' · Hay eventos de muestra, que no están a la venta.' : ''}
+            {muestra
+              ? ' · Los eventos marcados «Ejemplo» son de muestra: sus boletos no valen para entrar.'
+              : ''}
           </span>
           <Link className="pie-creditos" href="/creditos" prefetch={false}>
             Créditos de fotos
