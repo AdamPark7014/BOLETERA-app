@@ -655,6 +655,17 @@ async function main() {
   const scanner = await cuenta('scanner', 'Accesos', 'de Prueba', UserRole.SCANNER);
   await cuenta('gerente', 'Gerente', 'de Prueba', UserRole.VENUE_MANAGER);
   await cuenta('finanzas', 'Finanzas', 'de Prueba', UserRole.FINANCE);
+  // 10.0.2.2 es la máquina del runner vista desde el emulador de Android, donde escucha una impresora de mentira.
+  await prisma.posImpresora.create({
+    data: {
+      organizationId: org.id,
+      nombre: 'Caja 1',
+      ubicacion: 'Entrada principal',
+      host: '10.0.2.2',
+      perfil: 'generica-80',
+      predeterminada: true,
+    },
+  });
 
   const arena = await prisma.venue.create({
     data: {

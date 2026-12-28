@@ -36,6 +36,8 @@ struct TaquillaContenedorView: View {
     @State private var eligiendoTema = false
     /// «Ajustes de la caja» del Perfil (solo quien gerencia).
     @State private var ajustesAbiertos = false
+    /// «Impresoras» del Perfil (solo quien administra la taquilla).
+    @State private var impresorasAbiertas = false
     /// «Cajas» del Perfil (solo quien supervisa).
     @State private var cajasAbiertas = false
     /// T5: avisa cuando el teléfono pierde o recupera la red, para guardar ventas sin señal y enviarlas al volver.
@@ -109,6 +111,9 @@ struct TaquillaContenedorView: View {
                 servicio: CajasServicio.de(sesion.api), rol: sesion.usuario?.role, organizacionId: sesion.usuario?.organizationId,
                 alAtras: { cajasAbiertas = false })
                 .pielV2()
+        }
+        .sheet(isPresented: $impresorasAbiertas) {
+            TaquillaImpresorasHoja(modelo: ImpresionModelo(servidor: caja.servicio)).taquillaHoja(piel)
         }
         .fullScreenCover(isPresented: $ajustesAbiertos) {
             TaquillaAjustesCajaHoja(
@@ -281,6 +286,13 @@ struct TaquillaContenedorView: View {
                 cajas.subtitulo = "Cajas abiertas, cortes y reglas"
                 cajas.accion = { cajasAbiertas = true }
                 filas.insert(cajas, at: 0)
+            }
+            if ImpresionReglas.puedeAdministrar(rol: sesion.usuario?.role) {
+                var impresoras = DatosFila(titulo: "Impresoras")
+                impresoras.icono = "ph_ticket"
+                impresoras.subtitulo = "Boletos en papel desde el teléfono"
+                impresoras.accion = { impresorasAbiertas = true }
+                filas.append(impresoras)
             }
             grupos.append(GrupoPerfil(titulo: "Caja", filas: filas))
         }

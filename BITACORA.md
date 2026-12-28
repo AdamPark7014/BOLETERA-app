@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 02:39 UTC · claude-code (hilo de impresión) · Imprimir boletos desde el teléfono en una térmica del mismo Wi-Fi
+
+- **Adam (27-12):** «Wi-Fi, compatibilidad con impresoras térmicas, para que puedan imprimir los boletos desde el teléfono por si llega a fallar la computadora»; «no tengo modelo de impresora térmica… lo adaptes y luego lo adaptamos a un específico, pero generas el backend de todo».
+- **API (`modules/impresion`, rutas `taquilla/impresion`):** arma los bytes en ESC/POS, StarPRNT o ZPL según el tipo de impresora. Un modelo nuevo es una entrada en `perfiles.ts`; un detalle suelto va en los `ajustes` de esa impresora, sin publicar. Guía en el README del módulo.
+- **Apps:** «Imprimir» al enviar los boletos de una venta, e «Impresoras» en el Perfil de quien administra la taquilla. El teléfono se conecta a la impresora (puerto 9100), revisa papel y tapa, manda y avisa cómo acabó.
+- **Papel repetido:** el segundo dice «Reimpresión»; si se cortó a medias se cuenta como posible papel. La puerta acepta cada código una sola vez.
+- **Base:** migración aditiva `20261228010000_pos_impresion` (dos tablas nuevas). **No publicada: espera el sí de Adam.** Al publicar, la migración va antes que la API, y la API antes que las apps.
+- **Verificación:** pruebas en GitHub con Postgres real y con una impresora simulada en Android y iPhone. **Nada se probó en una impresora de verdad:** faltan acentos, tamaño del QR, corte y el aviso de terminado.
+- **Límite:** imprimir necesita señal con el servidor; las ventas hechas sin señal no se imprimen todavía.
+- **Referencias:** ninguna de `C:\dev\referencias` aplica (no hay de impresión térmica).
+- **Paridad:** Web: no aplica por ahora (la caja web ya imprime desde el navegador) · API hecho, sin publicar · Android hecho · iOS hecho, sin mandar a TestFlight.
+
 ## 28-12 03:20 UTC 2026 · claude-code (hilo de caja) · Cobrar en iPhone con letra máxima: «Cambio» y «1 boleto × precio» enteros
 
 - **Capturas de 41e5851c revisadas a ojo** (letra máxima en iPhone, corrida 52193671986; letra al doble en Android, corrida 52193685297): la hoja de Cobrar ya no se sale, nada pasa bajo el reloj, y «Cortesías» y el ícono de actualizar caben.

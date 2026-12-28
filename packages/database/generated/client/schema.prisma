@@ -3043,3 +3043,67 @@ enum PosVentaCierre {
   SERVIDOR
   DEVOLUCION
 }
+
+/// Impresora térmica de la red del recinto. Quien le manda los bytes es el teléfono o la caja, nunca el servidor
+model PosImpresora {
+  id             String    @id @default(cuid())
+  organizationId String
+  nombre         String
+  ubicacion      String?
+  /// Dirección en la red local (IP privada o nombre .local)
+  host           String
+  puerto         Int       @default(9100)
+  /// Clave de `impresion/perfiles.ts`: el lenguaje y lo que sabe hacer
+  perfil         String
+  /// Lo que cambia de esta impresora sobre su perfil (columnas, letras, corte…)
+  ajustes        Json?
+  activa         Boolean   @default(true)
+  predeterminada Boolean   @default(false)
+  ultimaVezEn    DateTime?
+  ultimoError    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([organizationId, activa])
+}
+
+/// Cada vez que se mandó algo a una impresora: quién, qué boletos y cómo acabó
+model PosImpresion {
+  id              String             @id @default(cuid())
+  organizationId  String
+  /// Clave del teléfono: dos toques o un reintento son la misma impresión
+  llave           String
+  tipo            PosImpresionTipo
+  estado          PosImpresionEstado @default(PENDIENTE)
+  /// 0 = original; 1 o más = reimpresión, y el papel lo dice
+  copia           Int                @default(0)
+  impresoraId     String
+  impresoraNombre String
+  orderId         String?
+  ticketIds       String[]
+  motivo          String?
+  detalle         String?
+  intentos        Int                @default(1)
+  userId          String
+  createdAt       DateTime           @default(now())
+  terminadaEn     DateTime?
+
+  @@unique([organizationId, llave])
+  @@index([organizationId, orderId])
+  @@index([impresoraId, createdAt])
+}
+
+enum PosImpresionTipo {
+  BOLETOS
+  RECIBO
+  PRUEBA
+}
+
+enum PosImpresionEstado {
+  PENDIENTE
+  IMPRESA
+  /// No salió nada: se puede repetir sin que cuente como reimpresión
+  FALLO
+  /// Se cortó a medias: puede que el papel haya salido
+  INCIERTA
+}

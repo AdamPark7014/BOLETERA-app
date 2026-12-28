@@ -107,6 +107,18 @@ class TaquillaViewModel(
     val userId: String = session.userId().orEmpty()
     val organizationId: String? = session.organizationId()
 
+    val rol: String? get() = session.userRole()
+
+    /** Los boletos en papel, por el Wi-Fi del recinto. */
+    val impresion = ImpresionEstado(
+        viewModelScope,
+        ImpresionApi(apiClient),
+        ImpresoraRed.enWifi(contexto),
+        recordada = local::impresora,
+        recordar = local::guardarImpresora,
+        alVencerSesion = ::alSinSesion,
+    )
+
     /** Pasa a true cuando el servidor dice 401: la raíz cierra la sesión. */
     var sesionVencida by mutableStateOf(false)
         private set

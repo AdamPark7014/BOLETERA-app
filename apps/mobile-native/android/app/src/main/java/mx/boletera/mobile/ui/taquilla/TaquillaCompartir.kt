@@ -28,7 +28,7 @@ import java.io.File
  * la puerta lee) y se manda por WhatsApp, por correo o a la app que la persona elija. Las imágenes viven en el caché de la
  * app (carpeta `exportes`, que ya comparte el FileProvider del manifiesto) y las de más de un día se borran.
  *
- * No se imprime: la impresora Bluetooth es de Adam y no está en este alcance.
+ * El papel va aparte: `HojaImprimir`.
  */
 internal object CompartirBoletos {
 

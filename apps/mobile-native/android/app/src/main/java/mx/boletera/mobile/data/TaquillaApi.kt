@@ -1023,6 +1023,11 @@ data class PosTurnoLocal(val sessionId: String, val fondo: Double, val inicio: S
 class TaquillaLocal(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("boletera_taquilla", Context.MODE_PRIVATE)
 
+    /** La impresora que usa este teléfono. */
+    fun impresora(): String? = prefs.getString("impresora", null)
+
+    fun guardarImpresora(id: String) = prefs.edit().putString("impresora", id).apply()
+
     fun terminal(organizationId: String): PosTerminal? {
         val id = prefs.getString("terminalId:$organizationId", null)?.takeIf { it.isNotBlank() } ?: return null
         return PosTerminal(id, prefs.getString("terminalNombre:$organizationId", null) ?: "Caja 1")

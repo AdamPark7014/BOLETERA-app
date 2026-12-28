@@ -33,7 +33,7 @@ import mx.boletera.mobile.ui.comun.Ph
 // del corte, más las líneas de lugares apartados (T8) y de ventas por enviar (T5). Mismas piezas y piel que el resto de la caja.
 
 @Composable
-private fun CampoDeHoja(
+internal fun CampoDeHoja(
     valor: String,
     onCambio: (String) -> Unit,
     etiqueta: String,
@@ -135,7 +135,7 @@ internal fun FilaDeComprador(vm: TaquillaViewModel) {
 
 /**
  * Manda los boletos de una orden: WhatsApp al celular del cliente, correo o la app que elija. Sirve igual para la venta que se
- * acaba de cobrar (T1) que para reenviar desde «Entregar» o del corte (T4). No imprime: la impresora no está en este alcance.
+ * acaba de cobrar (T1) que para reenviar desde «Entregar» o del corte (T4). «Imprimir» los saca en la impresora del Wi-Fi.
  */
 @Composable
 internal fun HojaEnviarBoletos(vm: TaquillaViewModel, envio: EnvioDeBoletos) {
@@ -150,6 +150,11 @@ internal fun HojaEnviarBoletos(vm: TaquillaViewModel, envio: EnvioDeBoletos) {
     val tieneCorreo = tieneCorreoReal(correoDeLaOrden)
     val enlace = enlaceParaMensaje(envio.enlace, correoDeLaOrden)
     val guardando = vm.guardandoCorreoEnvio
+    var imprimir by rememberSaveable(envio.orderId) { mutableStateOf(false) }
+    if (imprimir) {
+        HojaImprimir(vm.impresion, vm.rol, onCerrar = { imprimir = false })
+        return
+    }
     HojaInferior(
         onCerrar = vm::cerrarEnvio,
         pie = { BotonContorno("Cerrar", vm::cerrarEnvio) },
@@ -238,6 +243,15 @@ internal fun HojaEnviarBoletos(vm: TaquillaViewModel, envio: EnvioDeBoletos) {
                             fallo = if (ok) null else "No hay una app para compartir."
                         },
                         icono = Ph.Export,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    BotonContorno(
+                        "Imprimir",
+                        onClick = {
+                            vm.impresion.abrir(OrdenParaImprimir(envio.orderId, recibo.boletos.size))
+                            imprimir = true
+                        },
+                        icono = Ph.Ticket,
                     )
                     fallo?.let { Texto(it, color = piel.peligro, modifier = Modifier.padding(top = 10.dp)) }
                 }

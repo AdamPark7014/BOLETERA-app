@@ -178,6 +178,8 @@ final class CapturasUITests: XCTestCase {
     var argumentosExtra: [String] = []
     /// El recorrido del comprador deja salir «¿Qué te gusta ver?» para capturarla.
     var conPrimeraVez = false
+    /// Con qué perfil entra quien administra y además vende («Elige tu perfil»).
+    var modoAlEntrar = "Administración"
     var monitorDeAlertas: NSObjectProtocol?
     var capturadas: [String] = []
     var omitidas: [String] = []
@@ -2592,7 +2594,7 @@ final class CapturasUITests: XCTestCase {
             despejarAlertas()
             if !app.secureTextFields.firstMatch.exists {
                 // Quien administra y además vende o escanea escoge primero con qué perfil entra.
-                let administracion = app.buttons.matching(NSPredicate(format: "label == %@", "Administración")).firstMatch
+                let administracion = app.buttons.matching(NSPredicate(format: "label == %@", modoAlEntrar)).firstMatch
                 if ["admin", "gerente"].contains(rol), administracion.waitForExistence(timeout: 15) {
                     pausa(1)
                     capturar("elegir-perfil")

@@ -8,7 +8,7 @@ import UIKit
 //   · por WhatsApp o correo con el menú de compartir (`ShareLink`): el recibo con folio, un código por boleto y la liga de la
 //     orden en la web, donde el comprador entra con el correo de la compra y ve sus QR;
 //   · «Mostrar QR»: la liga de la orden como QR, para que el comprador la abra con la cámara de su teléfono.
-// La impresora Bluetooth NO es parte de esto (la pone Adam).
+//   · «Imprimir»: los boletos en papel, en la impresora térmica del Wi-Fi (`TaquillaImprimirHoja`).
 
 /// Lo que hace falta para dar los boletos de una venta ya cobrada.
 struct TaquillaBoletoParaDar: Identifiable, Equatable {
@@ -77,6 +77,7 @@ struct TaquillaDarBoletoHoja: View {
     @State private var cargando = true
     @State private var fallo = false
     @State private var verQr = false
+    @State private var imprimiendo = false
     /// La compra del cliente con su token (`…/orders/{folio}?t=…`): la del cobro o una nueva que pide la hoja.
     @State private var liga: URL?
     @State private var pidiendoEnlace = false
@@ -123,6 +124,9 @@ struct TaquillaDarBoletoHoja: View {
         .background(colores.canvas.ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .sheet(isPresented: $imprimiendo) {
+            TaquillaImprimirHoja(orderId: datos.orderId, boletos: datos.boletos, servicio: servicio).taquillaHoja(piel)
+        }
         .task { await cargarRecibo() }
         .task { await prepararEnlace() }
     }
@@ -289,6 +293,17 @@ struct TaquillaDarBoletoHoja: View {
             .accessibilityLabel(verQr ? "Ocultar el QR" : "Mostrar el QR")
             .accessibilityIdentifier("taquilla.dar-boleto.qr")
             .disabled(liga == nil)
+            Button {
+                imprimiendo = true
+            } label: {
+                BtPildora(
+                    titulo: "Imprimir", icono: "ph_ticket",
+                    tipo: .secundario, alto: BtTamano.botonQuiosco, expandida: true
+                )
+            }
+            .buttonStyle(EstiloPresionado())
+            .accessibilityLabel("Imprimir los boletos")
+            .accessibilityIdentifier("taquilla.dar-boleto.imprimir")
         }
     }
 

@@ -380,6 +380,7 @@ pruebas_de() {
   local p="$1" cap
   case "$p" in
     compra) echo "testCompra" ;;
+    taquilla) echo "testTaquilla testImpresoras" ;;
     estados) echo "testEstadosComprador testEstadosAdmin testEstadosPromotor testEstadosTaquilla testEstadosPuerta" ;;
     maxima) echo "testMaximaAuth testMaximaComprador testMaximaAdmin testMaximaPromotor testMaximaTaquilla testMaximaPuerta" ;;
     movimiento) echo "testMovimientoReducido" ;;

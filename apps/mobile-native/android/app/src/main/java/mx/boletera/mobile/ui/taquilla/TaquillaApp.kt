@@ -152,6 +152,7 @@ private fun TaquillaContenido(
     var perfilSinTurno by rememberSaveable { mutableStateOf(false) }
     // «Cajas» (supervisión): encima de todo, desde el Perfil.
     var verCajas by rememberSaveable { mutableStateOf(false) }
+    var verImpresoras by rememberSaveable { mutableStateOf(false) }
     var pestanaNombre by rememberSaveable { mutableStateOf(PestanaTaquilla.VENDER.name) }
     val puedeEntregar = "taquilla.entregar" in modulosDe(session.userRole())
     val pestana = PestanaTaquilla.valueOf(pestanaNombre).takeIf { it != PestanaTaquilla.ENTREGAR || puedeEntregar } ?: PestanaTaquilla.VENDER
@@ -280,9 +281,12 @@ private fun TaquillaContenido(
                             onSalir = onSalir,
                             // La cabecera ya dice «Perfil» en grande: no se repite el título.
                             conTitulo = false,
-                            gruposExtra = if (!puedeVerCajas(rol)) emptyList() else listOf(
-                                GrupoPerfil("Taquilla", listOf(DatosFila("Cajas", Ph.CashRegister, "Cajas abiertas, cortes y reglas", onClick = { verCajas = true }))),
-                            ),
+                            gruposExtra = listOfNotNull(
+                                DatosFila("Cajas", Ph.CashRegister, "Cajas abiertas, cortes y reglas", onClick = { verCajas = true })
+                                    .takeIf { puedeVerCajas(rol) },
+                                DatosFila("Impresoras", Ph.Ticket, "Boletos en papel desde el teléfono", onClick = { vm.impresion.abrir(null); verImpresoras = true })
+                                    .takeIf { puedeAdministrarImpresoras(rol) },
+                            ).let { if (it.isEmpty()) emptyList() else listOf(GrupoPerfil("Taquilla", it)) },
                             extra = { ExtraDePerfilEquipo("Tu turno", cifrasDelTurno(vm)) },
                         )
                         vm.cierreMostrado != null -> TurnoCerradoScreen(vm)
@@ -334,6 +338,7 @@ private fun TaquillaContenido(
         if (verCajas && verPerfil && puedeVerCajas(session.userRole())) {
             V4CajasPantalla(remember(api) { CajasApi(api) }, session.userRole(), session.organizationId(), vm::alSinSesion, onCerrar = { verCajas = false })
         }
+        if (verImpresoras && verPerfil) HojaImpresoras(vm.impresion, onCerrar = { verImpresoras = false })
         // Cobrar es una página completa encima de Vender (con la cabecera y la barra cubiertas).
         if (vm.hojaCobro && hayTurno) {
             Box(Modifier.fillMaxSize().anotaToques(vm::huboActividadDeCobro)) { PantallaDeCobro(vm) }

@@ -50,6 +50,8 @@
     </array>
     <key>NSCameraUsageDescription</key>
     <string>Black Ticket usa la cámara para leer el código QR de los boletos en la puerta y en taquilla, y para escanear el plano de un recinto.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Black Ticket se conecta a la impresora de la taquilla, en el mismo Wi-Fi, para imprimir boletos.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>Black Ticket usa el micrófono solo cuando tú lo activas, para dictar cómo es un recinto o qué cambiar en su mapa.</string>
     <key>NSSpeechRecognitionUsageDescription</key>

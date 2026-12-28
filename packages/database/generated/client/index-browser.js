@@ -1511,6 +1511,42 @@ exports.Prisma.PosDevolucionScalarFieldEnum = {
   createdAt: 'createdAt'
 };
 
+exports.Prisma.PosImpresoraScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  nombre: 'nombre',
+  ubicacion: 'ubicacion',
+  host: 'host',
+  puerto: 'puerto',
+  perfil: 'perfil',
+  ajustes: 'ajustes',
+  activa: 'activa',
+  predeterminada: 'predeterminada',
+  ultimaVezEn: 'ultimaVezEn',
+  ultimoError: 'ultimoError',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PosImpresionScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  llave: 'llave',
+  tipo: 'tipo',
+  estado: 'estado',
+  copia: 'copia',
+  impresoraId: 'impresoraId',
+  impresoraNombre: 'impresoraNombre',
+  orderId: 'orderId',
+  ticketIds: 'ticketIds',
+  motivo: 'motivo',
+  detalle: 'detalle',
+  intentos: 'intentos',
+  userId: 'userId',
+  createdAt: 'createdAt',
+  terminadaEn: 'terminadaEn'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -1996,6 +2032,19 @@ exports.PosVentaCierre = exports.$Enums.PosVentaCierre = {
   DEVOLUCION: 'DEVOLUCION'
 };
 
+exports.PosImpresionTipo = exports.$Enums.PosImpresionTipo = {
+  BOLETOS: 'BOLETOS',
+  RECIBO: 'RECIBO',
+  PRUEBA: 'PRUEBA'
+};
+
+exports.PosImpresionEstado = exports.$Enums.PosImpresionEstado = {
+  PENDIENTE: 'PENDIENTE',
+  IMPRESA: 'IMPRESA',
+  FALLO: 'FALLO',
+  INCIERTA: 'INCIERTA'
+};
+
 exports.Prisma.ModelName = {
   Organization: 'Organization',
   Venue: 'Venue',
@@ -2084,7 +2133,9 @@ exports.Prisma.ModelName = {
   MailingContact: 'MailingContact',
   PastPromoter: 'PastPromoter',
   PosVenta: 'PosVenta',
-  PosDevolucion: 'PosDevolucion'
+  PosDevolucion: 'PosDevolucion',
+  PosImpresora: 'PosImpresora',
+  PosImpresion: 'PosImpresion'
 };
 
 /**

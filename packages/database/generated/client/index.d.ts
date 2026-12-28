@@ -506,6 +506,16 @@ export type PosVenta = $Result.DefaultSelection<Prisma.$PosVentaPayload>
  * Dinero que la caja devolvió, o dio por resuelto, de una venta
  */
 export type PosDevolucion = $Result.DefaultSelection<Prisma.$PosDevolucionPayload>
+/**
+ * Model PosImpresora
+ * Impresora térmica de la red del recinto. Quien le manda los bytes es el teléfono o la caja, nunca el servidor
+ */
+export type PosImpresora = $Result.DefaultSelection<Prisma.$PosImpresoraPayload>
+/**
+ * Model PosImpresion
+ * Cada vez que se mandó algo a una impresora: quién, qué boletos y cómo acabó
+ */
+export type PosImpresion = $Result.DefaultSelection<Prisma.$PosImpresionPayload>
 
 /**
  * Enums
@@ -1131,6 +1141,25 @@ export const PosVentaCierre: {
 
 export type PosVentaCierre = (typeof PosVentaCierre)[keyof typeof PosVentaCierre]
 
+
+export const PosImpresionTipo: {
+  BOLETOS: 'BOLETOS',
+  RECIBO: 'RECIBO',
+  PRUEBA: 'PRUEBA'
+};
+
+export type PosImpresionTipo = (typeof PosImpresionTipo)[keyof typeof PosImpresionTipo]
+
+
+export const PosImpresionEstado: {
+  PENDIENTE: 'PENDIENTE',
+  IMPRESA: 'IMPRESA',
+  FALLO: 'FALLO',
+  INCIERTA: 'INCIERTA'
+};
+
+export type PosImpresionEstado = (typeof PosImpresionEstado)[keyof typeof PosImpresionEstado]
+
 }
 
 export type EventArtistRole = $Enums.EventArtistRole
@@ -1352,6 +1381,14 @@ export const ClientAccountType: typeof $Enums.ClientAccountType
 export type PosVentaCierre = $Enums.PosVentaCierre
 
 export const PosVentaCierre: typeof $Enums.PosVentaCierre
+
+export type PosImpresionTipo = $Enums.PosImpresionTipo
+
+export const PosImpresionTipo: typeof $Enums.PosImpresionTipo
+
+export type PosImpresionEstado = $Enums.PosImpresionEstado
+
+export const PosImpresionEstado: typeof $Enums.PosImpresionEstado
 
 /**
  * ##  Prisma Client ʲˢ
@@ -2350,6 +2387,26 @@ export class PrismaClient<
     * ```
     */
   get posDevolucion(): Prisma.PosDevolucionDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.posImpresora`: Exposes CRUD operations for the **PosImpresora** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more PosImpresoras
+    * const posImpresoras = await prisma.posImpresora.findMany()
+    * ```
+    */
+  get posImpresora(): Prisma.PosImpresoraDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.posImpresion`: Exposes CRUD operations for the **PosImpresion** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more PosImpresions
+    * const posImpresions = await prisma.posImpresion.findMany()
+    * ```
+    */
+  get posImpresion(): Prisma.PosImpresionDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -2878,7 +2935,9 @@ export namespace Prisma {
     MailingContact: 'MailingContact',
     PastPromoter: 'PastPromoter',
     PosVenta: 'PosVenta',
-    PosDevolucion: 'PosDevolucion'
+    PosDevolucion: 'PosDevolucion',
+    PosImpresora: 'PosImpresora',
+    PosImpresion: 'PosImpresion'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -2897,7 +2956,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentGatewayAccount" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "userIdentity" | "socialAuthProof" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "follow" | "saleAlert" | "pushDevice" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "seasonPassCheckout" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation" | "eventPromoterAccess" | "chargeRule" | "promoterPayoutLine" | "automationJob" | "automationRun" | "notificationOutbox" | "eventRoom" | "roomMember" | "roomThread" | "roomMessage" | "clientAccount" | "vaultSecret" | "pastBuyer" | "mailingContact" | "pastPromoter" | "posVenta" | "posDevolucion"
+      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentGatewayAccount" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "userIdentity" | "socialAuthProof" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "follow" | "saleAlert" | "pushDevice" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "seasonPassCheckout" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation" | "eventPromoterAccess" | "chargeRule" | "promoterPayoutLine" | "automationJob" | "automationRun" | "notificationOutbox" | "eventRoom" | "roomMember" | "roomThread" | "roomMessage" | "clientAccount" | "vaultSecret" | "pastBuyer" | "mailingContact" | "pastPromoter" | "posVenta" | "posDevolucion" | "posImpresora" | "posImpresion"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -9413,6 +9472,154 @@ export namespace Prisma {
           }
         }
       }
+      PosImpresora: {
+        payload: Prisma.$PosImpresoraPayload<ExtArgs>
+        fields: Prisma.PosImpresoraFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.PosImpresoraFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresoraPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.PosImpresoraFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresoraPayload>
+          }
+          findFirst: {
+            args: Prisma.PosImpresoraFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresoraPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.PosImpresoraFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresoraPayload>
+          }
+          findMany: {
+            args: Prisma.PosImpresoraFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresoraPayload>[]
+          }
+          create: {
+            args: Prisma.PosImpresoraCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresoraPayload>
+          }
+          createMany: {
+            args: Prisma.PosImpresoraCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.PosImpresoraCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresoraPayload>[]
+          }
+          delete: {
+            args: Prisma.PosImpresoraDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresoraPayload>
+          }
+          update: {
+            args: Prisma.PosImpresoraUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresoraPayload>
+          }
+          deleteMany: {
+            args: Prisma.PosImpresoraDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.PosImpresoraUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.PosImpresoraUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresoraPayload>[]
+          }
+          upsert: {
+            args: Prisma.PosImpresoraUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresoraPayload>
+          }
+          aggregate: {
+            args: Prisma.PosImpresoraAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregatePosImpresora>
+          }
+          groupBy: {
+            args: Prisma.PosImpresoraGroupByArgs<ExtArgs>
+            result: $Utils.Optional<PosImpresoraGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.PosImpresoraCountArgs<ExtArgs>
+            result: $Utils.Optional<PosImpresoraCountAggregateOutputType> | number
+          }
+        }
+      }
+      PosImpresion: {
+        payload: Prisma.$PosImpresionPayload<ExtArgs>
+        fields: Prisma.PosImpresionFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.PosImpresionFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresionPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.PosImpresionFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresionPayload>
+          }
+          findFirst: {
+            args: Prisma.PosImpresionFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresionPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.PosImpresionFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresionPayload>
+          }
+          findMany: {
+            args: Prisma.PosImpresionFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresionPayload>[]
+          }
+          create: {
+            args: Prisma.PosImpresionCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresionPayload>
+          }
+          createMany: {
+            args: Prisma.PosImpresionCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.PosImpresionCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresionPayload>[]
+          }
+          delete: {
+            args: Prisma.PosImpresionDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresionPayload>
+          }
+          update: {
+            args: Prisma.PosImpresionUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresionPayload>
+          }
+          deleteMany: {
+            args: Prisma.PosImpresionDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.PosImpresionUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.PosImpresionUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresionPayload>[]
+          }
+          upsert: {
+            args: Prisma.PosImpresionUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosImpresionPayload>
+          }
+          aggregate: {
+            args: Prisma.PosImpresionAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregatePosImpresion>
+          }
+          groupBy: {
+            args: Prisma.PosImpresionGroupByArgs<ExtArgs>
+            result: $Utils.Optional<PosImpresionGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.PosImpresionCountArgs<ExtArgs>
+            result: $Utils.Optional<PosImpresionCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -9597,6 +9804,8 @@ export namespace Prisma {
     pastPromoter?: PastPromoterOmit
     posVenta?: PosVentaOmit
     posDevolucion?: PosDevolucionOmit
+    posImpresora?: PosImpresoraOmit
+    posImpresion?: PosImpresionOmit
   }
 
   /* Types for Logging */
@@ -118709,6 +118918,2335 @@ export namespace Prisma {
 
 
   /**
+   * Model PosImpresora
+   */
+
+  export type AggregatePosImpresora = {
+    _count: PosImpresoraCountAggregateOutputType | null
+    _avg: PosImpresoraAvgAggregateOutputType | null
+    _sum: PosImpresoraSumAggregateOutputType | null
+    _min: PosImpresoraMinAggregateOutputType | null
+    _max: PosImpresoraMaxAggregateOutputType | null
+  }
+
+  export type PosImpresoraAvgAggregateOutputType = {
+    puerto: number | null
+  }
+
+  export type PosImpresoraSumAggregateOutputType = {
+    puerto: number | null
+  }
+
+  export type PosImpresoraMinAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    nombre: string | null
+    ubicacion: string | null
+    host: string | null
+    puerto: number | null
+    perfil: string | null
+    activa: boolean | null
+    predeterminada: boolean | null
+    ultimaVezEn: Date | null
+    ultimoError: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type PosImpresoraMaxAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    nombre: string | null
+    ubicacion: string | null
+    host: string | null
+    puerto: number | null
+    perfil: string | null
+    activa: boolean | null
+    predeterminada: boolean | null
+    ultimaVezEn: Date | null
+    ultimoError: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type PosImpresoraCountAggregateOutputType = {
+    id: number
+    organizationId: number
+    nombre: number
+    ubicacion: number
+    host: number
+    puerto: number
+    perfil: number
+    ajustes: number
+    activa: number
+    predeterminada: number
+    ultimaVezEn: number
+    ultimoError: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type PosImpresoraAvgAggregateInputType = {
+    puerto?: true
+  }
+
+  export type PosImpresoraSumAggregateInputType = {
+    puerto?: true
+  }
+
+  export type PosImpresoraMinAggregateInputType = {
+    id?: true
+    organizationId?: true
+    nombre?: true
+    ubicacion?: true
+    host?: true
+    puerto?: true
+    perfil?: true
+    activa?: true
+    predeterminada?: true
+    ultimaVezEn?: true
+    ultimoError?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type PosImpresoraMaxAggregateInputType = {
+    id?: true
+    organizationId?: true
+    nombre?: true
+    ubicacion?: true
+    host?: true
+    puerto?: true
+    perfil?: true
+    activa?: true
+    predeterminada?: true
+    ultimaVezEn?: true
+    ultimoError?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type PosImpresoraCountAggregateInputType = {
+    id?: true
+    organizationId?: true
+    nombre?: true
+    ubicacion?: true
+    host?: true
+    puerto?: true
+    perfil?: true
+    ajustes?: true
+    activa?: true
+    predeterminada?: true
+    ultimaVezEn?: true
+    ultimoError?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type PosImpresoraAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PosImpresora to aggregate.
+     */
+    where?: PosImpresoraWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosImpresoras to fetch.
+     */
+    orderBy?: PosImpresoraOrderByWithRelationInput | PosImpresoraOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: PosImpresoraWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosImpresoras from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosImpresoras.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned PosImpresoras
+    **/
+    _count?: true | PosImpresoraCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: PosImpresoraAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: PosImpresoraSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: PosImpresoraMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: PosImpresoraMaxAggregateInputType
+  }
+
+  export type GetPosImpresoraAggregateType<T extends PosImpresoraAggregateArgs> = {
+        [P in keyof T & keyof AggregatePosImpresora]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregatePosImpresora[P]>
+      : GetScalarType<T[P], AggregatePosImpresora[P]>
+  }
+
+
+
+
+  export type PosImpresoraGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PosImpresoraWhereInput
+    orderBy?: PosImpresoraOrderByWithAggregationInput | PosImpresoraOrderByWithAggregationInput[]
+    by: PosImpresoraScalarFieldEnum[] | PosImpresoraScalarFieldEnum
+    having?: PosImpresoraScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: PosImpresoraCountAggregateInputType | true
+    _avg?: PosImpresoraAvgAggregateInputType
+    _sum?: PosImpresoraSumAggregateInputType
+    _min?: PosImpresoraMinAggregateInputType
+    _max?: PosImpresoraMaxAggregateInputType
+  }
+
+  export type PosImpresoraGroupByOutputType = {
+    id: string
+    organizationId: string
+    nombre: string
+    ubicacion: string | null
+    host: string
+    puerto: number
+    perfil: string
+    ajustes: JsonValue | null
+    activa: boolean
+    predeterminada: boolean
+    ultimaVezEn: Date | null
+    ultimoError: string | null
+    createdAt: Date
+    updatedAt: Date
+    _count: PosImpresoraCountAggregateOutputType | null
+    _avg: PosImpresoraAvgAggregateOutputType | null
+    _sum: PosImpresoraSumAggregateOutputType | null
+    _min: PosImpresoraMinAggregateOutputType | null
+    _max: PosImpresoraMaxAggregateOutputType | null
+  }
+
+  type GetPosImpresoraGroupByPayload<T extends PosImpresoraGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<PosImpresoraGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof PosImpresoraGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], PosImpresoraGroupByOutputType[P]>
+            : GetScalarType<T[P], PosImpresoraGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type PosImpresoraSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    nombre?: boolean
+    ubicacion?: boolean
+    host?: boolean
+    puerto?: boolean
+    perfil?: boolean
+    ajustes?: boolean
+    activa?: boolean
+    predeterminada?: boolean
+    ultimaVezEn?: boolean
+    ultimoError?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["posImpresora"]>
+
+  export type PosImpresoraSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    nombre?: boolean
+    ubicacion?: boolean
+    host?: boolean
+    puerto?: boolean
+    perfil?: boolean
+    ajustes?: boolean
+    activa?: boolean
+    predeterminada?: boolean
+    ultimaVezEn?: boolean
+    ultimoError?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["posImpresora"]>
+
+  export type PosImpresoraSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    nombre?: boolean
+    ubicacion?: boolean
+    host?: boolean
+    puerto?: boolean
+    perfil?: boolean
+    ajustes?: boolean
+    activa?: boolean
+    predeterminada?: boolean
+    ultimaVezEn?: boolean
+    ultimoError?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["posImpresora"]>
+
+  export type PosImpresoraSelectScalar = {
+    id?: boolean
+    organizationId?: boolean
+    nombre?: boolean
+    ubicacion?: boolean
+    host?: boolean
+    puerto?: boolean
+    perfil?: boolean
+    ajustes?: boolean
+    activa?: boolean
+    predeterminada?: boolean
+    ultimaVezEn?: boolean
+    ultimoError?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type PosImpresoraOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "organizationId" | "nombre" | "ubicacion" | "host" | "puerto" | "perfil" | "ajustes" | "activa" | "predeterminada" | "ultimaVezEn" | "ultimoError" | "createdAt" | "updatedAt", ExtArgs["result"]["posImpresora"]>
+
+  export type $PosImpresoraPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "PosImpresora"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      organizationId: string
+      nombre: string
+      ubicacion: string | null
+      /**
+       * Dirección en la red local (IP privada o nombre .local)
+       */
+      host: string
+      puerto: number
+      /**
+       * Clave de `impresion/perfiles.ts`: el lenguaje y lo que sabe hacer
+       */
+      perfil: string
+      /**
+       * Lo que cambia de esta impresora sobre su perfil (columnas, letras, corte…)
+       */
+      ajustes: Prisma.JsonValue | null
+      activa: boolean
+      predeterminada: boolean
+      ultimaVezEn: Date | null
+      ultimoError: string | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["posImpresora"]>
+    composites: {}
+  }
+
+  type PosImpresoraGetPayload<S extends boolean | null | undefined | PosImpresoraDefaultArgs> = $Result.GetResult<Prisma.$PosImpresoraPayload, S>
+
+  type PosImpresoraCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<PosImpresoraFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: PosImpresoraCountAggregateInputType | true
+    }
+
+  export interface PosImpresoraDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['PosImpresora'], meta: { name: 'PosImpresora' } }
+    /**
+     * Find zero or one PosImpresora that matches the filter.
+     * @param {PosImpresoraFindUniqueArgs} args - Arguments to find a PosImpresora
+     * @example
+     * // Get one PosImpresora
+     * const posImpresora = await prisma.posImpresora.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends PosImpresoraFindUniqueArgs>(args: SelectSubset<T, PosImpresoraFindUniqueArgs<ExtArgs>>): Prisma__PosImpresoraClient<$Result.GetResult<Prisma.$PosImpresoraPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one PosImpresora that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {PosImpresoraFindUniqueOrThrowArgs} args - Arguments to find a PosImpresora
+     * @example
+     * // Get one PosImpresora
+     * const posImpresora = await prisma.posImpresora.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends PosImpresoraFindUniqueOrThrowArgs>(args: SelectSubset<T, PosImpresoraFindUniqueOrThrowArgs<ExtArgs>>): Prisma__PosImpresoraClient<$Result.GetResult<Prisma.$PosImpresoraPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PosImpresora that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosImpresoraFindFirstArgs} args - Arguments to find a PosImpresora
+     * @example
+     * // Get one PosImpresora
+     * const posImpresora = await prisma.posImpresora.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends PosImpresoraFindFirstArgs>(args?: SelectSubset<T, PosImpresoraFindFirstArgs<ExtArgs>>): Prisma__PosImpresoraClient<$Result.GetResult<Prisma.$PosImpresoraPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PosImpresora that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosImpresoraFindFirstOrThrowArgs} args - Arguments to find a PosImpresora
+     * @example
+     * // Get one PosImpresora
+     * const posImpresora = await prisma.posImpresora.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends PosImpresoraFindFirstOrThrowArgs>(args?: SelectSubset<T, PosImpresoraFindFirstOrThrowArgs<ExtArgs>>): Prisma__PosImpresoraClient<$Result.GetResult<Prisma.$PosImpresoraPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more PosImpresoras that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosImpresoraFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all PosImpresoras
+     * const posImpresoras = await prisma.posImpresora.findMany()
+     * 
+     * // Get first 10 PosImpresoras
+     * const posImpresoras = await prisma.posImpresora.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const posImpresoraWithIdOnly = await prisma.posImpresora.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends PosImpresoraFindManyArgs>(args?: SelectSubset<T, PosImpresoraFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PosImpresoraPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a PosImpresora.
+     * @param {PosImpresoraCreateArgs} args - Arguments to create a PosImpresora.
+     * @example
+     * // Create one PosImpresora
+     * const PosImpresora = await prisma.posImpresora.create({
+     *   data: {
+     *     // ... data to create a PosImpresora
+     *   }
+     * })
+     * 
+     */
+    create<T extends PosImpresoraCreateArgs>(args: SelectSubset<T, PosImpresoraCreateArgs<ExtArgs>>): Prisma__PosImpresoraClient<$Result.GetResult<Prisma.$PosImpresoraPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many PosImpresoras.
+     * @param {PosImpresoraCreateManyArgs} args - Arguments to create many PosImpresoras.
+     * @example
+     * // Create many PosImpresoras
+     * const posImpresora = await prisma.posImpresora.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends PosImpresoraCreateManyArgs>(args?: SelectSubset<T, PosImpresoraCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many PosImpresoras and returns the data saved in the database.
+     * @param {PosImpresoraCreateManyAndReturnArgs} args - Arguments to create many PosImpresoras.
+     * @example
+     * // Create many PosImpresoras
+     * const posImpresora = await prisma.posImpresora.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many PosImpresoras and only return the `id`
+     * const posImpresoraWithIdOnly = await prisma.posImpresora.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends PosImpresoraCreateManyAndReturnArgs>(args?: SelectSubset<T, PosImpresoraCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PosImpresoraPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a PosImpresora.
+     * @param {PosImpresoraDeleteArgs} args - Arguments to delete one PosImpresora.
+     * @example
+     * // Delete one PosImpresora
+     * const PosImpresora = await prisma.posImpresora.delete({
+     *   where: {
+     *     // ... filter to delete one PosImpresora
+     *   }
+     * })
+     * 
+     */
+    delete<T extends PosImpresoraDeleteArgs>(args: SelectSubset<T, PosImpresoraDeleteArgs<ExtArgs>>): Prisma__PosImpresoraClient<$Result.GetResult<Prisma.$PosImpresoraPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one PosImpresora.
+     * @param {PosImpresoraUpdateArgs} args - Arguments to update one PosImpresora.
+     * @example
+     * // Update one PosImpresora
+     * const posImpresora = await prisma.posImpresora.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends PosImpresoraUpdateArgs>(args: SelectSubset<T, PosImpresoraUpdateArgs<ExtArgs>>): Prisma__PosImpresoraClient<$Result.GetResult<Prisma.$PosImpresoraPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more PosImpresoras.
+     * @param {PosImpresoraDeleteManyArgs} args - Arguments to filter PosImpresoras to delete.
+     * @example
+     * // Delete a few PosImpresoras
+     * const { count } = await prisma.posImpresora.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends PosImpresoraDeleteManyArgs>(args?: SelectSubset<T, PosImpresoraDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PosImpresoras.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosImpresoraUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many PosImpresoras
+     * const posImpresora = await prisma.posImpresora.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends PosImpresoraUpdateManyArgs>(args: SelectSubset<T, PosImpresoraUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PosImpresoras and returns the data updated in the database.
+     * @param {PosImpresoraUpdateManyAndReturnArgs} args - Arguments to update many PosImpresoras.
+     * @example
+     * // Update many PosImpresoras
+     * const posImpresora = await prisma.posImpresora.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more PosImpresoras and only return the `id`
+     * const posImpresoraWithIdOnly = await prisma.posImpresora.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends PosImpresoraUpdateManyAndReturnArgs>(args: SelectSubset<T, PosImpresoraUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PosImpresoraPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one PosImpresora.
+     * @param {PosImpresoraUpsertArgs} args - Arguments to update or create a PosImpresora.
+     * @example
+     * // Update or create a PosImpresora
+     * const posImpresora = await prisma.posImpresora.upsert({
+     *   create: {
+     *     // ... data to create a PosImpresora
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the PosImpresora we want to update
+     *   }
+     * })
+     */
+    upsert<T extends PosImpresoraUpsertArgs>(args: SelectSubset<T, PosImpresoraUpsertArgs<ExtArgs>>): Prisma__PosImpresoraClient<$Result.GetResult<Prisma.$PosImpresoraPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of PosImpresoras.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosImpresoraCountArgs} args - Arguments to filter PosImpresoras to count.
+     * @example
+     * // Count the number of PosImpresoras
+     * const count = await prisma.posImpresora.count({
+     *   where: {
+     *     // ... the filter for the PosImpresoras we want to count
+     *   }
+     * })
+    **/
+    count<T extends PosImpresoraCountArgs>(
+      args?: Subset<T, PosImpresoraCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], PosImpresoraCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a PosImpresora.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosImpresoraAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends PosImpresoraAggregateArgs>(args: Subset<T, PosImpresoraAggregateArgs>): Prisma.PrismaPromise<GetPosImpresoraAggregateType<T>>
+
+    /**
+     * Group by PosImpresora.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosImpresoraGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends PosImpresoraGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: PosImpresoraGroupByArgs['orderBy'] }
+        : { orderBy?: PosImpresoraGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, PosImpresoraGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetPosImpresoraGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the PosImpresora model
+   */
+  readonly fields: PosImpresoraFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for PosImpresora.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__PosImpresoraClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the PosImpresora model
+   */
+  interface PosImpresoraFieldRefs {
+    readonly id: FieldRef<"PosImpresora", 'String'>
+    readonly organizationId: FieldRef<"PosImpresora", 'String'>
+    readonly nombre: FieldRef<"PosImpresora", 'String'>
+    readonly ubicacion: FieldRef<"PosImpresora", 'String'>
+    readonly host: FieldRef<"PosImpresora", 'String'>
+    readonly puerto: FieldRef<"PosImpresora", 'Int'>
+    readonly perfil: FieldRef<"PosImpresora", 'String'>
+    readonly ajustes: FieldRef<"PosImpresora", 'Json'>
+    readonly activa: FieldRef<"PosImpresora", 'Boolean'>
+    readonly predeterminada: FieldRef<"PosImpresora", 'Boolean'>
+    readonly ultimaVezEn: FieldRef<"PosImpresora", 'DateTime'>
+    readonly ultimoError: FieldRef<"PosImpresora", 'String'>
+    readonly createdAt: FieldRef<"PosImpresora", 'DateTime'>
+    readonly updatedAt: FieldRef<"PosImpresora", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * PosImpresora findUnique
+   */
+  export type PosImpresoraFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresora
+     */
+    select?: PosImpresoraSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresora
+     */
+    omit?: PosImpresoraOmit<ExtArgs> | null
+    /**
+     * Filter, which PosImpresora to fetch.
+     */
+    where: PosImpresoraWhereUniqueInput
+  }
+
+  /**
+   * PosImpresora findUniqueOrThrow
+   */
+  export type PosImpresoraFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresora
+     */
+    select?: PosImpresoraSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresora
+     */
+    omit?: PosImpresoraOmit<ExtArgs> | null
+    /**
+     * Filter, which PosImpresora to fetch.
+     */
+    where: PosImpresoraWhereUniqueInput
+  }
+
+  /**
+   * PosImpresora findFirst
+   */
+  export type PosImpresoraFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresora
+     */
+    select?: PosImpresoraSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresora
+     */
+    omit?: PosImpresoraOmit<ExtArgs> | null
+    /**
+     * Filter, which PosImpresora to fetch.
+     */
+    where?: PosImpresoraWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosImpresoras to fetch.
+     */
+    orderBy?: PosImpresoraOrderByWithRelationInput | PosImpresoraOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PosImpresoras.
+     */
+    cursor?: PosImpresoraWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosImpresoras from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosImpresoras.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PosImpresoras.
+     */
+    distinct?: PosImpresoraScalarFieldEnum | PosImpresoraScalarFieldEnum[]
+  }
+
+  /**
+   * PosImpresora findFirstOrThrow
+   */
+  export type PosImpresoraFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresora
+     */
+    select?: PosImpresoraSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresora
+     */
+    omit?: PosImpresoraOmit<ExtArgs> | null
+    /**
+     * Filter, which PosImpresora to fetch.
+     */
+    where?: PosImpresoraWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosImpresoras to fetch.
+     */
+    orderBy?: PosImpresoraOrderByWithRelationInput | PosImpresoraOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PosImpresoras.
+     */
+    cursor?: PosImpresoraWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosImpresoras from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosImpresoras.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PosImpresoras.
+     */
+    distinct?: PosImpresoraScalarFieldEnum | PosImpresoraScalarFieldEnum[]
+  }
+
+  /**
+   * PosImpresora findMany
+   */
+  export type PosImpresoraFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresora
+     */
+    select?: PosImpresoraSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresora
+     */
+    omit?: PosImpresoraOmit<ExtArgs> | null
+    /**
+     * Filter, which PosImpresoras to fetch.
+     */
+    where?: PosImpresoraWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosImpresoras to fetch.
+     */
+    orderBy?: PosImpresoraOrderByWithRelationInput | PosImpresoraOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing PosImpresoras.
+     */
+    cursor?: PosImpresoraWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosImpresoras from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosImpresoras.
+     */
+    skip?: number
+    distinct?: PosImpresoraScalarFieldEnum | PosImpresoraScalarFieldEnum[]
+  }
+
+  /**
+   * PosImpresora create
+   */
+  export type PosImpresoraCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresora
+     */
+    select?: PosImpresoraSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresora
+     */
+    omit?: PosImpresoraOmit<ExtArgs> | null
+    /**
+     * The data needed to create a PosImpresora.
+     */
+    data: XOR<PosImpresoraCreateInput, PosImpresoraUncheckedCreateInput>
+  }
+
+  /**
+   * PosImpresora createMany
+   */
+  export type PosImpresoraCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many PosImpresoras.
+     */
+    data: PosImpresoraCreateManyInput | PosImpresoraCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PosImpresora createManyAndReturn
+   */
+  export type PosImpresoraCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresora
+     */
+    select?: PosImpresoraSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresora
+     */
+    omit?: PosImpresoraOmit<ExtArgs> | null
+    /**
+     * The data used to create many PosImpresoras.
+     */
+    data: PosImpresoraCreateManyInput | PosImpresoraCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PosImpresora update
+   */
+  export type PosImpresoraUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresora
+     */
+    select?: PosImpresoraSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresora
+     */
+    omit?: PosImpresoraOmit<ExtArgs> | null
+    /**
+     * The data needed to update a PosImpresora.
+     */
+    data: XOR<PosImpresoraUpdateInput, PosImpresoraUncheckedUpdateInput>
+    /**
+     * Choose, which PosImpresora to update.
+     */
+    where: PosImpresoraWhereUniqueInput
+  }
+
+  /**
+   * PosImpresora updateMany
+   */
+  export type PosImpresoraUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update PosImpresoras.
+     */
+    data: XOR<PosImpresoraUpdateManyMutationInput, PosImpresoraUncheckedUpdateManyInput>
+    /**
+     * Filter which PosImpresoras to update
+     */
+    where?: PosImpresoraWhereInput
+    /**
+     * Limit how many PosImpresoras to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PosImpresora updateManyAndReturn
+   */
+  export type PosImpresoraUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresora
+     */
+    select?: PosImpresoraSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresora
+     */
+    omit?: PosImpresoraOmit<ExtArgs> | null
+    /**
+     * The data used to update PosImpresoras.
+     */
+    data: XOR<PosImpresoraUpdateManyMutationInput, PosImpresoraUncheckedUpdateManyInput>
+    /**
+     * Filter which PosImpresoras to update
+     */
+    where?: PosImpresoraWhereInput
+    /**
+     * Limit how many PosImpresoras to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PosImpresora upsert
+   */
+  export type PosImpresoraUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresora
+     */
+    select?: PosImpresoraSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresora
+     */
+    omit?: PosImpresoraOmit<ExtArgs> | null
+    /**
+     * The filter to search for the PosImpresora to update in case it exists.
+     */
+    where: PosImpresoraWhereUniqueInput
+    /**
+     * In case the PosImpresora found by the `where` argument doesn't exist, create a new PosImpresora with this data.
+     */
+    create: XOR<PosImpresoraCreateInput, PosImpresoraUncheckedCreateInput>
+    /**
+     * In case the PosImpresora was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<PosImpresoraUpdateInput, PosImpresoraUncheckedUpdateInput>
+  }
+
+  /**
+   * PosImpresora delete
+   */
+  export type PosImpresoraDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresora
+     */
+    select?: PosImpresoraSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresora
+     */
+    omit?: PosImpresoraOmit<ExtArgs> | null
+    /**
+     * Filter which PosImpresora to delete.
+     */
+    where: PosImpresoraWhereUniqueInput
+  }
+
+  /**
+   * PosImpresora deleteMany
+   */
+  export type PosImpresoraDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PosImpresoras to delete
+     */
+    where?: PosImpresoraWhereInput
+    /**
+     * Limit how many PosImpresoras to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * PosImpresora without action
+   */
+  export type PosImpresoraDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresora
+     */
+    select?: PosImpresoraSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresora
+     */
+    omit?: PosImpresoraOmit<ExtArgs> | null
+  }
+
+
+  /**
+   * Model PosImpresion
+   */
+
+  export type AggregatePosImpresion = {
+    _count: PosImpresionCountAggregateOutputType | null
+    _avg: PosImpresionAvgAggregateOutputType | null
+    _sum: PosImpresionSumAggregateOutputType | null
+    _min: PosImpresionMinAggregateOutputType | null
+    _max: PosImpresionMaxAggregateOutputType | null
+  }
+
+  export type PosImpresionAvgAggregateOutputType = {
+    copia: number | null
+    intentos: number | null
+  }
+
+  export type PosImpresionSumAggregateOutputType = {
+    copia: number | null
+    intentos: number | null
+  }
+
+  export type PosImpresionMinAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    llave: string | null
+    tipo: $Enums.PosImpresionTipo | null
+    estado: $Enums.PosImpresionEstado | null
+    copia: number | null
+    impresoraId: string | null
+    impresoraNombre: string | null
+    orderId: string | null
+    motivo: string | null
+    detalle: string | null
+    intentos: number | null
+    userId: string | null
+    createdAt: Date | null
+    terminadaEn: Date | null
+  }
+
+  export type PosImpresionMaxAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    llave: string | null
+    tipo: $Enums.PosImpresionTipo | null
+    estado: $Enums.PosImpresionEstado | null
+    copia: number | null
+    impresoraId: string | null
+    impresoraNombre: string | null
+    orderId: string | null
+    motivo: string | null
+    detalle: string | null
+    intentos: number | null
+    userId: string | null
+    createdAt: Date | null
+    terminadaEn: Date | null
+  }
+
+  export type PosImpresionCountAggregateOutputType = {
+    id: number
+    organizationId: number
+    llave: number
+    tipo: number
+    estado: number
+    copia: number
+    impresoraId: number
+    impresoraNombre: number
+    orderId: number
+    ticketIds: number
+    motivo: number
+    detalle: number
+    intentos: number
+    userId: number
+    createdAt: number
+    terminadaEn: number
+    _all: number
+  }
+
+
+  export type PosImpresionAvgAggregateInputType = {
+    copia?: true
+    intentos?: true
+  }
+
+  export type PosImpresionSumAggregateInputType = {
+    copia?: true
+    intentos?: true
+  }
+
+  export type PosImpresionMinAggregateInputType = {
+    id?: true
+    organizationId?: true
+    llave?: true
+    tipo?: true
+    estado?: true
+    copia?: true
+    impresoraId?: true
+    impresoraNombre?: true
+    orderId?: true
+    motivo?: true
+    detalle?: true
+    intentos?: true
+    userId?: true
+    createdAt?: true
+    terminadaEn?: true
+  }
+
+  export type PosImpresionMaxAggregateInputType = {
+    id?: true
+    organizationId?: true
+    llave?: true
+    tipo?: true
+    estado?: true
+    copia?: true
+    impresoraId?: true
+    impresoraNombre?: true
+    orderId?: true
+    motivo?: true
+    detalle?: true
+    intentos?: true
+    userId?: true
+    createdAt?: true
+    terminadaEn?: true
+  }
+
+  export type PosImpresionCountAggregateInputType = {
+    id?: true
+    organizationId?: true
+    llave?: true
+    tipo?: true
+    estado?: true
+    copia?: true
+    impresoraId?: true
+    impresoraNombre?: true
+    orderId?: true
+    ticketIds?: true
+    motivo?: true
+    detalle?: true
+    intentos?: true
+    userId?: true
+    createdAt?: true
+    terminadaEn?: true
+    _all?: true
+  }
+
+  export type PosImpresionAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PosImpresion to aggregate.
+     */
+    where?: PosImpresionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosImpresions to fetch.
+     */
+    orderBy?: PosImpresionOrderByWithRelationInput | PosImpresionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: PosImpresionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosImpresions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosImpresions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned PosImpresions
+    **/
+    _count?: true | PosImpresionCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: PosImpresionAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: PosImpresionSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: PosImpresionMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: PosImpresionMaxAggregateInputType
+  }
+
+  export type GetPosImpresionAggregateType<T extends PosImpresionAggregateArgs> = {
+        [P in keyof T & keyof AggregatePosImpresion]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregatePosImpresion[P]>
+      : GetScalarType<T[P], AggregatePosImpresion[P]>
+  }
+
+
+
+
+  export type PosImpresionGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PosImpresionWhereInput
+    orderBy?: PosImpresionOrderByWithAggregationInput | PosImpresionOrderByWithAggregationInput[]
+    by: PosImpresionScalarFieldEnum[] | PosImpresionScalarFieldEnum
+    having?: PosImpresionScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: PosImpresionCountAggregateInputType | true
+    _avg?: PosImpresionAvgAggregateInputType
+    _sum?: PosImpresionSumAggregateInputType
+    _min?: PosImpresionMinAggregateInputType
+    _max?: PosImpresionMaxAggregateInputType
+  }
+
+  export type PosImpresionGroupByOutputType = {
+    id: string
+    organizationId: string
+    llave: string
+    tipo: $Enums.PosImpresionTipo
+    estado: $Enums.PosImpresionEstado
+    copia: number
+    impresoraId: string
+    impresoraNombre: string
+    orderId: string | null
+    ticketIds: string[]
+    motivo: string | null
+    detalle: string | null
+    intentos: number
+    userId: string
+    createdAt: Date
+    terminadaEn: Date | null
+    _count: PosImpresionCountAggregateOutputType | null
+    _avg: PosImpresionAvgAggregateOutputType | null
+    _sum: PosImpresionSumAggregateOutputType | null
+    _min: PosImpresionMinAggregateOutputType | null
+    _max: PosImpresionMaxAggregateOutputType | null
+  }
+
+  type GetPosImpresionGroupByPayload<T extends PosImpresionGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<PosImpresionGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof PosImpresionGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], PosImpresionGroupByOutputType[P]>
+            : GetScalarType<T[P], PosImpresionGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type PosImpresionSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    llave?: boolean
+    tipo?: boolean
+    estado?: boolean
+    copia?: boolean
+    impresoraId?: boolean
+    impresoraNombre?: boolean
+    orderId?: boolean
+    ticketIds?: boolean
+    motivo?: boolean
+    detalle?: boolean
+    intentos?: boolean
+    userId?: boolean
+    createdAt?: boolean
+    terminadaEn?: boolean
+  }, ExtArgs["result"]["posImpresion"]>
+
+  export type PosImpresionSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    llave?: boolean
+    tipo?: boolean
+    estado?: boolean
+    copia?: boolean
+    impresoraId?: boolean
+    impresoraNombre?: boolean
+    orderId?: boolean
+    ticketIds?: boolean
+    motivo?: boolean
+    detalle?: boolean
+    intentos?: boolean
+    userId?: boolean
+    createdAt?: boolean
+    terminadaEn?: boolean
+  }, ExtArgs["result"]["posImpresion"]>
+
+  export type PosImpresionSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    llave?: boolean
+    tipo?: boolean
+    estado?: boolean
+    copia?: boolean
+    impresoraId?: boolean
+    impresoraNombre?: boolean
+    orderId?: boolean
+    ticketIds?: boolean
+    motivo?: boolean
+    detalle?: boolean
+    intentos?: boolean
+    userId?: boolean
+    createdAt?: boolean
+    terminadaEn?: boolean
+  }, ExtArgs["result"]["posImpresion"]>
+
+  export type PosImpresionSelectScalar = {
+    id?: boolean
+    organizationId?: boolean
+    llave?: boolean
+    tipo?: boolean
+    estado?: boolean
+    copia?: boolean
+    impresoraId?: boolean
+    impresoraNombre?: boolean
+    orderId?: boolean
+    ticketIds?: boolean
+    motivo?: boolean
+    detalle?: boolean
+    intentos?: boolean
+    userId?: boolean
+    createdAt?: boolean
+    terminadaEn?: boolean
+  }
+
+  export type PosImpresionOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "organizationId" | "llave" | "tipo" | "estado" | "copia" | "impresoraId" | "impresoraNombre" | "orderId" | "ticketIds" | "motivo" | "detalle" | "intentos" | "userId" | "createdAt" | "terminadaEn", ExtArgs["result"]["posImpresion"]>
+
+  export type $PosImpresionPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "PosImpresion"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      organizationId: string
+      /**
+       * Clave del teléfono: dos toques o un reintento son la misma impresión
+       */
+      llave: string
+      tipo: $Enums.PosImpresionTipo
+      estado: $Enums.PosImpresionEstado
+      /**
+       * 0 = original; 1 o más = reimpresión, y el papel lo dice
+       */
+      copia: number
+      impresoraId: string
+      impresoraNombre: string
+      orderId: string | null
+      ticketIds: string[]
+      motivo: string | null
+      detalle: string | null
+      intentos: number
+      userId: string
+      createdAt: Date
+      terminadaEn: Date | null
+    }, ExtArgs["result"]["posImpresion"]>
+    composites: {}
+  }
+
+  type PosImpresionGetPayload<S extends boolean | null | undefined | PosImpresionDefaultArgs> = $Result.GetResult<Prisma.$PosImpresionPayload, S>
+
+  type PosImpresionCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<PosImpresionFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: PosImpresionCountAggregateInputType | true
+    }
+
+  export interface PosImpresionDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['PosImpresion'], meta: { name: 'PosImpresion' } }
+    /**
+     * Find zero or one PosImpresion that matches the filter.
+     * @param {PosImpresionFindUniqueArgs} args - Arguments to find a PosImpresion
+     * @example
+     * // Get one PosImpresion
+     * const posImpresion = await prisma.posImpresion.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends PosImpresionFindUniqueArgs>(args: SelectSubset<T, PosImpresionFindUniqueArgs<ExtArgs>>): Prisma__PosImpresionClient<$Result.GetResult<Prisma.$PosImpresionPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one PosImpresion that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {PosImpresionFindUniqueOrThrowArgs} args - Arguments to find a PosImpresion
+     * @example
+     * // Get one PosImpresion
+     * const posImpresion = await prisma.posImpresion.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends PosImpresionFindUniqueOrThrowArgs>(args: SelectSubset<T, PosImpresionFindUniqueOrThrowArgs<ExtArgs>>): Prisma__PosImpresionClient<$Result.GetResult<Prisma.$PosImpresionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PosImpresion that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosImpresionFindFirstArgs} args - Arguments to find a PosImpresion
+     * @example
+     * // Get one PosImpresion
+     * const posImpresion = await prisma.posImpresion.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends PosImpresionFindFirstArgs>(args?: SelectSubset<T, PosImpresionFindFirstArgs<ExtArgs>>): Prisma__PosImpresionClient<$Result.GetResult<Prisma.$PosImpresionPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PosImpresion that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosImpresionFindFirstOrThrowArgs} args - Arguments to find a PosImpresion
+     * @example
+     * // Get one PosImpresion
+     * const posImpresion = await prisma.posImpresion.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends PosImpresionFindFirstOrThrowArgs>(args?: SelectSubset<T, PosImpresionFindFirstOrThrowArgs<ExtArgs>>): Prisma__PosImpresionClient<$Result.GetResult<Prisma.$PosImpresionPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more PosImpresions that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosImpresionFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all PosImpresions
+     * const posImpresions = await prisma.posImpresion.findMany()
+     * 
+     * // Get first 10 PosImpresions
+     * const posImpresions = await prisma.posImpresion.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const posImpresionWithIdOnly = await prisma.posImpresion.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends PosImpresionFindManyArgs>(args?: SelectSubset<T, PosImpresionFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PosImpresionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a PosImpresion.
+     * @param {PosImpresionCreateArgs} args - Arguments to create a PosImpresion.
+     * @example
+     * // Create one PosImpresion
+     * const PosImpresion = await prisma.posImpresion.create({
+     *   data: {
+     *     // ... data to create a PosImpresion
+     *   }
+     * })
+     * 
+     */
+    create<T extends PosImpresionCreateArgs>(args: SelectSubset<T, PosImpresionCreateArgs<ExtArgs>>): Prisma__PosImpresionClient<$Result.GetResult<Prisma.$PosImpresionPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many PosImpresions.
+     * @param {PosImpresionCreateManyArgs} args - Arguments to create many PosImpresions.
+     * @example
+     * // Create many PosImpresions
+     * const posImpresion = await prisma.posImpresion.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends PosImpresionCreateManyArgs>(args?: SelectSubset<T, PosImpresionCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many PosImpresions and returns the data saved in the database.
+     * @param {PosImpresionCreateManyAndReturnArgs} args - Arguments to create many PosImpresions.
+     * @example
+     * // Create many PosImpresions
+     * const posImpresion = await prisma.posImpresion.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many PosImpresions and only return the `id`
+     * const posImpresionWithIdOnly = await prisma.posImpresion.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends PosImpresionCreateManyAndReturnArgs>(args?: SelectSubset<T, PosImpresionCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PosImpresionPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a PosImpresion.
+     * @param {PosImpresionDeleteArgs} args - Arguments to delete one PosImpresion.
+     * @example
+     * // Delete one PosImpresion
+     * const PosImpresion = await prisma.posImpresion.delete({
+     *   where: {
+     *     // ... filter to delete one PosImpresion
+     *   }
+     * })
+     * 
+     */
+    delete<T extends PosImpresionDeleteArgs>(args: SelectSubset<T, PosImpresionDeleteArgs<ExtArgs>>): Prisma__PosImpresionClient<$Result.GetResult<Prisma.$PosImpresionPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one PosImpresion.
+     * @param {PosImpresionUpdateArgs} args - Arguments to update one PosImpresion.
+     * @example
+     * // Update one PosImpresion
+     * const posImpresion = await prisma.posImpresion.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends PosImpresionUpdateArgs>(args: SelectSubset<T, PosImpresionUpdateArgs<ExtArgs>>): Prisma__PosImpresionClient<$Result.GetResult<Prisma.$PosImpresionPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more PosImpresions.
+     * @param {PosImpresionDeleteManyArgs} args - Arguments to filter PosImpresions to delete.
+     * @example
+     * // Delete a few PosImpresions
+     * const { count } = await prisma.posImpresion.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends PosImpresionDeleteManyArgs>(args?: SelectSubset<T, PosImpresionDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PosImpresions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosImpresionUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many PosImpresions
+     * const posImpresion = await prisma.posImpresion.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends PosImpresionUpdateManyArgs>(args: SelectSubset<T, PosImpresionUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PosImpresions and returns the data updated in the database.
+     * @param {PosImpresionUpdateManyAndReturnArgs} args - Arguments to update many PosImpresions.
+     * @example
+     * // Update many PosImpresions
+     * const posImpresion = await prisma.posImpresion.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more PosImpresions and only return the `id`
+     * const posImpresionWithIdOnly = await prisma.posImpresion.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends PosImpresionUpdateManyAndReturnArgs>(args: SelectSubset<T, PosImpresionUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PosImpresionPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one PosImpresion.
+     * @param {PosImpresionUpsertArgs} args - Arguments to update or create a PosImpresion.
+     * @example
+     * // Update or create a PosImpresion
+     * const posImpresion = await prisma.posImpresion.upsert({
+     *   create: {
+     *     // ... data to create a PosImpresion
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the PosImpresion we want to update
+     *   }
+     * })
+     */
+    upsert<T extends PosImpresionUpsertArgs>(args: SelectSubset<T, PosImpresionUpsertArgs<ExtArgs>>): Prisma__PosImpresionClient<$Result.GetResult<Prisma.$PosImpresionPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of PosImpresions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosImpresionCountArgs} args - Arguments to filter PosImpresions to count.
+     * @example
+     * // Count the number of PosImpresions
+     * const count = await prisma.posImpresion.count({
+     *   where: {
+     *     // ... the filter for the PosImpresions we want to count
+     *   }
+     * })
+    **/
+    count<T extends PosImpresionCountArgs>(
+      args?: Subset<T, PosImpresionCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], PosImpresionCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a PosImpresion.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosImpresionAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends PosImpresionAggregateArgs>(args: Subset<T, PosImpresionAggregateArgs>): Prisma.PrismaPromise<GetPosImpresionAggregateType<T>>
+
+    /**
+     * Group by PosImpresion.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosImpresionGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends PosImpresionGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: PosImpresionGroupByArgs['orderBy'] }
+        : { orderBy?: PosImpresionGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, PosImpresionGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetPosImpresionGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the PosImpresion model
+   */
+  readonly fields: PosImpresionFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for PosImpresion.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__PosImpresionClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the PosImpresion model
+   */
+  interface PosImpresionFieldRefs {
+    readonly id: FieldRef<"PosImpresion", 'String'>
+    readonly organizationId: FieldRef<"PosImpresion", 'String'>
+    readonly llave: FieldRef<"PosImpresion", 'String'>
+    readonly tipo: FieldRef<"PosImpresion", 'PosImpresionTipo'>
+    readonly estado: FieldRef<"PosImpresion", 'PosImpresionEstado'>
+    readonly copia: FieldRef<"PosImpresion", 'Int'>
+    readonly impresoraId: FieldRef<"PosImpresion", 'String'>
+    readonly impresoraNombre: FieldRef<"PosImpresion", 'String'>
+    readonly orderId: FieldRef<"PosImpresion", 'String'>
+    readonly ticketIds: FieldRef<"PosImpresion", 'String[]'>
+    readonly motivo: FieldRef<"PosImpresion", 'String'>
+    readonly detalle: FieldRef<"PosImpresion", 'String'>
+    readonly intentos: FieldRef<"PosImpresion", 'Int'>
+    readonly userId: FieldRef<"PosImpresion", 'String'>
+    readonly createdAt: FieldRef<"PosImpresion", 'DateTime'>
+    readonly terminadaEn: FieldRef<"PosImpresion", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * PosImpresion findUnique
+   */
+  export type PosImpresionFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresion
+     */
+    select?: PosImpresionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresion
+     */
+    omit?: PosImpresionOmit<ExtArgs> | null
+    /**
+     * Filter, which PosImpresion to fetch.
+     */
+    where: PosImpresionWhereUniqueInput
+  }
+
+  /**
+   * PosImpresion findUniqueOrThrow
+   */
+  export type PosImpresionFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresion
+     */
+    select?: PosImpresionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresion
+     */
+    omit?: PosImpresionOmit<ExtArgs> | null
+    /**
+     * Filter, which PosImpresion to fetch.
+     */
+    where: PosImpresionWhereUniqueInput
+  }
+
+  /**
+   * PosImpresion findFirst
+   */
+  export type PosImpresionFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresion
+     */
+    select?: PosImpresionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresion
+     */
+    omit?: PosImpresionOmit<ExtArgs> | null
+    /**
+     * Filter, which PosImpresion to fetch.
+     */
+    where?: PosImpresionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosImpresions to fetch.
+     */
+    orderBy?: PosImpresionOrderByWithRelationInput | PosImpresionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PosImpresions.
+     */
+    cursor?: PosImpresionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosImpresions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosImpresions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PosImpresions.
+     */
+    distinct?: PosImpresionScalarFieldEnum | PosImpresionScalarFieldEnum[]
+  }
+
+  /**
+   * PosImpresion findFirstOrThrow
+   */
+  export type PosImpresionFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresion
+     */
+    select?: PosImpresionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresion
+     */
+    omit?: PosImpresionOmit<ExtArgs> | null
+    /**
+     * Filter, which PosImpresion to fetch.
+     */
+    where?: PosImpresionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosImpresions to fetch.
+     */
+    orderBy?: PosImpresionOrderByWithRelationInput | PosImpresionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PosImpresions.
+     */
+    cursor?: PosImpresionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosImpresions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosImpresions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PosImpresions.
+     */
+    distinct?: PosImpresionScalarFieldEnum | PosImpresionScalarFieldEnum[]
+  }
+
+  /**
+   * PosImpresion findMany
+   */
+  export type PosImpresionFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresion
+     */
+    select?: PosImpresionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresion
+     */
+    omit?: PosImpresionOmit<ExtArgs> | null
+    /**
+     * Filter, which PosImpresions to fetch.
+     */
+    where?: PosImpresionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosImpresions to fetch.
+     */
+    orderBy?: PosImpresionOrderByWithRelationInput | PosImpresionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing PosImpresions.
+     */
+    cursor?: PosImpresionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosImpresions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosImpresions.
+     */
+    skip?: number
+    distinct?: PosImpresionScalarFieldEnum | PosImpresionScalarFieldEnum[]
+  }
+
+  /**
+   * PosImpresion create
+   */
+  export type PosImpresionCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresion
+     */
+    select?: PosImpresionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresion
+     */
+    omit?: PosImpresionOmit<ExtArgs> | null
+    /**
+     * The data needed to create a PosImpresion.
+     */
+    data: XOR<PosImpresionCreateInput, PosImpresionUncheckedCreateInput>
+  }
+
+  /**
+   * PosImpresion createMany
+   */
+  export type PosImpresionCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many PosImpresions.
+     */
+    data: PosImpresionCreateManyInput | PosImpresionCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PosImpresion createManyAndReturn
+   */
+  export type PosImpresionCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresion
+     */
+    select?: PosImpresionSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresion
+     */
+    omit?: PosImpresionOmit<ExtArgs> | null
+    /**
+     * The data used to create many PosImpresions.
+     */
+    data: PosImpresionCreateManyInput | PosImpresionCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PosImpresion update
+   */
+  export type PosImpresionUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresion
+     */
+    select?: PosImpresionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresion
+     */
+    omit?: PosImpresionOmit<ExtArgs> | null
+    /**
+     * The data needed to update a PosImpresion.
+     */
+    data: XOR<PosImpresionUpdateInput, PosImpresionUncheckedUpdateInput>
+    /**
+     * Choose, which PosImpresion to update.
+     */
+    where: PosImpresionWhereUniqueInput
+  }
+
+  /**
+   * PosImpresion updateMany
+   */
+  export type PosImpresionUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update PosImpresions.
+     */
+    data: XOR<PosImpresionUpdateManyMutationInput, PosImpresionUncheckedUpdateManyInput>
+    /**
+     * Filter which PosImpresions to update
+     */
+    where?: PosImpresionWhereInput
+    /**
+     * Limit how many PosImpresions to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PosImpresion updateManyAndReturn
+   */
+  export type PosImpresionUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresion
+     */
+    select?: PosImpresionSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresion
+     */
+    omit?: PosImpresionOmit<ExtArgs> | null
+    /**
+     * The data used to update PosImpresions.
+     */
+    data: XOR<PosImpresionUpdateManyMutationInput, PosImpresionUncheckedUpdateManyInput>
+    /**
+     * Filter which PosImpresions to update
+     */
+    where?: PosImpresionWhereInput
+    /**
+     * Limit how many PosImpresions to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PosImpresion upsert
+   */
+  export type PosImpresionUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresion
+     */
+    select?: PosImpresionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresion
+     */
+    omit?: PosImpresionOmit<ExtArgs> | null
+    /**
+     * The filter to search for the PosImpresion to update in case it exists.
+     */
+    where: PosImpresionWhereUniqueInput
+    /**
+     * In case the PosImpresion found by the `where` argument doesn't exist, create a new PosImpresion with this data.
+     */
+    create: XOR<PosImpresionCreateInput, PosImpresionUncheckedCreateInput>
+    /**
+     * In case the PosImpresion was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<PosImpresionUpdateInput, PosImpresionUncheckedUpdateInput>
+  }
+
+  /**
+   * PosImpresion delete
+   */
+  export type PosImpresionDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresion
+     */
+    select?: PosImpresionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresion
+     */
+    omit?: PosImpresionOmit<ExtArgs> | null
+    /**
+     * Filter which PosImpresion to delete.
+     */
+    where: PosImpresionWhereUniqueInput
+  }
+
+  /**
+   * PosImpresion deleteMany
+   */
+  export type PosImpresionDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PosImpresions to delete
+     */
+    where?: PosImpresionWhereInput
+    /**
+     * Limit how many PosImpresions to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * PosImpresion without action
+   */
+  export type PosImpresionDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosImpresion
+     */
+    select?: PosImpresionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosImpresion
+     */
+    omit?: PosImpresionOmit<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -120376,6 +122914,48 @@ export namespace Prisma {
   export type PosDevolucionScalarFieldEnum = (typeof PosDevolucionScalarFieldEnum)[keyof typeof PosDevolucionScalarFieldEnum]
 
 
+  export const PosImpresoraScalarFieldEnum: {
+    id: 'id',
+    organizationId: 'organizationId',
+    nombre: 'nombre',
+    ubicacion: 'ubicacion',
+    host: 'host',
+    puerto: 'puerto',
+    perfil: 'perfil',
+    ajustes: 'ajustes',
+    activa: 'activa',
+    predeterminada: 'predeterminada',
+    ultimaVezEn: 'ultimaVezEn',
+    ultimoError: 'ultimoError',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type PosImpresoraScalarFieldEnum = (typeof PosImpresoraScalarFieldEnum)[keyof typeof PosImpresoraScalarFieldEnum]
+
+
+  export const PosImpresionScalarFieldEnum: {
+    id: 'id',
+    organizationId: 'organizationId',
+    llave: 'llave',
+    tipo: 'tipo',
+    estado: 'estado',
+    copia: 'copia',
+    impresoraId: 'impresoraId',
+    impresoraNombre: 'impresoraNombre',
+    orderId: 'orderId',
+    ticketIds: 'ticketIds',
+    motivo: 'motivo',
+    detalle: 'detalle',
+    intentos: 'intentos',
+    userId: 'userId',
+    createdAt: 'createdAt',
+    terminadaEn: 'terminadaEn'
+  };
+
+  export type PosImpresionScalarFieldEnum = (typeof PosImpresionScalarFieldEnum)[keyof typeof PosImpresionScalarFieldEnum]
+
+
   export const SortOrder: {
     asc: 'asc',
     desc: 'desc'
@@ -121287,6 +123867,34 @@ export namespace Prisma {
    * Reference to a field of type 'PosVentaCierre[]'
    */
   export type ListEnumPosVentaCierreFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PosVentaCierre[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'PosImpresionTipo'
+   */
+  export type EnumPosImpresionTipoFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PosImpresionTipo'>
+    
+
+
+  /**
+   * Reference to a field of type 'PosImpresionTipo[]'
+   */
+  export type ListEnumPosImpresionTipoFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PosImpresionTipo[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'PosImpresionEstado'
+   */
+  export type EnumPosImpresionEstadoFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PosImpresionEstado'>
+    
+
+
+  /**
+   * Reference to a field of type 'PosImpresionEstado[]'
+   */
+  export type ListEnumPosImpresionEstadoFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PosImpresionEstado[]'>
     
   /**
    * Deep Input Types
@@ -130083,6 +132691,215 @@ export namespace Prisma {
     porRegistrar?: BoolWithAggregatesFilter<"PosDevolucion"> | boolean
     efectivoSinPin?: BoolWithAggregatesFilter<"PosDevolucion"> | boolean
     createdAt?: DateTimeWithAggregatesFilter<"PosDevolucion"> | Date | string
+  }
+
+  export type PosImpresoraWhereInput = {
+    AND?: PosImpresoraWhereInput | PosImpresoraWhereInput[]
+    OR?: PosImpresoraWhereInput[]
+    NOT?: PosImpresoraWhereInput | PosImpresoraWhereInput[]
+    id?: StringFilter<"PosImpresora"> | string
+    organizationId?: StringFilter<"PosImpresora"> | string
+    nombre?: StringFilter<"PosImpresora"> | string
+    ubicacion?: StringNullableFilter<"PosImpresora"> | string | null
+    host?: StringFilter<"PosImpresora"> | string
+    puerto?: IntFilter<"PosImpresora"> | number
+    perfil?: StringFilter<"PosImpresora"> | string
+    ajustes?: JsonNullableFilter<"PosImpresora">
+    activa?: BoolFilter<"PosImpresora"> | boolean
+    predeterminada?: BoolFilter<"PosImpresora"> | boolean
+    ultimaVezEn?: DateTimeNullableFilter<"PosImpresora"> | Date | string | null
+    ultimoError?: StringNullableFilter<"PosImpresora"> | string | null
+    createdAt?: DateTimeFilter<"PosImpresora"> | Date | string
+    updatedAt?: DateTimeFilter<"PosImpresora"> | Date | string
+  }
+
+  export type PosImpresoraOrderByWithRelationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    nombre?: SortOrder
+    ubicacion?: SortOrderInput | SortOrder
+    host?: SortOrder
+    puerto?: SortOrder
+    perfil?: SortOrder
+    ajustes?: SortOrderInput | SortOrder
+    activa?: SortOrder
+    predeterminada?: SortOrder
+    ultimaVezEn?: SortOrderInput | SortOrder
+    ultimoError?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type PosImpresoraWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: PosImpresoraWhereInput | PosImpresoraWhereInput[]
+    OR?: PosImpresoraWhereInput[]
+    NOT?: PosImpresoraWhereInput | PosImpresoraWhereInput[]
+    organizationId?: StringFilter<"PosImpresora"> | string
+    nombre?: StringFilter<"PosImpresora"> | string
+    ubicacion?: StringNullableFilter<"PosImpresora"> | string | null
+    host?: StringFilter<"PosImpresora"> | string
+    puerto?: IntFilter<"PosImpresora"> | number
+    perfil?: StringFilter<"PosImpresora"> | string
+    ajustes?: JsonNullableFilter<"PosImpresora">
+    activa?: BoolFilter<"PosImpresora"> | boolean
+    predeterminada?: BoolFilter<"PosImpresora"> | boolean
+    ultimaVezEn?: DateTimeNullableFilter<"PosImpresora"> | Date | string | null
+    ultimoError?: StringNullableFilter<"PosImpresora"> | string | null
+    createdAt?: DateTimeFilter<"PosImpresora"> | Date | string
+    updatedAt?: DateTimeFilter<"PosImpresora"> | Date | string
+  }, "id">
+
+  export type PosImpresoraOrderByWithAggregationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    nombre?: SortOrder
+    ubicacion?: SortOrderInput | SortOrder
+    host?: SortOrder
+    puerto?: SortOrder
+    perfil?: SortOrder
+    ajustes?: SortOrderInput | SortOrder
+    activa?: SortOrder
+    predeterminada?: SortOrder
+    ultimaVezEn?: SortOrderInput | SortOrder
+    ultimoError?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: PosImpresoraCountOrderByAggregateInput
+    _avg?: PosImpresoraAvgOrderByAggregateInput
+    _max?: PosImpresoraMaxOrderByAggregateInput
+    _min?: PosImpresoraMinOrderByAggregateInput
+    _sum?: PosImpresoraSumOrderByAggregateInput
+  }
+
+  export type PosImpresoraScalarWhereWithAggregatesInput = {
+    AND?: PosImpresoraScalarWhereWithAggregatesInput | PosImpresoraScalarWhereWithAggregatesInput[]
+    OR?: PosImpresoraScalarWhereWithAggregatesInput[]
+    NOT?: PosImpresoraScalarWhereWithAggregatesInput | PosImpresoraScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"PosImpresora"> | string
+    organizationId?: StringWithAggregatesFilter<"PosImpresora"> | string
+    nombre?: StringWithAggregatesFilter<"PosImpresora"> | string
+    ubicacion?: StringNullableWithAggregatesFilter<"PosImpresora"> | string | null
+    host?: StringWithAggregatesFilter<"PosImpresora"> | string
+    puerto?: IntWithAggregatesFilter<"PosImpresora"> | number
+    perfil?: StringWithAggregatesFilter<"PosImpresora"> | string
+    ajustes?: JsonNullableWithAggregatesFilter<"PosImpresora">
+    activa?: BoolWithAggregatesFilter<"PosImpresora"> | boolean
+    predeterminada?: BoolWithAggregatesFilter<"PosImpresora"> | boolean
+    ultimaVezEn?: DateTimeNullableWithAggregatesFilter<"PosImpresora"> | Date | string | null
+    ultimoError?: StringNullableWithAggregatesFilter<"PosImpresora"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"PosImpresora"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"PosImpresora"> | Date | string
+  }
+
+  export type PosImpresionWhereInput = {
+    AND?: PosImpresionWhereInput | PosImpresionWhereInput[]
+    OR?: PosImpresionWhereInput[]
+    NOT?: PosImpresionWhereInput | PosImpresionWhereInput[]
+    id?: StringFilter<"PosImpresion"> | string
+    organizationId?: StringFilter<"PosImpresion"> | string
+    llave?: StringFilter<"PosImpresion"> | string
+    tipo?: EnumPosImpresionTipoFilter<"PosImpresion"> | $Enums.PosImpresionTipo
+    estado?: EnumPosImpresionEstadoFilter<"PosImpresion"> | $Enums.PosImpresionEstado
+    copia?: IntFilter<"PosImpresion"> | number
+    impresoraId?: StringFilter<"PosImpresion"> | string
+    impresoraNombre?: StringFilter<"PosImpresion"> | string
+    orderId?: StringNullableFilter<"PosImpresion"> | string | null
+    ticketIds?: StringNullableListFilter<"PosImpresion">
+    motivo?: StringNullableFilter<"PosImpresion"> | string | null
+    detalle?: StringNullableFilter<"PosImpresion"> | string | null
+    intentos?: IntFilter<"PosImpresion"> | number
+    userId?: StringFilter<"PosImpresion"> | string
+    createdAt?: DateTimeFilter<"PosImpresion"> | Date | string
+    terminadaEn?: DateTimeNullableFilter<"PosImpresion"> | Date | string | null
+  }
+
+  export type PosImpresionOrderByWithRelationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    llave?: SortOrder
+    tipo?: SortOrder
+    estado?: SortOrder
+    copia?: SortOrder
+    impresoraId?: SortOrder
+    impresoraNombre?: SortOrder
+    orderId?: SortOrderInput | SortOrder
+    ticketIds?: SortOrder
+    motivo?: SortOrderInput | SortOrder
+    detalle?: SortOrderInput | SortOrder
+    intentos?: SortOrder
+    userId?: SortOrder
+    createdAt?: SortOrder
+    terminadaEn?: SortOrderInput | SortOrder
+  }
+
+  export type PosImpresionWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    organizationId_llave?: PosImpresionOrganizationIdLlaveCompoundUniqueInput
+    AND?: PosImpresionWhereInput | PosImpresionWhereInput[]
+    OR?: PosImpresionWhereInput[]
+    NOT?: PosImpresionWhereInput | PosImpresionWhereInput[]
+    organizationId?: StringFilter<"PosImpresion"> | string
+    llave?: StringFilter<"PosImpresion"> | string
+    tipo?: EnumPosImpresionTipoFilter<"PosImpresion"> | $Enums.PosImpresionTipo
+    estado?: EnumPosImpresionEstadoFilter<"PosImpresion"> | $Enums.PosImpresionEstado
+    copia?: IntFilter<"PosImpresion"> | number
+    impresoraId?: StringFilter<"PosImpresion"> | string
+    impresoraNombre?: StringFilter<"PosImpresion"> | string
+    orderId?: StringNullableFilter<"PosImpresion"> | string | null
+    ticketIds?: StringNullableListFilter<"PosImpresion">
+    motivo?: StringNullableFilter<"PosImpresion"> | string | null
+    detalle?: StringNullableFilter<"PosImpresion"> | string | null
+    intentos?: IntFilter<"PosImpresion"> | number
+    userId?: StringFilter<"PosImpresion"> | string
+    createdAt?: DateTimeFilter<"PosImpresion"> | Date | string
+    terminadaEn?: DateTimeNullableFilter<"PosImpresion"> | Date | string | null
+  }, "id" | "organizationId_llave">
+
+  export type PosImpresionOrderByWithAggregationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    llave?: SortOrder
+    tipo?: SortOrder
+    estado?: SortOrder
+    copia?: SortOrder
+    impresoraId?: SortOrder
+    impresoraNombre?: SortOrder
+    orderId?: SortOrderInput | SortOrder
+    ticketIds?: SortOrder
+    motivo?: SortOrderInput | SortOrder
+    detalle?: SortOrderInput | SortOrder
+    intentos?: SortOrder
+    userId?: SortOrder
+    createdAt?: SortOrder
+    terminadaEn?: SortOrderInput | SortOrder
+    _count?: PosImpresionCountOrderByAggregateInput
+    _avg?: PosImpresionAvgOrderByAggregateInput
+    _max?: PosImpresionMaxOrderByAggregateInput
+    _min?: PosImpresionMinOrderByAggregateInput
+    _sum?: PosImpresionSumOrderByAggregateInput
+  }
+
+  export type PosImpresionScalarWhereWithAggregatesInput = {
+    AND?: PosImpresionScalarWhereWithAggregatesInput | PosImpresionScalarWhereWithAggregatesInput[]
+    OR?: PosImpresionScalarWhereWithAggregatesInput[]
+    NOT?: PosImpresionScalarWhereWithAggregatesInput | PosImpresionScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"PosImpresion"> | string
+    organizationId?: StringWithAggregatesFilter<"PosImpresion"> | string
+    llave?: StringWithAggregatesFilter<"PosImpresion"> | string
+    tipo?: EnumPosImpresionTipoWithAggregatesFilter<"PosImpresion"> | $Enums.PosImpresionTipo
+    estado?: EnumPosImpresionEstadoWithAggregatesFilter<"PosImpresion"> | $Enums.PosImpresionEstado
+    copia?: IntWithAggregatesFilter<"PosImpresion"> | number
+    impresoraId?: StringWithAggregatesFilter<"PosImpresion"> | string
+    impresoraNombre?: StringWithAggregatesFilter<"PosImpresion"> | string
+    orderId?: StringNullableWithAggregatesFilter<"PosImpresion"> | string | null
+    ticketIds?: StringNullableListFilter<"PosImpresion">
+    motivo?: StringNullableWithAggregatesFilter<"PosImpresion"> | string | null
+    detalle?: StringNullableWithAggregatesFilter<"PosImpresion"> | string | null
+    intentos?: IntWithAggregatesFilter<"PosImpresion"> | number
+    userId?: StringWithAggregatesFilter<"PosImpresion"> | string
+    createdAt?: DateTimeWithAggregatesFilter<"PosImpresion"> | Date | string
+    terminadaEn?: DateTimeNullableWithAggregatesFilter<"PosImpresion"> | Date | string | null
   }
 
   export type OrganizationCreateInput = {
@@ -140149,6 +142966,258 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type PosImpresoraCreateInput = {
+    id?: string
+    organizationId: string
+    nombre: string
+    ubicacion?: string | null
+    host: string
+    puerto?: number
+    perfil: string
+    ajustes?: NullableJsonNullValueInput | InputJsonValue
+    activa?: boolean
+    predeterminada?: boolean
+    ultimaVezEn?: Date | string | null
+    ultimoError?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type PosImpresoraUncheckedCreateInput = {
+    id?: string
+    organizationId: string
+    nombre: string
+    ubicacion?: string | null
+    host: string
+    puerto?: number
+    perfil: string
+    ajustes?: NullableJsonNullValueInput | InputJsonValue
+    activa?: boolean
+    predeterminada?: boolean
+    ultimaVezEn?: Date | string | null
+    ultimoError?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type PosImpresoraUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    nombre?: StringFieldUpdateOperationsInput | string
+    ubicacion?: NullableStringFieldUpdateOperationsInput | string | null
+    host?: StringFieldUpdateOperationsInput | string
+    puerto?: IntFieldUpdateOperationsInput | number
+    perfil?: StringFieldUpdateOperationsInput | string
+    ajustes?: NullableJsonNullValueInput | InputJsonValue
+    activa?: BoolFieldUpdateOperationsInput | boolean
+    predeterminada?: BoolFieldUpdateOperationsInput | boolean
+    ultimaVezEn?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    ultimoError?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PosImpresoraUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    nombre?: StringFieldUpdateOperationsInput | string
+    ubicacion?: NullableStringFieldUpdateOperationsInput | string | null
+    host?: StringFieldUpdateOperationsInput | string
+    puerto?: IntFieldUpdateOperationsInput | number
+    perfil?: StringFieldUpdateOperationsInput | string
+    ajustes?: NullableJsonNullValueInput | InputJsonValue
+    activa?: BoolFieldUpdateOperationsInput | boolean
+    predeterminada?: BoolFieldUpdateOperationsInput | boolean
+    ultimaVezEn?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    ultimoError?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PosImpresoraCreateManyInput = {
+    id?: string
+    organizationId: string
+    nombre: string
+    ubicacion?: string | null
+    host: string
+    puerto?: number
+    perfil: string
+    ajustes?: NullableJsonNullValueInput | InputJsonValue
+    activa?: boolean
+    predeterminada?: boolean
+    ultimaVezEn?: Date | string | null
+    ultimoError?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type PosImpresoraUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    nombre?: StringFieldUpdateOperationsInput | string
+    ubicacion?: NullableStringFieldUpdateOperationsInput | string | null
+    host?: StringFieldUpdateOperationsInput | string
+    puerto?: IntFieldUpdateOperationsInput | number
+    perfil?: StringFieldUpdateOperationsInput | string
+    ajustes?: NullableJsonNullValueInput | InputJsonValue
+    activa?: BoolFieldUpdateOperationsInput | boolean
+    predeterminada?: BoolFieldUpdateOperationsInput | boolean
+    ultimaVezEn?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    ultimoError?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PosImpresoraUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    nombre?: StringFieldUpdateOperationsInput | string
+    ubicacion?: NullableStringFieldUpdateOperationsInput | string | null
+    host?: StringFieldUpdateOperationsInput | string
+    puerto?: IntFieldUpdateOperationsInput | number
+    perfil?: StringFieldUpdateOperationsInput | string
+    ajustes?: NullableJsonNullValueInput | InputJsonValue
+    activa?: BoolFieldUpdateOperationsInput | boolean
+    predeterminada?: BoolFieldUpdateOperationsInput | boolean
+    ultimaVezEn?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    ultimoError?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PosImpresionCreateInput = {
+    id?: string
+    organizationId: string
+    llave: string
+    tipo: $Enums.PosImpresionTipo
+    estado?: $Enums.PosImpresionEstado
+    copia?: number
+    impresoraId: string
+    impresoraNombre: string
+    orderId?: string | null
+    ticketIds?: PosImpresionCreateticketIdsInput | string[]
+    motivo?: string | null
+    detalle?: string | null
+    intentos?: number
+    userId: string
+    createdAt?: Date | string
+    terminadaEn?: Date | string | null
+  }
+
+  export type PosImpresionUncheckedCreateInput = {
+    id?: string
+    organizationId: string
+    llave: string
+    tipo: $Enums.PosImpresionTipo
+    estado?: $Enums.PosImpresionEstado
+    copia?: number
+    impresoraId: string
+    impresoraNombre: string
+    orderId?: string | null
+    ticketIds?: PosImpresionCreateticketIdsInput | string[]
+    motivo?: string | null
+    detalle?: string | null
+    intentos?: number
+    userId: string
+    createdAt?: Date | string
+    terminadaEn?: Date | string | null
+  }
+
+  export type PosImpresionUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    llave?: StringFieldUpdateOperationsInput | string
+    tipo?: EnumPosImpresionTipoFieldUpdateOperationsInput | $Enums.PosImpresionTipo
+    estado?: EnumPosImpresionEstadoFieldUpdateOperationsInput | $Enums.PosImpresionEstado
+    copia?: IntFieldUpdateOperationsInput | number
+    impresoraId?: StringFieldUpdateOperationsInput | string
+    impresoraNombre?: StringFieldUpdateOperationsInput | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    ticketIds?: PosImpresionUpdateticketIdsInput | string[]
+    motivo?: NullableStringFieldUpdateOperationsInput | string | null
+    detalle?: NullableStringFieldUpdateOperationsInput | string | null
+    intentos?: IntFieldUpdateOperationsInput | number
+    userId?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    terminadaEn?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type PosImpresionUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    llave?: StringFieldUpdateOperationsInput | string
+    tipo?: EnumPosImpresionTipoFieldUpdateOperationsInput | $Enums.PosImpresionTipo
+    estado?: EnumPosImpresionEstadoFieldUpdateOperationsInput | $Enums.PosImpresionEstado
+    copia?: IntFieldUpdateOperationsInput | number
+    impresoraId?: StringFieldUpdateOperationsInput | string
+    impresoraNombre?: StringFieldUpdateOperationsInput | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    ticketIds?: PosImpresionUpdateticketIdsInput | string[]
+    motivo?: NullableStringFieldUpdateOperationsInput | string | null
+    detalle?: NullableStringFieldUpdateOperationsInput | string | null
+    intentos?: IntFieldUpdateOperationsInput | number
+    userId?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    terminadaEn?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type PosImpresionCreateManyInput = {
+    id?: string
+    organizationId: string
+    llave: string
+    tipo: $Enums.PosImpresionTipo
+    estado?: $Enums.PosImpresionEstado
+    copia?: number
+    impresoraId: string
+    impresoraNombre: string
+    orderId?: string | null
+    ticketIds?: PosImpresionCreateticketIdsInput | string[]
+    motivo?: string | null
+    detalle?: string | null
+    intentos?: number
+    userId: string
+    createdAt?: Date | string
+    terminadaEn?: Date | string | null
+  }
+
+  export type PosImpresionUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    llave?: StringFieldUpdateOperationsInput | string
+    tipo?: EnumPosImpresionTipoFieldUpdateOperationsInput | $Enums.PosImpresionTipo
+    estado?: EnumPosImpresionEstadoFieldUpdateOperationsInput | $Enums.PosImpresionEstado
+    copia?: IntFieldUpdateOperationsInput | number
+    impresoraId?: StringFieldUpdateOperationsInput | string
+    impresoraNombre?: StringFieldUpdateOperationsInput | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    ticketIds?: PosImpresionUpdateticketIdsInput | string[]
+    motivo?: NullableStringFieldUpdateOperationsInput | string | null
+    detalle?: NullableStringFieldUpdateOperationsInput | string | null
+    intentos?: IntFieldUpdateOperationsInput | number
+    userId?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    terminadaEn?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type PosImpresionUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    llave?: StringFieldUpdateOperationsInput | string
+    tipo?: EnumPosImpresionTipoFieldUpdateOperationsInput | $Enums.PosImpresionTipo
+    estado?: EnumPosImpresionEstadoFieldUpdateOperationsInput | $Enums.PosImpresionEstado
+    copia?: IntFieldUpdateOperationsInput | number
+    impresoraId?: StringFieldUpdateOperationsInput | string
+    impresoraNombre?: StringFieldUpdateOperationsInput | string
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    ticketIds?: PosImpresionUpdateticketIdsInput | string[]
+    motivo?: NullableStringFieldUpdateOperationsInput | string | null
+    detalle?: NullableStringFieldUpdateOperationsInput | string | null
+    intentos?: IntFieldUpdateOperationsInput | number
+    userId?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    terminadaEn?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -147308,6 +150377,167 @@ export namespace Prisma {
     espejado?: SortOrder
   }
 
+  export type PosImpresoraCountOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    nombre?: SortOrder
+    ubicacion?: SortOrder
+    host?: SortOrder
+    puerto?: SortOrder
+    perfil?: SortOrder
+    ajustes?: SortOrder
+    activa?: SortOrder
+    predeterminada?: SortOrder
+    ultimaVezEn?: SortOrder
+    ultimoError?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type PosImpresoraAvgOrderByAggregateInput = {
+    puerto?: SortOrder
+  }
+
+  export type PosImpresoraMaxOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    nombre?: SortOrder
+    ubicacion?: SortOrder
+    host?: SortOrder
+    puerto?: SortOrder
+    perfil?: SortOrder
+    activa?: SortOrder
+    predeterminada?: SortOrder
+    ultimaVezEn?: SortOrder
+    ultimoError?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type PosImpresoraMinOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    nombre?: SortOrder
+    ubicacion?: SortOrder
+    host?: SortOrder
+    puerto?: SortOrder
+    perfil?: SortOrder
+    activa?: SortOrder
+    predeterminada?: SortOrder
+    ultimaVezEn?: SortOrder
+    ultimoError?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type PosImpresoraSumOrderByAggregateInput = {
+    puerto?: SortOrder
+  }
+
+  export type EnumPosImpresionTipoFilter<$PrismaModel = never> = {
+    equals?: $Enums.PosImpresionTipo | EnumPosImpresionTipoFieldRefInput<$PrismaModel>
+    in?: $Enums.PosImpresionTipo[] | ListEnumPosImpresionTipoFieldRefInput<$PrismaModel>
+    notIn?: $Enums.PosImpresionTipo[] | ListEnumPosImpresionTipoFieldRefInput<$PrismaModel>
+    not?: NestedEnumPosImpresionTipoFilter<$PrismaModel> | $Enums.PosImpresionTipo
+  }
+
+  export type EnumPosImpresionEstadoFilter<$PrismaModel = never> = {
+    equals?: $Enums.PosImpresionEstado | EnumPosImpresionEstadoFieldRefInput<$PrismaModel>
+    in?: $Enums.PosImpresionEstado[] | ListEnumPosImpresionEstadoFieldRefInput<$PrismaModel>
+    notIn?: $Enums.PosImpresionEstado[] | ListEnumPosImpresionEstadoFieldRefInput<$PrismaModel>
+    not?: NestedEnumPosImpresionEstadoFilter<$PrismaModel> | $Enums.PosImpresionEstado
+  }
+
+  export type PosImpresionOrganizationIdLlaveCompoundUniqueInput = {
+    organizationId: string
+    llave: string
+  }
+
+  export type PosImpresionCountOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    llave?: SortOrder
+    tipo?: SortOrder
+    estado?: SortOrder
+    copia?: SortOrder
+    impresoraId?: SortOrder
+    impresoraNombre?: SortOrder
+    orderId?: SortOrder
+    ticketIds?: SortOrder
+    motivo?: SortOrder
+    detalle?: SortOrder
+    intentos?: SortOrder
+    userId?: SortOrder
+    createdAt?: SortOrder
+    terminadaEn?: SortOrder
+  }
+
+  export type PosImpresionAvgOrderByAggregateInput = {
+    copia?: SortOrder
+    intentos?: SortOrder
+  }
+
+  export type PosImpresionMaxOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    llave?: SortOrder
+    tipo?: SortOrder
+    estado?: SortOrder
+    copia?: SortOrder
+    impresoraId?: SortOrder
+    impresoraNombre?: SortOrder
+    orderId?: SortOrder
+    motivo?: SortOrder
+    detalle?: SortOrder
+    intentos?: SortOrder
+    userId?: SortOrder
+    createdAt?: SortOrder
+    terminadaEn?: SortOrder
+  }
+
+  export type PosImpresionMinOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    llave?: SortOrder
+    tipo?: SortOrder
+    estado?: SortOrder
+    copia?: SortOrder
+    impresoraId?: SortOrder
+    impresoraNombre?: SortOrder
+    orderId?: SortOrder
+    motivo?: SortOrder
+    detalle?: SortOrder
+    intentos?: SortOrder
+    userId?: SortOrder
+    createdAt?: SortOrder
+    terminadaEn?: SortOrder
+  }
+
+  export type PosImpresionSumOrderByAggregateInput = {
+    copia?: SortOrder
+    intentos?: SortOrder
+  }
+
+  export type EnumPosImpresionTipoWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.PosImpresionTipo | EnumPosImpresionTipoFieldRefInput<$PrismaModel>
+    in?: $Enums.PosImpresionTipo[] | ListEnumPosImpresionTipoFieldRefInput<$PrismaModel>
+    notIn?: $Enums.PosImpresionTipo[] | ListEnumPosImpresionTipoFieldRefInput<$PrismaModel>
+    not?: NestedEnumPosImpresionTipoWithAggregatesFilter<$PrismaModel> | $Enums.PosImpresionTipo
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumPosImpresionTipoFilter<$PrismaModel>
+    _max?: NestedEnumPosImpresionTipoFilter<$PrismaModel>
+  }
+
+  export type EnumPosImpresionEstadoWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.PosImpresionEstado | EnumPosImpresionEstadoFieldRefInput<$PrismaModel>
+    in?: $Enums.PosImpresionEstado[] | ListEnumPosImpresionEstadoFieldRefInput<$PrismaModel>
+    notIn?: $Enums.PosImpresionEstado[] | ListEnumPosImpresionEstadoFieldRefInput<$PrismaModel>
+    not?: NestedEnumPosImpresionEstadoWithAggregatesFilter<$PrismaModel> | $Enums.PosImpresionEstado
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumPosImpresionEstadoFilter<$PrismaModel>
+    _max?: NestedEnumPosImpresionEstadoFilter<$PrismaModel>
+  }
+
   export type OrgInvitationCreateNestedManyWithoutOrganizationInput = {
     create?: XOR<OrgInvitationCreateWithoutOrganizationInput, OrgInvitationUncheckedCreateWithoutOrganizationInput> | OrgInvitationCreateWithoutOrganizationInput[] | OrgInvitationUncheckedCreateWithoutOrganizationInput[]
     connectOrCreate?: OrgInvitationCreateOrConnectWithoutOrganizationInput | OrgInvitationCreateOrConnectWithoutOrganizationInput[]
@@ -153729,6 +156959,23 @@ export namespace Prisma {
     set?: $Enums.PosVentaCierre | null
   }
 
+  export type PosImpresionCreateticketIdsInput = {
+    set: string[]
+  }
+
+  export type EnumPosImpresionTipoFieldUpdateOperationsInput = {
+    set?: $Enums.PosImpresionTipo
+  }
+
+  export type EnumPosImpresionEstadoFieldUpdateOperationsInput = {
+    set?: $Enums.PosImpresionEstado
+  }
+
+  export type PosImpresionUpdateticketIdsInput = {
+    set?: string[]
+    push?: string | string[]
+  }
+
   export type NestedStringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -155059,6 +158306,40 @@ export namespace Prisma {
     _count?: NestedIntNullableFilter<$PrismaModel>
     _min?: NestedEnumPosVentaCierreNullableFilter<$PrismaModel>
     _max?: NestedEnumPosVentaCierreNullableFilter<$PrismaModel>
+  }
+
+  export type NestedEnumPosImpresionTipoFilter<$PrismaModel = never> = {
+    equals?: $Enums.PosImpresionTipo | EnumPosImpresionTipoFieldRefInput<$PrismaModel>
+    in?: $Enums.PosImpresionTipo[] | ListEnumPosImpresionTipoFieldRefInput<$PrismaModel>
+    notIn?: $Enums.PosImpresionTipo[] | ListEnumPosImpresionTipoFieldRefInput<$PrismaModel>
+    not?: NestedEnumPosImpresionTipoFilter<$PrismaModel> | $Enums.PosImpresionTipo
+  }
+
+  export type NestedEnumPosImpresionEstadoFilter<$PrismaModel = never> = {
+    equals?: $Enums.PosImpresionEstado | EnumPosImpresionEstadoFieldRefInput<$PrismaModel>
+    in?: $Enums.PosImpresionEstado[] | ListEnumPosImpresionEstadoFieldRefInput<$PrismaModel>
+    notIn?: $Enums.PosImpresionEstado[] | ListEnumPosImpresionEstadoFieldRefInput<$PrismaModel>
+    not?: NestedEnumPosImpresionEstadoFilter<$PrismaModel> | $Enums.PosImpresionEstado
+  }
+
+  export type NestedEnumPosImpresionTipoWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.PosImpresionTipo | EnumPosImpresionTipoFieldRefInput<$PrismaModel>
+    in?: $Enums.PosImpresionTipo[] | ListEnumPosImpresionTipoFieldRefInput<$PrismaModel>
+    notIn?: $Enums.PosImpresionTipo[] | ListEnumPosImpresionTipoFieldRefInput<$PrismaModel>
+    not?: NestedEnumPosImpresionTipoWithAggregatesFilter<$PrismaModel> | $Enums.PosImpresionTipo
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumPosImpresionTipoFilter<$PrismaModel>
+    _max?: NestedEnumPosImpresionTipoFilter<$PrismaModel>
+  }
+
+  export type NestedEnumPosImpresionEstadoWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.PosImpresionEstado | EnumPosImpresionEstadoFieldRefInput<$PrismaModel>
+    in?: $Enums.PosImpresionEstado[] | ListEnumPosImpresionEstadoFieldRefInput<$PrismaModel>
+    notIn?: $Enums.PosImpresionEstado[] | ListEnumPosImpresionEstadoFieldRefInput<$PrismaModel>
+    not?: NestedEnumPosImpresionEstadoWithAggregatesFilter<$PrismaModel> | $Enums.PosImpresionEstado
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumPosImpresionEstadoFilter<$PrismaModel>
+    _max?: NestedEnumPosImpresionEstadoFilter<$PrismaModel>
   }
 
   export type OrgInvitationCreateWithoutOrganizationInput = {

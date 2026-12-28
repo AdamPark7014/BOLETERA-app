@@ -31,6 +31,7 @@ extension CapturasUITests {
                     omitir("dar-boleto-qr: «Mostrar el QR» no estaba disponible (sin enlace de la compra)")
                     volcar("sin-dar-boleto-qr")
                 }
+                hojaDeImprimir()
             } else {
                 omitir("dar-boleto-hoja: no se abrió la hoja «Dar el boleto»")
                 volcar("sin-dar-boleto")
@@ -54,6 +55,71 @@ extension CapturasUITests {
             }
         } else {
             omitir("anular-hoja: la pantalla de éxito no trae «Anular venta»")
+        }
+    }
+
+    /// «Imprimir»: la hoja con la impresora de la siembra y el aviso de que no contesta (el simulador no llega a ella).
+    func hojaDeImprimir() {
+        let boton = porId("taquilla.dar-boleto.imprimir")
+        guard desplazarHasta(boton), tocar(boton) else {
+            omitir("imprimir: no se pudo tocar «Imprimir» en «Dar el boleto»")
+            volcar("sin-imprimir")
+            return
+        }
+        let imprimir = porId("taquilla.imprimir.imprimir")
+        if imprimir.waitForExistence(timeout: 12) {
+            pausa(1)
+            capturar("imprimir")
+            _ = tocar(imprimir)
+            if buscar([porEtiqueta("La impresora no contesta")], timeout: 20) != nil {
+                pausa(0.8)
+                capturar("imprimir-sin-impresora")
+            } else {
+                omitir("imprimir-sin-impresora: no salió el aviso")
+                volcar("sin-aviso-de-impresora")
+            }
+        } else {
+            omitir("imprimir: la hoja no enseñó la impresora de la siembra")
+            volcar("sin-impresora")
+        }
+        // Abierta taparía lo que sigue.
+        let cerrar = porId("taquilla.imprimir.cerrar")
+        if !(cerrar.exists && cerrar.tocable && tocar(cerrar)) { cerrarHoja() }
+        pausa(1)
+    }
+
+    /// Quien administra la taquilla: Perfil › Impresoras, una ficha y el alta. No guarda nada.
+    func testImpresoras() throws {
+        modoAlEntrar = "Taquilla"
+        guard iniciar(rol: "gerente") else { return }
+        cajaAbiertaOAbrir(capturarRetomar: false)
+        guard irAPestana("Perfil") else {
+            omitir("impresoras: no se encontró la pestaña Perfil")
+            return
+        }
+        let fila = porEtiqueta("Impresoras")
+        guard desplazarHasta(fila), tocar(fila), porId("taquilla.impresoras.agregar").waitForExistence(timeout: 12) else {
+            omitir("impresoras: no se abrió la hoja")
+            volcar("sin-impresoras")
+            return
+        }
+        pausa(1.5)
+        capturar("impresoras")
+        if tocarTexto("Caja 1", espera: 5), porId("taquilla.impresora.guardar").waitForExistence(timeout: 8) {
+            pausa(1.5)
+            capturar("impresora-ficha")
+            capturarAlFinal("impresora-ficha-abajo", maximo: 4, avisar: false)
+            cancelarHoja("Cancelar")
+            pausa(1)
+        } else {
+            omitir("impresora-ficha: no se abrió «Caja 1»")
+        }
+        if tocarIdOTexto("taquilla.impresoras.agregar", "Agregar impresora", exacto: true),
+           porId("taquilla.impresora.guardar").waitForExistence(timeout: 8) {
+            pausa(1.5)
+            capturar("impresora-nueva")
+        } else {
+            omitir("impresora-nueva: no se abrió el formulario")
         }
     }
 

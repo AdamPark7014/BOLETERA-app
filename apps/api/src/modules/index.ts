@@ -18,6 +18,7 @@ export { SeatMapping3DModule } from './seat-mapping-3d/seat-mapping-3d.module';
 export { EventManagementModule } from './event-management/event-management.module';
 export { ChannelManagementModule } from './channel-management/channel-management.module';
 export { TaquillaPosModule } from './taquilla-pos/taquilla-pos.module';
+export { ImpresionModule } from './impresion/impresion.module';
 export { LayoutManagementModule } from './layout-management/layout-management.module';
 export { SearchModule } from './search-service/search.module';
 export { ReportingModule } from './reporting-service/reporting.module';
