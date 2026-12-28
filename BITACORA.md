@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12 14:16 UTC 2026 · claude-code (hilo de caja) · iPhone: menú de cada venta comprobado en capturas
+
+- **Capturas sobre 3407ee7e:** 52290943997 (vertical) enseña la hoja de una venta con «Reenviar boleto» y «Anular venta», y «Retirar efectivo» y «Cerrar turno» abren; 52290837504 (letra grande) enseña «Recibido» y «Cambio» enteros con el teclado completo.
+- **Sin probar:** tocar «Reenviar boleto» y «Anular venta» desde esa hoja.
+- **Servidor:** sigue en ac53e579. La imagen de 87f6ad78 está armada (corrida 52288056463; CI 52286048987 y Táctil 52286048890 en verde) y espera el sí de Adam.
+
 ## 28-12-2026 14:09 UTC · claude-code (hilo de impresión) · iPhone: «Dar el boleto» con letra grande, visto
 
 - **`7b4c2a34`:** con letra grande «Guardar» va debajo del correo, a todo el ancho, y el botón dice «Mandar boletos» completo.
