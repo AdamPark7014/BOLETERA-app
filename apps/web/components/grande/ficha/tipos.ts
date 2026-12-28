@@ -10,6 +10,8 @@ export type FichaGrande = {
   muestra: boolean;
   /** «3 fechas en Puebla», «Fechas en 8 ciudades»: datos reales junto al estado. */
   insignias: string[];
+  /** Foto del recinto, si la tiene. */
+  fotoRecinto?: string | null;
   durationMinutes?: number | null;
   /** Segundos que se apartan los lugares al pagar. */
   holdSeconds?: number | null;

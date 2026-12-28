@@ -43,6 +43,7 @@ import { VistaPorZona } from '@/components/grande/ficha/VistaPorZona';
 import {
   AntesDelRecinto,
   DespuesDelRecinto,
+  FotoRecinto,
   Horarios,
   PestanasFicha,
   type DatosFicha,
@@ -739,7 +740,8 @@ export function EventFicha(p: EventFichaProps) {
                       type="button"
                       className={g.vista3d}
                       onClick={() => onComprar(null, true)}
-                      aria-label="Abrir el recinto en 3D"
+                      aria-label="Recorrer en 3D"
+                      {...AL_ACERCARSE}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element -- captura en webp ya a su medida */}
                       <img
@@ -750,6 +752,10 @@ export function EventFicha(p: EventFichaProps) {
                         loading="lazy"
                         decoding="async"
                       />
+                      <span className={g.vista3dEtq}>
+                        <Icono nombre="cubo3d" tam={18} />
+                        Recorrer en 3D
+                      </span>
                     </button>
                   ) : render3d ? (
                     <picture>
@@ -818,7 +824,7 @@ export function EventFicha(p: EventFichaProps) {
                       </p>
                     )}
                     <div className={f.vistaAcc}>
-                      {render3d ? null : (
+                      {render3d || en3d ? null : (
                         <button
                           type="button"
                           className={grande ? `${f.ver3d} ${g.unaLinea}` : f.ver3d}
@@ -1018,7 +1024,10 @@ export function EventFicha(p: EventFichaProps) {
             id="recinto"
             aria-labelledby="recinto-titulo"
           >
-            <div className={`${f.recinto} ${t.sobreOscuro}`}>
+            <div
+              className={`${f.recinto} ${t.sobreOscuro}${grande?.fotoRecinto ? ` ${g.recintoCon}` : ''}`}
+            >
+              {grande ? <FotoRecinto src={grande.fotoRecinto} nombre={venueName} /> : null}
               <div className={f.recintoTexto}>
                 <p className={f.recintoKick}>El recinto</p>
                 <h2 id="recinto-titulo" className={f.recintoNombre}>

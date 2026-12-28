@@ -197,14 +197,28 @@ async function conGiraGrande(p: Portada, ahora: Date): Promise<Portada> {
   };
 }
 
-/** El primer mes del calendario llega pintado desde el servidor; los demás los pide el navegador. */
+/** Lo primero del calendario llega pintado desde el servidor; los demás los pide el navegador. */
 async function conPrimerMes(p: Portada, ciudad: string | null): Promise<Portada> {
   const cal = p.calendario;
   if (!cal?.remoto || !cal.meses[0]) return p;
-  const q = new URLSearchParams({ month: cal.meses[0].clave, ...(ciudad ? { city: ciudad } : {}) });
-  const dias = await intentar<DiaApi[]>(`/discovery/calendar?${q}`);
+  const mes = (clave: string) =>
+    intentar<DiaApi[]>(
+      `/discovery/calendar?${new URLSearchParams({ month: clave, ...(ciudad ? { city: ciudad } : {}) })}`
+    );
+  // En la segunda mitad del mes viene también el siguiente: la hoja siempre muestra cuatro semanas.
+  const segundo = Number(cal.hoy.slice(8, 10)) > 14 ? cal.meses[1] : undefined;
+  const [dias, siguientes] = await Promise.all([
+    mes(cal.meses[0].clave),
+    segundo ? mes(segundo.clave) : null,
+  ]);
   if (!Array.isArray(dias)) return { ...p, calendario: null };
-  return { ...p, calendario: { ...cal, porDia: diasDeApi(dias) } };
+  return {
+    ...p,
+    calendario: {
+      ...cal,
+      porDia: diasDeApi([...dias, ...(Array.isArray(siguientes) ? siguientes : [])]),
+    },
+  };
 }
 
 /** Las cuentas de la búsqueda (espectáculos), con la ciudad elegida si la hay. */

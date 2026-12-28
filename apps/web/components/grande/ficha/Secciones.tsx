@@ -77,11 +77,31 @@ export function PestanasFicha({
 export function AntesDelRecinto({ datos, ficha }: { datos: DatosFicha; ficha: FichaGrande }) {
   return (
     <div className={enFicha.enFicha}>
-      {conShow(datos, ficha) ? (
-        <Show descripcion={datos.descripcion} hechos={hechosDe(datos, ficha)} />
-      ) : null}
-      <Escena artistas={datos.artistas} />
+      <div className={g.par} data-uno={datos.artistas.length === 1 ? '' : undefined}>
+        {conShow(datos, ficha) ? (
+          <Show descripcion={datos.descripcion} hechos={hechosDe(datos, ficha)} />
+        ) : null}
+        <Escena artistas={datos.artistas} />
+      </div>
     </div>
+  );
+}
+
+/** La foto del recinto dentro de su tarjeta. */
+export function FotoRecinto({ src, nombre }: { src?: string | null; nombre: string }) {
+  if (!src) return null;
+  const media = src.startsWith('/media/');
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- /media ya la entrega a su medida con `?w=`
+    <img
+      className={g.fotoRecinto}
+      src={media ? `${src}?w=960` : src}
+      srcSet={media ? `${src}?w=640 640w, ${src}?w=960 960w, ${src} 1600w` : undefined}
+      sizes="(max-width: 1100px) 92vw, 760px"
+      alt={nombre}
+      loading="lazy"
+      decoding="async"
+    />
   );
 }
 
@@ -104,22 +124,24 @@ export function Horarios({ datos, ficha }: { datos: DatosFicha; ficha: FichaGran
 export function DespuesDelRecinto({ datos, ficha }: { datos: DatosFicha; ficha: FichaGrande }) {
   return (
     <div className={enFicha.enFicha}>
-      <Reglas
-        edadMinima={datos.edadMinima}
-        resumenEdad={datos.edad}
-        reembolsable={datos.reembolsable}
-        condicionesReembolso={datos.condicionesReembolso}
-        transferible={datos.transferible}
-        reventa={datos.reventa}
-      />
-      <Preguntas
-        lista={preguntasDe({
-          holdSeconds: ficha.holdSeconds,
-          transferible: datos.transferible,
-          reembolsable: datos.reembolsable,
-          taquilla: datos.taquilla,
-        })}
-      />
+      <div className={g.par} data-uno="">
+        <Reglas
+          edadMinima={datos.edadMinima}
+          resumenEdad={datos.edad}
+          reembolsable={datos.reembolsable}
+          condicionesReembolso={datos.condicionesReembolso}
+          transferible={datos.transferible}
+          reventa={datos.reventa}
+        />
+        <Preguntas
+          lista={preguntasDe({
+            holdSeconds: ficha.holdSeconds,
+            transferible: datos.transferible,
+            reembolsable: datos.reembolsable,
+            taquilla: datos.taquilla,
+          })}
+        />
+      </div>
       <div>{ficha.despues}</div>
     </div>
   );

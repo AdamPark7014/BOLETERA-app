@@ -27,6 +27,11 @@ function fechaLarga(clave: string): string {
   return `${p.diaSemLargo} ${p.dia} de ${p.mesLargo.toLocaleLowerCase('es-MX')}`;
 }
 
+const mesCorto = (clave: string) =>
+  partesFecha(new Date(`${clave}T18:00:00Z`))
+    .mesLargo.slice(0, 3)
+    .toLocaleLowerCase('es-MX');
+
 /** El primer día con funciones de un mes, de hoy en adelante. */
 function primerDia(porDia: Record<string, DiaCalendario>, mes: string, hoy: string): string {
   const dias = Object.keys(porDia)
@@ -64,34 +69,55 @@ export function Calendario({
 }) {
   const [indice, setIndice] = useState(0);
   const [porDia, setPorDia] = useState(datos.porDia);
-  const [pedidos, setPedidos] = useState<string[]>([datos.meses[0]?.clave ?? '']);
+  const [pedidos, setPedidos] = useState<string[]>(() => [
+    ...new Set([
+      datos.meses[0]?.clave ?? '',
+      ...Object.keys(datos.porDia).map((k) => k.slice(0, 7)),
+    ]),
+  ]);
   const [fallo, setFallo] = useState(false);
   const [dia, setDia] = useState(() =>
     primerDia(datos.porDia, datos.meses[0]?.clave ?? '', datos.hoy)
   );
   const [todos, setTodos] = useState(false);
   const mes = datos.meses[indice]!;
-  const falta = datos.remoto && !pedidos.includes(mes.clave);
+  // La hoja de este mes empieza en la semana de la primera función: las que ya pasaron no se dibujan.
+  const abre = primerDia(porDia, mes.clave, datos.hoy);
+  const idas = datos.hoy.startsWith(mes.clave)
+    ? Math.floor((mes.huecos + Number((abre > datos.hoy ? abre : datos.hoy).slice(8)) - 1) / 7) * 7
+    : 0;
+  // A fin de mes quedarían uno o dos renglones: se completan cuatro semanas con los días del mes que sigue.
+  const sigue = datos.meses[indice + 1];
+  const extra = sigue && mes.huecos + mes.dias - idas <= 14 ? idas + 28 - mes.huecos - mes.dias : 0;
+  const pedir = [mes.clave, ...(extra && sigue ? [sigue.clave] : [])].find(
+    (m) => datos.remoto && !pedidos.includes(m)
+  );
+  const falta = pedir === mes.clave;
 
   // Los meses siguientes se piden al llegar a ellos.
   useEffect(() => {
-    if (!falta) return;
+    if (!pedir) return;
     let vigente = true;
-    const q = new URLSearchParams({ month: mes.clave, ...(ciudad ? { city: ciudad } : {}) });
+    const q = new URLSearchParams({ month: pedir, ...(ciudad ? { city: ciudad } : {}) });
     api<DiaApi[]>(`/discovery/calendar?${q}`)
       .then((r) => {
         if (!vigente) return;
         const nuevos = diasDeApi(r);
         setFallo(false);
         setPorDia((antes) => ({ ...antes, ...nuevos }));
-        setPedidos((antes) => [...antes, mes.clave]);
-        setDia(primerDia(nuevos, mes.clave, datos.hoy));
+        setPedidos((antes) => [...antes, pedir]);
+        if (pedir === mes.clave) setDia(primerDia(nuevos, mes.clave, datos.hoy));
       })
-      .catch(() => vigente && setFallo(true));
+      .catch(() => {
+        if (!vigente) return;
+        // Si solo faltó el mes que completa la hoja, el mes elegido se sigue viendo.
+        if (pedir === mes.clave) setFallo(true);
+        else setPedidos((antes) => [...antes, pedir]);
+      });
     return () => {
       vigente = false;
     };
-  }, [falta, mes.clave, ciudad, datos.hoy]);
+  }, [pedir, mes.clave, ciudad, datos.hoy]);
 
   const cambiar = (d: number) => {
     const i = Math.max(0, Math.min(datos.meses.length - 1, indice + d));
@@ -105,18 +131,17 @@ export function Calendario({
   const lista = elegido?.eventos ?? [];
   const visibles = lista.slice(0, todos ? lista.length : CUANTOS);
   const vistos = new Set(lista.map((e) => e.titulo));
-  // Las semanas de este mes que ya pasaron no se dibujan.
-  const idas = datos.hoy.startsWith(mes.clave)
-    ? Math.floor((mes.huecos + Number(datos.hoy.slice(8, 10)) - 1) / 7) * 7
-    : 0;
-  // Con dos semanas o menos a la vista, la lista de al lado se acorta: si no, deja un hueco bajo el mes.
-  const tope = mes.huecos + mes.dias - idas <= 14 ? 3 : CUANTOS;
+  const dias = [
+    ...Array.from({ length: mes.dias }, (_, i) => claveDe(mes.clave, i + 1)),
+    ...Array.from({ length: extra }, (_, i) => claveDe(sigue!.clave, i + 1)),
+  ];
+  const ultimo = dias[dias.length - 1]!;
   const siguientes: { clave: string; e: FilaCalendario }[] = [];
   for (const clave of Object.keys(porDia)
-    .filter((k) => k > dia && k.startsWith(mes.clave))
+    .filter((k) => k > dia && k <= ultimo)
     .sort()) {
     for (const e of porDia[clave]!.eventos) {
-      if (siguientes.length >= Math.max(0, tope - visibles.length)) break;
+      if (siguientes.length >= Math.max(0, CUANTOS - visibles.length)) break;
       if (vistos.has(e.titulo)) continue;
       vistos.add(e.titulo);
       siguientes.push({ clave, e });
@@ -141,7 +166,11 @@ export function Calendario({
             >
               <Chevron sentido={-1} />
             </button>
-            <strong aria-live="polite">{mes.nombre}</strong>
+            <strong aria-live="polite">
+              {extra && sigue
+                ? `${mes.nombre.split(' ')[0]} y ${sigue.nombre.toLocaleLowerCase('es-MX')}`
+                : mes.nombre}
+            </strong>
             <button
               type="button"
               aria-label="Mes siguiente"
@@ -166,8 +195,8 @@ export function Calendario({
               {Array.from({ length: mes.huecos }, (_, i) => (
                 <span key={`h${i}`} data-ida={i < idas ? '' : undefined} />
               ))}
-              {Array.from({ length: mes.dias }, (_, i) => {
-                const k = claveDe(mes.clave, i + 1);
+              {dias.map((k, i) => {
+                const n = Number(k.slice(8));
                 const info = k >= datos.hoy ? porDia[k] : undefined;
                 return (
                   <button
@@ -176,13 +205,16 @@ export function Calendario({
                     data-ida={mes.huecos + i < idas ? '' : undefined}
                     aria-pressed={k === dia}
                     disabled={!info?.total}
-                    aria-label={`${i + 1} ${info?.total ?? 0} ${info?.total === 1 ? 'evento' : 'eventos'}, ${fechaLarga(k)}`}
+                    aria-label={`${n} ${info?.total ?? 0} ${info?.total === 1 ? 'evento' : 'eventos'}, ${fechaLarga(k)}`}
                     onClick={() => {
                       setDia(k);
                       setTodos(false);
                     }}
                   >
-                    <b>{i + 1}</b>{' '}
+                    <b>
+                      {n}
+                      {n === 1 && i > 0 ? <small> {mesCorto(k)}</small> : null}
+                    </b>{' '}
                     {info?.total ? (
                       <>
                         <span className="pts">
@@ -250,7 +282,7 @@ export function Calendario({
                 ) : null}
                 {siguientes.length ? (
                   <div className="cal-sig">
-                    <h4 className="tit">Más adelante este mes</h4>
+                    <h4 className="tit">Los días que siguen</h4>
                     <ul>
                       {siguientes.map(({ clave, e }) => (
                         <li key={e.id}>

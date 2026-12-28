@@ -23,7 +23,7 @@ import { Fija, Foto } from './Foto';
 import { FOTO_CATEGORIA, FOTO_CIUDAD, claveCiudad } from './fotos';
 import { Ico } from './iconos';
 import { categoriaDe, colorDe, hrefBuscar, hrefCategoria } from './nombres';
-import { Nombre } from './comunes';
+import { Accion, Muestra, Nombre } from './comunes';
 
 const corto = (ciudad: string) => (ciudad === 'Ciudad de México' ? 'CDMX' : ciudad);
 const desde = (t: {
@@ -169,8 +169,13 @@ export function MasComprados({ lista, calendario }: { lista: Tarjeta[]; calendar
                 <h3>
                   <Nombre titulo={e.titulo} />
                 </h3>
-                <p>{juntar(e.cuando, corto(e.ciudad))}</p>
-                {desde(e) ? <p>{desde(e)}</p> : null}
+                <p>
+                  {juntar(e.cuando, corto(e.ciudad))} <Muestra si={e.muestra} />
+                </p>
+                <div className="pos-pie">
+                  <b>{desde(e)}</b>
+                  <Accion e={e} />
+                </div>
               </div>
             </Link>
           </li>
@@ -433,7 +438,10 @@ export function Ultimos({ lista }: { lista: Ultimo[] }) {
                   ))}
                   <em>{e.quedan === 1 ? 'Queda 1 boleto' : `Quedan ${e.quedan} boletos`}</em>
                 </div>
-                {e.precio !== null ? <p>desde {precioCorto(e.precio, e.moneda)}</p> : null}
+                <div className="pos-pie">
+                  <b>{desde(e)}</b>
+                  <Accion e={e} />
+                </div>
               </div>
             </Link>
           </li>
@@ -555,7 +563,7 @@ export function Ayuda() {
         </Link>
       }
     >
-      <div className="ayuda solo-ancho-enlace">
+      <div className="ayuda">
         {PUNTOS.map(([i, t, p]) => (
           <div key={t} className="ay">
             <Ico id={i} />

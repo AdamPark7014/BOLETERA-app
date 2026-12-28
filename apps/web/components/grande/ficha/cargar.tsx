@@ -21,6 +21,7 @@ export async function cargarFichaGrande(event: {
   durationMinutes?: number | null;
   holdExpiration?: number | null;
   isSample?: boolean;
+  venue?: { image?: string | null };
   dates?: EventDateOption[];
   artists?: { name: string; slug: string; role: 'HEADLINER' | 'SUPPORT' }[];
 }): Promise<{ fechas: ReactNode; ficha: FichaGrande }> {
@@ -59,6 +60,7 @@ export async function cargarFichaGrande(event: {
           : []),
         ...(ciudades > 1 ? [`Fechas en ${ciudades} ciudades`] : []),
       ],
+      fotoRecinto: event.venue?.image,
       durationMinutes: event.durationMinutes,
       holdSeconds: event.holdExpiration,
       conGira: paradas.length > 0,

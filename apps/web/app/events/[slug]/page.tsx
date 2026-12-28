@@ -85,6 +85,7 @@ type EventDetail = {
   venue?: {
     name: string;
     slug?: string | null;
+    image?: string | null;
     city: string;
     state?: string | null;
     address?: string | null;

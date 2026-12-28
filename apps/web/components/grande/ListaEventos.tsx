@@ -13,7 +13,7 @@ import { paginas } from '@/lib/tienda/busqueda';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
 import { categoriaDe, ciudadCorta, colorDe } from './nombres';
-import { Nombre } from './comunes';
+import { Accion, Muestra, Nombre } from './comunes';
 
 export function Migas({ partes }: { partes: { texto: string; href?: string }[] }) {
   return (
@@ -90,7 +90,7 @@ function Tarjeta({ e, ahora }: { e: EventoApi; ahora: Date }) {
               </>
             ) : null}
           </span>
-          <Ico id="flecha" />
+          <Accion e={t} />
         </div>
       </div>
     </Link>
@@ -141,7 +141,7 @@ export function Filas({ eventos, dos = false }: { eventos: Datos[]; dos?: boolea
                   <span className="etq etq-amb">Venta cerrada</span>
                 ) : null}
                 {!e.agotado && e.preventa ? <span className="etq etq-oro">Preventa</span> : null}
-                {e.muestra ? <span className="ejemplo">Ejemplo</span> : null}
+                <Muestra si={e.muestra} />
               </p>
             </div>
             <div className="l-fin">
@@ -150,7 +150,7 @@ export function Filas({ eventos, dos = false }: { eventos: Datos[]; dos?: boolea
                   desde <b>{precioCorto(e.precio, e.moneda)}</b>
                 </span>
               ) : null}
-              <Ico id="flecha" />
+              <Accion e={e} />
             </div>
           </Link>
         </li>

@@ -93,6 +93,25 @@ export function Precio({
   );
 }
 
+/** Evento de muestra: se dice donde aparezca, para que nadie intente ir. */
+export function Muestra({ si }: { si?: boolean }) {
+  return si ? <span className="ejemplo">Ejemplo</span> : null;
+}
+
+/** Lo que pasa al tocar la tarjeta, dicho con palabras. La tarjeta entera es la liga; esto es su botón a la vista. */
+export function Accion({
+  e,
+}: {
+  e: { agotado?: boolean; cerrado?: boolean; preventa?: unknown; precio?: number | null };
+}) {
+  const compra = !e.agotado && !e.cerrado && !e.preventa && e.precio !== null;
+  return (
+    <span className="acc" data-compra={compra ? '' : undefined}>
+      {compra ? 'Comprar' : e.preventa && !e.agotado && !e.cerrado ? 'Ver preventa' : 'Ver evento'}
+    </span>
+  );
+}
+
 /** En una tarjeta: el nombre y, en segundo renglón, la gira («Mateo Alborada» / «Gira Amanecer»). */
 export function Nombre({ titulo }: { titulo: string }) {
   const t = partirTitulo(titulo);

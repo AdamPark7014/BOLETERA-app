@@ -10,7 +10,7 @@ import { unirConPunto } from '@/lib/tienda/separadores';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
 import { colorDe, hrefBuscar } from './nombres';
-import { Nombre } from './comunes';
+import { Accion, Muestra, Nombre } from './comunes';
 
 /** «Esta semana cerca de ti»: ciudad y día arriba, un destacado de foto alta y la lista a un lado. */
 export function Semana({
@@ -153,7 +153,9 @@ export function Semana({
                       <h3>
                         <Nombre titulo={e.titulo} />
                       </h3>
-                      <p>{unirConPunto([e.recinto, `${e.hora}\u00A0h`])}</p>
+                      <p>
+                        {unirConPunto([`${e.hora}\u00A0h`, e.recinto])} <Muestra si={e.muestra} />
+                      </p>
                     </div>
                     <div className="precio">
                       {e.agotado ? (
@@ -163,7 +165,7 @@ export function Semana({
                           desde <b>{precioCorto(e.precio, e.moneda)}</b>
                         </span>
                       ) : null}
-                      <Ico id="flecha" clase="ir" />
+                      <Accion e={e} />
                     </div>
                   </Link>
                 </li>

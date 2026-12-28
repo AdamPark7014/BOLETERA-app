@@ -33,7 +33,7 @@ html[data-tienda='grande'] {
   --t: var(--bt-f-geist, var(--font-geist)), system-ui, sans-serif;
   --m: var(--bt-f-mono, ui-monospace), ui-monospace, monospace;
   --pad: clamp(16px, 3.6vw, 96px);
-  --wrap: 2360px;
+  --wrap: 1760px;
   --gap: clamp(12px, 1.1vw, 24px);
   --sec: clamp(56px, 6.2vw, 132px);
   --r: 14px;
@@ -1738,7 +1738,6 @@ html:has(.btg) {
   font-family: var(--d);
   font-stretch: 112%;
   font-size: 1.375rem;
-  text-transform: capitalize;
 }
 .btg .cal {
   display: grid;

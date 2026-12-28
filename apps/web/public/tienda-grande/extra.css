@@ -2555,3 +2555,128 @@ main[data-vacio]:has(~ .bgc-sigue) {
 .btg .l-indice + .w > .l-vacio {
   margin-top: 1.5rem;
 }
+
+/* La acción de cada tarjeta y fila, con palabras: «Comprar». */
+.btg .acc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgb(246 223 164 / 55%);
+  border-radius: 999px;
+  color: var(--gold-hi);
+  font-family: var(--t);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+}
+.btg .acc[data-compra] {
+  border-color: transparent;
+  background: linear-gradient(180deg, #f6dfa4, #dcb86c);
+  color: #17140e;
+}
+@media (hover: hover) {
+  .btg a:hover .acc:not([data-compra]) {
+    background: rgb(246 223 164 / 16%);
+  }
+  .btg a:hover .acc[data-compra] {
+    background: linear-gradient(180deg, #fff0c4, #e7c983);
+  }
+}
+.btg .pos-pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+.btg .pos-pie b {
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* El nombre de la gira respira debajo del artista y va en letra normal. */
+.btg .bgc-giraSub,
+.bgc-tarjeta .bgc-giraSub {
+  margin-top: 4px;
+  font-family: var(--t);
+  font-stretch: 100%;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+/* Fechas de una gira: ciudad, recinto y aviso nunca tocan la línea. */
+.btg .gira .fechas li {
+  padding-block: 12px;
+}
+.btg .gira .fechas li p + p,
+.btg .gira .fechas li h4 + p {
+  margin-top: 2px;
+}
+
+/* Las cuatro garantías también van en el teléfono, compactas. */
+@media (max-width: 720px) {
+  .btg .ayuda {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .btg .ay {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px;
+  }
+  .btg .ay > .ic {
+    width: 40px;
+    height: 40px;
+    padding: 8px;
+  }
+  .btg .ay h3 {
+    font-size: 1rem;
+  }
+  .btg .ay p {
+    font-size: 0.875rem;
+  }
+}
+.btg .cal-rej b small {
+  color: var(--gold);
+  font-size: 0.75rem;
+}
+.btg .fila .precio .acc {
+  font-size: 0.875rem;
+  color: var(--gold-hi);
+}
+.btg .fila .precio .acc[data-compra] {
+  color: #17140e;
+}
+.btg .pos-pie {
+  align-self: stretch;
+}
+
+/* Artistas: columnas exactas, ninguno se asoma cortado. */
+@media (min-width: 700px) {
+  .btg .carril.art > .ar {
+    width: calc((100% - 3 * var(--gap)) / 4);
+  }
+}
+@media (min-width: 1300px) {
+  .btg .carril.art > .ar {
+    width: calc((100% - 5 * var(--gap)) / 6);
+  }
+}
+
+/* Botones de la tienda dentro de una pantalla que no es suya (404). */
+.btg.btg-suelto {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  min-height: 0;
+  background: none;
+}

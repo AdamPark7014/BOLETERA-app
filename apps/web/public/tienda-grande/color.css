@@ -219,3 +219,9 @@
 [data-ficha-grande][class*='k-'] .bgf-momentos li {
   border-top-color: var(--cat);
 }
+
+/* Mientras llega la foto, el color de su categoría: nunca un bloque negro. */
+.btg [class*='k-'] .foto,
+.btg [class*='k-'].foto {
+  background-image: linear-gradient(160deg, var(--cat-1), var(--cat-2) 75%);
+}
