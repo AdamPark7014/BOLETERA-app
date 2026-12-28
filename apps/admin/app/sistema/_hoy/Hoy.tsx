@@ -307,6 +307,8 @@ function Decisiones({
     () =>
       avisos
         .filter((a) => a.domain !== 'events' && a.severity !== 'info')
+        // Surtir una zona lo decide quien lleva los eventos: en Finanzas ese aviso solo estorba.
+        .filter((a) => a.domain !== 'inventory' || hasCapability(role, 'events.manage'))
         .map((a) => ({
           id: a.id,
           titulo: (a.title.split(' — ')[0] ?? a.title).trim(),
@@ -325,7 +327,7 @@ function Decisiones({
                 ? 'boletos'
                 : 'recintos',
         })),
-    [avisos]
+    [avisos, role]
   );
   const { filas, total } = useMemo(
     () =>

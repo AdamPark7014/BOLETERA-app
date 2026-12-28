@@ -454,7 +454,8 @@ function Mix({
             <i className={styles[`s${n + 1}`]} aria-hidden="true" />
             <span className={styles.legendName}>{i.key}</span>
             <span className={styles.legendNum}>
-              {num.format(i.tickets)} · {pct(i.tickets, total)} %
+              {num.format(i.tickets)} ·{' '}
+              {i.tickets > 0 && pct(i.tickets, total) === 0 ? '<1' : pct(i.tickets, total)} %
             </span>
             <span className={styles.legendMoney}>{mxn.format(i.revenue)}</span>
           </li>
