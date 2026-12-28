@@ -75,7 +75,8 @@ export default function MarcoUnico({
     (conPestanas
       ? base.find(
           (b) =>
-            b.soloLateral &&
+            // Dinero (Liquidaciones, Reembolsos, Comisiones…) es la familia de Reportes: la tira no cambia de dueño.
+            (b.soloLateral || b.href === '/reports') &&
             b.href !== '/calendar' &&
             pestanas.some((h) => h.href.split('?')[0] === b.href)
         )
@@ -85,6 +86,10 @@ export default function MarcoUnico({
     ? base.map((b) => ({
         ...b,
         activo: b === modulo || (!!modulo.soloLateral && b.glifo === 'squares-four'),
+        // En teléfono no hay tira de pestañas: esas pantallas se abren desde «Módulos» y ahí regresan.
+        ...(modulo.href === '/reports' && ruta !== '/reports'
+          ? { activoCorto: b.glifo === 'squares-four' }
+          : {}),
       }))
     : base;
 
@@ -138,6 +143,7 @@ export default function MarcoUnico({
           <header
             className={s.barra}
             data-raiz={modulo ? '' : undefined}
+            data-en-barra={modulo?.href === ruta && !modulo.soloLateral ? '' : undefined}
             data-pestanas={conPestanas ? '' : undefined}
           >
             <Link href={atrasDe(ruta, seccion)} className={s.circulo} aria-label="Atrás">

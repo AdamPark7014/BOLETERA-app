@@ -454,7 +454,41 @@
   // Teléfono: primero de qué evento es; el folio acompaña.
   @media (max-width: 720px) {
     .celdaOrden .evento {
+      order: 1;
       display: block;
+    }
+
+    .celdaOrden:has(.evento) .comprador {
+      flex-basis: 100%;
+      font-weight: 400;
+      line-height: 1.4;
+    }
+
+    .celdaOrden .comprador {
+      order: 2;
+    }
+
+    .celdaOrden .folio {
+      order: 3;
+      color: var(--v4-tx-3);
+      font-weight: 500;
+      line-height: 1.6;
+    }
+
+    // El motivo va a todo lo ancho: junto al estado se partía en dos renglones.
+    .colOrden {
+      grid-row: 1 / span 2;
+      align-self: start;
+    }
+
+    .celdaMotivo {
+      grid-column: 1 / 3;
+      grid-row: 3;
+    }
+
+    .celdaMonto,
+    .celdaEstado {
+      align-self: start;
     }
   }
 }
@@ -479,4 +513,9 @@
       border-left: 1px solid var(--v4-line);
     }
   }
+}
+
+// Sin cambios que guardar, el botón apagado solo estorbaba.
+:global([data-marco-unico]) .guardar:has(p:empty):has(button:disabled) {
+  display: none;
 }

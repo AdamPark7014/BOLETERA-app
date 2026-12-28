@@ -248,6 +248,11 @@
   }
 }
 
+// Reportes también está en la barra del teléfono: ahí tampoco hay a dónde regresar.
+.barra[data-en-barra] > a:first-child {
+  visibility: hidden;
+}
+
 // Tableta acostada: las ocho pestañas de Reportes caben sin deslizar.
 @media (min-width: 1100px) and (max-width: 1199px) {
   .hermanas a {

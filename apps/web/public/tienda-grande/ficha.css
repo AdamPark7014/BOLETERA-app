@@ -1177,3 +1177,42 @@ section.bgf-suelto > button {
     flex-basis: calc((100% - 60px) / 6);
   }
 }
+
+/* ------------------------------------------------------------------ sin huecos */
+/* Un solo artista: tarjeta compacta. La grande dejaba media pantalla vacía junto a una descripción de dos renglones. */
+.bgf-escena.bgf-escena[data-uno] {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 481px) {
+  .bgf-escena.bgf-escena[data-uno] .bgf-persona {
+    grid-template-columns: 132px minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1000px) {
+  /* Reglas en un renglón y preguntas en dos columnas: lado a lado, una medía el triple que la otra. */
+  .bgf-par.bgf-par:has(> #reglas) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bgf-par:has(> #reglas) .bgf-preguntas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(32px, 4vw, 72px);
+  }
+  .bgf-par:has(> #reglas) .bgf-reglas:not([data-edad]) .bgf-politicas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px;
+  }
+  .bgf-par:has(> #reglas) .bgf-reglas[data-edad] {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr);
+  }
+}
+
+/* Con cuatro sugerencias o menos, se reparten todo el renglón. */
+@media (min-width: 761px) {
+  #parecidos .bgc-carril:not(:has(> :nth-child(5))) > li {
+    flex: 1 1 0;
+  }
+  #parecidos .bgc-carril:not(:has(> :nth-child(5))) .bgc-cartel {
+    aspect-ratio: 16/10;
+  }
+}
