@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 17:18 UTC · claude-code (hilo de la app móvil) · iPhone con la letra al máximo: márgenes, fechas y barra inferior
+
+- **Repaso:** 48 capturas de iPhone con la letra más grande del sistema (entrada, comprador, administración, promotor y puerta).
+- **«Elegir lugares»:** al escoger un asiento, un solo chip («Fila B · Asiento 7») ensanchaba la hoja y la dejaba sin márgenes. `CompradorFlujo` ya no deja que un hijo pase del ancho del renglón. La fecha y la hora salen completas y «Elige tu zona» ya no se corta bajo el botón.
+- **Promotor:** la fecha del evento se parte entre el día y la hora, y «20 % vendido» no se separa.
+- **Barra inferior:** los nombres ya no tocan la orilla de su cápsula con cinco pestañas.
+- **Verificación:** compila y pasa pruebas de iPhone (52341719767). Falta retratarlo.
+- **Paridad:** Web no aplica · API no cambia · Android: su repaso con letra al doble sigue pendiente · iOS hecho.
+
 ## 28-12-2026 16:41 UTC · claude-code (hilo de la app móvil) · Iconos a color en las plantillas de mapa y botón de compra corto con letra grande
 
 - **Crear recinto (iPhone y Android):** arena, teatro, estadio y festival llevan su icono 3D a color en lugar del glifo gris.

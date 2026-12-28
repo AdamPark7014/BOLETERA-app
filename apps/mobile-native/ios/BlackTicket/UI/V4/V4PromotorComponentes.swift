@@ -110,6 +110,17 @@ struct V4PromotorSelector: View {
         }
     }
 
+    /// La fecha del evento. Con letra muy grande se parte entre el día y la hora («lun 28 dic» / «06:45 · hoy»), nunca a media fecha.
+    @ViewBuilder private var cuando: some View {
+        let texto: String = V4PromotorTexto.cuandoDelEvento(evento, ahora: Date())
+        let partes: [String] = texto.components(separatedBy: PromotorTextoLinea.separador)
+        if letraGrande, partes.count > 1 {
+            V4Renglones([partes[0], partes.dropFirst().joined(separator: PromotorTextoLinea.separador)])
+        } else {
+            Text(texto).lineLimit(letraGrande ? 2 : 1)
+        }
+    }
+
     private var pastilla: some View {
         let c: V4Colores = piel.v4
         let forma: RoundedRectangle = RoundedRectangle(cornerRadius: 26, style: .continuous)
@@ -122,10 +133,9 @@ struct V4PromotorSelector: View {
                     .font(V4Rol.promotorSelector.font)
                     .foregroundStyle(c.tx)
                     .lineLimit(letraGrande ? 3 : 1)
-                Text(V4PromotorTexto.cuandoDelEvento(evento, ahora: Date()))
+                cuando
                     .font(V4Rol.meta.font)
                     .foregroundStyle(c.tx3)
-                    .lineLimit(letraGrande ? 2 : 1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if puedeCambiar {

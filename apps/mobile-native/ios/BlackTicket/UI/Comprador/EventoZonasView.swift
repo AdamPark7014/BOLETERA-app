@@ -89,6 +89,8 @@ struct EventoZonasView: View {
             .foregroundStyle(piel.tinta)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("Zonas")
+            // Bajo el mapa a pantalla completa, la hoja en reposo solo enseña este renglón: más grande salía cortado por la barra.
+            .dynamicTypeSize(...(mapaAparte ? DynamicTypeSize.xxxLarge : DynamicTypeSize.accessibility5))
     }
 
     // MARK: Zonas por nivel
@@ -807,14 +809,19 @@ struct EventoRejillaSecciones: View {
 /// Los asientos que la persona tocó en el mapa: cada uno se quita con un toque (48 pt de alto) y hay «Quitar todos».
 struct EventoAsientosElegidos: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var letra
     let asientos: [AsientoElegido]
     let tope: Int
     let quitar: (AsientoElegido) -> Void
     let quitarTodos: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Esp.s) {
-            HStack(alignment: .center, spacing: Esp.s) {
+        // Con letra muy grande, «Quitar todos» baja a su propio renglón: al lado partía las palabras.
+        let cabecera: AnyLayout = letra.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Esp.mini))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Esp.s))
+        return VStack(alignment: .leading, spacing: Esp.s) {
+            cabecera {
                 VStack(alignment: .leading, spacing: Esp.mini) {
                     Text("Tus asientos")
                         .font(Tipo.cuerpoSemi)
@@ -855,7 +862,7 @@ struct EventoAsientosElegidos: View {
                 Text(asiento.descripcion)
                     .font(Tipografia.cifra(14, .semibold))
                     .foregroundStyle(piel.tinta)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.leading)
                 IconoBT("xmark", tam: 13)
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(piel.doradoTexto)

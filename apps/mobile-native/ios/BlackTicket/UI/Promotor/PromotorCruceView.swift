@@ -167,10 +167,13 @@ struct PromotorPorVenderTarjeta: View {
                     VStack(alignment: .leading, spacing: 2) {
                         PromotorDosTextos(
                             izquierda: z.zona, derecha: z.disponibles > 0 ? Formato.pesos(z.importe, decimales: 0) : "Agotada", fuerte: true)
-                        Text("\(z.disponibles == 1 ? "Queda" : "Quedan") \(Formato.boletos(z.disponibles)) · \(Formato.pctTexto(Formato.pct(parte: z.vendidos, total: z.aforo))) vendido")
-                            .font(V4Rol.meta.font.monospacedDigit())
-                            .foregroundStyle(c.tx2)
-                            .fixedSize(horizontal: false, vertical: true)
+                        // Si no cabe en un renglón, se parte entre los dos datos, nunca «20 / % vendido».
+                        V4Renglones([
+                            "\(z.disponibles == 1 ? "Queda" : "Quedan") \(Formato.boletos(z.disponibles))",
+                            Formato.pctTexto(Formato.pct(parte: z.vendidos, total: z.aforo)) + " vendido",
+                        ])
+                        .font(V4Rol.meta.font.monospacedDigit())
+                        .foregroundStyle(c.tx2)
                     }
                 }
                 if let titulo = PromotorZonasOrden.textoDelBoton(total: p.zonas.count, verTodas: verTodas) {

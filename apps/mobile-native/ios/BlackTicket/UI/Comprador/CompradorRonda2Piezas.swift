@@ -22,6 +22,14 @@ extension View {
 struct CompradorFlujo: Layout {
     private var espacio: CGFloat { Esp.s }
 
+    /// El tamaño de un hijo: el suyo; si es más ancho que el renglón, el que le quepa. Sin este tope, con la letra más grande un solo
+    /// chip («Fila B · Asiento 7») ensanchaba toda la hoja y la dejaba sin márgenes.
+    private func medida(_ sub: LayoutSubview, ancho: CGFloat) -> CGSize {
+        let ideal: CGSize = sub.sizeThatFits(ProposedViewSize.unspecified)
+        guard ancho.isFinite, ideal.width > ancho else { return ideal }
+        return sub.sizeThatFits(ProposedViewSize(width: ancho, height: nil))
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let ancho: CGFloat = proposal.width ?? CGFloat.infinity
         var x: CGFloat = 0
@@ -29,7 +37,7 @@ struct CompradorFlujo: Layout {
         var altoFila: CGFloat = 0
         var anchoMaximo: CGFloat = 0
         for sub in subviews {
-            let tamano: CGSize = sub.sizeThatFits(.unspecified)
+            let tamano: CGSize = medida(sub, ancho: ancho)
             if x > 0, x + tamano.width > ancho {
                 x = 0
                 y += altoFila + espacio
@@ -39,7 +47,7 @@ struct CompradorFlujo: Layout {
             altoFila = max(altoFila, tamano.height)
             anchoMaximo = max(anchoMaximo, x - espacio)
         }
-        return CGSize(width: anchoMaximo, height: y + altoFila)
+        return CGSize(width: min(anchoMaximo, ancho), height: y + altoFila)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -47,7 +55,7 @@ struct CompradorFlujo: Layout {
         var y: CGFloat = bounds.minY
         var altoFila: CGFloat = 0
         for sub in subviews {
-            let tamano: CGSize = sub.sizeThatFits(.unspecified)
+            let tamano: CGSize = medida(sub, ancho: bounds.width)
             if x > bounds.minX, x + tamano.width > bounds.maxX {
                 x = bounds.minX
                 y += altoFila + espacio

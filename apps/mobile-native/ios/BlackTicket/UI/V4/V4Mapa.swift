@@ -130,6 +130,9 @@ struct V4MapaCabecera: View {
                         .foregroundStyle(c.tx2)
                         .v4Lineas(1)
                         .accessibilityLabel(subtitulo)
+                        // Más grande que esto, la hora se cortaba («20…») y el recinto perdía otro renglón.
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
