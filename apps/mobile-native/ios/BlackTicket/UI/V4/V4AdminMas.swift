@@ -340,6 +340,8 @@ struct V4AdminCuentaView: View {
         }
         .padding(.horizontal, V4Espacio.margen)
         .padding(.vertical, V4Espacio.s2)
+        // Llega hasta el reloj: sin esto el nombre se veía detrás de la hora al bajar.
+        .background { V4FondoLavado().ignoresSafeArea(edges: .top) }
         .v4CabeceraFundida()
         PerfilEquipoView(conTitulo: false, estiloV4: true, encabezado: AnyView(cabecera))
         .background(piel.fondo.ignoresSafeArea())

@@ -226,7 +226,7 @@ private struct AbonoOrgTarjeta: View {
                 }
                 Text(Formato.precio(a.precio)).font(V4Rol.cifraM.font).foregroundStyle(c.tx).lineLimit(1)
                 if a.cupo > 0 {
-                    V4AdminBarraAvance(avance: a.avance, color: c.goldText)
+                    V4AdminBarraAvance(avance: a.avance, color: V4Degradado.acento("abonos", oscuro: c.oscuro))
                     Text("\(Formato.entero(a.vendidos)) de \(Formato.entero(a.cupo)) vendidos").font(V4Rol.etiqueta.font).foregroundStyle(c.tx2)
                 }
             }

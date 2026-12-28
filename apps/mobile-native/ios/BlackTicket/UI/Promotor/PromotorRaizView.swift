@@ -47,7 +47,7 @@ struct PromotorRaizView: View {
         case .perfil:
             return V4DestinoEquipo(
                 id: destino.rawValue, titulo: "Perfil", glifo: "user-circle", simbolo: "person.crop.circle.fill",
-                colorRiel: V4Modulos.pizarra, modulo: "equipo")
+                colorRiel: V4Modulos.pizarra, modulo: "promotor")
         }
     }
 

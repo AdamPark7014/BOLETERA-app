@@ -1,4 +1,5 @@
 # RELEVO
+> **28-12 12:12 UTC · app móvil:** cabeceras de cuenta en iPhone corregidas. Sigue: revisar en capturas la hoja de Corte (3407ee7e) y subir 1.1.0 al TestFlight de Adam (ya autorizó).
 > **28-12 12:02 UTC (caja):** corregido en main el menú vacío de cada venta en iPhone (Corte); faltan capturas que lo comprueben. Publicar 87f6ad78 (arregla «Mejor lugar» en teléfono) espera el sí de Adam. Detalle en BITACORA.md.
 > **28-12 11:21 UTC (caja):** publicada ac53e579 en el servidor con el sí de Adam; tienda nueva, panel nuevo y cobro real siguen apagados. Regreso: fccfdd4a. Lo posterior a ac53e579 no está publicado. Detalle en BITACORA.md.
 > **28-12 11:07 UTC (impresión):** capturas de iPhone vistas a ojo, bien también con letra grande. El servidor en vivo ya tiene las rutas. Sigue: apps nuevas en los teléfonos y una impresora real. Detalle en BITACORA.md.

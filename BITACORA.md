@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 12:12 UTC · claude-code (hilo de la app móvil) · Cabeceras de cuenta en iPhone y captura de Corte más estricta
+
+- **Capataz a ojo:** 246 capturas de iPhone (52266504483: administración, promotor, comprador y taquilla) y las de taquilla con letra normal y grande (52268166992, 52268127100).
+- **iPhone:** en «Tu cuenta» el nombre ya no se ve detrás del reloj al bajar; las pantallas de cuenta del comprador ya no llevan una barra negra sobre su color; «Administración» no se parte con letra grande; la barra de avance de Abonos usa el color del módulo.
+- **iPhone y Android:** la pestaña Perfil del promotor lleva el mismo color que su pantalla.
+- **Prueba:** la captura del menú de una venta en Corte ahora falla si faltan «Reenviar boleto» o «Anular venta»; antes solo la contaba como omitida.
+- **Verificación:** iPhone compila y pasa pruebas (52285452868). Android compila; sus pruebas (52285466352) se repiten porque GitHub no pudo descargar una dependencia. Falta retratar estos cambios.
+- **Paridad:** Web no aplica · API no cambia · Android hecho · iOS hecho.
+
 ## 28-12 12:02 UTC 2026 · claude-code (hilo de caja) · iPhone: corregido el menú vacío de cada venta
 
 - **Falla propia de 2e44df86:** en Corte, los tres puntos de una venta abrían una hoja vacía que tapaba «Retirar efectivo» y «Cerrar turno». Se vio en las capturas 52268166992. La hoja se presentaba con `isPresented` y la venta aparte; ahora se presenta con su venta (`sheet(item:)`) y la acción elegida guarda la suya. No llegó a TestFlight (la 13 sale de 0f7eec54).

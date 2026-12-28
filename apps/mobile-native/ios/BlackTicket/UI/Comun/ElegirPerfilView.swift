@@ -89,13 +89,13 @@ struct ElegirPerfilView: View {
         } label: {
             V4Tarjeta(relleno: V4Espacio.s4, radio: V4Radio.xl) {
                 HStack(spacing: V4Espacio.s4) {
-                    V4IconoModulo(p.claveDeModulo, lado: 72)
+                    V4IconoModulo(p.claveDeModulo, lado: tamanoLetra.isAccessibilitySize ? 56 : 72)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.tituloParaElegir)
                             .font(Font.custom(V4Fuente.anchoBold, size: 22, relativeTo: .title2))
                             .foregroundStyle(Color.white)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.7)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                         Text(p.detalleParaElegir)
                             .font(V4Rol.etiqueta.font)
                             .foregroundStyle(V4Paleta.sobreColor.tx2)

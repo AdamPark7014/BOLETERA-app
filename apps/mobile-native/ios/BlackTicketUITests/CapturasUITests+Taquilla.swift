@@ -183,7 +183,10 @@ extension CapturasUITests {
         let opcion = botonPorEtiqueta("Reenviar boleto", exacto: false)
         if opcion.waitForExistence(timeout: 4) {
             capturar("corte-venta-menu", nota: "«Reenviar boleto» y «Anular venta» (solo se mira)")
+            // La hoja llegó a abrirse vacía con la corrida en verde: sin sus dos opciones es una falla, no una omisión.
+            if !botonPorEtiqueta("Anular venta", exacto: false).exists { XCTFail("El menú de la venta en Corte no trae «Anular venta»") }
         } else {
+            XCTFail("El menú de la venta en Corte se abrió sin «Reenviar boleto»")
             omitir("corte-venta-menu: no se abrió el menú de la venta")
             volcar("sin-menu-venta")
         }

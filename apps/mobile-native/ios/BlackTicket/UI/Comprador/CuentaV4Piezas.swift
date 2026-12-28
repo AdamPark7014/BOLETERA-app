@@ -70,7 +70,7 @@ private struct V4CuentaBarraFija: ViewModifier {
                     .padding(.horizontal, V4Espacio.margen)
                     .padding(.vertical, V4Espacio.s1)
                     .frame(maxWidth: .infinity)
-                    .background(c.bg.ignoresSafeArea(edges: .top))
+                    .background { V4FondoLavado().ignoresSafeArea(edges: .top) }
                     .v4CabeceraFundida()
                     .transition(.opacity)
                 }

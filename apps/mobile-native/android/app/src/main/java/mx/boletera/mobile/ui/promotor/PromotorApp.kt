@@ -191,7 +191,7 @@ private fun PromotorRaiz(
     val pestanasV4 = listOf(
         V4Pestana(PESTANA_VENTAS.toString(), "Ventas", V4GlEquipo.ChartLineUpRegular, V4GlEquipo.ChartLineUpFill, modulo = "promotor"),
         V4Pestana(PESTANA_ENTRADAS.toString(), "Entradas", V4GlEquipo.DoorRegular, V4GlEquipo.DoorBold, modulo = "puerta"),
-        V4Pestana(PESTANA_PERFIL.toString(), "Perfil", V4Gl.UserCircle, V4Gl.UserCircleFill, modulo = "equipo"),
+        V4Pestana(PESTANA_PERFIL.toString(), "Perfil", V4Gl.UserCircle, V4Gl.UserCircleFill, modulo = "promotor"),
     )
 
     val primerNombre = session.userName()?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
