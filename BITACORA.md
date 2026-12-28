@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 08:05 UTC · claude-code (hilo de la tienda y el panel) · Panel de hoy contra lo publicado y tanda de la tienda
+
+- **Panel de hoy (interruptor apagado), `ac53e579` contra `fccfdd4a`:** nueve pantallas y Precios, a 390 y 1366, restando capturas. Idénticas salvo dos cambios a propósito (conteo de permisos en Equipo y centavos en Taquilla). En Reembolsos la clase `.plazo` estaba repetida y dejaba gris y apilada la tarjeta de plazos: corregido.
+- **Nota a ojo del panel de hoy:** 6 en teléfono y 6 en laptop, igual que lo publicado. No se corrió el capataz automático ni otros anchos o perfiles.
+- **Tienda nueva (apagada), `1eae112a`:** visor 3D con `zonasDeColor` y `aireLibre` (opcionales, apagadas por omisión para panel, taquilla y app); 31 de 32 imágenes nuevas a 1600×1000 (falta Arena Monterrey, la captura no abre); preventas, filtros, listas y pie corregidos; la portada ya no encima dos fotos al cambiar.
+- **Pruebas:** tienda 287, panel 253, tipos limpios.
+- **Pendiente:** revisores nuevos de tienda y panel. No se publicó ni se encendió nada.
+
 ## 28-12-2026 07:14 UTC · claude-code (hilo de la app móvil) · Las funciones que el servidor aún no tiene se explican, y color en la cuenta de iPhone
 
 - **Adam (28-12):** «Si súbela», para la siguiente versión en su TestFlight. No incluye tiendas ni el servidor.
