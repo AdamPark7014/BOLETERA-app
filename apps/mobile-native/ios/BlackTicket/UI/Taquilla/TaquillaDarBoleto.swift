@@ -68,6 +68,7 @@ enum TaquillaQR {
 struct TaquillaDarBoletoHoja: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
 
     let datos: TaquillaBoletoParaDar
     let servicio: TaquillaServicio?
@@ -217,6 +218,8 @@ struct TaquillaDarBoletoHoja: View {
         .accessibilityElement(children: .combine)
     }
 
+    private var letraGrande: Bool { Adaptable.esLetraGrande(tamanoLetra) }
+
     /// Lo que se sabe del correo ahora: el de la venta o el que se acaba de guardar aquí.
     private var estadoVigente: TaquillaCompartir.Correo {
         return correoNuevo != nil ? .hay : datos.estadoDelCorreo
@@ -229,7 +232,11 @@ struct TaquillaDarBoletoHoja: View {
             Text(estadoVigente == .sinSaber ? "¿Su compra no tiene correo?" : "Pídele su correo")
                 .v4Rol(BtLetra.bodyStrong)
                 .foregroundStyle(colores.text1)
-            HStack(spacing: BtEspacio.s2) {
+            // Con letra grande «Guardar» no cabe junto al campo: baja y ocupa todo el ancho.
+            let fila = letraGrande
+                ? AnyLayout(VStackLayout(spacing: BtEspacio.s2))
+                : AnyLayout(HStackLayout(spacing: BtEspacio.s2))
+            fila {
                 TextField("", text: $correoEscrito, prompt: Text(verbatim: "correo@ejemplo.com").foregroundColor(colores.text2))
                     .font(BtLetra.body.v4Font)
                     .foregroundStyle(colores.text1)
@@ -254,7 +261,7 @@ struct TaquillaDarBoletoHoja: View {
                 ) {
                     Task { await guardarCorreo() }
                 }
-                .frame(maxWidth: 140)
+                .frame(maxWidth: letraGrande ? .infinity : 140)
                 .disabled(!TaquillaComprador.correoValido(correoEscrito.trimmingCharacters(in: .whitespacesAndNewlines)))
                 .accessibilityIdentifier("taquilla.dar-boleto.guardar-correo")
             }
@@ -289,7 +296,7 @@ struct TaquillaDarBoletoHoja: View {
                 subject: Text(TaquillaCompartir.asunto(funcion: recibo?.funcion ?? ""))
             ) {
                 BtPildora(
-                    titulo: "Mandar por WhatsApp o correo", icono: "ph_export",
+                    titulo: letraGrande ? "Mandar boletos" : "Mandar por WhatsApp o correo", icono: "ph_export",
                     tipo: .principal, alto: BtTamano.botonQuiosco, expandida: true
                 )
             }
