@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 18:16 UTC · claude-code (hilo de la tienda y el panel) · dos detalles de la compra y periodos iguales en el panel
+
+- **Compra, también en la tienda actual** (`7620f119`): en teléfono el nombre de la zona se lee completo y la cantidad baja junto al total; el aviso «Lugares apartados» tiene su propio renglón y ya no tapa volver, evento ni Plano/3D. Visto en pantalla a 390 y 1366, apartando y regresando al mapa.
+- **Analítica** (`044703a0`): en el panel nuevo usa hoy, 7, 30 y 90 días. El servicio acepta `7d`, `30d` y `90d`; los periodos de antes siguen iguales. Visto con pruebas, no en pantalla.
+- **Diferencia de $765 entre Hoy y Analítica (datos de demostración):** no es error de cálculo. Una venta de $900 del 29 de noviembre, menos 15 % de comisión, entra en «30 días» y no en «este mes».
+- **Pruebas locales:** tienda 295; servicio de analítica 36; tipos de tienda, panel y API sin errores.
+- **Sin publicar.** Los dos detalles de la compra están en vivo hasta la próxima publicación, que necesita un sí nuevo de Adam.
+
 ## 28-12-2026 18:14 UTC · claude-code (hilo de caja) · caja nueva vista en fotos y prueba que fallaba al azar
 
 - **a8dabe09 visto en 52352853040** (claro a 1180 y 1536, oscuro a 820): butacas de 56 en monitor, Corte con piezas y suma juntas, Entregar en un renglón y Buscar más bajo. Táctil 52352843483 en verde.
