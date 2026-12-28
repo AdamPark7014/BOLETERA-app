@@ -37,6 +37,11 @@ struct TaquillaImprimirHoja: View {
                     .accessibilityAddTraits(.isHeader)
                 if modelo.cargando {
                     EstadoCargandoView(texto: "Buscando tus impresoras…")
+                } else if modelo.faltaEnServidor, let aviso = modelo.falloDeCarga {
+                    Text(aviso)
+                        .v4Rol(BtLetra.body)
+                        .foregroundStyle(colores.text2)
+                        .fixedSize(horizontal: false, vertical: true)
                 } else if let fallo = modelo.falloDeCarga {
                     EstadoErrorView(mensaje: fallo) { Task { await modelo.cargar(orderId: orderId) } }
                 } else {
@@ -140,6 +145,11 @@ struct TaquillaImpresorasHoja: View {
                     .accessibilityAddTraits(.isHeader)
                 if modelo.cargando {
                     EstadoCargandoView(texto: "Buscando tus impresoras…")
+                } else if modelo.faltaEnServidor, let aviso = modelo.falloDeCarga {
+                    Text(aviso)
+                        .v4Rol(BtLetra.body)
+                        .foregroundStyle(colores.text2)
+                        .fixedSize(horizontal: false, vertical: true)
                 } else if let fallo = modelo.falloDeCarga {
                     EstadoErrorView(mensaje: fallo) { Task { await modelo.cargar() } }
                 } else {
@@ -161,10 +171,12 @@ struct TaquillaImpresorasHoja: View {
         .background(colores.canvas.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
             TaquillaBarraInferior(enFilaApaisado: true) {
-                BotonBT(titulo: "Agregar impresora", estilo: .primario, icono: "ph_plus", alto: BtTamano.botonQuiosco) {
-                    editando = Edicion(actual: nil)
+                if !modelo.faltaEnServidor {
+                    BotonBT(titulo: "Agregar impresora", estilo: .primario, icono: "ph_plus", alto: BtTamano.botonQuiosco) {
+                        editando = Edicion(actual: nil)
+                    }
+                    .accessibilityIdentifier("taquilla.impresoras.agregar")
                 }
-                .accessibilityIdentifier("taquilla.impresoras.agregar")
                 TaquillaBotonCancelar(titulo: "Cerrar") { cerrar() }
                     .accessibilityIdentifier("taquilla.impresoras.cerrar")
             }

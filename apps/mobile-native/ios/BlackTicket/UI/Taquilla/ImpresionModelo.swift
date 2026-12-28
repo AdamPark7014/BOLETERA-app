@@ -22,6 +22,8 @@ final class ImpresionModelo {
     private(set) var impresoras: [Impresora] = []
     private(set) var cargando = true
     private(set) var falloDeCarga: String?
+    /// El servidor instalado todavía no sabe imprimir: solo se avisa, sin «Reintentar» ni «Agregar impresora».
+    private(set) var faltaEnServidor = false
     private(set) var tipos: [TipoDeImpresora] = []
     private(set) var elegidaId: String?
     private(set) var paso: PasoDeImpresion = .nada
@@ -57,10 +59,12 @@ final class ImpresionModelo {
         }
         cargando = impresoras.isEmpty
         falloDeCarga = nil
+        faltaEnServidor = false
         do {
             impresoras = try await servidor.impresoras()
         } catch {
             falloDeCarga = TaquillaErrores.aviso(error, porOmision: "No pudimos cargar las impresoras.")
+            if let api = error as? ApiError, api.codigo == 404 { faltaEnServidor = ApiError.esRutaQueFalta(api.mensajeServidor) }
         }
         cargando = false
         // Solo cambia el texto del botón; el papel lo marca el servidor aunque esto falle.

@@ -77,8 +77,10 @@ private final class ServidorDeMentira: ServidorDeImpresion, @unchecked Sendable 
     var puerto = 0
     var sinSenal = false
     var yaSalio: String?
+    var falla: ApiError?
 
     func impresoras() async throws -> [Impresora] {
+        if let falla { throw falla }
         return [Impresora(
             id: "i1", nombre: "Caja 1", ubicacion: nil, host: "127.0.0.1", puerto: 9100, perfil: "generica-80",
             activa: true, predeterminada: true, ultimoError: nil
@@ -124,6 +126,21 @@ final class ImpresionTests: XCTestCase {
         impresora = i
         let puerto: Int = await i.encender()
         return await red.mandar(host: "127.0.0.1", puerto: puerto, datos: conFin, consultaEstado: consulta, boletos: 1)
+    }
+
+    func testSiElServidorNoSabeImprimirSoloAvisa() async {
+        let servidor = ServidorDeMentira()
+        let modelo = ImpresionModelo(servidor: servidor, red: red)
+        servidor.falla = ApiError(
+            codigo: 404, mensaje: "x", mensajeServidor: "Cannot GET /api/v1/taquilla/impresion", razon: nil,
+            codigoError: nil, reintentarEnSegundos: nil, cuerpo: nil
+        )
+        await modelo.cargar()
+        XCTAssertTrue(modelo.faltaEnServidor)
+        servidor.falla = .sinConexion
+        await modelo.cargar()
+        XCTAssertFalse(modelo.faltaEnServidor)
+        XCTAssertNotNil(modelo.falloDeCarga)
     }
 
     func testConTodoEnOrdenSaleCompletoYConfirmado() async throws {
