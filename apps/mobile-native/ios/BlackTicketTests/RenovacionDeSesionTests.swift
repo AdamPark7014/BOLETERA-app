@@ -26,7 +26,7 @@ final class RenovacionDeSesionTests: XCTestCase {
         )
         ProtocoloFalso.respuesta = { [acceso] _ in (200, acceso) }
         try await sesion.entrar(correo: "ana@ejemplo.com", contrasena: "clave-larga-1")
-        ProtocoloFalso.peticiones = []
+        ProtocoloFalso.olvidarPeticiones()
         return (sesion, almacen)
     }
 

@@ -3,16 +3,38 @@ import XCTest
 
 /// Respuestas inventadas del API para probar la sesión sin red y sin tocar el Llavero del teléfono.
 final class ProtocoloFalso: URLProtocol {
+    /// Las peticiones llegan de varios hilos a la vez y la prueba lee desde el principal. Sin candado se perdía una o quedaba con
+    /// el cuerpo de otra: así fallaba a veces «un reintento lleva la misma clave» (1 cobro visto de 2).
+    private static let cerrojo = NSLock()
+    private static var _respuesta: ((URLRequest) -> (codigo: Int, cuerpo: String))?
+    private static var registro: [(peticion: URLRequest, cuerpo: Data)] = []
+
+    private static func conCerrojo<T>(_ accion: () -> T) -> T {
+        cerrojo.lock()
+        defer { cerrojo.unlock() }
+        return accion()
+    }
+
     /// Qué responde el «servidor»: código y cuerpo, según la petición.
-    static var respuesta: ((URLRequest) -> (codigo: Int, cuerpo: String))?
-    static var peticiones: [URLRequest] = []
-    /// El cuerpo de cada petición, leído en el momento (después ya no se puede: viaja como un flujo que se gasta).
-    static var cuerpos: [Data] = []
+    static var respuesta: ((URLRequest) -> (codigo: Int, cuerpo: String))? {
+        get { conCerrojo { _respuesta } }
+        set { conCerrojo { _respuesta = newValue } }
+    }
+
+    static var peticiones: [URLRequest] { conCerrojo { registro.map { $0.peticion } } }
+    /// El cuerpo de cada petición, en el mismo orden, leído en el momento (después ya no se puede: viaja como un flujo que se gasta).
+    static var cuerpos: [Data] { conCerrojo { registro.map { $0.cuerpo } } }
 
     static func reiniciar() {
-        respuesta = nil
-        peticiones = []
-        cuerpos = []
+        conCerrojo {
+            _respuesta = nil
+            registro = []
+        }
+    }
+
+    /// Olvida lo pedido hasta ahora sin cambiar lo que contesta.
+    static func olvidarPeticiones() {
+        conCerrojo { registro = [] }
     }
 
     /// El cuerpo de una petición: `httpBody` o, si URLSession lo mandó como flujo, lo que dice el flujo.
@@ -35,8 +57,9 @@ final class ProtocoloFalso: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        Self.peticiones.append(request)
-        Self.cuerpos.append(Self.leerCuerpo(request))
+        let peticion: URLRequest = request
+        let recibido: Data = Self.leerCuerpo(peticion)
+        Self.conCerrojo { Self.registro.append((peticion: peticion, cuerpo: recibido)) }
         let (codigo, cuerpo) = Self.respuesta?(request) ?? (500, "{}")
         let http = HTTPURLResponse(
             url: request.url ?? URL(fileURLWithPath: "/"), statusCode: codigo, httpVersion: "HTTP/1.1",

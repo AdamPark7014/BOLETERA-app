@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12 05:16 UTC 2026 · claude-code (hilo de caja) · Prueba del reintento de cobro en iPhone: registro con candado
+
+- **Qué pasó:** `testUnReintentoPorMalaSenalLlevaLaMismaClave` falló una vez (corrida 52211890823, primer intento): vio 1 pedido de cobro y esperaba 2.
+- **Se repitió 200 veces en GitHub** (corrida 52219829994, prueba temporal que no se subió): en las 200 el segundo cobro salió y quedó anotado. La falla no se reprodujo, así que la causa no está demostrada.
+- **Causa probable, en la prueba y no en la app:** `ProtocoloFalso` anotaba peticiones y cuerpos en dos listas sin candado, desde varios hilos. Ahora es un solo registro con candado.
+- **Si vuelve a fallar:** la prueba ya distingue si el segundo cobro no salió o si solo no quedó anotado, dice el aviso de la caja y no truena la corrida.
+- **Pruebas:** compila y pasan las de iPhone (corrida 52219848929). No cambia nada de la app.
+
 ## 28-12-2026 04:57 UTC · claude-code (hilo de la app móvil) · iPhone: el mismo color por módulo, zonas por lados juntas y el reloj legible sobre la foto
 
 - **Color:** promotor, crear evento, «Por pagar a promotores», Reventa, Transferencias, Abonos, Buscar, Boletos, Perfil y Membresía, igual que en Android (4445d100).

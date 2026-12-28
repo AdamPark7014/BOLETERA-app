@@ -888,8 +888,11 @@ final class TaquillaConflictosDeCobroModeloTests: XCTestCase {
         await modelo.cobrar(recibidoTexto: "")
         XCTAssertTrue(modelo.hayCobroSinConfirmar)
         await modelo.cobrar(recibidoTexto: "")
+        // Lo que contestó el API inventado: si algún día falla, dice si el segundo cobro no salió o solo no quedó anotado.
+        XCTAssertEqual(guion.cantidad, 2, "El segundo toque sí manda el cobro. Aviso: \(modelo.avisoCobro ?? "ninguno")")
         let pedidos = pedidosDeCobro()
         XCTAssertEqual(pedidos.count, 2)
+        guard pedidos.count == 2 else { return }
         XCTAssertEqual(pedidos[0]["clientSaleId"] as? String, pedidos[1]["clientSaleId"] as? String)
         XCTAssertNotNil(modelo.cobrado)
     }
