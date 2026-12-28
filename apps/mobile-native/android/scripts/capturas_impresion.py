@@ -43,6 +43,8 @@ class Impresora:
                 log(f"impresora de mentira: papel de {len(papel)} bytes, {papel.count(bytes([0x1D, 0x28, 0x6B, 3, 0, 0x31, 0x51]))} QR")
 
     def apagar(self) -> None:
+        # Con solo close(), el accept() que ya esperaba en el otro hilo todavía atiende una conexión más.
+        self._s.shutdown(socket.SHUT_RDWR)
         self._s.close()
 
 
@@ -55,8 +57,8 @@ def imprimir_desde_el_exito(p: Pantalla) -> None:
             if n is None:
                 raise RuntimeError("no vi «Enviar o imprimir boletos»")
             p.tocar_nodo(n)
-            p.esperar(["Otra app", "Enviar por correo"], t=30)
-            p.captura("enviar-boletos", ["Otra app", "Enviar por correo"], t=10, extra_espera=1)
+            p.esperar(["Correo del cliente", "Otra app", "Enviar por correo"], t=30)
+            p.captura("enviar-boletos", ["Correo del cliente", "Otra app", "Enviar por correo"], t=10, extra_espera=1)
             n = p.buscar_bajando("Imprimir", exacto=True, ymin=0.1, ymax=0.95)
             if n is None:
                 raise RuntimeError("no vi «Imprimir» en la hoja de enviar")

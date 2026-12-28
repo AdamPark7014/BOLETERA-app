@@ -59,7 +59,10 @@ HOME = {
 def entrar(p: Pantalla, perfil: str, entrada_capturas: bool = False, modo: str = "Administración") -> None:
     correo = f"{CUENTAS[perfil]}@{DOMINIO}"
     p.lanzar(limpiar=True)
-    n = p.esperar(["Entrar con contraseña", "Tu lugar te espera", "Correo"], t=120)
+    n = p.esperar(["Entrar con contraseña", "Tu lugar te espera", "Correo"], t=60)
+    if n is None:
+        p.asegurar_app()  # a veces, recién borrados sus datos, la app no llega al frente y se queda el escritorio del teléfono
+        n = p.esperar(["Entrar con contraseña", "Tu lugar te espera", "Correo"], t=60)
     if n is None:
         p.omitir("auth-entrada", "no apareció la pantalla de entrada", p.pantallazo())
         raise RuntimeError("la app no llegó a la pantalla de entrada")

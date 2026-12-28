@@ -238,7 +238,7 @@ private fun FilaElegible(titulo: String, detalle: String?, elegida: Boolean, onE
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Texto(titulo, peso = FontWeight.SemiBold, maxLineas = 2)
+            Texto(titulo, peso = FontWeight.SemiBold, maxLineas = 4)
             detalle?.let { Texto(it, color = piel.tintaSuave, maxLineas = 2) }
         }
     }
