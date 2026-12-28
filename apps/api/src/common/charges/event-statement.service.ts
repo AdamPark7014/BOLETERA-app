@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../modules/prisma/prisma.service';
 import { CSV_BOM, csvCell } from '../csv';
-import { salesChannelLabel } from '../sales';
+import { orderTicketRevenue, refundTicketPart, salesChannelLabel } from '../sales';
 import { CONCEPT_LABELS } from './charge-defaults';
 import { round2 } from './compute-charges';
 import { promoterCommission, type FrozenChargeLine } from './freeze-lines';
@@ -77,13 +77,18 @@ export class EventStatementService {
 
     const orders = await this.prisma.order.findMany({
       // La muestra no es venta: su estado de cuenta sale en cero.
-      where: { eventId, status: { in: [...SOLD] }, event: REAL_EVENT },
+      // La reventa es entre particulares: tampoco se le liquida al promotor.
+      where: {
+        eventId,
+        status: { in: [...SOLD] },
+        channel: { not: 'RESALE' },
+        event: REAL_EVENT,
+      },
       select: {
         id: true,
         channel: true,
-        subtotal: true,
         fees: true,
-        taxAmount: true,
+        totalAmount: true,
         discountAmount: true,
         commissionAmount: true,
         chargeLines: true,
@@ -128,9 +133,11 @@ export class EventStatementService {
         continue;
       }
       ticketsSold += tickets;
-      gross += Number(o.subtotal);
+      // Mismo criterio que la liquidación y el Resumen: partidas menos descuento (órdenes viejas guardaron cargos en
+      // `subtotal`) y, de lo devuelto, solo la parte del boleto; los cargos los devuelve quien los cobró.
+      gross += orderTicketRevenue(o);
       discounts += Number(o.discountAmount);
-      refunds += o.refunds.reduce((acc, r) => acc + Number(r.amount), 0);
+      refunds += o.refunds.reduce((acc, r) => acc + refundTicketPart(o, r.amount), 0);
       if (o.payment?.status === 'DISPUTE') chargebacks += 1;
       for (const i of o.items) {
         const zone = i.offer.name?.trim() || i.offer.zone || 'General';
@@ -223,7 +230,7 @@ export class EventStatementService {
             },
           ]
         : []),
-      { key: 'REFUNDS', label: 'Reembolsos', amount: round2(-refunds) },
+      { key: 'REFUNDS', label: 'Reembolsos (parte del boleto)', amount: round2(-refunds) },
       {
         key: 'CHARGEBACKS',
         label: 'Contracargos',

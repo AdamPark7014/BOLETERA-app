@@ -59,6 +59,9 @@ export function Statement({ token, eventId }: { token: string; eventId: string }
           <p className={styles.quiet}>
             {data.ticketsSold.toLocaleString('es-MX')}{' '}
             {data.ticketsSold === 1 ? 'boleto vendido' : 'boletos vendidos'}
+            {rows.some((r) => r.key === 'REFUNDS' && r.amount < 0)
+              ? ', contando los devueltos'
+              : ''}
             {data.courtesies ? ` · ${data.courtesies.toLocaleString('es-MX')} cortesías` : ''}
           </p>
         </div>
