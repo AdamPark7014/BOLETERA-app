@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12 12:02 UTC 2026 · claude-code (hilo de caja) · iPhone: corregido el menú vacío de cada venta
+
+- **Falla propia de 2e44df86:** en Corte, los tres puntos de una venta abrían una hoja vacía que tapaba «Retirar efectivo» y «Cerrar turno». Se vio en las capturas 52268166992. La hoja se presentaba con `isPresented` y la venta aparte; ahora se presenta con su venta (`sheet(item:)`) y la acción elegida guarda la suya. No llegó a TestFlight (la 13 sale de 0f7eec54).
+- **Cobro en efectivo:** «Recibido» y «Cambio» van lado a lado solo si las dos cifras caben enteras; si no, un renglón para cada una. Con letra grande salía «Reci / bido» y «$5,0…».
+- **Pruebas:** compila y pasan las de iPhone (corrida 52285112328). Falta comprobarlo en capturas. Android: no usa esa hoja; no se tocó.
+- **Tienda publicada:** comprobado en vivo en ac53e579 a 390 px que «Mejor lugar» tapa «Continuar al pago». El arreglo es 2e6db035; publicarlo espera el sí de Adam.
+
 ## 28-12-2026 11:45 UTC · claude-code (hilo de la tienda y el panel) · «Mejor lugar» tapaba el pago
 
 - **`2e6db035`** (tienda, también la de hoy, no solo la nueva): al tocar «Mejor lugar» en el teléfono se abría sola la lista de zonas encima del total y de «Continuar al pago». Venía desde `1668f028`. Ahora solo se abre sola desde 1100 px; en teléfono la cantidad está junto al total y el nombre de la zona ya no se corta. En tableta caben evento y fecha completos.

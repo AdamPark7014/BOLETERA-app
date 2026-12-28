@@ -25,10 +25,9 @@ struct TaquillaCorteView: View {
     /// La venta cuyas acciones se están viendo. Salen en una hoja de acciones al pie, no en un menú que se abre encima de la fila
     /// y tapa lo que se quiere leer (capturas iPhone, ronda 1).
     @State private var ventaConAcciones: TaquillaVentaReciente?
-    /// Aparte de la venta: al cerrarse la hoja la venta se queda, y el título no parpadea a «Esta venta».
-    @State private var accionesVisibles = false
-    /// Lo que se eligió en la hoja de acciones: se abre cuando esa hoja ya se cerró (dos hojas a la vez no se presentan).
-    @State private var accionElegida: TaquillaAccionDeVenta?
+    /// Lo que se eligió en la hoja de acciones, con su venta: se abre cuando esa hoja ya se cerró (dos hojas a la vez no se
+    /// presentan, y al cerrarse `ventaConAcciones` ya está vacía).
+    @State private var accionElegida: TaquillaAccionElegida?
 
     /// Cambia cuando cambia la cuenta o el turno: el ciclo de refresco vuelve a empezar.
     private var claveTarea: String {
@@ -87,14 +86,13 @@ struct TaquillaCorteView: View {
         .hojaDarBoleto($boletoParaDar, servicio: caja.servicio, terminalId: caja.terminal?.id)
         // Hoja propia y no `confirmationDialog`: en iOS 26 ese sale como globo translúcido a media pantalla, sin señalar la venta y con
         // la lista y la barra de abajo viéndose detrás de «Anular venta».
-        .sheet(isPresented: $accionesVisibles, onDismiss: abrirAccionElegida) {
-            if let venta = ventaConAcciones {
-                TaquillaAccionesDeVentaHoja(venta: venta, detalle: detalle(de: venta)) { (accion: TaquillaAccionDeVenta) in
-                    accionElegida = accion
-                    accionesVisibles = false
-                }
-                .taquillaHoja(piel)
+        // La hoja se presenta CON su venta (`item`): con `isPresented` y la venta aparte, la primera vez salía vacía y tapaba el Corte.
+        .sheet(item: $ventaConAcciones, onDismiss: abrirAccionElegida) { (venta: TaquillaVentaReciente) in
+            TaquillaAccionesDeVentaHoja(venta: venta, detalle: detalle(de: venta)) { (accion: TaquillaAccionDeVenta) in
+                accionElegida = TaquillaAccionElegida(accion: accion, venta: venta)
+                ventaConAcciones = nil
             }
+            .taquillaHoja(piel)
         }
         // «Cerrar ese turno y abrir uno nuevo» (hoja de turno retomado) deja el cierre listo al llegar aquí.
         .onChange(of: caja.cierreRetomadoPendiente, initial: true) { _, pendiente in
@@ -103,11 +101,11 @@ struct TaquillaCorteView: View {
     }
 
     private func abrirAccionElegida() {
-        guard let accion = accionElegida, let venta = ventaConAcciones else { return }
+        guard let elegida = accionElegida else { return }
         accionElegida = nil
-        switch accion {
-        case .reenviar: boletoParaDar = TaquillaCorteV2.paraDar(venta)
-        case .anular: ventaParaAnular = TaquillaCorteV2.paraAnular(venta)
+        switch elegida.accion {
+        case .reenviar: boletoParaDar = TaquillaCorteV2.paraDar(elegida.venta)
+        case .anular: ventaParaAnular = TaquillaCorteV2.paraAnular(elegida.venta)
         }
     }
 
@@ -1050,7 +1048,6 @@ struct TaquillaCorteView: View {
         Button {
             accionElegida = nil
             ventaConAcciones = venta
-            accionesVisibles = true
         } label: {
             IconoBT("ph_dots_three_vertical", tam: 24)
                 .foregroundStyle(colores.text2)
@@ -1093,6 +1090,12 @@ extension Text {
 enum TaquillaAccionDeVenta {
     case reenviar
     case anular
+}
+
+/// Lo elegido en la hoja de acciones y la venta a la que le toca.
+struct TaquillaAccionElegida {
+    let accion: TaquillaAccionDeVenta
+    let venta: TaquillaVentaReciente
 }
 
 private struct AltoAccionesDeVentaClave: PreferenceKey {

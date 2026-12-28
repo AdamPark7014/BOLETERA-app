@@ -513,26 +513,47 @@ struct TaquillaCobroHoja: View {
         let tamanoCambio: CGFloat = bajo ? 44 : 56
         return VStack(alignment: .leading, spacing: 8) {
             fichasDeEfectivo(alto: bajo ? 48 : 64, compactas: bajo, acotada: true)
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Recibido")
-                        .font(V4Taq.texto(17, .semibold))
-                        .foregroundStyle(piel.tintaSuave)
-                    Text(TaquillaDinero.montoTecleado(recibidoTexto))
-                        .font(V4Taq.cifra(tamanoRecibido))
-                        .foregroundStyle(piel.tintaSuave)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .accessibilityLabel("Recibido: \(recibidoTexto.isEmpty ? "cero" : recibidoTexto) pesos")
-                        .accessibilityIdentifier(TaquillaIdsR8.cobroRecibido)
+            // Lado a lado solo si las dos cifras caben enteras; si no (letra grande, montos largos), un renglón para cada una. Antes
+            // lo recibido se quedaba con lo que sobraba y salía partido: «Reci / bido» y «$5,0…».
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        tituloRecibido
+                        cifraRecibida(tamanoRecibido)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    filaCambio(cambio, tamano: tamanoCambio)
+                        .layoutPriority(1)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        tituloRecibido
+                        Spacer(minLength: 0)
+                        cifraRecibida(22)
+                    }
+                    filaCambio(cambio, tamano: bajo ? 38 : 48, enRenglon: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                // El cambio toma el ancho que pide (a la derecha); lo recibido se queda con lo que sobra.
-                filaCambio(cambio, tamano: tamanoCambio)
-                    .layoutPriority(1)
             }
             .taqTarjeta(piel, relleno: bajo ? 12 : 16)
         }
+    }
+
+    private var tituloRecibido: some View {
+        Text("Recibido")
+            .font(V4Taq.texto(17, .semibold))
+            .foregroundStyle(piel.tintaSuave)
+            .lineLimit(1)
+    }
+
+    private func cifraRecibida(_ tamano: CGFloat) -> some View {
+        Text(TaquillaDinero.montoTecleado(recibidoTexto))
+            .font(V4Taq.cifra(tamano))
+            .foregroundStyle(piel.tintaSuave)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .accessibilityLabel("Recibido: \(recibidoTexto.isEmpty ? "cero" : recibidoTexto) pesos")
+            .accessibilityIdentifier(TaquillaIdsR8.cobroRecibido)
     }
 
     /// Pago mixto: lo que se paga en efectivo (se escribe con el teclado) y lo que queda para la tarjeta.
@@ -863,13 +884,20 @@ struct TaquillaCobroHoja: View {
     }
 
     /// `tamano`: el tamaño de la cifra; sin él, el de la hoja normal (40 acostado, 52 de pie).
-    private func filaCambio(_ c: TaquillaCambio, tamano: CGFloat? = nil) -> some View {
+    /// `enRenglon`: el título a la izquierda y la cifra a la derecha, en un solo renglón.
+    private func filaCambio(_ c: TaquillaCambio, tamano: CGFloat? = nil, enRenglon: Bool = false) -> some View {
         let cifra: CGFloat = tamano ?? (compacto ? 40 : 52)
-        return VStack(alignment: .leading, spacing: 2) {
+        let acomodo: AnyLayout = enRenglon
+            ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+        return acomodo {
             if c.suficiente {
                 Text("Cambio")
                     .font(V4Taq.texto(19, .semibold))
                     .foregroundStyle(piel.tintaSuave)
+                    .lineLimit(1)
+                    .layoutPriority(enRenglon ? 1 : 0)
+                if enRenglon { Spacer(minLength: 0) }
                 Text(Formato.moneda(c.cambio))
                     .font(V4Taq.cifra(cifra))
                     .foregroundStyle(c.cambio > 0 ? piel.exito : piel.tinta)
@@ -879,6 +907,9 @@ struct TaquillaCobroHoja: View {
                 Text("Faltan")
                     .font(V4Taq.texto(19, .semibold))
                     .foregroundStyle(piel.peligro)
+                    .lineLimit(1)
+                    .layoutPriority(enRenglon ? 1 : 0)
+                if enRenglon { Spacer(minLength: 0) }
                 Text(Formato.moneda(c.falta))
                     .font(V4Taq.cifra(cifra))
                     .foregroundStyle(piel.peligro)
