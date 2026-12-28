@@ -933,7 +933,12 @@
   }
 
   // Tableta de lado: la leyenda baja a su renglón para que el nombre de la zona no se parta en tres.
+  // El plano mide lo que la lista de zonas: más alto, empujaba las butacas fuera de la pantalla.
   @media (min-width: 1000px) and (max-width: 1365px) and (min-height: 501px) {
+    .mapa-v .plano {
+      max-width: 212px;
+    }
+
     .asientos > .ley {
       grid-column: 1 / -1;
       grid-row: 2;

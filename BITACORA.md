@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 18:14 UTC · claude-code (hilo de caja) · caja nueva vista en fotos y prueba que fallaba al azar
+
+- **a8dabe09 visto en 52352853040** (claro a 1180 y 1536, oscuro a 820): butacas de 56 en monitor, Corte con piezas y suma juntas, Entregar en un renglón y Buscar más bajo. Táctil 52352843483 en verde.
+- **Nuevo:** en tableta de lado el plano mide lo que la lista de zonas, para que las filas de butacas se vean sin bajar; el folio de una venta ya no se parte. Falta verlo en fotos.
+- **CI en rojo en 8a2197fd (52350003176):** no era de ese cambio. «rechaza contador incorrecto» usaba un contador fijo que con 8 bits acierta una de cada 256 veces; ahora busca uno que de verdad falle. Probado en 52353127107.
+- La caja nueva sigue apagada. En el servidor está 6bd3dc0a.
+
 ## 28-12-2026 17:56 UTC · claude-code (hilo de caja) · caja nueva: tres arreglos vistos en las fotos de 52332771360
 
 - **Vender (monitor desde 1366×800):** si la zona tiene cinco filas o menos y cabe entera, la butaca mide 56. `Butacas` solo pone la clase `amplia`; el tamaño lo da la caja, así que el panel no cambia.

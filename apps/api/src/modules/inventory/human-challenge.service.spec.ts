@@ -56,7 +56,8 @@ describe('HumanChallengeService', () => {
     delete process.env.TURNSTILE_SITE_KEY;
   });
 
-  function solvePow(salt: string, challengeId: string, bits: number): string {
+  /** El primer contador que cumple (o, con `cumple = false`, el primero que no). */
+  function solvePow(salt: string, challengeId: string, bits: number, cumple = true): string {
     for (let counter = 0; counter < 5_000_000; counter++) {
       const digest = createHash('sha256').update(`${salt}:${challengeId}:${counter}`).digest();
       let zeros = 0;
@@ -71,7 +72,7 @@ describe('HumanChallengeService', () => {
         }
         break;
       }
-      if (zeros >= bits) return String(counter);
+      if (zeros >= bits === cumple) return String(counter);
     }
     throw new Error('no solution');
   }
@@ -84,7 +85,9 @@ describe('HumanChallengeService', () => {
         salt: string;
         bits: number;
       };
-      await expect(svc.verify(issued.challengeId, '0', 'sub-a')).rejects.toBeInstanceOf(
+      // Con 8 bits, un contador fijo acierta una de cada 256 veces: se busca uno que de verdad falle.
+      const malo = solvePow(issued.salt, issued.challengeId, issued.bits, false);
+      await expect(svc.verify(issued.challengeId, malo, 'sub-a')).rejects.toBeInstanceOf(
         BadRequestException
       );
     } finally {

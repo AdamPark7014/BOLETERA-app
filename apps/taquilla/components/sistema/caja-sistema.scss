@@ -92,6 +92,16 @@
     flex-direction: column;
     gap: 12px;
 
+    // El folio se lee de corrido; si no cabe junto a su estado, el estado baja.
+    .enc {
+      flex-wrap: wrap;
+      gap: 4px 12px;
+    }
+
+    .enc h2 {
+      white-space: nowrap;
+    }
+
     .al-fondo {
       margin-top: auto;
     }
