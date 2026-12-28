@@ -40,7 +40,7 @@ import {
 import { statusLabel } from '../../(platform)/events/_ticket/read';
 import type { ContextoPanel } from './Armazon';
 import { cuandoEn, dinero } from './formatos';
-import { matizDeCategoria } from './matiz';
+import { glifoDeCategoria, matizDeCategoria } from './matiz';
 
 const ENTERO = new Intl.NumberFormat('es-MX');
 
@@ -483,6 +483,7 @@ function Tarjeta({
             variante="card"
             sizes="56px"
             ancho={56}
+            glifo={glifoDeCategoria(e.categoria)}
           />
         </span>
         <span className="tx">

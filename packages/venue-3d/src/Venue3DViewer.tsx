@@ -674,6 +674,103 @@ function EgressPathOverlays({
 }
 
 /** Labels live in the HUD legend — avoid overlapping floating text on seats. */
+/** Alfiler dorado con palomita, dibujado plano: sin luz propia, para que el brillo de la escena no lo vuelva un foco. */
+function texturaAlfiler(): THREE.CanvasTexture {
+  const lienzo = document.createElement('canvas');
+  lienzo.width = 192;
+  lienzo.height = 240;
+  const g = lienzo.getContext('2d');
+  if (g) {
+    const oro = g.createLinearGradient(0, 16, 0, 176);
+    oro.addColorStop(0, '#f0d596');
+    oro.addColorStop(1, '#c79a45');
+    g.beginPath();
+    g.arc(96, 92, 74, Math.PI * 0.78, Math.PI * 0.22);
+    g.lineTo(96, 226);
+    g.closePath();
+    g.fillStyle = oro;
+    g.fill();
+    g.lineJoin = 'round';
+    g.lineWidth = 10;
+    g.strokeStyle = '#14100a';
+    g.stroke();
+    g.beginPath();
+    g.moveTo(62, 94);
+    g.lineTo(86, 118);
+    g.lineTo(130, 70);
+    g.lineCap = 'round';
+    g.lineWidth = 17;
+    g.stroke();
+  }
+  const textura = new THREE.CanvasTexture(lienzo);
+  textura.colorSpace = THREE.SRGBColorSpace;
+  return textura;
+}
+
+/** Alto del alfiler en pixeles de pantalla: siempre el mismo, de lejos y de cerca. */
+const ALFILER_PX = 46;
+
+/** Un alfiler por grupo de lugares juntos, siempre al mismo tamaño en pantalla y por encima de todo. */
+function AlfileresDeLugar({ seats, k }: { seats: LaidOutSeat[]; k: number }) {
+  const grupos = useMemo(() => {
+    const lista: { x: number; y: number; z: number; n: number }[] = [];
+    for (const s of seats) {
+      const g = lista.find((c) => Math.hypot(c.x - s.px, c.z - s.pz) < 3 * k);
+      if (!g) {
+        lista.push({ x: s.px, y: s.py, z: s.pz, n: 1 });
+        continue;
+      }
+      g.x = (g.x * g.n + s.px) / (g.n + 1);
+      g.z = (g.z * g.n + s.pz) / (g.n + 1);
+      g.y = Math.max(g.y, s.py);
+      g.n += 1;
+    }
+    return lista;
+  }, [seats, k]);
+  const material = useMemo(
+    () =>
+      new THREE.SpriteMaterial({
+        map: texturaAlfiler(),
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+        fog: false,
+      }),
+    []
+  );
+  useEffect(
+    () => () => {
+      material.map?.dispose();
+      material.dispose();
+    },
+    [material]
+  );
+  const grupo = useRef<THREE.Group>(null);
+  useFrame(({ camera, size }) => {
+    if (!grupo.current) return;
+    const fov = camera instanceof THREE.PerspectiveCamera ? camera.fov : 40;
+    const porPixel = (2 * Math.tan((fov * Math.PI) / 360)) / size.height;
+    for (const c of grupo.current.children) {
+      const alto = camera.position.distanceTo(c.position) * porPixel * ALFILER_PX;
+      c.scale.set(alto * 0.8, alto, 1);
+    }
+  });
+  return (
+    <group ref={grupo}>
+      {grupos.map((g, i) => (
+        <sprite
+          key={i}
+          material={material}
+          center={[0.5, 0]}
+          position={[g.x, g.y + 0.4 * k, g.z]}
+          renderOrder={30}
+        />
+      ))}
+    </group>
+  );
+}
+
 /** Marca dorada que flota sobre cada lugar elegido: se encuentra de un vistazo en miles. */
 function SelectedMarkers({
   seats,
@@ -684,7 +781,7 @@ function SelectedMarkers({
   seats: LaidOutSeat[];
   selectedIds: Set<string>;
   seatSize?: number;
-  /** De lejos la marca crece para no perderse entre miles de butacas; de cerca mide lo de siempre. */
+  /** Un alfiler por grupo, siempre del mismo tamaño en pantalla, en vez de una marca por butaca. */
   aLaVista?: boolean;
 }) {
   const picked = useMemo(
@@ -693,18 +790,14 @@ function SelectedMarkers({
   );
   const k = Math.min(1.3, Math.max(0.12, (seatSize ?? 0.3) / 0.3));
   const group = useRef<THREE.Group>(null);
-  useFrame(({ clock, camera }) => {
+  useFrame(({ clock }) => {
     if (!group.current) return;
     const t = clock.getElapsedTime();
     group.current.children.forEach((c, i) => {
-      const veces = aLaVista
-        ? Math.max(1, (camera.position.distanceTo(c.position) * 0.035) / (0.3 * k))
-        : 1;
-      c.scale.setScalar(veces);
-      c.position.y =
-        (c.userData.baseY as number) + Math.sin(t * 2 + i) * 0.04 * k + (veces - 1) * 0.08 * k;
+      c.position.y = (c.userData.baseY as number) + Math.sin(t * 2 + i) * 0.04 * k;
     });
   });
+  if (aLaVista) return picked.length ? <AlfileresDeLugar seats={picked} k={k} /> : null;
   return (
     <group ref={group}>
       {picked.map((s) => (

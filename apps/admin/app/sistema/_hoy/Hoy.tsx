@@ -35,7 +35,7 @@ import { useAvisos } from '../../(platform)/events/_ticket/NotificationBell';
 import { EventoArte } from '../../(platform)/_listas/EventoArte';
 import { pctTexto } from '../../(platform)/events/_lista/eventos';
 import { iconoDeRuta } from '../_panel/color';
-import { matizDeCategoria } from '../_panel/matiz';
+import { glifoDeCategoria, matizDeCategoria } from '../_panel/matiz';
 import { abre } from '../_panel/modulos';
 
 const DIA = 86_400_000;
@@ -907,6 +907,7 @@ function Fila({
             variante="poster"
             sizes="40px"
             ancho={40}
+            glifo={glifoDeCategoria(e.categoria)}
           />
         </span>
         <span className="tx">

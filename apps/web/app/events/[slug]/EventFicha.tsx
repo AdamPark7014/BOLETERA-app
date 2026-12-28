@@ -880,6 +880,11 @@ export function EventFicha(p: EventFichaProps) {
                       : varias
                         ? `${grupo.items.length} secciones`
                         : unirConPunto([partes.note, edadMas]) || null;
+                  // Los mismos precios y colores que la leyenda del plano, para que las dos pantallas digan lo mismo.
+                  const escalones =
+                    grande && conMapa && varias && r.variosPrecios && !r.agotada
+                      ? leyendaDePrecios(grupo.items, tonos)
+                      : [];
                   return (
                     <li key={clave} data-extra={clavesBaratas.has(clave) ? undefined : 'si'}>
                       <button
@@ -913,7 +918,7 @@ export function EventFicha(p: EventFichaProps) {
                           ) : grande && r.libres !== null ? (
                             r.pocas ? (
                               `${r.libres === 1 ? 'Queda' : 'Quedan'} ${r.libres.toLocaleString('es-MX')}`
-                            ) : (
+                            ) : varias ? null : (
                               'Disponible'
                             )
                           ) : r.libres !== null ? (
@@ -925,8 +930,22 @@ export function EventFicha(p: EventFichaProps) {
                           ) : (
                             'Disponible'
                           )}
-                          {nota && !r.agotada ? `\u00A0· ${nota}` : ''}
+                          {nota && !r.agotada
+                            ? grande && varias && !r.pocas && r.libres !== null
+                              ? nota
+                              : `\u00A0· ${nota}`
+                            : ''}
                         </span>
+                        {escalones.length > 1 ? (
+                          <span className={f.zonaEscalones}>
+                            {escalones.map((e) => (
+                              <span key={e.precio}>
+                                <i style={{ background: e.color }} aria-hidden="true" />
+                                {precio(e.precio)}
+                              </span>
+                            ))}
+                          </span>
+                        ) : null}
                         {!r.agotada && oferta.buyerTypePrices?.length ? (
                           <span className={f.zonaLibres}>
                             {unirConPunto(

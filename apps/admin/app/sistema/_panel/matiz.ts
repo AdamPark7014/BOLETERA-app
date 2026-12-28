@@ -9,5 +9,19 @@ const MATIZ: Readonly<Record<string, number>> = {
   FESTIVAL: 20,
 };
 
+/** Y su dibujo: con el mismo boleto en todos, la lista no se distinguía de un vistazo. */
+const GLIFO: Readonly<Record<string, string>> = {
+  MUSIC: 'music-notes',
+  THEATER: 'mask-happy',
+  SPORTS: 'basketball',
+  COMEDY: 'microphone-stage',
+  STANDUP: 'microphone-stage',
+  FAMILY: 'users-three',
+  FESTIVAL: 'sun',
+};
+
+export const glifoDeCategoria = (categoria: string | null | undefined): string =>
+  GLIFO[categoria?.toUpperCase() ?? ''] ?? 'ticket';
+
 export const matizDeCategoria = (categoria: string | null | undefined): number =>
   MATIZ[categoria?.toUpperCase() ?? ''] ?? 262;

@@ -1325,6 +1325,58 @@
   }
 }
 
+// En tableta el botón de pagar quedaba dos pantallas abajo: total y «Pagar» van siempre a la vista, como en teléfono.
+@media (min-width: 721px) and (max-width: 1100px) {
+  :global(html[data-tienda='grande']) {
+    .barra {
+      position: fixed;
+      z-index: 65;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 32px max(14px, env(safe-area-inset-bottom));
+      border-radius: 26px 26px 0 0;
+      background: rgb(11 11 13 / 92%);
+      backdrop-filter: blur(22px) saturate(1.5);
+      color: #fff;
+      --tv-foco: #f3e2bf;
+    }
+
+    .barraNum {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+
+      small {
+        color: rgb(255 255 255 / 72%);
+        font-size: 14px;
+        line-height: 1;
+      }
+
+      strong {
+        font: 800 24px / 1 var(--tv-f-d);
+        font-stretch: 110%;
+        letter-spacing: -0.04em;
+        font-variant-numeric: tabular-nums;
+      }
+    }
+
+    .barraBtn {
+      flex: 0 1 360px;
+      margin-left: auto;
+      min-height: 52px;
+    }
+  }
+
+  :global(html[data-tienda='grande'] body):has(.barra) footer {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+}
+
 @media (max-width: 720px) {
   :global(html[data-tienda='grande']) {
     .reloj small {

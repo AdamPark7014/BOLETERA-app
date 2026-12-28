@@ -1309,7 +1309,7 @@ export function SeatMapViewer({
       ) : null}
 
       {feed.loadingDetail && !vistaPrevia && (
-        <div className={styles.loadBar}>
+        <div className={styles.loadBar} data-carga="">
           <div className={styles.loadTrack} aria-hidden>
             <span style={{ width: `${loadPercent}%` }} />
           </div>

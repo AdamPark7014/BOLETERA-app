@@ -1,6 +1,6 @@
 import { dinero } from '../inicio/fechas.ts';
 
-/** El precio como se anuncia en la tienda nueva: sin «.00» cuando es redondo ($650, $582.44). */
+/** El precio como se anuncia en la tienda nueva: siempre con centavos, igual que en el plano y en el pago. */
 export function precioCorto(monto: number, moneda = 'MXN'): string {
-  return dinero(monto, moneda).replace(/\.00(?=\D*$)/, '');
+  return dinero(monto, moneda);
 }

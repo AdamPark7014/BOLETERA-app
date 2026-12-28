@@ -1036,7 +1036,9 @@ html:has(.btg) {
   font-size: clamp(3rem, 12.6vw, 4.6rem);
   font-weight: 800;
   text-transform: uppercase;
-  line-height: 0.9;
+  /* Con 0.9 los acentos de Ú y É tocaban el renglón de arriba. */
+  line-height: 1;
+  text-wrap: balance;
   max-width: 16ch;
   text-shadow: 0 6px 40px rgba(0, 0, 0, 0.55);
 }
@@ -3458,5 +3460,12 @@ html:has(.btg) {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
     mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
     padding-right: 40px;
+  }
+}
+
+/* Tableta parada: con la portada a 86 % de alto no se veía ningún evento al abrir. */
+@media (min-width: 700px) and (max-width: 1199px) and (orientation: portrait) {
+  .btg .hero {
+    height: clamp(560px, 60svh, 820px);
   }
 }

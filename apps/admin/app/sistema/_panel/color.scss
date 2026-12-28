@@ -89,6 +89,12 @@ $modulos: (
   --mod-h1: var(--mod-ico-osc);
 }
 
+// Sobre negro, tanto dorado salía caqui: en las pantallas de la casa queda apenas un brillo.
+.bts.panel:is(.m-inicio, .m-mas, .m-ajustes, .m-plataforma)[data-tema='oscuro'],
+[data-marco-unico]:is(.m-inicio, .m-mas, .m-ajustes, .m-plataforma)[data-v4-theme='dark'] {
+  --velo: color-mix(in srgb, var(--mod-velo) 13%, transparent);
+}
+
 // ------------------------------------------------------------------ la barra
 .bts.panel :is(.tabbar a, .riel a.it, .lateral a.it) {
   .i3d {
@@ -195,6 +201,13 @@ $modulos: (
     margin: -0.2em 0.35em -0.1em 0;
     background: var(--mod-h1) center / contain no-repeat;
     vertical-align: middle;
+  }
+}
+
+// En teléfono no hay barra lateral con el logo: Hoy abre con la placa de Black Ticket en vez de la casita.
+@media (max-width: 599px) {
+  .bts.panel.m-inicio.m-inicio {
+    --mod-h1: url('/iconos-v5/placa-bt.webp');
   }
 }
 

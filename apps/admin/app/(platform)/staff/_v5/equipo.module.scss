@@ -92,6 +92,7 @@
     .celdaRol select:not([multiple]) {
       width: auto;
       max-width: 100%;
+      field-sizing: content;
       min-height: 44px;
       padding: 0 20px 0 0;
       background-position: right 0 center;
@@ -138,6 +139,35 @@
   padding: 24px;
   color: var(--v4-tx-3);
   text-align: center;
+}
+
+// Panel nuevo de tablet en adelante: veinte cajas iguales pesaban más que los nombres. El rol se lee como texto y su
+// caja aparece al acercarse o al entrar con el teclado.
+@media (min-width: 721px) {
+  :global([data-marco-unico]) .equipo.equipo .celdaRol select:not([multiple]) {
+    // La flecha va pegada a su texto, no al otro lado de la columna.
+    width: auto;
+    max-width: none;
+    margin-left: -12px;
+    padding-inline: 12px 32px;
+    field-sizing: content;
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--mod, var(--v4-tx));
+    font-weight: 600;
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--v4-line-2, currentcolor);
+    }
+  }
+
+  :global([data-marco-unico][data-v4-theme='dark'])
+    .equipo.equipo
+    .celdaRol
+    select:not([multiple]) {
+    color: color-mix(in srgb, var(--mod, #fff) 45%, #fff);
+  }
 }
 
 // Panel nuevo en tablet: el correo cabe en su renglón y el rol se lee completo; la baja pasa al menú «⋯».

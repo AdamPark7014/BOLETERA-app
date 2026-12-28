@@ -507,6 +507,22 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     }
   }
 
+  // En teléfono, con la cifra basta: el detalle está a un toque.
+  @media (max-width: 599px) {
+    .mod {
+      gap: 8px;
+      padding: 14px 16px;
+
+      .i3d {
+        --s: 36px !important;
+      }
+
+      .dato + .extra {
+        display: none;
+      }
+    }
+  }
+
   .mod .tx {
     min-width: 0;
     display: flex;
@@ -576,13 +592,31 @@ html:has(.bts.panel[data-tema='oscuro']) body {
       }
     }
 
+    // El título va junto al ícono y la cifra debajo: la ficha mide lo que dice, sin hueco.
     .mod {
-      padding: 20px;
-      min-height: 168px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 2px 12px;
+      align-content: start;
+      align-items: center;
+      padding: 16px 20px;
+
+      .tx {
+        display: contents;
+      }
+
+      .dato,
+      .extra {
+        grid-column: 1 / -1;
+      }
+
+      .dato {
+        margin-top: 8px;
+      }
     }
 
     .mod .i3d {
-      --s: 56px !important;
+      --s: 40px !important;
     }
 
     .mod .dato b {

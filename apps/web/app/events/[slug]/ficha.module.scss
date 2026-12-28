@@ -625,6 +625,30 @@
   }
 }
 
+// Cada precio de la zona con el color que lleva en el plano.
+.zonaEscalones {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 6px 16px;
+  margin-top: 8px;
+  color: rgb(255 255 255 / 86%);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+
+  > span {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+}
+
 .mapaMarco {
   position: relative;
   min-height: 280px;
@@ -1690,6 +1714,22 @@
     grid-auto-rows: 1fr;
     gap: 12px;
     margin-bottom: 0;
+  }
+
+  // En una sola columna las filas iguales dejaban huecos entre zonas de distinto alto.
+  @media (max-width: 760px) {
+    > .dkZonas {
+      grid-auto-rows: auto;
+    }
+
+    .zonaEscalones {
+      gap: 6px 8px;
+      font-size: 13px;
+
+      > span {
+        gap: 5px;
+      }
+    }
   }
 
   > .verMas {

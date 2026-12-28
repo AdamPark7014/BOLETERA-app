@@ -33,6 +33,7 @@ export function EventoArte({
   ancho,
   circulo,
   className,
+  glifo = 'ticket',
 }: {
   artwork?: unknown;
   imagen?: string | null;
@@ -43,6 +44,8 @@ export function EventoArte({
   ancho: number;
   circulo?: boolean;
   className?: string;
+  /** El dibujo del respaldo cuando no hay foto: el de su categoría. */
+  glifo?: string;
 }) {
   const [fallo, setFallo] = useState(false);
   const arte = arteDe(artwork);
@@ -103,7 +106,7 @@ export function EventoArte({
       data-evento=""
       style={{ ['--v4-ev-h' as string]: hue }}
     >
-      <V4Icon name="ticket" size={circulo ? 14 : 22} weight="fill" />
+      <V4Icon name={glifo} size={circulo ? 14 : 22} weight="fill" />
     </span>
   );
 }

@@ -1744,6 +1744,11 @@ button.inmCtl,
   color: var(--g-gold2) !important;
 }
 
+// Con la tarjeta de lo elegido encima, el aviso de carga asomaba por los lados.
+.inm:has(.inmTotal) [data-carga] {
+  visibility: hidden;
+}
+
 .inmTotal {
   @extend .glass;
   position: absolute;
