@@ -606,3 +606,14 @@
     padding: 0;
   }
 }
+
+// Panel nuevo en pantalla ancha: las cifras de apoyo llenan su tarjeta.
+@media (min-width: 1281px) {
+  :global([data-marco-unico]) .cifraMedia {
+    font-size: 36px;
+  }
+
+  :global([data-marco-unico]) .cifra {
+    gap: 8px;
+  }
+}

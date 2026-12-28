@@ -551,3 +551,15 @@ a.cifra:focus-visible {
     }
   }
 }
+
+// Panel nuevo en teléfono: el botón a la derecha del título, como en las demás pantallas.
+@media (max-width: 599px) {
+  :global([data-marco-unico]) .cabeza {
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+
+  :global([data-marco-unico]) .cabezaTexto {
+    flex: 1 1 0;
+  }
+}

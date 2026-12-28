@@ -253,10 +253,47 @@
   visibility: hidden;
 }
 
-// Y en teléfono esa fila no lleva solo la lupa: Buscar sube junto al título.
+// Módulo sin pestañas ni flecha: la fila llevaba solo la lupa. Buscar va en el renglón del título, como en Hoy,
+// Eventos y Ventas; al bajar, la barra vuelve a tener fondo con el título chico.
+@mixin junto-al-titulo($alto, $arriba, $boton) {
+  margin-bottom: -$alto;
+  pointer-events: none;
+
+  &:not(:has(.tituloOn)) {
+    background: none;
+  }
+
+  > button {
+    margin-left: auto;
+    pointer-events: auto;
+  }
+
+  + .pagina {
+    // El sitio de Buscar: lo respeta el botón de la cabecera de cada pantalla.
+    --hueco-buscar: #{$boton + 12px};
+    --cabeza-alinea: start;
+
+    padding-top: $arriba;
+  }
+}
+
 @media (max-width: 599px) {
-  .barra[data-en-barra] {
+  .barra[data-sola][data-en-barra] {
     padding-bottom: 0;
+
+    @include junto-al-titulo(60px, 18px, 48px);
+  }
+}
+
+@media (min-width: 600px) and (min-height: 501px) {
+  .barra[data-sola] {
+    @include junto-al-titulo(72px, 20px, 48px);
+  }
+}
+
+@media (min-width: 1200px) and (pointer: fine) {
+  .barra[data-sola] {
+    @include junto-al-titulo(60px, 14px, 36px);
   }
 }
 

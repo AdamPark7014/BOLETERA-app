@@ -193,6 +193,8 @@ function Contenido({
     }
   }
 
+  const soloMes = nuevo && lista.length === 0 && netoMes != null;
+
   return (
     <div className={panel.pila}>
       <ListaCabecera
@@ -213,17 +215,21 @@ function Contenido({
       {nuevo && faltaCuenta ? (
         <Aviso tono="atencion" titulo="Falta la cuenta de depósito">
           <span>Puedes generar la liquidación, pero no hay a dónde transferirla.</span>{' '}
-          <Link href="/settings/payments" className={`${s.liga} ${s.ligaAparte}`}>
+          <V4Button as={Link} href="/settings/payments" variant="primary" className={s.ligaAparte}>
             Agregar la cuenta
-          </Link>
+          </V4Button>
         </Aviso>
       ) : null}
 
-      {/* Sin liquidaciones, dos ceros gigantes no dicen nada. */}
+      {/* Sin liquidaciones, dos ceros gigantes no dicen nada: queda lo que va del mes. */}
       {nuevo && lista.length === 0 && netoMes == null ? null : (
-        <div className={netoMes == null ? s.kpis : `${s.kpis} ${s.kpisTres}`}>
+        <div className={`${s.kpis} ${soloMes ? s.kpisUno : netoMes == null ? '' : s.kpisTres}`}>
           {netoMes != null ? (
-            <V4Card className={`${panel.tarjeta} ${s.kpi}`} aria-label="Mes en curso">
+            <V4Card
+              className={`${panel.tarjeta} ${s.kpi} ${soloMes ? s.kpiMes : ''}`}
+              data-sobre-mod={soloMes ? '' : undefined}
+              aria-label="Mes en curso"
+            >
               <span className={s.kpiEtiqueta}>Mes en curso · {enCurso.nombre}</span>
               <Link className={s.kpiValor} href="/reports">
                 {pesos(netoMes)}
@@ -234,31 +240,36 @@ function Contenido({
               </span>
             </V4Card>
           ) : null}
-          <V4Card className={`${panel.tarjeta} ${s.kpi} ${s.kpiOscuro}`} aria-label="Por pagar">
-            <span className={s.kpiEtiqueta}>Por pagar</span>
-            <a className={s.kpiValor} href="#lista-liquidaciones">
-              {r.mismaMoneda ? pesos(r.porPagar) : '—'}
-            </a>
-            <span className={s.kpiNota}>
-              <V4Tag tone="gold">
-                {r.abiertas} {r.abiertas === 1 ? 'liquidación abierta' : 'liquidaciones abiertas'}
-              </V4Tag>
-              {r.enContra > 0 && r.mismaMoneda ? (
-                <span>Saldo en contra por descontar {pesos(r.enContra)}</span>
-              ) : null}
-            </span>
-          </V4Card>
-          <V4Card className={`${panel.tarjeta} ${s.kpi}`} aria-label="Pagado">
-            <span className={s.kpiEtiqueta}>Pagado</span>
-            <a className={s.kpiValor} href="#lista-liquidaciones">
-              {r.mismaMoneda ? pesos(r.pagado) : '—'}
-            </a>
-            <span className={s.kpiNota}>
-              <V4Tag tone="ok">
-                {r.completadas} {r.completadas === 1 ? 'completada' : 'completadas'}
-              </V4Tag>
-            </span>
-          </V4Card>
+          {soloMes ? null : (
+            <>
+              <V4Card className={`${panel.tarjeta} ${s.kpi} ${s.kpiOscuro}`} aria-label="Por pagar">
+                <span className={s.kpiEtiqueta}>Por pagar</span>
+                <a className={s.kpiValor} href="#lista-liquidaciones">
+                  {r.mismaMoneda ? pesos(r.porPagar) : '—'}
+                </a>
+                <span className={s.kpiNota}>
+                  <V4Tag tone="gold">
+                    {r.abiertas}{' '}
+                    {r.abiertas === 1 ? 'liquidación abierta' : 'liquidaciones abiertas'}
+                  </V4Tag>
+                  {r.enContra > 0 && r.mismaMoneda ? (
+                    <span>Saldo en contra por descontar {pesos(r.enContra)}</span>
+                  ) : null}
+                </span>
+              </V4Card>
+              <V4Card className={`${panel.tarjeta} ${s.kpi}`} aria-label="Pagado">
+                <span className={s.kpiEtiqueta}>Pagado</span>
+                <a className={s.kpiValor} href="#lista-liquidaciones">
+                  {r.mismaMoneda ? pesos(r.pagado) : '—'}
+                </a>
+                <span className={s.kpiNota}>
+                  <V4Tag tone="ok">
+                    {r.completadas} {r.completadas === 1 ? 'completada' : 'completadas'}
+                  </V4Tag>
+                </span>
+              </V4Card>
+            </>
+          )}
         </div>
       )}
 

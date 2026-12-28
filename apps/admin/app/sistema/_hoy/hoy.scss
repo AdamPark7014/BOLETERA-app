@@ -688,8 +688,42 @@
   }
 }
 
+// Una sola columna: primero el dinero, luego la entrada rápida, las decisiones y los próximos eventos.
+@media (max-width: 599px), (max-width: 999px) and (min-height: 501px) {
+  .bts.p-hoy {
+    .hoy > .col {
+      display: contents;
+    }
+
+    .falla {
+      order: -4;
+    }
+
+    .tit-v,
+    .ventas,
+    .kpi,
+    .hueso-v {
+      order: -3;
+    }
+
+    .accesos {
+      order: -2;
+    }
+
+    .hueso-v {
+      min-height: 152px;
+    }
+  }
+}
+
+@media (min-width: 600px) and (max-width: 999px) and (min-height: 501px) {
+  .bts.p-hoy .hueso-v {
+    min-height: 260px;
+  }
+}
+
 @media (max-width: 999px) {
-  .bts .hoy:not([data-listo]) > .col-b,
+  .bts .hoy:not([data-listo]) > .col-b > :not(.ventas, .kpi, .tit-v, .hueso-v),
   .bts .hoy:not([data-listo]) > .col-a > .card:not(.hueso) {
     display: none;
   }

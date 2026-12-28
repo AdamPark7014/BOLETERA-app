@@ -295,7 +295,7 @@ function Contenido({
                             {!nuevo
                               ? permisosTexto(caps.length)
                               : p.entro
-                                ? haceCuanto(p.entro)
+                                ? conEntro(haceCuanto(p.entro))
                                 : 'Sin entrar'}
                           </span>
                         )}
@@ -467,6 +467,16 @@ function Contenido({
         {errorBaja ? <Aviso tono="malo">{errorBaja}</Aviso> : null}
       </Dialogo>
     </div>
+  );
+}
+
+/** En el teléfono no hay encabezado de columna y el renglón va justo: qué es esa fecha se dice al lector de pantalla. */
+function conEntro(texto: string) {
+  return (
+    <>
+      <span className={s.soloLector}>Entró </span>
+      {texto}
+    </>
   );
 }
 

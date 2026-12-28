@@ -51,7 +51,6 @@ export default function MarcoUnico({
   const modulos = useModulos(sesion.token, sesion.role);
   const { tema } = useTemaV5();
   const [buscando, setBuscando] = useState(false);
-  const tituloVisible = useTituloVisible();
   const tira = useRef<HTMLElement | null>(null);
   const base = navegacionDe(modulos, pestanaDe(ruta), ruta);
   const pestanas = pestanasPropias(
@@ -80,6 +79,9 @@ export default function MarcoUnico({
             pestanas.some((h) => h.href.split('?')[0] === b.href)
         )
       : undefined);
+  // Sin pestañas ni flecha, Buscar comparte renglón con el título: la barra solo se pinta cuando el título ya subió.
+  const sola = !!modulo && !conPestanas;
+  const tituloVisible = useTituloVisible(sola ? 24 : 64);
   // En el teléfono esos módulos viven en «Más»: ahí se enciende «Más» (con barra lateral, <Marco> deja solo el módulo).
   const barra = modulo
     ? base.map((b) => ({
@@ -140,6 +142,7 @@ export default function MarcoUnico({
             data-raiz={modulo ? '' : undefined}
             data-en-barra={modulo?.href === ruta && !modulo.soloLateral ? '' : undefined}
             data-pestanas={conPestanas ? '' : undefined}
+            data-sola={sola ? '' : undefined}
           >
             <Link href={atrasDe(ruta, seccion)} className={s.circulo} aria-label="Atrás">
               <Glifo nombre="caret-left" peso="bold" tam={20} />

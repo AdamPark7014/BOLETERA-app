@@ -114,6 +114,14 @@ export function Hoy({
     if (kpis.grossRevenue.value <= 0 && kpis.ordersCompleted.value === 0)
       setBase(base === 'today' ? '7d' : '30d');
   }, [delUrl, base, kpis, deAntes]);
+  // Mientras se decide qué periodo abrir (hoy, 7 o 30 días) se ve el hueco: si no, pasa un cero y la tarjeta crece.
+  const buscandoPeriodo =
+    !delUrl &&
+    (deAntes ||
+      (base !== '30d' &&
+        kpis != null &&
+        kpis.grossRevenue.value <= 0 &&
+        kpis.ordersCompleted.value === 0));
   // En el teléfono lo de abajo espera a las decisiones: si no, al llegar lo empujan.
   const [listo, setListo] = useState(false);
   const alListo = useCallback(() => setListo(true), []);
@@ -137,6 +145,7 @@ export function Hoy({
           datos={datos}
           clave={clave}
           rango={rango}
+          esperando={buscandoPeriodo}
           nota={
             delUrl || base === 'today'
               ? null
@@ -324,7 +333,7 @@ function Decisiones({
             a.domain === 'fraud'
               ? 'a_contracargos'
               : a.domain === 'inventory'
-                ? 'boletos'
+                ? 'aforo'
                 : 'recintos',
         })),
     [avisos, role]
@@ -514,12 +523,14 @@ function Ventas({
   datos,
   clave,
   rango,
+  esperando,
   nota,
   onPeriodo,
 }: {
   datos: Datos;
   clave: DashboardRangeKey;
   rango: ReturnType<typeof buildDashboardRange>;
+  esperando: boolean;
   /** Se abrió solo en un periodo más largo porque el corto va en cero: se dice. */
   nota: string | null;
   onPeriodo: (p: DashboardRangeKey) => void;
@@ -586,8 +597,8 @@ function Ventas({
     </div>
   );
 
-  if (datos.executive.isPending && !k) {
-    return <div className="card hueso" aria-busy="true" aria-label="Cargando las ventas" />;
+  if (esperando || (datos.executive.isPending && !k)) {
+    return <div className="card hueso hueso-v" aria-busy="true" aria-label="Cargando las ventas" />;
   }
 
   // Sin una sola venta hoy, los ejes vacíos y los ceros repetidos no dicen nada: se cuenta en una línea.
@@ -648,7 +659,7 @@ function Ventas({
       </section>
 
       {/* Tableta y computadora */}
-      <div className="tit2 solo-ancho">
+      <div className="tit2 solo-ancho tit-v">
         <h2>Ventas</h2>
         {segmento}
       </div>

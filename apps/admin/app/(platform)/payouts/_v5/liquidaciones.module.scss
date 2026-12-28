@@ -249,7 +249,28 @@
   }
 }
 
-.ligaAparte {
+// Lo que va del mes, solo en su renglón: del color del módulo.
+.kpiMes {
+  .kpiEtiqueta,
+  .kpiNota {
+    color: rgba(255, 255, 255, 0.86);
+  }
+
+  .kpiValor {
+    font-size: 40px;
+
+    @include tel {
+      font-size: 32px;
+    }
+  }
+}
+
+.kpisUno {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ligaAparte.ligaAparte {
   display: flex;
   width: fit-content;
+  margin-top: 12px;
 }

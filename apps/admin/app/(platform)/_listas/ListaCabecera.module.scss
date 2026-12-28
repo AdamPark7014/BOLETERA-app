@@ -5,7 +5,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   grid-template-areas: 'titulos controles accion';
-  align-items: end;
+  align-items: var(--cabeza-alinea, end);
   gap: 12px 12px;
   margin: 0 0 24px;
 
@@ -62,6 +62,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  margin-right: var(--hueco-buscar, 0);
 }
 
 // Sin controles, la acción ocupa su sitio a la derecha en todos los anchos.

@@ -181,7 +181,8 @@ function useMenuMontado(abierto: boolean): boolean {
  * En el teléfono la barra superior solo dice el título de la pantalla cuando el h1 grande de la página ya salió
  * de la vista; antes lo repetiría justo debajo. Sin h1 en la página, el título queda siempre.
  */
-export function useTituloVisible(): boolean {
+/** `arriba`: cuántos px de arriba tapa la barra; el título cuenta como fuera cuando queda detrás de ella. */
+export function useTituloVisible(arriba = 64): boolean {
   const [visible, setVisible] = useState(true);
   useEffect(() => {
     const main = document.getElementById('contenido-frame');
@@ -199,7 +200,7 @@ export function useTituloVisible(): boolean {
         return;
       }
       io = new IntersectionObserver(([e]) => setVisible(!e!.isIntersecting), {
-        rootMargin: '-64px 0px 0px 0px',
+        rootMargin: `-${arriba}px 0px 0px 0px`,
       });
       io.observe(h1);
     };
@@ -210,7 +211,7 @@ export function useTituloVisible(): boolean {
       io?.disconnect();
       mo.disconnect();
     };
-  }, []);
+  }, [arriba]);
   return visible;
 }
 

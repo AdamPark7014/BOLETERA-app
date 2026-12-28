@@ -53,7 +53,7 @@ export type Decision = {
     | 'a_contracargos'
     | 'recintos'
     | 'eventos'
-    | 'boletos'
+    | 'aforo'
     | 'liquidaciones';
   titulo: string;
   detalle: string;
