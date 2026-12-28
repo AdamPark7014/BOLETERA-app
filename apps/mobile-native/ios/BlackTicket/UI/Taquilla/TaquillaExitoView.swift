@@ -8,7 +8,7 @@ import SwiftUI
 /// Jerarquía v2 (04-taquilla-puerta §4.10):
 ///  1º el cambio (72 pt, verde) o, si no hay cambio, el total cobrado; 2º la línea «Cobrado · 2 boletos · Efectivo» y el folio;
 ///  3º «Nueva venta» (64 pt, principal). Debajo, lo que se hace con los boletos de ESTA venta, en segundo plano:
-///  «Mandar el boleto por WhatsApp o correo» (T1, botón tonal; VoiceOver sigue diciendo «Dar el boleto»), «Ya se los entregué en
+///  «Enviar o imprimir boletos» (T1, botón tonal; VoiceOver sigue diciendo «Dar el boleto»), «Ya se los entregué en
 ///  mano» (registra la entrega sin buscar la orden; texto) y «Anular venta» (T3: PIN del gerente), que es un texto discreto.
 ///
 /// T5: si la venta se hizo sin señal, la pantalla dice «Venta guardada»: el total es estimado, no hay folio todavía y los
@@ -428,7 +428,7 @@ struct TaquillaExitoView: View {
                 // Dos cosas distintas, dichas distinto: MANDAR el boleto digital (WhatsApp, correo o QR) es el botón de relleno; MARCAR
                 // que ya se entregó en mano es una acción de texto. Antes eran dos botones de borde casi iguales.
                 if puedeDarElBoleto {
-                    TaquillaEntregarBoton(titulo: "Mandar el boleto por WhatsApp o correo", icono: "ph_export", tipo: .tonal) {
+                    TaquillaEntregarBoton(titulo: "Enviar o imprimir boletos", icono: "ph_export", tipo: .tonal) {
                         darElBoleto()
                     }
                     .frame(maxWidth: TaquillaMostrador.anchoBoton)

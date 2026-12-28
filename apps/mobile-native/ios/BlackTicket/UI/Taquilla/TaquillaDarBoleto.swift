@@ -110,6 +110,7 @@ struct TaquillaDarBoletoHoja: View {
         ScrollView {
             VStack(alignment: .leading, spacing: BtEspacio.s5) {
                 encabezado(colores)
+                botonImprimir
                 estadoDelCorreo(colores)
                 if estadoVigente != .hay { capturaDeCorreo(colores) }
                 acciones(colores)
@@ -229,7 +230,7 @@ struct TaquillaDarBoletoHoja: View {
                 .v4Rol(BtLetra.bodyStrong)
                 .foregroundStyle(colores.text1)
             HStack(spacing: BtEspacio.s2) {
-                TextField("correo@ejemplo.com", text: $correoEscrito)
+                TextField("", text: $correoEscrito, prompt: Text(verbatim: "correo@ejemplo.com").foregroundColor(colores.text2))
                     .font(BtLetra.body.v4Font)
                     .foregroundStyle(colores.text1)
                     .keyboardType(.emailAddress)
@@ -266,6 +267,21 @@ struct TaquillaDarBoletoHoja: View {
         }
     }
 
+    /// Va arriba para que se vea al abrir la hoja: al final quedaba escondido.
+    private var botonImprimir: some View {
+        Button {
+            imprimiendo = true
+        } label: {
+            BtPildora(
+                titulo: "Imprimir", icono: "ph_ticket",
+                tipo: .secundario, alto: BtTamano.botonQuiosco, expandida: true
+            )
+        }
+        .buttonStyle(EstiloPresionado())
+        .accessibilityLabel("Imprimir los boletos")
+        .accessibilityIdentifier("taquilla.dar-boleto.imprimir")
+    }
+
     private func acciones(_ colores: BtColores) -> some View {
         VStack(spacing: BtEspacio.s3) {
             ShareLink(
@@ -293,17 +309,6 @@ struct TaquillaDarBoletoHoja: View {
             .accessibilityLabel(verQr ? "Ocultar el QR" : "Mostrar el QR")
             .accessibilityIdentifier("taquilla.dar-boleto.qr")
             .disabled(liga == nil)
-            Button {
-                imprimiendo = true
-            } label: {
-                BtPildora(
-                    titulo: "Imprimir", icono: "ph_ticket",
-                    tipo: .secundario, alto: BtTamano.botonQuiosco, expandida: true
-                )
-            }
-            .buttonStyle(EstiloPresionado())
-            .accessibilityLabel("Imprimir los boletos")
-            .accessibilityIdentifier("taquilla.dar-boleto.imprimir")
         }
     }
 
