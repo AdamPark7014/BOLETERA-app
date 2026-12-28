@@ -1994,7 +1994,7 @@ function Scene({
           unit={(seatSize ?? 0.3) / 0.3}
           quality={quality}
           animate={animate}
-          showLabel={mode !== 'seat' && !cameraShot?.key.startsWith('asiento')}
+          showLabel={mode !== 'seat' && !fromSeat}
         />
       )}
       <GeometryOverlays

@@ -1126,8 +1126,19 @@ export function EventPurchaseClient({
       ? (seats2d.find((s) => s.id === propuesta.ids[0])?.sectionId ?? null)
       : null;
   const [ordenCamara, setOrdenCamara] = useState<Venue3DViewerProps['cameraCommand']>(null);
+  /** «Ver desde aquí»: la cámara se sienta en la butaca de en medio de las elegidas y mira al escenario. */
+  const [sentado, setSentado] = useState(false);
+  const butacaVista =
+    grande && sentado && view3d && selected.length
+      ? selected[Math.floor((selected.length - 1) / 2)]!
+      : null;
+  useEffect(() => {
+    if (!view3d || selected.length === 0) setSentado(false);
+  }, [view3d, selected.length]);
   useEffect(() => {
     setOrdenCamara((antes) => {
+      if (butacaVista)
+        return { token: (antes?.token ?? 0) + 1, kind: 'seatView', seatId: butacaVista };
       if (!seccionPropuesta) return antes ? { token: antes.token + 1, kind: 'venue' } : antes;
       return {
         token: (antes?.token ?? 0) + 1,
@@ -1137,7 +1148,7 @@ export function EventPurchaseClient({
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seccionPropuesta]);
+  }, [seccionPropuesta, butacaVista]);
 
   if (room.phase === 'checking') {
     // Con plano, el «Un momento…» ya ocupa el mismo marco a pantalla completa: la página no brinca al abrir la compra.
@@ -1901,7 +1912,7 @@ export function EventPurchaseClient({
             {conCantidad ? cantidad(haySel ? l.inmSoloAncho : '') : null}
           </header>
 
-          {grande && leyenda.length > 1 && colorMode === 'precio' && !panel ? (
+          {grande && leyenda.length > 1 && colorMode === 'precio' && !panel && !butacaVista ? (
             <ul
               className={l.inmPrecios}
               data-total={haySel || undefined}
@@ -1988,6 +1999,24 @@ export function EventPurchaseClient({
             </div>
           ) : (
             <div className={l.inmTotal} aria-label="Tu selección">
+              {grande ? (
+                <button
+                  type="button"
+                  className={l.inmMirar}
+                  aria-pressed={Boolean(butacaVista)}
+                  onClick={() => {
+                    if (!butacaVista) {
+                      setViewer3dError(null);
+                      setView3d(true);
+                    }
+                    setSentado(!butacaVista);
+                  }}
+                  {...AL_ACERCARSE}
+                >
+                  <Icono nombre={butacaVista ? 'atras' : 'ojo'} tam={20} />
+                  {butacaVista ? 'Ver todo el recinto' : 'Ver desde aquí'}
+                </button>
+              ) : null}
               {vistaEjemplo ? (
                 <figure className={l.inmVista}>
                   <img src={vistaEjemplo.src} alt={vistaEjemplo.alt} width={136} height={77} />
@@ -1997,8 +2026,7 @@ export function EventPurchaseClient({
               <div className={l.inmLugar}>
                 <b>{lugarSel}</b>
                 <span>
-                  {nTexto}
-                  {' · '}
+                  <span className={conCantidad ? l.inmNum : l.inmNumSolo}>{nTexto} · </span>
                   <button type="button" onClick={() => setPanelPedido(true)}>
                     Detalles
                   </button>

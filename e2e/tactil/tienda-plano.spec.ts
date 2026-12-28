@@ -134,7 +134,7 @@ test.describe('plano de asientos', () => {
 
   test('ningún botón principal queda tapado por una barra fija', async ({ page }) => {
     const principales =
-      /^(Elegir en el plano|Ver en 3D|Explorar en 3D|Elegir lugares|Elegir zona|Continuar al pago|Mejor lugar|Opciones|Detalles|Plano$|3D$|Volver a la ficha)/;
+      /^(Elegir en el plano|Ver en 3D|Explorar en 3D|Elegir lugares|Elegir zona|Continuar al pago|Mejor lugar|Opciones|Detalles|Ver desde aquí|Plano$|3D$|Volver a la ficha)/;
     await page.waitForTimeout(1500);
     const ficha = await botonesTapados(page, principales);
     expect(ficha.revisados).toContain('Elegir en el plano');
