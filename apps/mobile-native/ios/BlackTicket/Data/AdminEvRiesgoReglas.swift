@@ -257,7 +257,7 @@ enum AdminEvRiesgoReglas {
     /// «Bonificación a compradores (20 %)».
     static func etiquetaDeLaBonificacion(tasa: Double) -> String {
         if tasa <= 0 { return "Bonificación a compradores" }
-        return "Bonificación a compradores (\(Formato.porcentaje(tasa * 100)))"
+        return "Bonificación a compradores (\(Formato.porcentaje(tasa * 100).replacingOccurrences(of: " ", with: "\u{00A0}")))"
     }
 
     /// «2 órdenes no se pudieron devolver. Revísalas en Órdenes y vuelve a intentarlo:».

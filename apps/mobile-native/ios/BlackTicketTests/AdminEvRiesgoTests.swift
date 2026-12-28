@@ -213,7 +213,7 @@ final class AdminEvRiesgoCancelarTests: XCTestCase {
     }
 
     func testLaBonificacionDiceSuTasa() {
-        XCTAssertEqual(AdminEvRiesgoReglas.etiquetaDeLaBonificacion(tasa: 0.2), "Bonificación a compradores (20 %)")
+        XCTAssertEqual(AdminEvRiesgoReglas.etiquetaDeLaBonificacion(tasa: 0.2), "Bonificación a compradores (20\u{00A0}%)")
         XCTAssertEqual(AdminEvRiesgoReglas.etiquetaDeLaBonificacion(tasa: 0), "Bonificación a compradores")
     }
 

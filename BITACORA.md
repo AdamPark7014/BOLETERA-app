@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 20:27 UTC · claude-code (hilo de la app móvil) · iPhone: «Mapa en 3D» en el Resumen del evento y letra al máximo
+
+- **TestFlight:** Adam: «Si sube». La versión 1.1.0 (15), con administración sin perfil de comprador, quedó entregada a App Store Connect (52358451547). No trae este botón; la siguiente subida necesita otro sí.
+- **iPhone:** tarjeta «Mapa en 3D» debajo de los boletos vendidos en el Resumen del evento. En Android ya está en main y se comprobó con capturas (52366353641).
+- **iPhone con la letra al máximo (capturas 52346173075):** «Elegir lugares» en un renglón para dar más alto al mapa, «¿Olvidaste tu contraseña?» alineado con el enlace de arriba, y aire en los nombres de la barra de abajo. «(20 %)» ya no se parte.
+- **Verificación:** compila y pasa pruebas de iPhone (52359540651 y 52368435815). Faltan las capturas de iPhone.
+- **Paridad:** Web no aplica · API no cambia · Android hecho · iOS hecho, por retratar.
+
 ## 28-12-2026 20:22 UTC · claude-code (hilo de caja) · publicada 473bce49
 
 - **Permiso de Adam (28-12, 19:54 UTC):** «Como base publican en servidores a versión», en respuesta a la pregunta por 473bce49. Parece dictado; se leyó como un sí a publicarla y así se le avisó.

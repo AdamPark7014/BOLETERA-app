@@ -1,5 +1,6 @@
 # RELEVO
 > **28-12-2026 20:22 UTC (caja):** publicada 473bce49; interruptores nuevos y cobro real apagados. Regreso: 6bd3dc0a. Lo posterior necesita otro sí de Adam.
+> **28-12 20:27 UTC · app móvil:** «Mapa en 3D» en el Resumen del evento, en Android y iPhone. TestFlight 1.1.0 (15) entregada, sin ese botón. Sigue: capturas de iPhone y pedir a Adam el sí para otra subida.
 > **28-12 20:08 UTC (recintos):** el visor 3D ya dibuja planos solo de pie; tres recintos trazados sobre croquis de Palco4, sin cargar en producción (espera el sí de Adam). Detalle en BITACORA.md.
 > **28-12 19:45 UTC (recintos):** planos de taquilla con pisos y alturas, y guion `levantar-recintos.ts` cargados en producción con el sí de Adam (28-12 19:40 UTC). Pasar Boaventura al plano real espera su sí a lugares y precios. Detalle en BITACORA.md.
 > **28-12-2026 18:36 UTC (caja):** 2c93a22f visto en fotos. Publicar lo posterior a 6bd3dc0a espera el sí de Adam.

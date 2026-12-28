@@ -659,6 +659,7 @@ final class CapturasUITests: XCTestCase {
             let candidatos = ["Gala en el Foro", "Concierto de Prueba", "Noche Indie", "Función de hoy", "Festival de Verano"]
             if abrirFichaDeEvento(candidatos) {
                 capturar("evento-detalle")
+                capturarMapa3DDelEvento()
                 // Cada chip lleva a su sección: se captura SOLO si el chip quedó marcado y su sección a la vista.
                 seccionDeFicha("zonas", chip: "Zonas", titulos: ["Todas las zonas", "Zonas"], captura: "evento-detalle-zonas")
                 seccionDeFicha("dias", chip: "Días", titulos: ["Ventas por día"], captura: "evento-detalle-dias")

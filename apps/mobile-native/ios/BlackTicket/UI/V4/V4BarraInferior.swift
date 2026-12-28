@@ -79,9 +79,9 @@ struct V4BarraInferior: View {
                 Text(item.titulo)
                     .font(V4Rol.pestana.font)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.7)
                     // Con cinco pestañas y letra grande, «Módulos» tocaba la orilla de su cápsula y «Reportes» se pegaba al de al lado.
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, 6)
             }
             .foregroundStyle(color)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

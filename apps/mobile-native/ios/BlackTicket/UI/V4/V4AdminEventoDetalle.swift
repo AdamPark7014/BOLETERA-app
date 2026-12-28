@@ -213,7 +213,7 @@ struct V4AdminEventoDetalleView: View {
             V4AdminPromotoresHoja(eventoId: ficha.id, eventoTitulo: ficha.titulo, servicio: MiOrganizacionServicio.de(api))
         }
         .fullScreenCover(isPresented: $mapa3DAbierto) {
-            EventoMapa3DHoja(eventId: ficha.id, titulo: ficha.titulo)
+            EventoMapa3DHoja(eventId: ficha.id, titulo: ficha.titulo, subtitulo: ficha.recinto, tituloEnPantalla: ficha.titulo)
         }
         .adminEvPresentaEdicion($edicion, alCambiar: {
             alCambiar?()
@@ -314,8 +314,10 @@ struct V4AdminEventoDetalleView: View {
                 ) {
                     verOrdenes(AdminOrdenesConsulta(filtro: .completadas, evento: filtroEvento))
                 }
+                tarjetaDelMapa
                 mosaicos
             } else {
+                tarjetaDelMapa
                 V4AdminNota(
                     texto: "Este evento todavía no tiene cifras de venta aquí. Solo se muestran los eventos próximos o de los últimos 30 días.",
                     tono: .info)
@@ -329,6 +331,36 @@ struct V4AdminEventoDetalleView: View {
             estadoDeCarga
             datosGenerales
         }
+    }
+
+    /// «Mapa en 3D» en el color de Recintos: la sala del evento a un toque, sin buscarla en «Gestionar».
+    private var tarjetaDelMapa: some View {
+        Button {
+            mapa3DAbierto = true
+        } label: {
+            V4Tarjeta(relleno: V4Espacio.s4) {
+                HStack(spacing: V4Espacio.s3) {
+                    V4IconoModulo("recintos", lado: 52)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Mapa en 3D")
+                            .font(Font.custom(V4Fuente.anchoSemibold, size: 18, relativeTo: .headline))
+                            .foregroundStyle(Color.white)
+                        if let recinto = ficha.recinto, !recinto.isEmpty {
+                            Text(recinto)
+                                .font(V4Rol.meta.font)
+                                .foregroundStyle(V4Paleta.sobreColor.tx2)
+                                .lineLimit(2)
+                        }
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    V4Glifo("caret-right", .regular, tam: 18).foregroundStyle(Color.white)
+                }
+            }
+            .v4SobreColor("recintos")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("admin.evento.mapa-3d")
     }
 
     private var disponibles: Int? { totales?.disponibles ?? ficha.disponibles }

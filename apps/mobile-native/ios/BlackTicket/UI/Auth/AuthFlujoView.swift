@@ -319,7 +319,7 @@ struct EntrarView: View {
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         enlaceDeModo(titulo: "Entrar con código", identificador: "auth-entrar-modo-codigo", destino: .codigo)
-                        botonOlvide
+                        botonOlvide.multilineTextAlignment(.leading)
                     }
                 }
             }
@@ -331,7 +331,6 @@ struct EntrarView: View {
             Text("¿Olvidaste tu contraseña?")
                 .font(AuthLetra.enlace)
                 .foregroundStyle(piel.v4.goldText)
-                .multilineTextAlignment(.trailing)
                 .frame(minHeight: Alto.toque)
                 .contentShape(Rectangle())
         }

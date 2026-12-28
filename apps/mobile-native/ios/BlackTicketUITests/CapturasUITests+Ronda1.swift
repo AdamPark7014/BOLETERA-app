@@ -348,6 +348,34 @@ extension CapturasUITests {
 
     // MARK: - Admin: el 3D de un recinto
 
+    /// Con la ficha de un evento abierta en Resumen: «Mapa en 3D» abre el visor con el mapa de ese evento; se captura y se vuelve.
+    func capturarMapa3DDelEvento() {
+        let boton = porId("admin.evento.mapa-3d")
+        guard boton.waitForExistence(timeout: 6), boton.tocable || desplazarHasta(boton, maximo: 3) else {
+            omitir("evento-mapa-3d: el Resumen del evento no trae «Mapa en 3D»")
+            volcar("sin-mapa-3d-evento")
+            return
+        }
+        tocarVisible(boton)
+        let visor = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Recinto en 3D")).firstMatch
+        if buscar([visor], timeout: 50) != nil {
+            let esqueleto = porEtiqueta("Cargando el recinto en 3D")
+            let limite = Date().addingTimeInterval(30)
+            while esqueleto.exists && Date() < limite { pausa(1) }
+            pausa(5)
+            let nota = esperarLienzoDibujado(visor, nombre: "evento-mapa-3d")
+            capturar("evento-mapa-3d", nota: nota)
+        } else {
+            omitir("evento-mapa-3d: el visor no apareció en 50 s")
+            volcar("sin-visor-mapa-3d-evento")
+        }
+        let cerrar = porId("mapa.completo.cerrar")
+        if cerrar.exists { tocarVisible(cerrar) } else { volver() }
+        pausa(1.5)
+        subirAlInicio()
+    }
+
     /// Con el detalle de un recinto abierto: «Ver en 3D», se espera a que el lienzo dibuje y se captura; se vuelve al detalle.
     func capturarRecinto3D() {
         let boton = botonPorEtiqueta("Ver el recinto en 3D")

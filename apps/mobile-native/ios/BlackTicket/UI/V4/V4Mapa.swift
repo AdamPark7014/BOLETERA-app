@@ -121,8 +121,10 @@ struct V4MapaCabecera: View {
                 Text(titulo)
                     .v4(V4Rol.titulo)
                     .foregroundStyle(c.tx)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
+                    // Un solo renglón: con letra enorme el título en dos le quitaba al mapa la mitad de su alto.
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     .accessibilityAddTraits(.isHeader)
                 if !subtitulo.isEmpty {
                     Text(subtitulo.sinPuntoAlInicio)
