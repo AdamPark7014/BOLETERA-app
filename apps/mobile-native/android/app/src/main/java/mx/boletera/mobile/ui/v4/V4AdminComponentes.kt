@@ -746,8 +746,12 @@ internal fun V4BarraAdmin(
     val enRenglon = compacto || (onAtras != null && androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480)
     val glifoAtras = if (cerrar) V4Gl.X else V4Gl.CaretLeft
     val textoAtras = if (cerrar) "Cerrar" else "Volver"
+    // Con letra enorme el título baja a un segundo renglón antes que cortarse («Abonos y memb…»).
+    val enDosRenglones = !enRenglon && androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.6f
     val titular: @Composable (Modifier) -> Unit = { m ->
-        TextoQueSeEncoge(
+        if (enDosRenglones) Text(
+            titulo, color = c.tx, style = V4Letra.Title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m.semantics { heading() },
+        ) else TextoQueSeEncoge(
             titulo,
             style = if (enRenglon) V4Letra.Section else V4Letra.Title,
             color = c.tx,

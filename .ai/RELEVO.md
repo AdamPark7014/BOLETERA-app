@@ -4,6 +4,7 @@
 > **28-12-2026 17:56 UTC (caja):** caja nueva con butacas más grandes en monitor, Corte alineado y Entregar sin renglones partidos; falta verla en fotos. Sin publicar.
 > **28-12-2026 17:55 UTC (caja):** publicada 6bd3dc0a con el sí de Adam; interruptores nuevos y cobro real apagados. Regreso: ac53e579. Detalle y dos defectos vistos en la tienda, en BITACORA.md.
 > **28-12-2026 16:30 UTC (caja):** candidata única 6bd3dc0a con pruebas en verde e imagen armada; sustituye a 87f6ad78 y espera el sí de Adam. Servidor en ac53e579. Detalle en BITACORA.md.
+> **28-12 18:52 UTC · app móvil:** «Mapa en 3D» en el Resumen del evento: Android guardado, iPhone compilando. La versión sin comprador en administración va al TestFlight de Adam. Sigue: capturas del 3D en las dos apps.
 > **28-12 18:29 UTC · app móvil:** administración sin perfil de comprador, sube al TestFlight de Adam con su sí. Sigue: abrir el mapa 3D desde el evento en administración y repasar Android con letra al doble.
 > **28-12 17:18 UTC · app móvil:** iPhone con letra al máximo corregido (márgenes en «Elegir lugares», fechas del promotor, barra inferior). Sigue: retratarlo y repasar Android con letra al doble.
 > **28-12 16:41 UTC · app móvil:** iconos a color en plantillas de mapa y botón de compra corto con letra grande. Sigue: revisar capturas de «Listo» y columnas de iPad.

@@ -503,7 +503,7 @@ internal fun V4BarraPlegadaDeEvento(
  * (Disponibles, Apartados si hay, Ya entraron) y lo cobrado por órdenes si hay órdenes. Las reglas de cada cifra son las de siempre.
  */
 @Composable
-internal fun V4ResumenDeEvento(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrdenes: (() -> Unit)?) {
+internal fun V4ResumenDeEvento(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrdenes: (() -> Unit)?, onVer3D: (() -> Unit)? = null) {
     val c = LocalV4.current
     val tx = r.totales
     val letraEnorme = LocalDensity.current.fontScale >= 1.25f
@@ -513,6 +513,7 @@ internal fun V4ResumenDeEvento(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrden
     val etiqueta = etiquetaDeEvento(ev)?.takeIf { it.texto != etiquetaEstadoEvento(r.estado) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TarjetaDeBoletos(r, ev, etiqueta, letraEnorme, onVerOrdenes)
+        if (onVer3D != null) TarjetaDelMapa3D(r.lugar, onVer3D)
         val tiles = buildList {
             add(Triple("Disponibles", FormatoEquipo.entero(tx.disponibles), "boletos"))
             if (tx.retenidos > 0) add(Triple("Apartados", FormatoEquipo.entero(tx.retenidos), "a_atorados"))
@@ -557,6 +558,26 @@ internal fun V4ResumenDeEvento(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrden
             }
         }
         notaDeDinero(r)?.let { Text(it, color = c.tx3, style = V4Letra.Meta, modifier = Modifier.padding(horizontal = 4.dp)) }
+    }
+}
+
+/** «Mapa en 3D» en el color de Recintos: la sala del evento a un toque, sin buscarla en «Gestionar». */
+@Composable
+private fun TarjetaDelMapa3D(lugar: String, onAbrir: () -> Unit) {
+    V4SobreColor("recintos") {
+        val s = LocalV4.current
+        V4Tarjeta(Modifier.fillMaxWidth(), onClick = onAbrir, etiquetaDeToque = "Abrir el mapa en 3D", relleno = PaddingValues(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                V4IconoModulo("recintos", tam = 56.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Mapa en 3D", color = s.tx, style = V4Letra.FigS.copy(fontSize = 18.sp, lineHeight = 22.sp))
+                    if (lugar.isNotBlank()) Text(lugar, color = s.tx2, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(8.dp))
+                V4Icono(V4Gl.CaretRight, s.tx, tam = 18.dp)
+            }
+        }
     }
 }
 

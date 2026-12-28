@@ -136,7 +136,7 @@ private fun TarjetaDePerfil(p: Perfil, esActual: Boolean, onClick: () -> Unit, m
                 V4IconoModulo(moduloDe(p), tam = 72.dp)
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(tituloDe(p), color = c.tx, style = V4Letra.FigM.copy(fontSize = 22.sp, lineHeight = 26.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    mx.boletera.mobile.ui.comun.TextoQueSeEncoge(tituloDe(p), V4Letra.FigM.copy(fontSize = 22.sp, lineHeight = 26.sp), c.tx)
                     Text(descripcionDePerfil(p), color = c.tx2, style = V4Letra.Label, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.width(8.dp))

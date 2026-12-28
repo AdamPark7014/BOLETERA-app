@@ -231,6 +231,8 @@ private fun AdminRaiz(
     }
     // Recintos y mapas va encima de todo (tapa la barra de abajo); se abre desde el Perfil y desde crear o editar un evento.
     var verRecintos by rememberSaveable { mutableStateOf(false) }
+    // El mapa en 3D de un evento: su id, su título y su recinto.
+    var mapaEn3D by rememberSaveable { mutableStateOf<Triple<String, String, String>?>(null) }
     var verCobros by rememberSaveable { mutableStateOf(false) }
     var verPagos by rememberSaveable { mutableStateOf(false) }
     var verMensajes by rememberSaveable { mutableStateOf(false) }
@@ -391,6 +393,7 @@ private fun AdminRaiz(
             onVerOrdenesDeZona = if (veOrdenes) { r, zona ->
                 abrirOrdenes(FiltroOrdenes(eventoId = r.id, zonaId = zona.id), zona = zona.nombre)
             } else null,
+            onVer3D = { r -> mapaEn3D = Triple(r.id, r.titulo, r.lugar) },
             mostrarVolver = mostrarVolver,
             sangrado = mostrarVolver && !conRiel,
             // «Gestionar» (venta en vivo, lista de espera, estado de cuenta…) es de quien administra; el gerente de recinto solo mira.
@@ -743,6 +746,7 @@ private fun AdminRaiz(
                 },
             )
         }
+        mapaEn3D?.let { (id, titulo, lugar) -> EventoEn3D(api, id, titulo, lugar, onCerrar = { mapaEn3D = null }) }
         if (verRecintos) {
             V4EnModulo("recintos") {
                 RecintosEnAdmin(

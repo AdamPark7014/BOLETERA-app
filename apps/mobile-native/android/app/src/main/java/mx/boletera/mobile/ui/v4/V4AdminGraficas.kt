@@ -217,7 +217,8 @@ internal fun V4BarrasDeDias(puntos: List<PuntoDeSerie>, modifier: Modifier = Mod
                 )
             }
         }
-        if (n <= 8) {
+        // Siete días caben en el ancho del teléfono solo si la letra no pasa de 1.3 («dom» salía «do»).
+        if (n <= 8) mx.boletera.mobile.ui.comun.ConLetraAcotada {
             Row(Modifier.fillMaxWidth()) {
                 puntos.forEachIndexed { i, p ->
                     Text(

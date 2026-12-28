@@ -279,8 +279,14 @@ private fun V4CompraEncabezado(pagado: Boolean, malo: Boolean, conBanco: Boolean
         conBanco -> V4Gl.BankFill
         else -> V4Gl.Receipt
     }
-    Row(
+    // Con letra enorme el detalle va debajo, a todo el ancho: al lado del sello quedaba en una columna de siete renglones.
+    val letraEnorme = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.6f
+    Column(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+    Row(
+        Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -303,8 +309,10 @@ private fun V4CompraEncabezado(pagado: Boolean, malo: Boolean, conBanco: Boolean
                 style = if (pagado) V4Letra.Title else V4Letra.Title.copy(fontSize = 26.sp, lineHeight = 30.sp),
                 modifier = Modifier.semantics { heading() },
             )
-            Text(detalle, color = c.tx2, style = V4Letra.Body)
+            if (!letraEnorme) Text(detalle, color = c.tx2, style = V4Letra.Body)
         }
+    }
+    if (letraEnorme) Text(detalle, color = c.tx2, style = V4Letra.Body)
     }
 }
 

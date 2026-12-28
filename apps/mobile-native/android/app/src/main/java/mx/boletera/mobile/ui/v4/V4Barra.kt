@@ -165,7 +165,7 @@ fun V4BarraInferior(
                             }
                         }
                         Spacer(Modifier.height(3.dp))
-                        Text(p.etiqueta, color = letra, style = V4Letra.Tab, maxLines = 1, softWrap = false)
+                        mx.boletera.mobile.ui.comun.TextoQueSeEncoge(p.etiqueta, V4Letra.Tab, letra)
                     }
                 }
             }

@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 18:52 UTC · claude-code (hilo de la app móvil) · Android: «Mapa en 3D» en el Resumen del evento y letra al doble
+
+- **Adam:** «No puedo ver el mapa en 3D…» (captura de su iPhone, evento «Daniel Boaventura», administración). Causa: en iPhone el 3D solo estaba dentro de «Gestionar» y en Android no había entrada desde el evento. El mapa existe: el visor lo dibuja con 12 secciones y 5,634 lugares.
+- **Android:** `EventoEn3D.kt` (nuevo) y la tarjeta «Mapa en 3D» debajo de los boletos vendidos. Trae los asientos vendidos si el servidor los da; sin mapa o sin señal lo dice y deja reintentar.
+- **iPhone:** la misma tarjeta está escrita en `V4AdminEventoDetalle.swift` y se compila en GitHub (52359540651); se guarda cuando pase.
+- **Android con letra al doble (capturas 52346220847):** título «Abonos y membresías» en dos renglones, fecha de Mensajes y referencia de Pagos en su renglón, encabezado del pedido a todo el ancho, días de la gráfica completos, nombres de la barra de abajo y «Administración» sin partirse.
+- **Verificación:** compila y pasa pruebas de Android (52360744391).
+- **Paridad:** Web no aplica · API no cambia · Android hecho · iOS en compilación.
+
 ## 28-12-2026 18:51 UTC · claude-code (hilo de la tienda y el panel) · pago, Reportes, Equipo y Analítica
 
 - **Pago, también en la tienda actual** (`bf969d73`): la palomita verde sale solo con un correo bien escrito, y entonces dice a cuál queda ligada la orden; el reloj dice «Te quedan» en teléfono y en computadora; con cinco planes, el pago de contado va arriba y los meses en renglones parejos. Visto a 390 y 1366 con el diseño nuevo encendido.

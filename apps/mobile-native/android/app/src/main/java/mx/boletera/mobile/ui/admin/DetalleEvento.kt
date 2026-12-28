@@ -115,6 +115,8 @@ internal fun EventoDetalle(
     /** Null para quien no ve órdenes (gerente de recinto): no sale «Ver N órdenes» y las zonas no se tocan. */
     onVerOrdenes: ((ResumenEvento) -> Unit)?,
     onVerOrdenesDeZona: ((ResumenEvento, ZonaResumen) -> Unit)?,
+    /** Abre el mapa del recinto en 3D; null = la tarjeta «Mapa en 3D» no sale. */
+    onVer3D: ((ResumenEvento) -> Unit)? = null,
     mostrarVolver: Boolean = true,
     /** Operación de venta, meta, cupones, lista de espera, estado de cuenta y exportar; sin esto la pestaña «Gestionar» no sale. */
     gestion: GestionDeEvento? = null,
@@ -251,7 +253,11 @@ internal fun EventoDetalle(
                                 when (sec) {
                                     Seccion.RESUMEN -> {
                                         e.aviso?.let { V4AvisoDeActualizacion(it, e.actualizadoMs) }
-                                        V4ResumenDeEvento(r, ritmo, onVerOrdenes = onVerOrdenes?.let { ver -> { ver(r) } })
+                                        V4ResumenDeEvento(
+                                            r, ritmo,
+                                            onVerOrdenes = onVerOrdenes?.let { ver -> { ver(r) } },
+                                            onVer3D = onVer3D?.let { ver -> { ver(r) } },
+                                        )
                                     }
                                     Seccion.ZONAS -> SeccionZonas(r, onZona = onVerOrdenesDeZona?.let { ver -> { z -> ver(r, z) } })
                                     Seccion.DIAS -> SeccionDias(r)

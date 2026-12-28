@@ -236,9 +236,11 @@ private fun Tarjeta(titulo: String, detalle: String, importe: String, estado: St
         }
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             V4Insignia(estado, tono)
-            Text(nota.orEmpty(), color = c.tx2, style = V4Letra.Meta, modifier = Modifier.weight(1f), maxLines = 2)
+            Text(if (apilada) "" else nota.orEmpty(), color = c.tx2, style = V4Letra.Meta, modifier = Modifier.weight(1f), maxLines = 2)
             V4Icono(V4Gl.CaretRight, c.tx3, tam = 16.dp)
         }
+        // Con letra enorme la referencia se partía al lado del estado: va en su propio renglón.
+        if (apilada && !nota.isNullOrBlank()) Text(nota, color = c.tx2, style = V4Letra.Meta, modifier = Modifier.padding(top = 8.dp))
     }
 }
 

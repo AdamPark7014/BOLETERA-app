@@ -1543,6 +1543,19 @@ def admin(p: Pantalla) -> None:
         p.tocar_nodo(n)
         en_detalle()
         p.captura("evento-ficha", ["Boletos vendidos", "Resumen"], t=40, extra_espera=1.5)
+        # El mapa del evento, desde la tarjeta del Resumen.
+        if p.buscar_bajando("Mapa en 3D", max_pasos=4, exacto=True, ymin=0.15, ymax=0.9) and p.tocar_si_hay("Mapa en 3D", exacto=True, ymin=0.15, ymax=0.9):
+            if p.esperar(["Recentrar el recinto"], t=150, campo="ambos"):
+                p.guardar("evento-mapa-3d", cuadro_3d(p, t=120))
+            else:
+                p.omitir("evento-mapa-3d", "el 3D no terminó de dibujar", p.pantallazo())
+            p.volcar()
+            if not p.tocar_si_hay("Volver al evento", campo="desc"):
+                p.atras()
+            time.sleep(1.5)
+            p.al_inicio()
+        else:
+            p.omitir("evento-mapa-3d", "el Resumen no trae «Mapa en 3D»", p.pantallazo())
         p.bajar(0.5)
         p.captura("evento-ficha-medio", ["Disponibles", "Ya entraron", "Cobrado por órdenes", "% vendido"], t=10)
         p.al_final()

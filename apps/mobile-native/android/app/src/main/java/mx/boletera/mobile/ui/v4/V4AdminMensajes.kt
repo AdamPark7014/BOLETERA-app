@@ -126,16 +126,21 @@ private fun TarjetaDeMensaje(p: HiloPendiente, onAbrir: () -> Unit) {
             }
         }
         Spacer(Modifier.height(10.dp))
+        // Con letra enorme la fecha quedaba en una columna de cuatro renglones junto a las etiquetas: va debajo.
+        val letraEnorme = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.6f
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (h.prioridad == "URGENTE" || h.prioridad == "ALTA") {
                 V4Insignia(SalaLogica.etiquetaDePrioridad(h.prioridad), if (h.prioridad == "URGENTE") V4Tono.Error else V4Tono.Atencion)
             }
             SalaLogica.etiquetaDeTema(h.tema).takeIf { it.isNotBlank() }?.let { V4Insignia(it, V4Tono.Neutro) }
-            Text(
+            if (!letraEnorme) Text(
                 FormatoEquipo.fechaHora24(h.ultimoMensaje), color = c.tx3, style = V4Letra.Meta, textAlign = TextAlign.End,
                 modifier = Modifier.weight(1f),
             )
         }
+        if (letraEnorme) Text(
+            FormatoEquipo.fechaHora24(h.ultimoMensaje), color = c.tx3, style = V4Letra.Meta, modifier = Modifier.padding(top = 8.dp),
+        )
     }
 }
 
