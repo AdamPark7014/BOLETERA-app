@@ -152,6 +152,8 @@ struct TaquillaCambioHoja: View {
             .desplazaAlAbrirElTeclado(proxy)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { barra }
+        // Con letra grande el texto se desplazaba por debajo del reloj.
+        .scrimBarraEstado()
     }
 
     private func resumen(_ colores: BtColores) -> some View {

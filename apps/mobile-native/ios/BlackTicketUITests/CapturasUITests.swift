@@ -1994,7 +1994,10 @@ final class CapturasUITests: XCTestCase {
     /// confirmar, se sale (nada se cobró: el botón de confirmar no se toca nunca fuera de la venta única).
     func cancelarHojaDeCobro() {
         let volverALaVenta = botonPorEtiqueta("Volver a la venta")
-        if volverALaVenta.waitForExistence(timeout: 3) && volverALaVenta.tocable {
+        // Con letra grande la hoja se desplaza para elegir la forma de pago y «Volver» queda arriba, fuera de la pantalla. Sin subir, la
+        // hoja seguía abierta y el toque siguiente (la pestaña Vender) caía en «Confirmar total» (corrida 52221596716).
+        if volverALaVenta.waitForExistence(timeout: 3) && !volverALaVenta.tocable { subirAlInicio(4) }
+        if volverALaVenta.exists && volverALaVenta.tocable {
             volverALaVenta.tap()
         } else {
             cerrarHoja()

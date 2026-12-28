@@ -381,12 +381,15 @@ struct TaquillaCobroHoja: View {
     }
 
     /// «Volver a la venta» va arriba, no abajo: así la barra de abajo es un solo botón (confirmar) y deja más alto al cuerpo.
-    private var botonVolver: some View {
+    private var botonVolver: some View { botonDeVolver(corto: false) }
+
+    private func botonDeVolver(corto: Bool) -> some View {
         // TQ5-06: el mismo «Cancelar» con borde de todas las hojas de la taquilla (antes, texto suelto).
-        TaquillaBotonCancelar(titulo: "Volver a la venta") {
+        TaquillaBotonCancelar(titulo: corto ? "Volver" : "Volver a la venta") {
             salir()
         }
         .disabled(modelo.cobrando)
+        .accessibilityLabel("Volver a la venta")
         .accessibilityIdentifier(TaquillaIdsR8.cobroVolver)
     }
 
@@ -400,6 +403,12 @@ struct TaquillaCobroHoja: View {
                 etiquetaTotal
                 Spacer(minLength: 8)
                 botonVolver
+            }
+            // Con letra grande «Volver» a secas cabe en el mismo renglón y le deja sitio al teclado.
+            HStack(alignment: .center, spacing: 8) {
+                etiquetaTotal
+                Spacer(minLength: 8)
+                botonDeVolver(corto: true)
             }
             VStack(alignment: .leading, spacing: 0) {
                 etiquetaTotal
@@ -424,7 +433,8 @@ struct TaquillaCobroHoja: View {
                 opciones: TaquillaMetodoPago.deCobro,
                 seleccion: modelo.metodo,
                 bloqueado: modelo.hayCobroSinConfirmar || modelo.cobrando || modelo.ventaBloqueada,
-                alto: compacto || conTeclado ? 52 : 92
+                alto: compacto || conTeclado ? 52 : 92,
+                enFila: conTeclado
             ) { (nuevo: TaquillaMetodoPago) in
                 modelo.elegirMetodo(nuevo)
             }
@@ -759,16 +769,17 @@ struct TaquillaCobroHoja: View {
     /// Las fichas de «¿Con cuánto paga?»: los montos rápidos (el exacto dice «Exacto») y «Otro monto».
     private func fichasDeEfectivo(alto: CGFloat, compactas: Bool = false, acotada: Bool = false) -> some View {
         let opciones = TaquillaDinero.opcionesEfectivoRapido(total: total)
+        let piso: CGFloat = acotada ? 56 : 96
         return LazyVGrid(columns: columnasFichas(compactas: compactas, acotada: acotada, cantidad: opciones.count + 1), spacing: 8) {
             ForEach(opciones, id: \.self) { valor in
-                TaquillaFicha(titulo: etiqueta(de: valor), activa: fichaActiva(valor), alto: alto) {
+                TaquillaFicha(titulo: etiqueta(de: valor), activa: fichaActiva(valor), alto: alto, pisoConLetraGrande: piso) {
                     elegirEfectivo(valor)
                 }
                 .accessibilityIdentifier(esExacta(valor) ? TaquillaIdsR8.cobroFichaExacto : TaquillaIdsR8.cobroFichaBillete(Int(valor.rounded())))
             }
             // «Otro» (no «Otro monto»): en una ficha de 100 pt «Otro monto» caía a dos renglones y la ficha parecía de otra altura
             // (capturas iPhone, ronda 1). Para VoiceOver sigue siendo «Otro monto».
-            TaquillaFicha(titulo: "Otro", activa: otroMonto, alto: alto) {
+            TaquillaFicha(titulo: "Otro", activa: otroMonto, alto: alto, pisoConLetraGrande: piso) {
                 otroMonto = true
                 recibidoTexto = ""
             }

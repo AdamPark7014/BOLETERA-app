@@ -126,6 +126,8 @@ struct V4TaqMetodoOpcion: View {
     let activo: Bool
     var alto: CGFloat = 92
     var bloqueado = false
+    /// `false`: solo el nombre (tres opciones en un renglón con letra grande; con el ícono el nombre no cabía).
+    var conIcono = true
     let accion: () -> Void
 
     var body: some View {
@@ -137,7 +139,7 @@ struct V4TaqMetodoOpcion: View {
             : AnyLayout(HStackLayout(spacing: V4Espacio.s2))
         Button(action: accion) {
             disposicion {
-                V4IconoModulo(clave, lado: alta ? 40 : 28)
+                if conIcono { V4IconoModulo(clave, lado: alta ? 40 : 28) }
                 Text(titulo)
                     .font(V4Taq.texto(16, .semibold))
                     .foregroundStyle(c.tx)

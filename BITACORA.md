@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12 08:26 UTC 2026 · claude-code (hilo de caja) · iPhone con letra grande: teclado del cobro entero y nada bajo el reloj
+
+- **Capturas revisadas a ojo:** corridas 52221582448 (letra máxima, 11 de taquilla) y 52221596716 (letra grande, 15 de taquilla).
+- **«Otro monto»:** con letra máxima las teclas 7, 8, 9 y 0 quedaban bajo el botón de cobrar y había que desplazar. En la hoja con teclado, Efectivo / Tarjeta / Mixto van en un renglón, las fichas miden 56 pt y «Volver a la venta» se escribe «Volver» si el largo no cabe (VoiceOver lo lee completo).
+- **Bajo el reloj:** Anular venta, Cambiar boletos, Datos del comprador y Abrir caja llevan el mismo velo que Cobrar y Corte.
+- **La prueba de capturas:** con letra grande no volvía de la hoja de cobro y un toque a la pestaña caía en «Confirmar total»; por eso faltaban las ventas. Ahora sube antes de tocar «Volver».
+- **Pruebas:** compila y pasan las de iPhone (corrida 52233698102). Falta ver las capturas nuevas. Android: revisado antes con letra 2.0, sin este problema.
+
 ## 28-12-2026 08:05 UTC · claude-code (hilo de la tienda y el panel) · Panel de hoy contra lo publicado y tanda de la tienda
 
 - **Panel de hoy (interruptor apagado), `ac53e579` contra `fccfdd4a`:** nueve pantallas y Precios, a 390 y 1366, restando capturas. Idénticas salvo dos cambios a propósito (conteo de permisos en Equipo y centavos en Taquilla). En Reembolsos la clase `.plazo` estaba repetida y dejaba gris y apilada la tarjeta de plazos: corregido.

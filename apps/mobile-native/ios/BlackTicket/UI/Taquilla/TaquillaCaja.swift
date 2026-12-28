@@ -1446,6 +1446,8 @@ struct TaquillaAbrirCajaView: View {
         }
         .background(piel.fondo.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) { barra }
+        // Con letra grande el texto se desplazaba por debajo del reloj.
+        .scrimBarraEstado()
         .presentationDetents([.large])
         .taquillaHojaAlta()
         .presentationDragIndicator(.visible)

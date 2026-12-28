@@ -43,6 +43,8 @@ struct TaquillaAnularHoja: View {
                 formulario(colores)
             }
         }
+        // Con letra grande el texto se desplazaba por debajo del reloj.
+        .scrimBarraEstado()
         .background(colores.canvas.ignoresSafeArea())
         .presentationDetents([.large])
         .taquillaHojaAlta()

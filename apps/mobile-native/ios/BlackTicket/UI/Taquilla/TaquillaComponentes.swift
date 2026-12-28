@@ -440,6 +440,8 @@ struct TaquillaFicha: View {
     let activa: Bool
     /// 64 pt por omisión; con el teléfono acostado las hojas las bajan a 52 para que quepa todo sin desplazar.
     var alto: CGFloat = 64
+    /// Alto mínimo con letra grande. En la hoja con teclado baja a 56 pt: ahí la letra está acotada y el teclado debe verse entero.
+    var pisoConLetraGrande: CGFloat = 96
     let accion: () -> Void
     @Environment(\.dynamicTypeSize) private var tamanoLetra
 
@@ -447,7 +449,7 @@ struct TaquillaFicha: View {
         // TQ3-06: todas las fichas de una fila miden lo mismo. Con letra normal el alto es fijo (el texto cabe en dos
         // renglones); con letra grande, ninguna baja de 96 pt para que «Otro monto» y «Exacto» no queden a distinta altura.
         let letraGrande: Bool = Adaptable.esLetraGrande(tamanoLetra)
-        let piso: CGFloat = TaquillaQuiosco.alto(letraGrande ? max(alto, 96) : alto)
+        let piso: CGFloat = TaquillaQuiosco.alto(letraGrande ? max(alto, pisoConLetraGrande) : alto)
         let techo: CGFloat? = letraGrande ? nil : piso
         let c: V4Colores = piel.v4
         let texto = Text(titulo)
@@ -497,10 +499,14 @@ struct TaquillaSelectorMetodo: View {
     var bloqueado = false
     /// Alto de cada opción: 56 pt de siempre; 72 pt en el mostrador de iPad (TQ3-12).
     var alto: CGFloat = 56
+    /// En la hoja con teclado las tres van siempre en un renglón: apiladas empujaban el 7, 8, 9 y 0 bajo la barra. Con letra grande
+    /// van sin ícono (ahí la letra está acotada y el nombre solo sí cabe).
+    var enFila = false
     let elegir: (TaquillaMetodoPago) -> Void
 
     var body: some View {
-        let apiladas: Bool = Adaptable.esLetraGrande(tamanoLetra)
+        let letraGrande: Bool = Adaptable.esLetraGrande(tamanoLetra)
+        let apiladas: Bool = letraGrande && !enFila
         let disposicion: AnyLayout = apiladas
             ? AnyLayout(VStackLayout(alignment: .center, spacing: 8))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
@@ -511,7 +517,8 @@ struct TaquillaSelectorMetodo: View {
                     titulo: metodo.etiqueta,
                     activo: metodo == seleccion,
                     alto: alto,
-                    bloqueado: bloqueado
+                    bloqueado: bloqueado,
+                    conIcono: !(enFila && letraGrande)
                 ) {
                     elegir(metodo)
                 }
