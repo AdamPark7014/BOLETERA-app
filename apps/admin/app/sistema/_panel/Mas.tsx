@@ -18,7 +18,7 @@ import { leerLiquidaciones, resumir } from '../../(platform)/payouts/_v5/liquida
 import { leerPersonas } from '../../(platform)/staff/_v5/equipo';
 import type { ContextoPanel } from './Armazon';
 import { glifoDeRuta, iconoDeRuta } from './color';
-import { abre, seccionesDe } from './modulos';
+import { abre, escaneaAqui, seccionesDe } from './modulos';
 
 type Dato = { cifra: string; unidad: string; extra?: string };
 
@@ -228,10 +228,8 @@ export function Mas({ panel }: { panel: ContextoPanel }) {
     enabled: Boolean(token && organizationId),
     retry: false,
   });
-  // El panel es de administración: escanear es del perfil de puerta. Aquí queda «Puertas», donde se configuran.
-  // Quien solo tiene la puerta conserva su botón: es lo único que abre.
-  const administra = modulos.has('admin.hoy');
-  const puerta = !administra && modulos.has('puerta.escanear') ? '/scanner' : null;
+  // Quien solo tiene la puerta conserva su botón; quien administra ve «Puertas», donde se configuran.
+  const puerta = escaneaAqui(modulos) ? '/scanner' : null;
   const tarjetas = TARJETAS.filter((t) => abre(role, modulos, t.href, t.cap));
   // Lo que ya tiene tarjeta, pestaña o su propio botón no se repite.
   const conEntrada = new Set([

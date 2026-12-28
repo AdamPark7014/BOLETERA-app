@@ -41,7 +41,7 @@ import { diasHasta, tonoDeEstado } from '../../(platform)/events/_v5/util';
 import type { ContextoPanel } from './Armazon';
 import { BotonesEntrega } from './BotonesEntrega';
 import { dinero } from './formatos';
-import { useModulos } from './modulos';
+import { escaneaAqui, useModulos } from './modulos';
 import { Ventas } from './Ventas';
 
 const ENTERO = new Intl.NumberFormat('es-MX');
@@ -702,7 +702,7 @@ function AccesoFicha({
           </ul>
         )}
       </section>
-      {modulos.has('puerta.escanear') ? (
+      {escaneaAqui(modulos) ? (
         <Link href={`/scanner?evento=${encodeURIComponent(eventId)}`} className="btn pri bloque">
           <Glifo nombre="qr-code" peso="bold" tam={20} />
           Escanear en este evento

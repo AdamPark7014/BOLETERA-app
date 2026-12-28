@@ -51,6 +51,11 @@ export function useModulos(token: string | null, role: string | null): ReadonlyS
   return useMemo(() => new Set(yo.data?.modules ?? modulosDe(role)), [yo.data, role]);
 }
 
+/** El panel es de administración: escanear es del perfil de puerta. Lo ve quien solo tiene la puerta. */
+export function escaneaAqui(modulos: ReadonlySet<Modulo>): boolean {
+  return modulos.has('puerta.escanear') && !modulos.has('admin.hoy');
+}
+
 /** ¿Esta cuenta abre esa pantalla? Por su módulo y, si no es uno, por el permiso de siempre. */
 export function abre(
   role: string | null,
@@ -68,6 +73,7 @@ export function seccionesDe(role: string | null, modulos: ReadonlySet<Modulo>) {
     .map((g) => ({
       ...g,
       items: g.items.filter((i) => {
+        if (i.href === '/scanner') return escaneaAqui(modulos);
         if (i.superAdminOnly) return role === 'SUPER_ADMIN';
         const modulo = MODULO_DE[i.href];
         return modulo ? modulos.has(modulo) : canSeeItem(role, i);
