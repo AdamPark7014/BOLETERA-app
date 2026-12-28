@@ -174,6 +174,8 @@ private fun ContenidoVentas(
         // lo mismo repetido.
         SeccionPorZona(matriz, r.zonas, r.id) { PorZona(r) }
 
+        SeccionPorVender(r.zonas, r.id)
+
         // Adulto, niño, INAPAM…: solo con dos tipos o más y con ventas (ver SeccionTiposDeComprador).
         SeccionTiposDeComprador(tipos, r.id)
 

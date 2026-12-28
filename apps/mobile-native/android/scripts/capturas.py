@@ -21,7 +21,6 @@ import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from capturas_impresion import impresoras, imprimir_desde_el_exito  # noqa: E402
 from capturas_lib import PAQUETE, Paso, Pantalla, TelefonoMuerto, adb, ahora, log, nz, sh  # noqa: E402
 
 CLAVE = os.environ.get("BT_CLAVE", "")
@@ -2146,6 +2145,10 @@ def promotor(p: Pantalla) -> None:
         p.captura("ventas-medio", ["Ventas por día", "Ritmo de venta", "Por zona", "Disponibles"], t=10)
         p.bajar(0.5)
         p.captura("ventas-medio-2", ["Por tipo de comprador", "Por zona", "Ritmo de venta"], t=10)
+        if p.buscar_bajando("Lo que queda por vender", max_pasos=10, exacto=True, ymin=0.12, ymax=0.5):
+            p.captura("ventas-por-vender", ["Lo que queda por vender"], t=8, extra_espera=1)
+        else:
+            p.omitir("ventas-por-vender", "no vi «Lo que queda por vender» (evento agotado)", p.pantallazo())
         p.al_final()
         p.captura("ventas-abajo", ["Estado de cuenta", "Ventas en CSV", "Compartir evento", "Por zona"], t=10)
         p.al_inicio()
@@ -2318,7 +2321,6 @@ def taquilla(p: Pantalla) -> None:
         p.captura("taquilla-exito", ["COBRADO", "Nueva venta", "Cobrado", "Folio"], t=60, extra_espera=1)
         p.bajar(0.5)
         p.captura("taquilla-exito-abajo", ["Nueva venta", "Enviar boletos al cliente", "Entregar boletos", "Folio"], t=10)
-        imprimir_desde_el_exito(p)
         p.tocar_si_hay("Nueva venta")
         time.sleep(2)
 
@@ -2574,7 +2576,6 @@ def taquilla(p: Pantalla) -> None:
 
     with Paso(p, "entrar-gerente"):
         entrar(p, "gerente", modo="Taquilla")
-    impresoras(p, lambda: pestana(p, "Perfil", ["Tu turno", "Mi cuenta", "Cerrar sesión"], t=20))
 
 
 # ---------------------------------------------------------------------------------------------------------------------

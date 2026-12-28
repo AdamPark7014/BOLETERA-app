@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 03:06 UTC · claude-code (hilo de la app móvil) · Android promotor: «Lo que queda por vender», y arreglo del recorrido de capturas
+
+- **Promotor, Android:** en Ventas, después de «Por zona», sale cuánto dinero falta por vender a precio de lista, boletos disponibles y apartados, y cada zona con lo suyo (la que más falta, arriba). Misma cuenta que la web.
+- **Capturas de Android:** `capturas.py` pedía `capturas_impresion`, que aún no está en main (es del hilo de impresoras) y ningún perfil sacaba capturas (52212597898). Se quitaron esas tres líneas de main; ese hilo las sube junto con su archivo.
+- **Verificación:** Android compila y pasa pruebas (52211884189).
+- **Paridad:** Web hecho · API no cambia · Android hecho · iOS escrito (con la tabla de zona por canal, tipo o día), compilando en GitHub.
+
 ## 28-12-2026 03:40 UTC · claude-code (hilo de la tienda y el panel) · Color en la tienda y el panel, y módulos por perfil
 
 - **Pedido de Adam (28-12):** el perfil de admin «solo debe mostrar temas administrativos»; «todo se ve sin color»; módulos de entrada rápida, ni de más ni de menos, según el perfil.
