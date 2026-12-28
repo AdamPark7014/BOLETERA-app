@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 19:45 UTC · claude-code (hilo de recintos reales) · Los planos de taquilla ya tienen pisos y alturas en 3D
+
+- **Adam:** «No puedo ver el mapa en 3D y los recintos no tenemos reales y no tenemos mapeado nada».
+- **Qué había:** 83 recintos; 34 abren con plano de taquilla (butacas reales, sin pisos o con uno inventado) y 49 sin plano. El único evento a la venta (Daniel Boaventura, Auditorio Metropolitano) usa la reconstrucción de 5,634 lugares de `real-venues.ts`; el plano real de taquilla tiene 5,495 y está guardado sin usarse.
+- **Hecho:** `plano-real.ts` gira el plano para dejar el escenario arriba, nombra las zonas y sube filas y pisos según una receta por recinto. `scripts/levantar-recintos.ts` lo aplica en la base: no cambia identificadores ni cantidad de butacas, guarda copia del plano, se puede repetir y salta los planos ligados a eventos.
+- **Aproximado:** las alturas. No hay cotas públicas; posición, filas y butacas sí son las de taquilla.
+- **Probado:** base local con los 34 recintos, 67 planos y 51,150 butacas, mismos identificadores antes y después. 14 recintos vistos en el visor 3D.
+- **Pendiente:** cargarlo en producción y pasar el evento al plano real (2 boletos vendidos, VIP A-1 y A-2, hay que reubicarlos). Las dos cosas esperan el sí de Adam. Recetas y capturas: `C:\dev\datos\proyectos-claude\black-ticket\recintos-reales-2026-12-28`.
+- **Paridad:** Web, Android e iOS no cambian de código (leen el plano de la base) · API no cambia · sin publicar.
+
 ## 28-12-2026 18:52 UTC · claude-code (hilo de la app móvil) · Android: «Mapa en 3D» en el Resumen del evento y letra al doble
 
 - **Adam:** «No puedo ver el mapa en 3D…» (captura de su iPhone, evento «Daniel Boaventura», administración). Causa: en iPhone el 3D solo estaba dentro de «Gestionar» y en Android no había entrada desde el evento. El mapa existe: el visor lo dibuja con 12 secciones y 5,634 lugares.

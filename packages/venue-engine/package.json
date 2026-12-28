@@ -21,7 +21,7 @@
   "scripts": {
     "build": "tsc",
     "check-types": "tsc --noEmit",
-    "test": "node scripts/smoke-template-spacing.cjs",
+    "test": "node --test --experimental-strip-types src/plano-real.test.ts && node scripts/smoke-template-spacing.cjs",
     "smoke": "node scripts/run-smokes.cjs",
     "bench:render": "pnpm build && node scripts/bench-render.cjs"
   },
