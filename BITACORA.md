@@ -10,7 +10,9 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Hecho:** `plano-real.ts` gira el plano para dejar el escenario arriba, nombra las zonas y sube filas y pisos según una receta por recinto. `scripts/levantar-recintos.ts` lo aplica en la base: no cambia identificadores ni cantidad de butacas, guarda copia del plano, se puede repetir y salta los planos ligados a eventos.
 - **Aproximado:** las alturas. No hay cotas públicas; posición, filas y butacas sí son las de taquilla.
 - **Probado:** base local con los 34 recintos, 67 planos y 51,150 butacas, mismos identificadores antes y después. 14 recintos vistos en el visor 3D.
-- **Pendiente:** cargarlo en producción y pasar el evento al plano real (2 boletos vendidos, VIP A-1 y A-2, hay que reubicarlos). Las dos cosas esperan el sí de Adam. Recetas y capturas: `C:\dev\datos\proyectos-claude\black-ticket\recintos-reales-2026-12-28`.
+- **Adam (28-12 19:32 UTC):** «Si continúa porfa con todos», a cargar los 34 planos en producción y preparar el cambio de Boaventura.
+- **Cargado en producción:** 67 planos de los 34 recintos (los que abren y los guardados). Antes y después: mismas 60,557 butacas, mismos 5,634 boletos y el plano del evento sin cambio; quedó igual a la prueba local. Regreso: copia por plano en `VenueLayoutSnapshot` y `/opt/blackticket/respaldos/planos-20261228-antes-pisos.dump`. No se publicó código.
+- **Pendiente:** pasar el evento al plano real, con el sí de Adam a los lugares (VIP A-1 y A-2 → Gran VIP A-10 y A-11) y a los precios por zona. Falta ensayarlo en local. Recetas y capturas: `C:\dev\datos\proyectos-claude\black-ticket\recintos-reales-2026-12-28`.
 - **Paridad:** Web, Android e iOS no cambian de código (leen el plano de la base) · API no cambia · sin publicar.
 
 ## 28-12-2026 18:52 UTC · claude-code (hilo de la app móvil) · Android: «Mapa en 3D» en el Resumen del evento y letra al doble

@@ -1,5 +1,5 @@
 # RELEVO
-> **28-12 19:45 UTC (recintos):** planos de taquilla con pisos y alturas, y guion `levantar-recintos.ts` probado en local. Cargarlo en producción y pasar Boaventura al plano real espera el sí de Adam. Detalle en BITACORA.md.
+> **28-12 19:45 UTC (recintos):** planos de taquilla con pisos y alturas, y guion `levantar-recintos.ts` cargados en producción con el sí de Adam (28-12 19:40 UTC). Pasar Boaventura al plano real espera su sí a lugares y precios. Detalle en BITACORA.md.
 > **28-12-2026 18:36 UTC (caja):** 2c93a22f visto en fotos. Publicar lo posterior a 6bd3dc0a espera el sí de Adam.
 > **28-12-2026 18:14 UTC (caja):** caja nueva revisada en fotos; butacas a la vista en tableta de lado y prueba del reto antibots sin azar. Sin publicar.
 > **28-12-2026 17:56 UTC (caja):** caja nueva con butacas más grandes en monitor, Corte alineado y Entregar sin renglones partidos; falta verla en fotos. Sin publicar.
