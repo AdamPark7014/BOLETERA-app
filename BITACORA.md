@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 17:55 UTC · claude-code (hilo de caja) · publicada 6bd3dc0a
+
+- **Permiso de Adam (28-12, 17:27 UTC):** «Si publícalo y luego continúa mejorando vale», con la excepción de que el panel aún no llega a 10.
+- **Publicado** 17:32 UTC: primero la API y luego worker, tienda, panel, taquilla y portero. Sin migraciones pendientes. Tienda nueva, panel nuevo, caja nueva y cobro real siguen apagados (`CENTUMPAY_LIVE=0`).
+- **Revisado en vivo** a 390 y 1366: «Mejor lugar» deja libre «Continuar al pago» y se llega a la pantalla de pago (total, resumen y un solo botón a la vista); no se pagó. Portada, evento, carrito, recintos, ayuda y entradas de panel y caja a 390 y 1536: responden 200 y no se salen de lado.
+- **Estado de cuenta:** calculado en solo lectura con el servicio publicado; el único evento con órdenes no tiene venta ni reembolsos que mostrar.
+- **Sin revisar:** el portal del promotor con sesión iniciada (pide contraseña).
+- **Visto, por corregir (tienda actual):** a 390, tras «Mejor lugar», el nombre de la zona queda en «Balc…» y «2 boletos · Detalles» en cuatro renglones; a 1366, con lugares ya apartados, el aviso «Lugares apartados» tapa la barra del mapa.
+- **Regreso:** `BT_TAG=ac53e579`, imagen en el servidor.
+
 ## 28-12-2026 17:39 UTC · claude-code (hilo de la tienda y el panel) · íconos en 3D, ventas por día y vista de tus lugares
 
 - **Panel** (`77b176f7`): cada módulo tiene su ícono en 3D (16 dibujos nuevos y el de Reventa copiado de la tienda); se quitaron los planos. Módulos acomoda seis íconos por renglón.
