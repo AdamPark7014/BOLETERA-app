@@ -113,6 +113,7 @@ import mx.boletera.mobile.ui.v4.V4EstiloBoton
 import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4ImagenEvento
 import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4IconoModulo
 import mx.boletera.mobile.ui.v4.V4IconoVector
 import mx.boletera.mobile.ui.v4.V4Insignia
 import mx.boletera.mobile.ui.v4.V4Letra
@@ -695,9 +696,7 @@ private fun TarjetaPasoAPaso(alToque: () -> Unit, modifier: Modifier = Modifier)
     val lleno = v4AcentoDelModulo()
     V4Tarjeta(modifier.fillMaxWidth(), radio = V4Dim.R2xl, onClick = alToque, etiquetaDeToque = "Crear paso a paso", relleno = PaddingValues(24.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(V4Dim.RLg)).background(c.bg2), contentAlignment = Alignment.Center) {
-                V4IconoVector(Ph.ListBullets, c.tx, tam = 28.dp)
-            }
+            V4IconoModulo("crear", tam = 56.dp)
             Spacer(Modifier.weight(1f))
             V4Icono(V4Gl.CaretRight, c.tx2, tam = 22.dp, modifier = Modifier.padding(top = 17.dp))
         }

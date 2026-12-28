@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.ui.v4.v4Acento
 import mx.boletera.mobile.ui.v4.v4FondoDeModulo
 import mx.boletera.mobile.ui.v4.sinPuntoAlInicio
 import androidx.compose.foundation.Canvas
@@ -67,18 +68,19 @@ import kotlin.math.min
 
 /**
  * La miniatura del mapa de un recinto: su silueta con los colores de sus zonas, en un cuadro gris claro. Sin mapa, un glifo
- * tranquilo (no un hueco); mientras baja, un esqueleto.
+ * en el color de Recintos (no un hueco); mientras baja, un esqueleto.
  */
 @Composable
 fun MiniaturaRecinto(silueta: Silueta?, modifier: Modifier = Modifier, descargando: Boolean = false) {
     val c = LocalV4.current
+    val acento = v4Acento("recintos", c.oscuro)
     Box(
-        modifier.clip(RoundedCornerShape(V4Dim.RMd)).background(c.bg2),
+        modifier.clip(RoundedCornerShape(V4Dim.RMd)).background(if (silueta == null && !descargando) acento.copy(alpha = 0.14f) else c.bg2),
         contentAlignment = Alignment.Center,
     ) {
         if (silueta == null || silueta.zonas.isEmpty()) {
             if (descargando) EsqueletoRec(Modifier.fillMaxSize(), RoundedCornerShape(V4Dim.RMd))
-            else V4IconoVector(Ph.MapTrifold, c.tx3, tam = 28.dp)
+            else V4IconoVector(Ph.MapTrifold, acento, tam = 28.dp)
         } else {
             val relleno = c.line2
             val borde = c.tx3

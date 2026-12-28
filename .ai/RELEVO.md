@@ -1,4 +1,5 @@
 # RELEVO
+> **28-12 05:28 UTC · app móvil:** Android sin franja gris junto al reloj y con color en las pantallas de la cuenta. iPhone: escrito en disco y compilándose. Sigue: capturas, calificar y TestFlight.
 > **28-12 05:16 UTC (caja):** la prueba del reintento de cobro en iPhone usa un registro con candado; la falla intermitente no se reprodujo en 200 repeticiones. Solo pruebas, la app no cambia. Detalle en BITACORA.md.
 > **28-12-2026 02:39 UTC (impresión):** imprimir boletos desde Android y iPhone en térmicas del mismo Wi-Fi (`apps/api/src/modules/impresion`, con README). Migración aditiva `20261228010000_pos_impresion` sin publicar: espera el sí de Adam y va antes que la API. Sigue: ver capturas y probar en una impresora real. Detalle en BITACORA.md.
 > **28-12 04:57 UTC · app móvil:** iPhone igualado con Android: color por módulo, zonas por lados juntas y reloj legible sobre la foto. Sigue: capturas de iPhone por perfil, calificar y TestFlight.

@@ -240,6 +240,10 @@ private fun esPantallaV4ConMargen(ruta: String): Boolean =
         ruta.startsWith("membresia") ||
         ruta.startsWith("reventa")
 
+/** Las que además pintan el color de su módulo hasta la orilla de arriba: el margen de la barra de estado lo ponen ellas. */
+private fun pintaBajoElReloj(ruta: String): Boolean =
+    ruta in SUBPANTALLAS_DE_PERFIL || ruta.startsWith("abonos") || ruta.startsWith("abono-pago/") || ruta.startsWith("membresia") || ruta.startsWith("reventa")
+
 /** Ficha del evento; `oferta` y `cantidad` solo llegan desde el aviso de la lista de espera. */
 private const val RUTA_EVENTO = "evento/{slug}?oferta={oferta}&cantidad={cantidad}"
 
@@ -496,6 +500,9 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
         } else if (asangre) {
             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+        } else if (pintaBajoElReloj(route)) {
+            ScaffoldDefaults.contentWindowInsets.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
         } else {
             // Con el teléfono acostado la muesca de la cámara queda a un lado: el contenido no puede caer debajo de ella.
             ScaffoldDefaults.contentWindowInsets.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
@@ -1069,43 +1076,49 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val deSeguidos by vm.deSeguidos.collectAsState()
                 LaunchedEffect(Unit) { vm.cargarDeSeguidos() }
                 misGustos?.let { g ->
-                    V4MisGustosScreen(
-                        gustos = g,
-                        cuantos = V4CuantosPorFuente(cartera.carteras.map { it.event.id }.distinct().size, guardadosIds.size, deSeguidos.size),
-                        hayDeDondeElegir = remember(cartelera) { V4GustosLogica.gustosDeLaCartelera(cartelera).isNotEmpty() },
-                        onVolver = { nav.popBackStack() },
-                        onEncender = { si -> vm.gustos.cambiar { it.copy(encendidas = si) } },
-                        onFuente = { fuente, si -> vm.gustos.cambiar { it.copy(apagadas = if (si) it.apagadas - fuente else it.apagadas + fuente) } },
-                        onAgregar = { nav.navigate("primera-vez") },
-                        onQuitar = { gusto -> vm.gustos.cambiar { V4GustosLogica.sin(it, gusto) } },
-                        onBorrar = { vm.gustos.borrar() },
-                    )
+                    V4EnModulo("musica") {
+                        V4MisGustosScreen(
+                            gustos = g,
+                            cuantos = V4CuantosPorFuente(cartera.carteras.map { it.event.id }.distinct().size, guardadosIds.size, deSeguidos.size),
+                            hayDeDondeElegir = remember(cartelera) { V4GustosLogica.gustosDeLaCartelera(cartelera).isNotEmpty() },
+                            onVolver = { nav.popBackStack() },
+                            onEncender = { si -> vm.gustos.cambiar { it.copy(encendidas = si) } },
+                            onFuente = { fuente, si -> vm.gustos.cambiar { it.copy(apagadas = if (si) it.apagadas - fuente else it.apagadas + fuente) } },
+                            onAgregar = { nav.navigate("primera-vez") },
+                            onQuitar = { gusto -> vm.gustos.cambiar { V4GustosLogica.sin(it, gusto) } },
+                            onBorrar = { vm.gustos.borrar() },
+                        )
+                    }
                 }
             }
             composable("guardados") {
                 val lista by vm.listaGuardados.collectAsState()
                 // Al abrir se pone al día con la cuenta (lo pendiente sale y llega lo guardado en otro teléfono).
                 LaunchedEffect(Unit) { vm.sincronizarGuardados() }
-                V4GuardadosScreen(
-                    api = vm.api,
-                    estado = lista,
-                    ahora = ahora,
-                    onVolver = { nav.popBackStack() },
-                    onAbrir = { nav.navigate("evento/${Uri.encode(it.slug)}") },
-                    onQuitar = { vm.alternarGuardado(it.eventId) },
-                    onReintentar = vm::sincronizarGuardados,
-                    onExplorar = { irATab(Tab.Inicio.route) },
-                )
+                V4EnModulo("compradores") {
+                    V4GuardadosScreen(
+                        api = vm.api,
+                        estado = lista,
+                        ahora = ahora,
+                        onVolver = { nav.popBackStack() },
+                        onAbrir = { nav.navigate("evento/${Uri.encode(it.slug)}") },
+                        onQuitar = { vm.alternarGuardado(it.eventId) },
+                        onReintentar = vm::sincronizarGuardados,
+                        onExplorar = { irATab(Tab.Inicio.route) },
+                    )
+                }
             }
             composable("compras") {
                 DisposableEffect(Unit) { onDispose { folioDeCompraAbierta = null } }
-                V4MisComprasScreen(
-                    api = vm.api,
-                    cuenta = cuentaApi,
-                    onVolver = { nav.popBackStack() },
-                    onVerBoletos = { irATab(Tab.Boletos.route) },
-                    folioInicial = folioDeCompraAbierta,
-                )
+                V4EnModulo("eventos") {
+                    V4MisComprasScreen(
+                        api = vm.api,
+                        cuenta = cuentaApi,
+                        onVolver = { nav.popBackStack() },
+                        onVerBoletos = { irATab(Tab.Boletos.route) },
+                        folioInicial = folioDeCompraAbierta,
+                    )
+                }
             }
             composable("transferencias") {
                 V4EnModulo("transferencias") {
@@ -1119,26 +1132,28 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 }
             }
             composable("datos") {
-                V4DatosYSeguridadScreen(
-                    cuenta = cuentaApi,
-                    correo = vm.session.userEmail(),
-                    nombreInicial = vm.session.userName(),
-                    celularInicial = vm.session.userPhone(),
-                    onVolver = { nav.popBackStack() },
-                    onPerfilGuardado = { vm.session.guardarPerfilEditado(it) },
-                    onSesionNueva = { vm.session.guardarSesionNueva(it) },
-                    onSalirDeTodos = vm::logout,
-                    onEscribirASoporte = {
-                        escribirCorreo(
-                            ctx, BuildConfig.SOPORTE_EMAIL, "Cambiar el correo de mi cuenta",
-                            "Hola, quiero cambiar el correo de mi cuenta de Black Ticket (${vm.session.userEmail().orEmpty()}) por: \n\n",
-                        )
-                    },
-                )
+                V4EnModulo("equipo") {
+                    V4DatosYSeguridadScreen(
+                        cuenta = cuentaApi,
+                        correo = vm.session.userEmail(),
+                        nombreInicial = vm.session.userName(),
+                        celularInicial = vm.session.userPhone(),
+                        onVolver = { nav.popBackStack() },
+                        onPerfilGuardado = { vm.session.guardarPerfilEditado(it) },
+                        onSesionNueva = { vm.session.guardarSesionNueva(it) },
+                        onSalirDeTodos = vm::logout,
+                        onEscribirASoporte = {
+                            escribirCorreo(
+                                ctx, BuildConfig.SOPORTE_EMAIL, "Cambiar el correo de mi cuenta",
+                                "Hola, quiero cambiar el correo de mi cuenta de Black Ticket (${vm.session.userEmail().orEmpty()}) por: \n\n",
+                            )
+                        },
+                    )
+                }
             }
-            composable("ajustes") { V4AjustesScreen(onVolver = { nav.popBackStack() }) }
-            composable("acerca") { V4AcercaDeScreen(onVolver = { nav.popBackStack() }, onLicencias = { nav.navigate("licencias") }) }
-            composable("licencias") { V4LicenciasScreen(onVolver = { nav.popBackStack() }) }
+            composable("ajustes") { V4EnModulo("equipo") { V4AjustesScreen(onVolver = { nav.popBackStack() }) } }
+            composable("acerca") { V4EnModulo("equipo") { V4AcercaDeScreen(onVolver = { nav.popBackStack() }, onLicencias = { nav.navigate("licencias") }) } }
+            composable("licencias") { V4EnModulo("equipo") { V4LicenciasScreen(onVolver = { nav.popBackStack() }) } }
             composable("puntos") {
                 val pts by vm.puntos.collectAsState()
                 LaunchedEffect(Unit) { vm.cargarPuntos() }
@@ -1218,24 +1233,26 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val pago by vm.abonos.pago.collectAsState()
                 val alcance = rememberCoroutineScope()
                 LaunchedEffect(id) { vm.abonos.abrirPago(id) }
-                V4AbonoPagoScreen(
-                    publicId = id,
-                    pago = pago,
-                    leer = { vm.abonos.refrescarPago(id) },
-                    sigue = vm.abonos::sigueEsperando,
-                    urlDelBanco = vm.abonos::urlDelBancoPorAbrir,
-                    onAbrirBanco = { url -> openCustomTab(ctx, url) },
-                    onSimular = vm.abonos::simularPago,
-                    onVolver = {
-                        vm.abonos.cerrarPago()
-                        nav.popBackStack()
-                    },
-                    onVerMisAbonos = {
-                        vm.abonos.cerrarPago()
-                        nav.navigate("abonos?tab=mis") { popUpTo(RUTA_ABONOS) { inclusive = true } }
-                    },
-                    onReintentar = { alcance.launch { vm.abonos.refrescarPago(id) } },
-                )
+                V4EnModulo("abonos") {
+                    V4AbonoPagoScreen(
+                        publicId = id,
+                        pago = pago,
+                        leer = { vm.abonos.refrescarPago(id) },
+                        sigue = vm.abonos::sigueEsperando,
+                        urlDelBanco = vm.abonos::urlDelBancoPorAbrir,
+                        onAbrirBanco = { url -> openCustomTab(ctx, url) },
+                        onSimular = vm.abonos::simularPago,
+                        onVolver = {
+                            vm.abonos.cerrarPago()
+                            nav.popBackStack()
+                        },
+                        onVerMisAbonos = {
+                            vm.abonos.cerrarPago()
+                            nav.navigate("abonos?tab=mis") { popUpTo(RUTA_ABONOS) { inclusive = true } }
+                        },
+                        onReintentar = { alcance.launch { vm.abonos.refrescarPago(id) } },
+                    )
+                }
             }
             composable("membresia") {
                 val ui by vm.membresia.ui.collectAsState()
@@ -1261,25 +1278,27 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val pago by vm.membresia.pago.collectAsState()
                 val alcance = rememberCoroutineScope()
                 LaunchedEffect(id) { vm.membresia.abrirPago(id) }
-                V4AbonoPagoScreen(
-                    publicId = id,
-                    pago = pago,
-                    leer = { vm.membresia.refrescarPago(id) },
-                    sigue = vm.membresia::sigueEsperando,
-                    urlDelBanco = vm.membresia::urlDelBancoPorAbrir,
-                    onAbrirBanco = { url -> openCustomTab(ctx, url) },
-                    onSimular = vm.membresia::simularPago,
-                    onVolver = {
-                        vm.membresia.cerrarPago()
-                        nav.popBackStack()
-                    },
-                    onVerMisAbonos = {
-                        vm.membresia.cerrarPago()
-                        nav.popBackStack(Tab.Perfil.route, inclusive = false)
-                    },
-                    onReintentar = { alcance.launch { vm.membresia.refrescarPago(id) } },
-                    palabras = V4PalabrasDePago.Membresia,
-                )
+                V4EnModulo("hoy") {
+                    V4AbonoPagoScreen(
+                        publicId = id,
+                        pago = pago,
+                        leer = { vm.membresia.refrescarPago(id) },
+                        sigue = vm.membresia::sigueEsperando,
+                        urlDelBanco = vm.membresia::urlDelBancoPorAbrir,
+                        onAbrirBanco = { url -> openCustomTab(ctx, url) },
+                        onSimular = vm.membresia::simularPago,
+                        onVolver = {
+                            vm.membresia.cerrarPago()
+                            nav.popBackStack()
+                        },
+                        onVerMisAbonos = {
+                            vm.membresia.cerrarPago()
+                            nav.popBackStack(Tab.Perfil.route, inclusive = false)
+                        },
+                        onReintentar = { alcance.launch { vm.membresia.refrescarPago(id) } },
+                        palabras = V4PalabrasDePago.Membresia,
+                    )
+                }
             }
         }
         }

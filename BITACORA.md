@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 05:28 UTC · claude-code (hilo de la app móvil) · Android: sin franja gris junto al reloj y color en las pantallas de la cuenta
+
+- **Franja gris:** en Reventa, Transferencias, Abonos y Membresía el color empezaba debajo de la barra de estado, porque ese margen lo ponía el marco. Ahora lo pone cada pantalla y el color llega hasta arriba (`pintaBajoElReloj` en `MainActivity.kt`).
+- **Color:** Mis compras, Mis gustos, Guardados, Datos y seguridad, Ajustes, Acerca de y los pagos de abonos y membresía.
+- **Íconos:** «Paso a paso» con su ícono 3D; los recintos sin mapa ya no salen como un cuadro gris.
+- **Verificación:** compila y pasa pruebas en GitHub (52229879854). Falta verlo en capturas.
+- **Paridad:** Web no aplica (es de la app) · API no cambia · Android hecho · iOS escrito, compilándose (52229929631).
+
 ## 28-12 05:16 UTC 2026 · claude-code (hilo de caja) · Prueba del reintento de cobro en iPhone: registro con candado
 
 - **Qué pasó:** `testUnReintentoPorMalaSenalLlevaLaMismaClave` falló una vez (corrida 52211890823, primer intento): vio 1 pedido de cobro y esperaba 2.
