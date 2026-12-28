@@ -171,7 +171,7 @@ private fun ListaDeCupones(lista: List<Cupon>, onAbrir: (String) -> Unit, onCrea
                 Texto("${c.descuento} de descuento · ${etiquetaTipoDeCupon(c.tipo)}", tam = 14.sp, color = piel.tintaSuave, maxLineas = 2)
                 if (c.usosMaximos > 0) {
                     Spacer(Modifier.height(Esp.S))
-                    BarraAvance(c.avance, piel.acento)
+                    BarraAvance(c.avance, mx.boletera.mobile.ui.v4.v4Acento("cupones", mx.boletera.mobile.ui.v4.LocalV4.current.oscuro))
                     Spacer(Modifier.height(Esp.Mini))
                     Texto("${FormatoEquipo.entero(c.usados)} de ${FormatoEquipo.entero(c.usosMaximos)} usos", tam = 14.sp, color = piel.tintaSuave, tabular = true)
                 }

@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui
 
+import mx.boletera.mobile.ui.v4.v4FondoDeModulo
 import mx.boletera.mobile.data.Aparato
 import mx.boletera.mobile.ui.v4.v4Desplazable
 import androidx.compose.foundation.BorderStroke
@@ -162,7 +163,7 @@ fun PerfilEquipoScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(piel.fondo)
+            .then(if (heredarPiel) Modifier.background(piel.fondo) else Modifier.v4FondoDeModulo(piel.fondo))
             .then(if (raizEnDosColumnas) Modifier else Modifier.v4Desplazable(fondo = piel.fondo)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

@@ -252,11 +252,11 @@ internal fun V4CampoQueSeToca(
     }
 }
 
-/** Los segmentos del paso a paso: los hechos y el actual en champaña, los que faltan en gris. Dicen «Paso N de M» a TalkBack. */
+/** Los segmentos del paso a paso: los hechos y el actual en el color del módulo, los que faltan en gris. Dicen «Paso N de M» a TalkBack. */
 @Composable
 internal fun V4ProgresoDePasos(actual: Int, total: Int, modifier: Modifier = Modifier) {
     val c = LocalV4.current
-    val lleno = if (c.oscuro) V4Oro.C300 else V4Oro.C500
+    val lleno = v4AcentoDelModulo()
     Row(
         modifier
             .fillMaxWidth()

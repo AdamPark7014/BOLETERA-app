@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.ui.v4.v4FondoDeModulo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,7 +54,7 @@ internal fun FichaPantalla(
     conBloqueo: Boolean,
 ) {
     val c = LocalV4.current
-    Column(Modifier.fillMaxSize().background(c.bg)) {
+    Column(Modifier.fillMaxSize().v4FondoDeModulo(c.bg)) {
         BarraRec(titulo = r.nombre, subtitulo = r.ciudad.ifBlank { null }, onAtras = onAtras)
         FichaDeRecinto(vm, r, onEditar, con3D, conBloqueo, conTitulo = false, modifier = Modifier.weight(1f).fillMaxWidth())
     }

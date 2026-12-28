@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.ui.v4.v4FondoDeModulo
 import mx.boletera.mobile.data.Aparato
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -116,7 +117,7 @@ fun CrearMapaMenu(
     nombre: String,
 ) {
     val c = LocalV4.current
-    Column(Modifier.fillMaxSize().background(c.bg)) {
+    Column(Modifier.fillMaxSize().v4FondoDeModulo(c.bg)) {
         BarraRec(if (reemplaza) "Otro mapa" else "Crear el mapa", subtitulo = nombre, onAtras = onAtras)
         Column(
             Modifier.weight(1f).v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
@@ -187,7 +188,7 @@ fun CrearMapaPlantilla(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val plantilla = PlantillaMapa.entries.first { it.clave == elegida }
 
-    Column(Modifier.fillMaxSize().background(c.bg)) {
+    Column(Modifier.fillMaxSize().v4FondoDeModulo(c.bg)) {
         BarraRec("Plantilla", subtitulo = "Un punto de partida real", onAtras = onAtras.takeIf { vm.ocupado == null })
         if (vm.ocupado != null) {
             Ocupado(vm, "La IA está armando la plantilla…")
@@ -259,7 +260,7 @@ fun CrearMapaDescribir(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
         noDisponible = { sinDictado = true },
     )
 
-    Column(Modifier.fillMaxSize().background(c.bg)) {
+    Column(Modifier.fillMaxSize().v4FondoDeModulo(c.bg)) {
         BarraRec("Describe la sala", onAtras = onAtras.takeIf { vm.ocupado == null })
         if (vm.ocupado != null) {
             Ocupado(vm, "La IA está dibujando la sala…")
@@ -337,7 +338,7 @@ fun CrearMapaPlano(vm: EditorVM, onAtras: () -> Unit, onDescribir: () -> Unit = 
         alPreparar = { preparando = it },
     )
 
-    Column(Modifier.fillMaxSize().background(c.bg)) {
+    Column(Modifier.fillMaxSize().v4FondoDeModulo(c.bg)) {
         BarraRec("Desde un plano", subtitulo = "Foto, captura o PDF del recinto", onAtras = onAtras.takeIf { vm.ocupado == null })
         val p = plano
         if (vm.ocupado != null) {

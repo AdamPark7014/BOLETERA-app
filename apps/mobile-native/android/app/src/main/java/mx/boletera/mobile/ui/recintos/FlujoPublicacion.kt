@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.ui.v4.v4FondoDeModulo
 import mx.boletera.mobile.data.Aparato
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -52,7 +53,7 @@ internal fun FlujoPublicacion(vm: EditorVM, onAtras: () -> Unit, onSesionVencida
     val f = vm.flujo
     LaunchedEffect(Unit) { if (vm.flujo == null && vm.flujoFalla == null) vm.recargarFlujo() }
 
-    Column(Modifier.fillMaxSize().background(c.bg)) {
+    Column(Modifier.fillMaxSize().v4FondoDeModulo(c.bg)) {
         BarraRec("Publicación", subtitulo = f?.let { ReglasFlujo.resumen(it) } ?: vm.nombre, onAtras = onAtras)
         if (f == null) {
             val falla = vm.flujoFalla

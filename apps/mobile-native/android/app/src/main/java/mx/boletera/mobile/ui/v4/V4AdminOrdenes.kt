@@ -422,7 +422,7 @@ private fun V4TarjetaDeOrden(
         Row(verticalAlignment = Alignment.Top) {
             if (!letraEnorme) {
                 if (!cartel.isNullOrBlank()) V4PosterConFecha(cartel, o.evento, null, ancho = 54.dp, alto = 72.dp)
-                else V4AvatarIniciales(inicialesDe(o.comprador, o.correo.takeIf { !o.sinCorreoReal }), v4MatizDe(o.eventoId ?: o.evento), tam = 44.dp)
+                else V4AvatarIniciales(inicialesDe(o.comprador, o.correo.takeIf { !o.sinCorreoReal }), v4MatizDe(o.eventoId ?: o.evento), tam = 44.dp, modulo = "ordenes")
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {

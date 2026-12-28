@@ -170,7 +170,7 @@ fun V4ReventaScreen(
         }
 
         val abajo = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding()) {
+        Column(Modifier.fillMaxSize().v4FondoDeModulo(c.bg).statusBarsPadding()) {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 contentPadding = PaddingValues(start = V4Dim.Pad, end = V4Dim.Pad, top = 8.dp, bottom = abajo + 32.dp),

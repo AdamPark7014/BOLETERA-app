@@ -92,13 +92,13 @@ fun V4RielFlotante(
                 Spacer(Modifier.height(if (compacto) 2.dp else 10.dp))
                 pestanas.forEach { p ->
                     val activa = p.ruta == actual
-                    val letra = if (activa) c.onInk else c.tx3
+                    val letra = if (activa) (if (p.modulo != null) Color.White else c.onInk) else c.tx3
                     Column(
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = if (compacto) 52.dp else 66.dp)
                             .clip(RoundedCornerShape(22.dp))
-                            .background(if (activa) c.ink else Color.Transparent)
+                            .then(if (activa && p.modulo != null) Modifier.background(v4Degradado(p.modulo)) else Modifier.background(if (activa) c.ink else Color.Transparent))
                             .selectable(selected = activa, role = Role.Tab, onClick = { onIr(p.ruta) })
                             .semantics { contentDescription = p.etiqueta }
                             .padding(vertical = 6.dp),

@@ -154,7 +154,7 @@ private fun TarjetaDeZona(fila: FilaDeMatriz, tabla: TablaDeMatriz, unidad: Unid
         }
         if (fila.aforo > 0) {
             Spacer(Modifier.height(Esp.S))
-            BarraAvance(avance, VerdePromotor)
+            BarraAvance(avance, ColorPromotor)
             Spacer(Modifier.height(Esp.Mini))
             Texto(
                 "${FormatoEquipo.entero(fila.vendidos)} de ${FormatoEquipo.entero(fila.aforo)} · ${FormatoEquipo.pctSuave(fila.vendidos, fila.aforo)} del aforo",

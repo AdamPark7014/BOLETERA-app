@@ -186,7 +186,7 @@ private fun AnaliticaDeEventoContenido(a: AnaliticaDeEvento, evento: RitmoEvento
                             Texto(z.zona, Modifier.weight(1f).padding(end = Esp.S), peso = FontWeight.Medium, maxLineas = 2)
                             Texto(FormatoEquipo.pctSuave(z.vendidos, z.total), peso = FontWeight.SemiBold, maxLineas = 1, tabular = true)
                         }
-                        BarraAvance((z.ocupacionPct / 100.0).toFloat(), piel.acento)
+                        BarraAvance((z.ocupacionPct / 100.0).toFloat(), mx.boletera.mobile.ui.v4.v4AcentoDelModulo())
                         val extra = if (z.apartados > 0) " · ${FormatoEquipo.entero(z.apartados)} apartados" else ""
                         Texto("${FormatoEquipo.entero(z.vendidos)} de ${FormatoEquipo.entero(z.total)} vendidos$extra", tam = 12.sp, color = piel.tintaSuave, maxLineas = 2)
                     }

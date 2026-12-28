@@ -1,6 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
-import androidx.compose.foundation.background
+import mx.boletera.mobile.ui.v4.v4FondoDeModulo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,7 +53,7 @@ fun CrearRecinto(vm: RecintosVM, onAtras: () -> Unit, onCreado: (id: String, nom
     }
 
     val palabras = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next)
-    Column(Modifier.fillMaxSize().background(c.bg)) {
+    Column(Modifier.fillMaxSize().v4FondoDeModulo(c.bg)) {
         BarraRec("Nuevo recinto", subtitulo = "Después armas su mapa", onAtras = onAtras)
         Column(
             Modifier.weight(1f).fillMaxWidth().v4Desplazable().padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),

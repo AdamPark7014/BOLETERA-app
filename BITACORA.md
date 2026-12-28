@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 04:19 UTC · claude-code (hilo de la app móvil) · Android: color en lo que seguía beige o gris y zonas por lados juntas
+
+- **Promotor:** cada pestaña con su color (Ventas en morado, Entradas en azul), con el total y el anillo sobre tarjeta de color.
+- **Administración:** Recintos con el fondo de color en toda la pantalla (antes solo bajo el reloj); pasos y categoría de Crear evento, avance de abonos y cupones, e iniciales de clientes y ventas en el color de su módulo; «Por pagar a promotores» en el azul de Pagos.
+- **Comprador:** Reventa, Transferencias y Abonos con su color; Buscar, Boletos, Perfil y Membresía con el baño champaña de la marca.
+- **Zonas:** los lados de una misma zona a un solo precio salen como una («Luneta»), igual que en la web; con otro precio o con secciones numeradas se quedan separados.
+- **Verificación:** compila y pasa pruebas en GitHub (52222625303). Falta verlo en capturas.
+- **Paridad:** Web ya lo tenía (zonas) · API no cambia · Android hecho · iOS escrito, compilándose.
+
 ## 28-12-2026 03:48 UTC · claude-code (hilo de la app móvil) · iPhone promotor: cada zona por canal, tipo o día, y «Lo que queda por vender»
 
 - **Ventas del promotor en iPhone:** «Por zona» cruza cada zona con canal, tipo de comprador o día, en boletos o en dinero (`promoter/events/:id/sales-matrix`). Sin ventas o si falla, se queda la lista simple. Debajo, «Lo que queda por vender». Mismas reglas que Android y web.

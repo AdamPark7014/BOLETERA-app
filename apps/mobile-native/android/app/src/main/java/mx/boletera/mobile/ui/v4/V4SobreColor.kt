@@ -56,6 +56,10 @@ internal val LocalV4Modulo = staticCompositionLocalOf<String?> { null }
 internal fun V4EnModulo(clave: String?, contenido: @Composable () -> Unit) =
     CompositionLocalProvider(LocalV4Modulo provides clave, content = contenido)
 
+/** El color del módulo en el que se está, para barras, anillos y curvas; fuera de uno, el champaña de la marca. */
+@Composable
+internal fun v4AcentoDelModulo(): Color = v4Acento(LocalV4Modulo.current ?: "hoy", LocalV4.current.oscuro)
+
 /** El módulo que pinta lo elegido; `null` fuera de uno o en los de la marca, que siguen en negro con champaña. */
 @Composable
 internal fun v4ModuloQuePinta(): String? = LocalV4Modulo.current?.takeIf { !v4EsFirma(it) }

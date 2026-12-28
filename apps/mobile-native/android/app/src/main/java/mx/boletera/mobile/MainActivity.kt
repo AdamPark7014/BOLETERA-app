@@ -17,6 +17,7 @@ import mx.boletera.mobile.ui.comun.DosPaneles
 import mx.boletera.mobile.ui.comun.AvisoBT
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comprador.Adaptable
+import mx.boletera.mobile.ui.v4.V4EnModulo
 import mx.boletera.mobile.ui.v4.V4GuardadosScreen
 import mx.boletera.mobile.ui.v4.V4DatosYSeguridadScreen
 import mx.boletera.mobile.ui.v4.V4MisComprasScreen
@@ -634,46 +635,50 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val recientes by vm.recientes.collectAsState()
                 val guardadosBuscar by vm.guardados.collectAsState()
                 val proximosEventos = remember(catalogo.events) { catalogo.events.map { it.aCard() } }
-                V4BuscarScreen(
-                    estado = b,
-                    proximos = proximosEventos,
-                    onTexto = vm::escribirBusqueda,
-                    onEnviar = { vm.buscarInteligente(b.consulta) },
-                    onDictado = vm::buscarInteligente,
-                    onSugerencia = vm::buscarInteligente,
-                    onLimpiar = { vm.escribirBusqueda("") },
-                    onAbrir = { nav.navigate("evento/${Uri.encode(it.slug)}") },
-                    onReintentar = { vm.buscarInteligente(b.consulta) },
-                    catalogoCargando = catalogo.cargando,
-                    catalogoError = catalogo.error,
-                    catalogoCausa = catalogo.causa,
-                    onReintentarCatalogo = vm::buscarEventos,
-                    enfocar = enfocar,
-                    onEnfoqueUsado = vm::enfoqueBuscarUsado,
-                    recientes = recientes,
-                    onBorrarRecientes = vm::borrarRecientes,
-                    onQuitarChip = vm::quitarChipBusqueda,
-                    guardados = guardadosBuscar,
-                    onGuardar = { vm.alternarGuardado(it.id) },
-                    ahora = ahora,
-                )
+                V4EnModulo("hoy") {
+                    V4BuscarScreen(
+                        estado = b,
+                        proximos = proximosEventos,
+                        onTexto = vm::escribirBusqueda,
+                        onEnviar = { vm.buscarInteligente(b.consulta) },
+                        onDictado = vm::buscarInteligente,
+                        onSugerencia = vm::buscarInteligente,
+                        onLimpiar = { vm.escribirBusqueda("") },
+                        onAbrir = { nav.navigate("evento/${Uri.encode(it.slug)}") },
+                        onReintentar = { vm.buscarInteligente(b.consulta) },
+                        catalogoCargando = catalogo.cargando,
+                        catalogoError = catalogo.error,
+                        catalogoCausa = catalogo.causa,
+                        onReintentarCatalogo = vm::buscarEventos,
+                        enfocar = enfocar,
+                        onEnfoqueUsado = vm::enfoqueBuscarUsado,
+                        recientes = recientes,
+                        onBorrarRecientes = vm::borrarRecientes,
+                        onQuitarChip = vm::quitarChipBusqueda,
+                        guardados = guardadosBuscar,
+                        onGuardar = { vm.alternarGuardado(it.id) },
+                        ahora = ahora,
+                    )
+                }
             }
             composable(Tab.Boletos.route) {
                 LaunchedEffect(Unit) { vm.cargarCartera() }
                 // El boleto abre siempre en su pantalla (en tableta horizontal y teléfono acostado, con el riel y el QR grande), no en un panel.
-                V4BoletosScreen(
-                    estado = cartera,
-                    visual = visual,
-                    ahora = ahora,
-                    onAgregarOrden = vm::agregarOrden,
-                    onAbrirBoleto = { _, t -> nav.navigate("boleto/${Uri.encode(t.id)}") },
-                    onRefrescar = vm::cargarCartera,
-                    onOlvidar = vm::olvidar,
-                    onReenviar = vm::reenviar,
-                    onVerCartelera = { irATab(Tab.Inicio.route) },
-                    onReventa = { nav.navigate("reventa") },
-                    onConfirmarCorreo = vm::confirmarCorreo,
-                )
+                V4EnModulo("boletos") {
+                    V4BoletosScreen(
+                        estado = cartera,
+                        visual = visual,
+                        ahora = ahora,
+                        onAgregarOrden = vm::agregarOrden,
+                        onAbrirBoleto = { _, t -> nav.navigate("boleto/${Uri.encode(t.id)}") },
+                        onRefrescar = vm::cargarCartera,
+                        onOlvidar = vm::olvidar,
+                        onReenviar = vm::reenviar,
+                        onVerCartelera = { irATab(Tab.Inicio.route) },
+                        onReventa = { nav.navigate("reventa") },
+                        onConfirmarCorreo = vm::confirmarCorreo,
+                    )
+                }
             }
             composable(
                 "boleto/{ticketId}",
@@ -942,42 +947,44 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                         )
                     }
                 }
-                V4ReventaScreen(
-                    anuncios = listadoConTitulo,
-                    ventas = ventas,
-                    vendibles = vendibles,
-                    sesionIniciada = vm.session.isLoggedIn(),
-                    cargando = r.cargando,
-                    error = r.error,
-                    aviso = r.aviso,
-                    compra = V4ReventaCompra(checkout = r.lastCheckout, iniciando = r.comprando, error = r.compraError),
-                    publicacion = V4ReventaPublicacion(ocupada = r.publicando, error = r.publicarError, publicado = r.publicado),
-                    clabe = V4ReventaClabe(enmascarada = r.clabeMasked, mensaje = r.clabeMsg, error = r.clabeError, ocupada = r.clabeBusy),
-                    quitando = r.quitando,
-                    // Cada anuncio lleva el cartel de su evento, sacado de la cartelera por id o por título.
-                    cartelDeEvento = { id, titulo ->
-                        catalogo.events
-                            .firstOrNull { (id != null && it.id == id) || (titulo != null && it.title == titulo) }
-                            ?.let { V4CartelDeReventa(it.image, it.arte) }
-                    },
-                    onActualizar = { vm.cargarReventa(eventoId) },
-                    onComprar = { id -> vm.comprarReventa(id) },
-                    onRevisarPago = vm::revisarPagoReventa,
-                    onCerrarCompra = { vm.cerrarCompraReventa() },
-                    onVerBoletos = { irATab(Tab.Boletos.route) },
-                    onPublicar = { id, precio -> vm.venderReventa(id, precio) },
-                    onCerrarPublicacion = vm::cerrarPublicacionReventa,
-                    onGuardarClabe = vm::guardarClabe,
-                    onQuitar = vm::cancelarReventa,
-                    onIrAPerfil = { irATab(Tab.Perfil.route) },
-                    onVolver = { nav.popBackStack() },
-                    ticketInicial = ticket,
-                    eventoTitulo = evento,
-                    onVerTodas = {
-                        nav.navigate("reventa") { popUpTo(RUTA_REVENTA) { inclusive = true } }
-                    },
-                    pestanaInicial = if (pestana == "ventas") 2 else null,
-                )
+                V4EnModulo("reportes") {
+                    V4ReventaScreen(
+                        anuncios = listadoConTitulo,
+                        ventas = ventas,
+                        vendibles = vendibles,
+                        sesionIniciada = vm.session.isLoggedIn(),
+                        cargando = r.cargando,
+                        error = r.error,
+                        aviso = r.aviso,
+                        compra = V4ReventaCompra(checkout = r.lastCheckout, iniciando = r.comprando, error = r.compraError),
+                        publicacion = V4ReventaPublicacion(ocupada = r.publicando, error = r.publicarError, publicado = r.publicado),
+                        clabe = V4ReventaClabe(enmascarada = r.clabeMasked, mensaje = r.clabeMsg, error = r.clabeError, ocupada = r.clabeBusy),
+                        quitando = r.quitando,
+                        // Cada anuncio lleva el cartel de su evento, sacado de la cartelera por id o por título.
+                        cartelDeEvento = { id, titulo ->
+                            catalogo.events
+                                .firstOrNull { (id != null && it.id == id) || (titulo != null && it.title == titulo) }
+                                ?.let { V4CartelDeReventa(it.image, it.arte) }
+                        },
+                        onActualizar = { vm.cargarReventa(eventoId) },
+                        onComprar = { id -> vm.comprarReventa(id) },
+                        onRevisarPago = vm::revisarPagoReventa,
+                        onCerrarCompra = { vm.cerrarCompraReventa() },
+                        onVerBoletos = { irATab(Tab.Boletos.route) },
+                        onPublicar = { id, precio -> vm.venderReventa(id, precio) },
+                        onCerrarPublicacion = vm::cerrarPublicacionReventa,
+                        onGuardarClabe = vm::guardarClabe,
+                        onQuitar = vm::cancelarReventa,
+                        onIrAPerfil = { irATab(Tab.Perfil.route) },
+                        onVolver = { nav.popBackStack() },
+                        ticketInicial = ticket,
+                        eventoTitulo = evento,
+                        onVerTodas = {
+                            nav.navigate("reventa") { popUpTo(RUTA_REVENTA) { inclusive = true } }
+                        },
+                        pestanaInicial = if (pestana == "ventas") 2 else null,
+                    )
+                }
             }
             composable(Tab.Perfil.route) {
                 val puntosDeVenta by vm.puntos.collectAsState()
@@ -996,39 +1003,41 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     V4PerfilLogica.indicesDeCarteles(catalogo.events.map { it.arte != null || !it.image.isNullOrBlank() })
                         .map { i -> catalogo.events[i].let { V4PerfilCartel(it.title, it.image, it.arte) } }
                 }
-                V4PerfilScreen(
-                    nombre = vm.session.userName(),
-                    correo = vm.session.userEmail(),
-                    celular = vm.session.userPhone(),
-                    cifras = remember(cartera.carteras, ahora, activas) { cifrasComprador(cartera.carteras, ahora, activas) },
-                    carteles = carteles,
-                    guardados = guardadosIds.size,
-                    ventasActivas = activas,
-                    // Igual que el pie de la web: dónde comprar en persona. Mientras `GET discovery/points-of-sale`
-                    // no traiga ciudades, la entrada no se enseña (llevaba a una pantalla vacía).
-                    hayPuntosDeVenta = puntosDeVenta.ciudades.isNotEmpty(),
-                    // Una cuenta del equipo que entró a Comprador ve aquí la vuelta a su trabajo; solo los modos
-                    // a los que de verdad puede entrar (`perfilesDisponibles`). Sin «Eliminar mi cuenta» si es del equipo.
-                    perfilesDeTrabajo = perfilesDisponibles(vm.session.userRole()).filter { it != Perfil.COMPRADOR },
-                    puedeEliminarCuenta = puedeBorrarseDesdeComprador(vm.session.userRole()),
-                    onBoletos = { irATab(Tab.Boletos.route) },
-                    onAbonos = { nav.navigate("abonos?tab=mis") },
-                    onReventa = { nav.navigate("reventa?tab=ventas") },
-                    onGuardados = { nav.navigate("guardados") },
-                    onMisCompras = { nav.navigate("compras") },
-                    onTransferencias = { nav.navigate("transferencias") },
-                    onDatos = { nav.navigate("datos") },
-                    onPuntosDeVenta = { nav.navigate("puntos") },
-                    onAjustes = { nav.navigate("ajustes") },
-                    onAcercaDe = { nav.navigate("acerca") },
-                    onSalir = vm::salir,
-                    onEliminar = { pasoEliminar = 1 },
-                    // «Siguiendo»: tocar un evento abre su ficha (recibe el slug).
-                    onAbrirEvento = { nav.navigate("evento/${Uri.encode(it)}") },
-                    onMisGustos = { nav.navigate("gustos") },
-                    onMembresia = { nav.navigate("membresia") },
-                    onPagoDeMembresia = { nav.navigate("membresia-pago/${Uri.encode(it)}") },
-                )
+                V4EnModulo("hoy") {
+                    V4PerfilScreen(
+                        nombre = vm.session.userName(),
+                        correo = vm.session.userEmail(),
+                        celular = vm.session.userPhone(),
+                        cifras = remember(cartera.carteras, ahora, activas) { cifrasComprador(cartera.carteras, ahora, activas) },
+                        carteles = carteles,
+                        guardados = guardadosIds.size,
+                        ventasActivas = activas,
+                        // Igual que el pie de la web: dónde comprar en persona. Mientras `GET discovery/points-of-sale`
+                        // no traiga ciudades, la entrada no se enseña (llevaba a una pantalla vacía).
+                        hayPuntosDeVenta = puntosDeVenta.ciudades.isNotEmpty(),
+                        // Una cuenta del equipo que entró a Comprador ve aquí la vuelta a su trabajo; solo los modos
+                        // a los que de verdad puede entrar (`perfilesDisponibles`). Sin «Eliminar mi cuenta» si es del equipo.
+                        perfilesDeTrabajo = perfilesDisponibles(vm.session.userRole()).filter { it != Perfil.COMPRADOR },
+                        puedeEliminarCuenta = puedeBorrarseDesdeComprador(vm.session.userRole()),
+                        onBoletos = { irATab(Tab.Boletos.route) },
+                        onAbonos = { nav.navigate("abonos?tab=mis") },
+                        onReventa = { nav.navigate("reventa?tab=ventas") },
+                        onGuardados = { nav.navigate("guardados") },
+                        onMisCompras = { nav.navigate("compras") },
+                        onTransferencias = { nav.navigate("transferencias") },
+                        onDatos = { nav.navigate("datos") },
+                        onPuntosDeVenta = { nav.navigate("puntos") },
+                        onAjustes = { nav.navigate("ajustes") },
+                        onAcercaDe = { nav.navigate("acerca") },
+                        onSalir = vm::salir,
+                        onEliminar = { pasoEliminar = 1 },
+                        // «Siguiendo»: tocar un evento abre su ficha (recibe el slug).
+                        onAbrirEvento = { nav.navigate("evento/${Uri.encode(it)}") },
+                        onMisGustos = { nav.navigate("gustos") },
+                        onMembresia = { nav.navigate("membresia") },
+                        onPagoDeMembresia = { nav.navigate("membresia-pago/${Uri.encode(it)}") },
+                    )
+                }
                 when (pasoEliminar) {
                     1 -> EliminarCuentaAviso(onConservar = { pasoEliminar = 0 }, onContinuar = { pasoEliminar = 2 })
                     2 -> EliminarCuentaHoja(
@@ -1099,13 +1108,15 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 )
             }
             composable("transferencias") {
-                V4TransferenciasScreen(
-                    cuenta = cuentaApi,
-                    onVolver = { nav.popBackStack() },
-                    onVerBoletos = { irATab(Tab.Boletos.route) },
-                    // Un boleto entró a la cuenta: la cartera se vuelve a leer para que ya salga en «Boletos».
-                    onAceptada = { vm.cargarCartera() },
-                )
+                V4EnModulo("transferencias") {
+                    V4TransferenciasScreen(
+                        cuenta = cuentaApi,
+                        onVolver = { nav.popBackStack() },
+                        onVerBoletos = { irATab(Tab.Boletos.route) },
+                        // Un boleto entró a la cuenta: la cartera se vuelve a leer para que ya salga en «Boletos».
+                        onAceptada = { vm.cargarCartera() },
+                    )
+                }
             }
             composable("datos") {
                 V4DatosYSeguridadScreen(
@@ -1183,19 +1194,21 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val ui by vm.abonos.ui.collectAsState()
                 val tab = if (entry.arguments?.getString("tab") == "mis") 1 else 0
                 LaunchedEffect(Unit) { vm.abonos.cargar() }
-                V4AbonosScreen(
-                    ui = ui,
-                    tabInicial = tab,
-                    onVolver = { nav.popBackStack() },
-                    onReintentar = { vm.abonos.cargar(forzar = true) },
-                    onReintentarMis = vm.abonos::cargarMisAbonos,
-                    onVerBoletos = { irATab(Tab.Boletos.route) },
-                    onPagar = { abono, cantidad, metodo ->
-                        vm.abonos.comprar(abono, cantidad, metodo) { compra ->
-                            nav.navigate("abono-pago/${Uri.encode(compra.publicId)}")
-                        }
-                    },
-                )
+                V4EnModulo("abonos") {
+                    V4AbonosScreen(
+                        ui = ui,
+                        tabInicial = tab,
+                        onVolver = { nav.popBackStack() },
+                        onReintentar = { vm.abonos.cargar(forzar = true) },
+                        onReintentarMis = vm.abonos::cargarMisAbonos,
+                        onVerBoletos = { irATab(Tab.Boletos.route) },
+                        onPagar = { abono, cantidad, metodo ->
+                            vm.abonos.comprar(abono, cantidad, metodo) { compra ->
+                                nav.navigate("abono-pago/${Uri.encode(compra.publicId)}")
+                            }
+                        },
+                    )
+                }
             }
             composable(
                 "abono-pago/{publicId}",
@@ -1227,16 +1240,18 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
             composable("membresia") {
                 val ui by vm.membresia.ui.collectAsState()
                 LaunchedEffect(Unit) { vm.membresia.cargar() }
-                V4MembresiaScreen(
-                    ui = ui,
-                    onVolver = { nav.popBackStack() },
-                    onReintentar = { vm.membresia.cargar(forzar = true) },
-                    onElegir = { vm.membresia.limpiarErrorDeCompra() },
-                    onPagar = { plan, metodo ->
-                        vm.membresia.comprar(plan, metodo) { compra -> nav.navigate("membresia-pago/${Uri.encode(compra.publicId)}") }
-                    },
-                    onTerminarPago = { nav.navigate("membresia-pago/${Uri.encode(it)}") },
-                )
+                V4EnModulo("hoy") {
+                    V4MembresiaScreen(
+                        ui = ui,
+                        onVolver = { nav.popBackStack() },
+                        onReintentar = { vm.membresia.cargar(forzar = true) },
+                        onElegir = { vm.membresia.limpiarErrorDeCompra() },
+                        onPagar = { plan, metodo ->
+                            vm.membresia.comprar(plan, metodo) { compra -> nav.navigate("membresia-pago/${Uri.encode(compra.publicId)}") }
+                        },
+                        onTerminarPago = { nav.navigate("membresia-pago/${Uri.encode(it)}") },
+                    )
+                }
             }
             composable(
                 "membresia-pago/{publicId}",

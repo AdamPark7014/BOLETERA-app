@@ -255,7 +255,7 @@ private fun AvanceDeMeta(etiqueta: String, texto: String, avance: Float?) {
         Texto(avance?.let { FormatoEquipo.pctTexto(Math.round(it * 100f)) } ?: "", tam = 14.sp, peso = FontWeight.SemiBold, tabular = true)
     }
     Spacer(Modifier.height(Esp.Mini))
-    BarraAvance(avance ?: 0f, piel.acento)
+    BarraAvance(avance ?: 0f, mx.boletera.mobile.ui.v4.v4AcentoDelModulo())
     Spacer(Modifier.height(Esp.Mini))
     Texto(texto, tam = 14.sp, color = piel.tintaSuave, tabular = true)
 }

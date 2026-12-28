@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.ui.v4.v4FondoDeModulo
 import mx.boletera.mobile.data.Aparato
 import mx.boletera.mobile.ui.comprador.letraGrande
 import androidx.activity.compose.BackHandler
@@ -136,7 +137,7 @@ fun EditorMapa(
     }
     BackHandler(onBack = ::atras)
 
-    Column(Modifier.fillMaxSize().background(c.bg)) {
+    Column(Modifier.fillMaxSize().v4FondoDeModulo(c.bg)) {
         when (val carga = vm.carga) {
             is Carga.Cargando -> {
                 BarraRec(vm.nombre, onAtras = onAtras)

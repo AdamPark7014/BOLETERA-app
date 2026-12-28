@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.ui.v4.v4FondoDeModulo
 import mx.boletera.mobile.data.Aparato
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -98,7 +99,7 @@ internal fun EditorIA(vm: EditorVM, onAtras: () -> Unit) {
         Conversacion(vm, texto, onTexto = { texto = it.take(MAX_MENSAJE) }, onEnviar = ::enviar, onDictar = dictar, sinDictado = sinDictado, ocupado = ocupado, modifier = m)
     }
 
-    Column(Modifier.fillMaxSize().background(LocalV4.current.bg)) {
+    Column(Modifier.fillMaxSize().v4FondoDeModulo(LocalV4.current.bg)) {
         BarraRec("Editar con IA", subtitulo = vm.nombre, onAtras = onAtras)
         if (v.dosPaneles || v.altoBajo) {
             Row(Modifier.weight(1f).fillMaxWidth()) {

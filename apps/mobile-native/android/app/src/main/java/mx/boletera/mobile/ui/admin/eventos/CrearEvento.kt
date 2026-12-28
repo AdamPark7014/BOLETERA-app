@@ -119,6 +119,7 @@ import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Linea
 import mx.boletera.mobile.ui.v4.V4Negro
 import mx.boletera.mobile.ui.v4.V4Oro
+import mx.boletera.mobile.ui.v4.v4AcentoDelModulo
 import mx.boletera.mobile.ui.v4.V4PieDeCrear
 import mx.boletera.mobile.ui.v4.V4ProgresoDePasos
 import mx.boletera.mobile.ui.v4.V4Tarjeta
@@ -691,7 +692,7 @@ private fun Atajo(texto: String, onClick: () -> Unit, modifier: Modifier = Modif
 @Composable
 private fun TarjetaPasoAPaso(alToque: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalV4.current
-    val lleno = V4Oro.C300
+    val lleno = v4AcentoDelModulo()
     V4Tarjeta(modifier.fillMaxWidth(), radio = V4Dim.R2xl, onClick = alToque, etiquetaDeToque = "Crear paso a paso", relleno = PaddingValues(24.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Box(Modifier.size(56.dp).clip(RoundedCornerShape(V4Dim.RLg)).background(c.bg2), contentAlignment = Alignment.Center) {

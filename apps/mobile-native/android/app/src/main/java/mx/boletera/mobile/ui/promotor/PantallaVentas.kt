@@ -75,6 +75,7 @@ import mx.boletera.mobile.ui.v4.V4CurvaDeRitmo
 import mx.boletera.mobile.ui.v4.V4GlEquipo
 import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Linea
+import mx.boletera.mobile.ui.v4.V4SobreColor
 import mx.boletera.mobile.ui.v4.V4BarrasPorDia
 import mx.boletera.mobile.ui.v4.V4Tarjeta
 import mx.boletera.mobile.ui.v4.v4DineroCompacto
@@ -105,7 +106,6 @@ internal fun VentasPantalla(
     /** Venta en vivo, cupones, meta, estado de cuenta y exportar; null = sin esa sección. */
     gestion: GestionDeEvento? = null,
 ) {
-    val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
         PullTodo(
@@ -121,7 +121,6 @@ internal fun VentasPantalla(
             Column(
                 Modifier
                     .fillMaxSize()
-                    .background(piel.fondo)
                     .verticalScroll(scroll)
                     .padding(horizontal = Esp.Margen)
                     // Aire bajo «Hola, …» (PR-A4-03): la tarjeta ya no queda pegada al saludo.
@@ -161,7 +160,7 @@ private fun ContenidoVentas(
     Column(verticalArrangement = Arrangement.spacedBy(Esp.M)) {
         // La tarjeta del diseño v4: el anillo de lo vendido, «Boletos vendidos 535 de 738» y «Disponibles»; debajo, lo cobrado en pesos
         // (sin centavos). El anillo se repite en Entradas, donde sí es lo principal, pero con las personas que ya entraron.
-        TarjetaDeVendido(r)
+        V4SobreColor("promotor") { TarjetaDeVendido(r) }
 
         // Lo primero que se mira después del dinero: cómo ha ido día por día (gráfica de los últimos 7 días).
         TituloSeccion("Ventas por día")
@@ -199,7 +198,7 @@ private fun TarjetaDeVendido(r: ResumenEvento) {
     // Con letra grande el anillo y las cifras no caben lado a lado: el anillo pasa arriba.
     val apilado = LocalDensity.current.fontScale >= 1.3f
     val anillo: @Composable () -> Unit = {
-        Anillo(avance, VerdePromotor, c.bg2, Modifier.size(if (apilado) 132.dp else 120.dp), grosor = 12.dp) {
+        Anillo(avance, c.brillo ?: ColorPromotor, c.bg2, Modifier.size(if (apilado) 132.dp else 120.dp), grosor = 12.dp) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     FormatoEquipo.pctSuave(t.vendidos, t.capacidad).replace(' ', '\u00A0'),
@@ -294,7 +293,7 @@ private fun VentasPorDiaV4(r: ResumenEvento) {
             cifras = dias.map { v4DineroCompacto(it.ingreso) },
             rotulos = dias.map { if (it.esHoy) "hoy" else it.rotulo },
             resaltada = dias.lastIndex,
-            color = VerdePromotor,
+            color = ColorPromotor,
             alto = 168.dp,
         )
         if (ingreso <= 0.0) {
@@ -326,7 +325,7 @@ private fun RitmoDeVenta(r: ResumenEvento) {
             V4CurvaDeRitmo(
                 real = curva.real,
                 esperado = curva.esperado,
-                color = VerdePromotor,
+                color = ColorPromotor,
                 fondo = piel.superficie,
                 descripcion = descripcionDeCurva(curva),
             )
@@ -378,7 +377,7 @@ private fun LeyendaDeRitmo() {
     val c = LocalV4.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(18.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(VerdePromotor))
+        Box(Modifier.width(18.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(ColorPromotor))
         Spacer(Modifier.width(6.dp))
         Text("Real", color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 1, softWrap = false)
         Spacer(Modifier.width(16.dp))
@@ -446,7 +445,7 @@ private fun FilaZona(z: ZonaResumen) {
         Texto(FormatoEquipo.pctTexto(z.porcentaje), peso = FontWeight.Bold, tabular = true, maxLineas = 1)
     }
     Spacer(Modifier.height(Esp.S))
-    BarraAvance(z.avance, VerdePromotor)
+    BarraAvance(z.avance, ColorPromotor)
     Spacer(Modifier.height(Esp.Mini))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Texto(

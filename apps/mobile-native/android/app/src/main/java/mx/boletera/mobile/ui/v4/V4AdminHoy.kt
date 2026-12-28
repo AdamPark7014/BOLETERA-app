@@ -577,34 +577,37 @@ private fun CifrasDeTarjeta(cifras: List<Pair<String, String>>, iconos: List<Str
 /** Lo que se debe a promotores en las cuentas de los últimos 30 días; la barra reparte el total entre las cuentas. */
 @Composable
 private fun PorPagar(carga: Carga<List<PagoDeLiquidacion>>, onVer: () -> Unit, onReintentar: () -> Unit) {
-    val c = LocalV4.current
     when (val e = carga.estado) {
         EstadoCarga.Cargando -> V4Esqueleto(Modifier.fillMaxWidth().height(170.dp), V4Dim.RXl)
         is EstadoCarga.Fallo -> V4ErrorAdmin(e.error, onReintentar)
         is EstadoCarga.Listo -> {
             val pagos = e.dato.sortedByDescending { it.neto }
             val tonos = listOf(V4Oro.C300, V4Oro.C400, V4Oro.C500, V4Oro.C600)
-            V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, onClick = onVer, etiquetaDeToque = "Ver las cuentas", relleno = PaddingValues(20.dp)) {
-                Text("Por pagar a promotores, últimos 30 días", color = c.tx2, style = V4Letra.Label)
-                Spacer(Modifier.height(4.dp))
-                TextoQueSeEncoge(v4Pesos(pagos.sumOf { it.neto }), V4Letra.FigXl.copy(fontSize = 44.sp), c.tx)
-                if (pagos.any { it.neto > 0.0 }) {
-                    Spacer(Modifier.height(14.dp))
-                    Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        pagos.filter { it.neto > 0.0 }.take(8).forEachIndexed { i, p ->
-                            Box(Modifier.weight(p.neto.toFloat()).fillMaxHeight().background(tonos[i.coerceAtMost(tonos.lastIndex)]))
+            // El color de Pagos, a donde lleva.
+            V4SobreColor("transferencias") {
+                val c = LocalV4.current
+                V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, onClick = onVer, etiquetaDeToque = "Ver las cuentas", relleno = PaddingValues(20.dp)) {
+                    Text("Por pagar a promotores, últimos 30 días", color = c.tx2, style = V4Letra.Label)
+                    Spacer(Modifier.height(4.dp))
+                    TextoQueSeEncoge(v4Pesos(pagos.sumOf { it.neto }), V4Letra.FigXl.copy(fontSize = 44.sp), c.tx)
+                    if (pagos.any { it.neto > 0.0 }) {
+                        Spacer(Modifier.height(14.dp))
+                        Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp)).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            pagos.filter { it.neto > 0.0 }.take(8).forEachIndexed { i, p ->
+                                Box(Modifier.weight(p.neto.toFloat()).fillMaxHeight().background(tonos[i.coerceAtMost(tonos.lastIndex)]))
+                            }
                         }
                     }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        when (pagos.size) {
+                            0 -> "Ninguna cuenta pendiente"
+                            1 -> "1 cuenta pendiente"
+                            else -> "${pagos.size} cuentas pendientes"
+                        },
+                        color = c.tx2, style = V4Letra.Label,
+                    )
                 }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    when (pagos.size) {
-                        0 -> "Ninguna cuenta pendiente"
-                        1 -> "1 cuenta pendiente"
-                        else -> "${pagos.size} cuentas pendientes"
-                    },
-                    color = c.tx2, style = V4Letra.Label,
-                )
             }
         }
     }
@@ -710,7 +713,7 @@ private fun FilaDeEvento(e: EventoVista, ahora: Long, conLinea: Boolean, onAbrir
         V4Tono.Atencion -> c.warn
         V4Tono.Error -> c.bad
         V4Tono.Info -> c.info
-        V4Tono.Neutro -> c.tx3
+        V4Tono.Neutro -> v4Acento("eventos", c.oscuro)
     }
     if (conLinea) V4Linea(Modifier.padding(horizontal = 16.dp))
     Row(

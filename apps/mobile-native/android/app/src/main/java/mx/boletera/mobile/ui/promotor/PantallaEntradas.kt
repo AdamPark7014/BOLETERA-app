@@ -18,6 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import mx.boletera.mobile.ui.v4.V4Brillo
+import mx.boletera.mobile.ui.v4.v4Degradado
 import mx.boletera.mobile.data.DiaPuerta
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.ResumenEvento
@@ -47,7 +49,6 @@ internal fun EntradasPantalla(
     encabezado: @Composable () -> Unit = {},
     scroll: androidx.compose.foundation.ScrollState = rememberScrollState(),
 ) {
-    val piel = LocalPiel.current
     val scope = rememberCoroutineScope()
     PullTodo(
         refrescando = resumen.refrescando,
@@ -57,7 +58,6 @@ internal fun EntradasPantalla(
         Column(
             Modifier
                 .fillMaxSize()
-                .background(piel.fondo)
                 .verticalScroll(scroll)
                 .padding(horizontal = Esp.Margen)
                 .padding(top = Esp.S, bottom = Esp.L),
@@ -122,8 +122,8 @@ private fun ContenidoEntradas(r: ResumenEvento) {
             val lado = ladoDelAnilloAcotado(fontScale, apaisado)
             Anillo(
                 progreso = t.adentro.toFloat() / t.vendidos,
-                color = MentaPromotor,
-                pista = Color.White.copy(alpha = 0.16f),
+                color = V4Brillo,
+                pista = Color.Black.copy(alpha = 0.26f),
                 modifier = Modifier.size(lado.dp),
                 grosor = 14.dp,
             ) {
@@ -137,7 +137,7 @@ private fun ContenidoEntradas(r: ResumenEvento) {
         val rotulos: @Composable () -> Unit = {
             Texto(
                 "Han entrado",
-                color = piel.sobreDestacado,
+                color = Color.White,
                 tam = 14.sp,
                 alineacion = alineacion,
                 modifier = Modifier.fillMaxWidth(),
@@ -146,7 +146,7 @@ private fun ContenidoEntradas(r: ResumenEvento) {
             Spacer(Modifier.height(Esp.Mini))
             Texto(
                 "${FormatoEquipo.pctSuave(t.adentro, t.vendidos).replace(' ', '\u00A0')} de los ${FormatoEquipo.entero(t.vendidos)} boletos vendidos",
-                color = piel.sobreDestacado,
+                color = Color.White,
                 tam = 14.sp,
                 tabular = true,
                 alineacion = alineacion,
@@ -157,7 +157,7 @@ private fun ContenidoEntradas(r: ResumenEvento) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(piel.destacado, RoundedCornerShape(Radio.Tarjeta))
+                .background(v4Degradado("puerta"), RoundedCornerShape(Radio.Tarjeta))
                 .padding(vertical = Esp.L, horizontal = Esp.L),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -178,7 +178,7 @@ private fun ContenidoEntradas(r: ResumenEvento) {
             Dato(
                 "Última hora",
                 if (t.adentroUltimaHora > 0) "+${FormatoEquipo.entero(t.adentroUltimaHora)}" else "0",
-                if (t.adentroUltimaHora > 0) VerdePromotor else piel.tintaSuave,
+                if (t.adentroUltimaHora > 0) ColorPromotor else piel.tintaSuave,
                 Modifier.weight(1f),
             )
             Dato("Por entrar", FormatoEquipo.entero(porEntrar), piel.tinta, Modifier.weight(1f))
@@ -210,12 +210,12 @@ private fun PuertaPorDia(puerta: List<DiaPuerta>) {
             if (apilado) {
                 FilaDato("Entraron", FormatoEquipo.entero(d.entradas))
                 FilaDato("Salieron", FormatoEquipo.entero(d.salidas))
-                FilaDato("Adentro", FormatoEquipo.entero(d.adentro), fuerte = true, colorValor = VerdePromotor)
+                FilaDato("Adentro", FormatoEquipo.entero(d.adentro), fuerte = true, colorValor = ColorPromotor)
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
                     CifraDePuerta("Entraron", d.entradas, piel.tinta, Modifier.weight(1f))
                     CifraDePuerta("Salieron", d.salidas, piel.tinta, Modifier.weight(1f))
-                    CifraDePuerta("Adentro", d.adentro, VerdePromotor, Modifier.weight(1f))
+                    CifraDePuerta("Adentro", d.adentro, ColorPromotor, Modifier.weight(1f))
                 }
             }
         }

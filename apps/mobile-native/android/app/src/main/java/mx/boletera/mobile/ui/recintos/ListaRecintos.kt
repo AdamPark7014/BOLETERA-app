@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.ui.v4.v4FondoDeModulo
 import mx.boletera.mobile.ui.v4.sinPuntoAlInicio
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -200,7 +201,7 @@ fun ListaRecintos(
         return
     }
 
-    Column(Modifier.fillMaxSize().background(c.bg)) {
+    Column(Modifier.fillMaxSize().v4FondoDeModulo(c.bg)) {
         val acciones: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
             if (estado is Carga.Listo) V4BotonIcono(V4Gl.ArrowClockwise, "Actualizar la lista", { vm.cargar() })
             if (ancha) {

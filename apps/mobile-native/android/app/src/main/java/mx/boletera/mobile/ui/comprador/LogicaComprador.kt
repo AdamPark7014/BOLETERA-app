@@ -279,9 +279,29 @@ fun interpretarZona(o: OfferCard): ZonaVista {
     return ZonaVista(o, nivel, detalle, limitada)
 }
 
+/** El lado de una zona: «Luneta Derecha», «Balcón Superior Central». */
+private val LADO_DE_ZONA = Regex("\\s+(central|centro|derech[oa]|izquierd[oa]|norte|sur|oriente|poniente)$", RegexOption.IGNORE_CASE)
+
+/**
+ * Junta los lados de una misma zona cuando cuestan lo mismo, como en la web (`juntarLados`): «Luneta Central, Derecha e Izquierda» a un
+ * solo precio es un nivel, «Luneta», y el lado se elige adentro. Con otro precio, o si el lado ya trae secciones, se quedan separadas.
+ */
+private fun juntarLados(zonas: List<ZonaVista>): List<ZonaVista> {
+    val porNivel = zonas.groupBy { it.nivel }
+    val seJuntan = porNivel.keys.groupBy { it.replace(LADO_DE_ZONA, "") }.filterValues { lados ->
+        val suyas = lados.flatMap { porNivel.getValue(it) }
+        lados.size > 1 && suyas.size == lados.size && suyas.all { it.detalle.isBlank() } && suyas.map { it.oferta.allInPrice }.distinct().size == 1
+    }
+    return zonas.map { z ->
+        val base = z.nivel.replace(LADO_DE_ZONA, "")
+        if (base in seJuntan && base != z.nivel) z.copy(nivel = base, detalle = z.nivel.substring(base.length).trim())
+        else z
+    }
+}
+
 /** Niveles del más barato al más caro; dentro de cada uno, las zonas por precio y luego por número. */
 fun agruparZonas(ofertas: List<OfferCard>): List<NivelZonas> =
-    ofertas.map { interpretarZona(it) }
+    juntarLados(ofertas.map { interpretarZona(it) })
         .groupBy { it.nivel }
         .map { (nivel, zonas) ->
             NivelZonas(

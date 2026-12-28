@@ -282,12 +282,14 @@ fun V4Chip(
     val c = LocalV4.current
     val forma = RoundedCornerShape(50)
     val fondo by animateColorAsState(if (seleccionado) c.ink else c.card, tween(220), label = "v4-chip")
-    val letra = if (seleccionado) c.onInk else c.tx
+    // Dentro de un módulo la elegida va en su color, como los filtros y el selector.
+    val pintada = if (seleccionado) v4ModuloQuePinta() else null
+    val letra = if (pintada != null) Color.White else if (seleccionado) c.onInk else c.tx
     Row(
         modifier
             .heightIn(min = 40.dp)
             .clip(forma)
-            .background(fondo)
+            .then(if (pintada != null) Modifier.background(v4Degradado(pintada)) else Modifier.background(fondo))
             .border(1.dp, if (seleccionado) Color.Transparent else c.line2, forma)
             .selectable(selected = seleccionado, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),

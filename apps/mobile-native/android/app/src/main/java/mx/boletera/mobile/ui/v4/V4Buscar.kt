@@ -158,7 +158,7 @@ fun V4BuscarScreen(
         Column(Modifier.fillMaxSize().imePadding()) {
             // La cabecera queda fija: lo que se desliza no pasa por debajo del reloj ni del campo.
             Column(
-                Modifier.fillMaxWidth().background(c.bg).statusBarsPadding().padding(top = 8.dp, bottom = 12.dp),
+                Modifier.fillMaxWidth().v4FondoDeModulo(c.bg).statusBarsPadding().padding(top = 8.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (!enfocado) {

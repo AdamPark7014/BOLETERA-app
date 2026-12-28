@@ -89,6 +89,11 @@ import mx.boletera.mobile.ui.comun.escribirCorreo
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4BarraInferior
 import mx.boletera.mobile.ui.v4.V4DesvanecidoAbajo
+import mx.boletera.mobile.ui.v4.V4EnModulo
+import androidx.compose.ui.draw.drawBehind
+import mx.boletera.mobile.ui.v4.rememberV4Bano
+import mx.boletera.mobile.ui.v4.v4AcentoDelModulo
+import mx.boletera.mobile.ui.v4.v4FondoDeModulo
 import mx.boletera.mobile.ui.v4.V4RielFlotante
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.v4.V4EquipoTema
@@ -110,12 +115,9 @@ private const val REFRESCO_EVENTOS_MS = 60_000L
 /** A quién le escribe un promotor sin acceso o con dudas. */
 internal const val CORREO_DE_SOPORTE = "soporte@boletera.com"
 
-/**
- * El color de los datos del perfil (barras, anillos, fichas): el champaña de la marca, como en el iPhone; más hondo en Marfil para que
- * también se lea en cifras. Conserva el nombre de antes («VerdePromotor») para no tocar cada pantalla; ya no es verde.
- */
-internal val VerdePromotor: Color
-    @Composable get() = if (LocalV4.current.oscuro) V4Oro.C300 else V4Oro.C600
+/** El color de los datos (barras, anillos, curvas): orquídea en Ventas y azul en Entradas, el de su módulo, como en el iPhone. */
+internal val ColorPromotor: Color
+    @Composable get() = v4AcentoDelModulo()
 
 /** El champaña que se lee sobre la tarjeta oscura (anillo y cifras): el de la marca, en lugar del verde menta de antes. */
 internal val MentaPromotor: Color = V4Oro.C300
@@ -187,9 +189,9 @@ private fun PromotorRaiz(
     val pestanaActual = if (pestana in visibles) pestana else PESTANA_VENTAS
     // La barra flotante del diseño v4 (la misma del comprador): Ventas · Entradas · Perfil.
     val pestanasV4 = listOf(
-        V4Pestana(PESTANA_VENTAS.toString(), "Ventas", V4GlEquipo.ChartLineUpRegular, V4GlEquipo.ChartLineUpFill),
-        V4Pestana(PESTANA_ENTRADAS.toString(), "Entradas", V4GlEquipo.DoorRegular, V4GlEquipo.DoorBold),
-        V4Pestana(PESTANA_PERFIL.toString(), "Perfil", V4Gl.UserCircle, V4Gl.UserCircleFill),
+        V4Pestana(PESTANA_VENTAS.toString(), "Ventas", V4GlEquipo.ChartLineUpRegular, V4GlEquipo.ChartLineUpFill, modulo = "promotor"),
+        V4Pestana(PESTANA_ENTRADAS.toString(), "Entradas", V4GlEquipo.DoorRegular, V4GlEquipo.DoorBold, modulo = "puerta"),
+        V4Pestana(PESTANA_PERFIL.toString(), "Perfil", V4Gl.UserCircle, V4Gl.UserCircleFill, modulo = "equipo"),
     )
 
     val primerNombre = session.userName()?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
@@ -201,6 +203,8 @@ private fun PromotorRaiz(
         return
     }
 
+    // Cada pestaña lleva el color de su módulo arriba y en sus datos; el Perfil se queda con el fondo de siempre.
+    V4EnModulo(when (pestanaActual) { PESTANA_VENTAS -> "promotor"; PESTANA_ENTRADAS -> "puerta"; else -> null }) {
     Scaffold(
         containerColor = piel.fondo,
         snackbarHost = {
@@ -223,7 +227,7 @@ private fun PromotorRaiz(
             }
         },
     ) { pad ->
-        Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
+        Row(Modifier.v4FondoDeModulo(LocalV4.current.bg).padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
         if (conRiel) {
             // El mismo riel flotante de Taquilla y Puerta.
             V4RielFlotante(
@@ -282,7 +286,7 @@ private fun PromotorRaiz(
                 if (verAccesos) HojaAccesos(salaApi, alSinSesion) { verAccesos = false }
             } else {
                 // El contenido no pasa de 720 dp y va centrado: en tableta ya no son botones y tarjetas de 1,450 px.
-                ColumnaCentrada(Modifier.background(piel.fondo), maximo = ANCHO_MAXIMO_CONTENIDO_DP.dp) {
+                ColumnaCentrada(maximo = ANCHO_MAXIMO_CONTENIDO_DP.dp) {
                 Column(Modifier.fillMaxSize()) {
                     // Con eventos a la vista el saludo viaja dentro de lo que se desplaza: la banda fija es solo el título y deja de
                     // comerse una línea permanente de alto (A6-PROMOTOR-02). En los estados de una sola pantalla se queda en la banda.
@@ -332,6 +336,7 @@ private fun PromotorRaiz(
             }
         }
         }
+    }
     }
 }
 
@@ -511,11 +516,12 @@ private fun ConEvento(
         avisar?.invoke(if (conBarra) EventoEnCabecera(actual.titulo, if (lista.size > 1) ({ hoja = true }) else null) else null)
     }
     DisposableEffect(Unit) { onDispose { avisar?.invoke(null) } }
-    Column(Modifier.fillMaxSize().background(piel.fondo)) {
+    Column(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible = conBarra && eventoArriba == null) {
             BarraDeEvento(actual, puedeCambiar = lista.size > 1) { hoja = true }
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        val bano = rememberV4Bano(LocalV4.current.bg)
+        Box(Modifier.weight(1f).fillMaxWidth().then(bano.siSeMueve)) {
             if (pestana == PESTANA_VENTAS) {
                 VentasPantalla(resumen, tipos, matriz, promotor, snackbar, encabezado = tarjetaDelEvento, scroll = scrollVentas, gestion = gestion)
             } else {
@@ -525,7 +531,7 @@ private fun ConEvento(
             Box(
                 Modifier.fillMaxWidth().height(24.dp)
                     .graphicsLayer { alpha = (scroll.value / 24.dp.toPx()).coerceIn(0f, 1f) }
-                    .background(Brush.verticalGradient(listOf(piel.fondo, piel.fondo.copy(alpha = 0f)))),
+                    .drawBehind { bano.en(0f).let { drawRect(Brush.verticalGradient(listOf(it, it.copy(alpha = 0f)))) } },
             )
             V4DesvanecidoAbajo(piel.fondo)
         }
@@ -548,7 +554,7 @@ private fun ConEvento(
                             .padding(vertical = Esp.S),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        PosterDeEvento(e.imagen, e.titulo, e.empieza, ancho = 48.dp, color = VerdePromotor, conFecha = false, zona = e.zona)
+                        PosterDeEvento(e.imagen, e.titulo, e.empieza, ancho = 48.dp, color = ColorPromotor, conFecha = false, zona = e.zona)
                         Spacer(Modifier.width(Esp.M))
                         Column(Modifier.weight(1f)) {
                             Texto(e.titulo, peso = FontWeight.SemiBold, maxLineas = 2)
@@ -563,7 +569,7 @@ private fun ConEvento(
                             )
                         }
                         if (activo) {
-                            Icon(Icons.Outlined.Check, contentDescription = "Evento abierto", tint = VerdePromotor)
+                            Icon(Icons.Outlined.Check, contentDescription = "Evento abierto", tint = ColorPromotor)
                         }
                     }
                 }
@@ -582,11 +588,9 @@ internal fun barraDeEventoVisible(desplazadoPx: Int, altoTarjetaPx: Int): Boolea
 /** La barra fija de 48 dp: el nombre del evento en un renglón y el ícono de cambio. */
 @Composable
 private fun BarraDeEvento(evento: EventoLista, puedeCambiar: Boolean, onClick: () -> Unit) {
-    val piel = LocalPiel.current
     Row(
         Modifier
             .fillMaxWidth()
-            .background(piel.fondo)
             .then(if (puedeCambiar) Modifier.clickable(role = Role.Button, onClickLabel = "Cambiar de evento", onClick = onClick) else Modifier)
             .heightIn(min = 48.dp)
             .padding(horizontal = Esp.Margen),
@@ -595,7 +599,7 @@ private fun BarraDeEvento(evento: EventoLista, puedeCambiar: Boolean, onClick: (
         Texto(evento.titulo, peso = FontWeight.SemiBold, maxLineas = 1, modifier = Modifier.weight(1f))
         if (puedeCambiar) {
             Spacer(Modifier.width(Esp.S))
-            Icon(Icons.Outlined.UnfoldMore, contentDescription = "Cambiar de evento", tint = VerdePromotor)
+            Icon(Icons.Outlined.UnfoldMore, contentDescription = "Cambiar de evento", tint = ColorPromotor)
         }
     }
 }
@@ -619,7 +623,7 @@ private fun SelectorEvento(evento: EventoLista, indice: Int, total: Int, margen:
         relleno = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(Modifier.heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-            PosterDeEvento(evento.imagen, evento.titulo, evento.empieza, ancho = 54.dp, color = VerdePromotor, conFecha = false, zona = evento.zona)
+            PosterDeEvento(evento.imagen, evento.titulo, evento.empieza, ancho = 54.dp, color = ColorPromotor, conFecha = false, zona = evento.zona)
             Spacer(Modifier.width(Esp.M))
             Column(Modifier.weight(1f)) {
                 Text(evento.titulo, color = c.tx, style = V4Letra.Strong.copy(fontSize = 17.sp, lineHeight = 23.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -643,7 +647,7 @@ private fun CabeceraDelPromotor(titulo: String, subtitulo: String, compacta: Boo
     // Acostado una sola fila: el título y, a su derecha, quién eres o el evento que estás viendo. Alto fijo: nada brinca al desplazar.
     if (compacta) {
         Row(
-            Modifier.fillMaxWidth().background(c.bg).heightIn(min = 48.dp).padding(horizontal = Esp.Margen),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = Esp.Margen),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(titulo, color = c.tx, style = V4Letra.Section, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -660,14 +664,14 @@ private fun CabeceraDelPromotor(titulo: String, subtitulo: String, compacta: Boo
                     Text(evento.titulo, color = c.tx2, style = V4Letra.Strong, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (evento.alCambiar != null) {
                         Spacer(Modifier.width(Esp.S))
-                        Icon(Icons.Outlined.UnfoldMore, contentDescription = "Cambiar de evento", tint = VerdePromotor)
+                        Icon(Icons.Outlined.UnfoldMore, contentDescription = "Cambiar de evento", tint = ColorPromotor)
                     }
                 }
             }
         }
         return
     }
-    Column(Modifier.fillMaxWidth().background(c.bg).padding(horizontal = Esp.Margen).padding(top = 12.dp, bottom = 6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = Esp.Margen).padding(top = 12.dp, bottom = 6.dp)) {
         mx.boletera.mobile.ui.comun.ConLetraAcotada {
             Text(titulo, color = c.tx, style = V4Letra.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }

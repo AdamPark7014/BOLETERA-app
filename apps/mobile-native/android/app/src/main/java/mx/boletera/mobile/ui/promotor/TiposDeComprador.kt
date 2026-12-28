@@ -109,7 +109,7 @@ private fun FilaDeTipo(t: TipoVendido, abierta: Boolean, alTocar: () -> Unit) {
             }
         }
         Spacer(Modifier.height(Esp.S))
-        BarraAvance(avanceDeTipo(t.porcentaje), VerdePromotor)
+        BarraAvance(avanceDeTipo(t.porcentaje), ColorPromotor)
         Spacer(Modifier.height(Esp.Mini))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Texto(FormatoEquipo.boletos(t.boletos), Modifier.weight(1f).padding(end = Esp.S), color = piel.tintaSuave, tam = 14.sp, tabular = true)

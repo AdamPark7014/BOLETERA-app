@@ -209,7 +209,7 @@ private fun FilaDeComprador(c: Comprador, onClick: () -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // El mismo avatar que en Órdenes: iniciales sobre el color del evento de su última compra.
             val clave = c.ordenesRecientes.firstOrNull()?.let { it.eventoId ?: it.evento }?.takeIf { it.isNotBlank() } ?: c.titulo
-            V4AvatarIniciales(inicialesDe(c.nombre, c.correo), v4MatizDe(clave), Modifier.padding(end = Esp.M), tam = 44.dp)
+            V4AvatarIniciales(inicialesDe(c.nombre, c.correo), v4MatizDe(clave), Modifier.padding(end = Esp.M), tam = 44.dp, modulo = "compradores")
             Column(Modifier.weight(1f).padding(end = Esp.S)) {
                 Texto(c.titulo, peso = FontWeight.SemiBold, maxLineas = if (apilada) 3 else 1)
                 c.correo?.let { if (c.titulo != it) Texto(it, tam = 14.sp, color = piel.tintaSuave, maxLineas = if (apilada) 3 else 1) }

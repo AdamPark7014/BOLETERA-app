@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.ui.v4.v4FondoDeModulo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -66,7 +67,7 @@ internal fun BloquearButacas(vm: EditorVM, onAtras: () -> Unit, onSesionVencida:
     val c = LocalV4.current
     val hayCambios = vm.historial.sinGuardar || vm.propuesta != null
 
-    Column(Modifier.fillMaxSize().background(c.bg)) {
+    Column(Modifier.fillMaxSize().v4FondoDeModulo(c.bg)) {
         if (hayCambios) {
             BarraRec("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
             VacioRec(

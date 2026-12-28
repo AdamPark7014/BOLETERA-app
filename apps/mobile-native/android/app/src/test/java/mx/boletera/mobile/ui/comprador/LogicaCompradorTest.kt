@@ -245,6 +245,22 @@ class LogicaCompradorTest {
     }
 
     @Test
+    fun losLadosDeUnaZonaSeJuntanSoloSiCuestanLoMismo() {
+        val juntas = agruparZonas(
+            listOf(oferta("1", "Luneta Central", 900.0), oferta("2", "Luneta Derecha", 900.0), oferta("3", "Luneta Izquierda", 900.0), oferta("4", "Balcón", 500.0)),
+        )
+        assertEquals(listOf("Balcón", "Luneta"), juntas.map { it.nombre })
+        assertEquals(listOf("Central", "Derecha", "Izquierda"), juntas[1].zonas.map { it.detalle })
+
+        val otroPrecio = agruparZonas(listOf(oferta("1", "Luneta Central", 1200.0), oferta("2", "Luneta Derecha", 900.0)))
+        assertEquals(listOf("Luneta Derecha", "Luneta Central"), otroPrecio.map { it.nombre })
+
+        // Con secciones numeradas cada lado conserva su rejilla de números.
+        val conSecciones = agruparZonas(listOf(oferta("1", "Grada Norte · 101", 900.0), oferta("2", "Grada Sur · 201", 900.0)))
+        assertEquals(listOf("Grada Norte", "Grada Sur"), conSecciones.map { it.nombre })
+    }
+
+    @Test
     fun laDisponibilidadSoloSeDiceCuandoImporta() {
         assertEquals("Agotada", etiquetaDisponibilidad(oferta("1", "A", 100.0, quedan = 0)))
         assertEquals("Agotada", etiquetaDisponibilidad(oferta("1", "A", 100.0, disponible = false)))

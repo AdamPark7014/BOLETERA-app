@@ -191,7 +191,7 @@ private fun ListaDeAbonos(lista: List<AbonoAdmin>, onAbrir: (String) -> Unit) {
             )
             if (a.cupo > 0) {
                 Spacer(Modifier.height(Esp.S))
-                BarraAvance(a.avance, piel.acento)
+                BarraAvance(a.avance, mx.boletera.mobile.ui.v4.v4AcentoDelModulo())
                 Spacer(Modifier.height(Esp.Mini))
                 Texto("${FormatoEquipo.entero(a.vendidos)} de ${FormatoEquipo.entero(a.cupo)} vendidos", tam = 14.sp, color = piel.tintaSuave, tabular = true)
             }

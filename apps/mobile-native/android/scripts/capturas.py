@@ -1777,7 +1777,7 @@ def admin(p: Pantalla) -> None:
         abrir_modulo(p, "Mensajes")
         p.captura("mensajes", ["abrimos puertas", "Estás al día"], t=30, extra_espera=1.5)
         if p.tocar_si_hay("abrimos puertas"):
-            p.captura("mensajes-conversacion", ["Escribe tu respuesta"], t=20, extra_espera=1.5)
+            p.captura("mensajes-conversacion", ["Tu respuesta", "Escribe tu respuesta"], t=20, extra_espera=1.5)
             p.atras()
             time.sleep(1)
         p.atras()
@@ -2034,7 +2034,7 @@ def reportes_y_perfil(p: Pantalla, rec, en_barra: bool) -> None:
     with Paso(p, "mas", rec):
         rec()
         abrir_mas(p)
-        p.captura("mas", ["Tu cuenta y ajustes", "Comisiones e IVA", "Reembolsos"], t=10)
+        p.captura("mas", ["Favoritos", "Comisiones e IVA", "Tu cuenta y ajustes"], t=20)
     with Paso(p, "perfil", rec):
         abrir_modulo(p, "Tu cuenta y ajustes")
         p.esperar(["Cambiar de perfil", "Mi cuenta"], t=20)

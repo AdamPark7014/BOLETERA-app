@@ -52,7 +52,7 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4Negro
-import mx.boletera.mobile.ui.v4.V4Oro
+import mx.boletera.mobile.ui.v4.v4AcentoDelModulo
 import mx.boletera.mobile.ui.v4.V4AvisoDeActualizacion
 import mx.boletera.mobile.ui.v4.V4BarraPlegadaDeEvento
 import mx.boletera.mobile.ui.v4.V4BarrasDeDias
@@ -483,7 +483,7 @@ private fun FilaGrupo(nombre: String, zonas: List<ZonaResumen>, abierto: Boolean
             )
         }
         Spacer(Modifier.height(Esp.S))
-        BarraAvance(if (capacidad <= 0) 0f else vendidos.toFloat() / capacidad, V4Oro.C500)
+        BarraAvance(if (capacidad <= 0) 0f else vendidos.toFloat() / capacidad, v4AcentoDelModulo())
     }
 }
 
@@ -514,7 +514,7 @@ private fun FilaZona(z: ZonaResumen, conIngreso: Boolean, modifier: Modifier = M
             }
         }
         Spacer(Modifier.height(Esp.S))
-        BarraAvance(z.avance, V4Oro.C500)
+        BarraAvance(z.avance, v4AcentoDelModulo())
     }
 }
 
