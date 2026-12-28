@@ -3,13 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
-## 28-12-2026 15:40 UTC · claude-code (hilo de la tienda y el panel) · tercera tanda: lugares, pago y perfiles
+## 28-12-2026 16:10 UTC · claude-code (hilo de la tienda y el panel) · dos capataces nuevos y estado de cuenta
 
-- **Tienda nueva** (`007439e9`): los lugares elegidos se dicen con zona, fila y asiento, y en el 3D llevan el letrero «Tus lugares»; la tableta vertical abre en el plano, con los precios por zona arriba; el pago muestra el desglose y «Pagar» sin bajar.
-- **Panel nuevo** (`04fcb840`): portal del promotor por módulos (Resumen, Ventas, Zonas, Aforo, Reportes, Sala, Accesos); en finanzas, Módulos abre con Dinero y Reembolsos usa el nombre corto; Hoy ya no pone seña verde contra un periodo casi vacío (dice «Antes $640.00»); en Equipo, «Dar de baja» va en el menú de cada persona; lo vendido por debajo de 1 % dice «<1 %», no 0.
-- **Compartido con taquilla:** `packages/ui/src/sistema/sistema.scss` acepta `data-v4-suelto` para que una pantalla v4 conserve sus espacios. Sin ese atributo nada cambia.
-- **Pruebas:** tienda 292, panel 262, tipos limpios. Fotos de la copia local en claro (390, 820, 1366; algunas en 1920) y en oscuro (promotor a 390, administrador a 1366).
-- **Pendiente:** otra ronda de revisores que no escribieron el código. No se publicó nada; los dos diseños siguen apagados.
+- **Calificación** de dos revisores que no escribieron el código, sobre fotos de la copia local: tienda 6 y 6.5; panel 5 y 5.
+- **Estado de cuenta del promotor** (`127eeeb3`): usa el mismo criterio que la liquidación. La venta sale de las partidas menos el descuento, del reembolso solo sale la parte del boleto y la reventa no entra. Cuatro pruebas nuevas. No se vio en pantalla: el API local corre una compilación anterior.
+- **Panel** (`384db123`): Hoy de Finanzas ya no trae avisos de inventario; la sección activa se distingue en oscuro.
+- **Pendiente del panel:** un solo juego de íconos (Hoy en 3D, Módulos planos), mismos periodos en todas las pantallas, Ventas del promotor con gráfica, Equipo más compacto en teléfono.
+- **Pendiente de la tienda:** plano más grande en 390, nombre en todas las secciones, contornos lisos, cámara fija en 1920 al elegir.
+- No se publicó nada; los dos diseños siguen apagados.
 
 ## 28-12-2026 15:40 UTC · claude-code (hilo de la tienda y el panel) · tercera tanda: lugares, pago y perfiles
 
