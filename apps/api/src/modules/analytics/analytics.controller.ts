@@ -1,6 +1,6 @@
 import { Controller, Post, Get, Body, Param, UseGuards, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { AnalyticsService } from './analytics.service';
+import { AnalyticsService, type PromoterPeriod } from './analytics.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -42,7 +42,7 @@ export class AnalyticsController {
   @ApiOperation({ summary: 'Get promoter dashboard' })
   async getPromoterDashboard(
     @Param('organizationId') organizationId: string,
-    @Query('period') period?: 'DAY' | 'WEEK' | 'MONTH'
+    @Query('period') period?: PromoterPeriod
   ) {
     return await this.analyticsService.getPromoterDashboard(organizationId, period);
   }

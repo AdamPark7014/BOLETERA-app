@@ -443,6 +443,20 @@ describe('AnalyticsService · días en hora de México y una sola fecha de venta
     expect(startOf(month.prisma.order.findMany.mock.calls[0][0])).toBe('2026-12-01T06:00:00.000Z');
   });
 
+  it.each([
+    ['7d', '2026-12-13T06:00:00.000Z'],
+    ['30d', '2026-11-20T06:00:00.000Z'],
+    ['90d', '2026-09-21T06:00:00.000Z'],
+  ] as const)(
+    'los últimos %s cuentan hoy y empiezan a las 00:00 de México',
+    async (periodo, desde) => {
+      const { prisma, service } = build([order()]);
+      const r = await service.getPromoterDashboard('org', periodo);
+      expect(startOf(prisma.order.findMany.mock.calls[0][0])).toBe(desde);
+      expect(r.period).toBe(periodo);
+    }
+  );
+
   it('los mejores eventos usan la misma fecha de venta', async () => {
     const { prisma, service } = build([order()]);
     await service.getPromoterDashboard('org', 'MONTH');

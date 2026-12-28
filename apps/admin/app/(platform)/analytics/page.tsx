@@ -17,9 +17,10 @@ import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { Segment } from '../events/_ticket/controls';
 import styles from '../events/_ticket/frame.module.scss';
 import { formatCount, formatWhen } from '../events/_ticket/read';
+import { usePanelNuevo } from '../../sistema/_panel/contexto';
 import own from './analytics.module.scss';
 
-type Period = 'DAY' | 'WEEK' | 'MONTH';
+type Period = 'DAY' | 'WEEK' | 'MONTH' | '7d' | '30d' | '90d';
 
 const PERIODS: { value: Period; label: string; phrase: string }[] = [
   { value: 'DAY', label: 'Día', phrase: 'hoy' },
@@ -27,7 +28,15 @@ const PERIODS: { value: Period; label: string; phrase: string }[] = [
   { value: 'MONTH', label: 'Mes', phrase: 'este mes' },
 ];
 
-const PERIOD_OPTIONS = PERIODS.map(({ value, label }) => ({ value, label }));
+/** Panel nuevo: los mismos periodos que Hoy, Ventas y Reportes, para que las cifras se puedan comparar. */
+const PERIODOS_PANEL: typeof PERIODS = [
+  { value: 'DAY', label: 'Hoy', phrase: 'de hoy' },
+  { value: '7d', label: '7 días', phrase: 'de los últimos 7 días' },
+  { value: '30d', label: '30 días', phrase: 'de los últimos 30 días' },
+  { value: '90d', label: '90 días', phrase: 'de los últimos 90 días' },
+];
+
+const opciones = (lista: typeof PERIODS) => lista.map(({ value, label }) => ({ value, label }));
 
 type PromoterDashboard = {
   organizationId: string;
@@ -81,7 +90,9 @@ export default function AnalyticsPage() {
 
 function AnaliticaBody() {
   const session = useSession();
-  const [period, setPeriod] = useState<Period>('MONTH');
+  const nuevo = usePanelNuevo();
+  const periodos = nuevo ? PERIODOS_PANEL : PERIODS;
+  const [period, setPeriod] = useState<Period>(nuevo ? '30d' : 'MONTH');
   const [data, setData] = useState<PromoterDashboard | null>(null);
   const [events, setEvents] = useState<EventRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -137,7 +148,7 @@ function AnaliticaBody() {
     );
   }
 
-  const phrase = PERIODS.find((item) => item.value === period)?.phrase ?? '';
+  const phrase = periodos.find((item) => item.value === period)?.phrase ?? '';
 
   return (
     <section>
@@ -153,7 +164,12 @@ function AnaliticaBody() {
       </header>
       <div className={own.toolbar}>
         <div className={own.seg}>
-          <Segment label="Periodo" value={period} options={PERIOD_OPTIONS} onChange={setPeriod} />
+          <Segment
+            label="Periodo"
+            value={period}
+            options={opciones(periodos)}
+            onChange={setPeriod}
+          />
         </div>
       </div>
       {error ? (

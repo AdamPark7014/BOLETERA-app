@@ -23,6 +23,8 @@ import {
 } from '../../common/sales';
 import { REAL_EVENT } from '../../common/sample-event';
 
+export type PromoterPeriod = 'DAY' | 'WEEK' | 'MONTH' | '7d' | '30d' | '90d';
+
 @Injectable()
 export class AnalyticsService {
   private logger = new Logger(AnalyticsService.name);
@@ -97,7 +99,7 @@ export class AnalyticsService {
 
   // ==================== PROMOTER DASHBOARD ====================
 
-  async getPromoterDashboard(organizationId: string, period?: 'DAY' | 'WEEK' | 'MONTH') {
+  async getPromoterDashboard(organizationId: string, period?: PromoterPeriod) {
     const org = await this.prisma.organization.findUnique({
       where: { id: organizationId },
       include: { events: true },
@@ -499,13 +501,20 @@ export class AnalyticsService {
       .slice(0, 5);
   }
 
-  /** Inicio del periodo en hora de México: hoy a las 00:00, el domingo de esta semana o el día 1 del mes. */
+  /**
+   * Inicio del periodo en hora de México: hoy a las 00:00, el domingo de esta semana, el día 1 del mes, o los últimos
+   * 7, 30 o 90 días contando hoy (los mismos que usan Hoy, Ventas y Reportes del panel).
+   */
   private getPeriodStartDate(now: Date, period?: string): Date {
     switch (period) {
       case 'DAY':
         return mexicoDayStart(now);
       case 'WEEK':
         return mexicoWeekStart(now);
+      case '7d':
+      case '30d':
+      case '90d':
+        return new Date(mexicoDayStart(now).getTime() - (parseInt(period, 10) - 1) * 86_400_000);
       case 'MONTH':
       default:
         return mexicoMonthStart(now);
