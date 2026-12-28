@@ -83,8 +83,7 @@ extension CapturasUITests {
             volcar("sin-impresora")
         }
         // Abierta taparía lo que sigue.
-        let cerrar = porId("taquilla.imprimir.cerrar")
-        if !(cerrar.exists && cerrar.tocable && tocar(cerrar)) { cerrarHoja() }
+        cerrarHoja()
         pausa(1)
     }
 
@@ -109,7 +108,7 @@ extension CapturasUITests {
             pausa(1.5)
             capturar("impresora-ficha")
             capturarAlFinal("impresora-ficha-abajo", maximo: 4, avisar: false)
-            cancelarHoja("Cancelar")
+            cerrarHoja()
             pausa(1)
         } else {
             omitir("impresora-ficha: no se abrió «Caja 1»")

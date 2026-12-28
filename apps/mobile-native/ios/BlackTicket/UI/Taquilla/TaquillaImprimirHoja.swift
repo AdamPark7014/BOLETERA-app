@@ -4,7 +4,6 @@ import SwiftUI
 @MainActor
 struct TaquillaImprimirHoja: View {
     @Environment(\.piel) private var piel
-    @Environment(\.dismiss) private var cerrar
     @Environment(SessionStore.self) private var sesion
 
     let orderId: String
@@ -29,46 +28,31 @@ struct TaquillaImprimirHoja: View {
 
     var body: some View {
         let colores: BtColores = piel.bt
-        ScrollView {
-            VStack(alignment: .leading, spacing: BtEspacio.s4) {
-                Text("Imprimir boletos")
-                    .v4Rol(BtLetra.headline)
-                    .foregroundStyle(colores.text1)
-                    .accessibilityAddTraits(.isHeader)
-                if modelo.cargando {
-                    EstadoCargandoView(texto: "Buscando tus impresoras…")
-                } else if modelo.faltaEnServidor, let aviso = modelo.falloDeCarga {
-                    Text(aviso)
-                        .v4Rol(BtLetra.body)
-                        .foregroundStyle(colores.text2)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else if let fallo = modelo.falloDeCarga {
-                    EstadoErrorView(mensaje: fallo) { Task { await modelo.cargar(orderId: orderId) } }
-                } else {
-                    contenido(colores)
-                }
+        NegHojaMarco(titulo: "Imprimir boletos", puedeCerrar: !modelo.imprimiendo) {
+            if modelo.cargando {
+                EstadoCargandoView(texto: "Buscando tus impresoras…")
+            } else if modelo.faltaEnServidor, let aviso = modelo.falloDeCarga {
+                Text(aviso)
+                    .v4Rol(BtLetra.body)
+                    .foregroundStyle(colores.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let fallo = modelo.falloDeCarga {
+                EstadoErrorView(mensaje: fallo) { Task { await modelo.cargar(orderId: orderId) } }
+            } else {
+                contenido(colores)
             }
-            .padding(BtEspacio.margen)
-            .frame(maxWidth: 560, alignment: .leading)
-            .frame(maxWidth: .infinity)
-        }
-        .background(colores.canvas.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            TaquillaBarraInferior(enFilaApaisado: true) {
-                if modelo.elegida != nil {
-                    BotonBT(
-                        titulo: tituloDelBoton, estilo: .primario, icono: "ph_ticket", cargando: modelo.imprimiendo,
-                        alto: BtTamano.botonQuiosco
-                    ) {
-                        Task { await modelo.imprimir(orderId: orderId) }
-                    }
-                    .accessibilityIdentifier("taquilla.imprimir.imprimir")
+        } pie: {
+            if modelo.elegida != nil {
+                BotonBT(
+                    titulo: tituloDelBoton, estilo: .primario, icono: "ph_ticket", cargando: modelo.imprimiendo,
+                    alto: BtTamano.botonQuiosco
+                ) {
+                    Task { await modelo.imprimir(orderId: orderId) }
                 }
-                TaquillaBotonCancelar(titulo: "Cerrar") { cerrar() }
-                    .disabled(modelo.imprimiendo)
-                    .accessibilityIdentifier("taquilla.imprimir.cerrar")
+                .accessibilityIdentifier("taquilla.imprimir.imprimir")
             }
         }
+        .v4Modulo("equipo")
         .interactiveDismissDisabled(modelo.imprimiendo)
         .task { await modelo.cargar(orderId: orderId) }
         .sheet(isPresented: $administrando, onDismiss: { modelo.olvidarAvisos() }) {
@@ -121,7 +105,6 @@ struct TaquillaImprimirHoja: View {
 @MainActor
 struct TaquillaImpresorasHoja: View {
     @Environment(\.piel) private var piel
-    @Environment(\.dismiss) private var cerrar
 
     @State private var modelo: ImpresionModelo
     @State private var editando: Edicion?
@@ -137,50 +120,36 @@ struct TaquillaImpresorasHoja: View {
 
     var body: some View {
         let colores: BtColores = piel.bt
-        ScrollView {
-            VStack(alignment: .leading, spacing: BtEspacio.s4) {
-                Text("Impresoras")
-                    .v4Rol(BtLetra.headline)
-                    .foregroundStyle(colores.text1)
-                    .accessibilityAddTraits(.isHeader)
-                if modelo.cargando {
-                    EstadoCargandoView(texto: "Buscando tus impresoras…")
-                } else if modelo.faltaEnServidor, let aviso = modelo.falloDeCarga {
-                    Text(aviso)
+        NegHojaMarco(titulo: "Impresoras") {
+            if modelo.cargando {
+                EstadoCargandoView(texto: "Buscando tus impresoras…")
+            } else if modelo.faltaEnServidor, let aviso = modelo.falloDeCarga {
+                Text(aviso)
+                    .v4Rol(BtLetra.body)
+                    .foregroundStyle(colores.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let fallo = modelo.falloDeCarga {
+                EstadoErrorView(mensaje: fallo) { Task { await modelo.cargar() } }
+            } else {
+                if modelo.impresoras.isEmpty {
+                    Text("Conecta la impresora al mismo Wi-Fi que los teléfonos y agrégala con su dirección.")
                         .v4Rol(BtLetra.body)
                         .foregroundStyle(colores.text2)
                         .fixedSize(horizontal: false, vertical: true)
-                } else if let fallo = modelo.falloDeCarga {
-                    EstadoErrorView(mensaje: fallo) { Task { await modelo.cargar() } }
-                } else {
-                    if modelo.impresoras.isEmpty {
-                        Text("Conecta la impresora al mismo Wi-Fi que los teléfonos y agrégala con su dirección.")
-                            .v4Rol(BtLetra.body)
-                            .foregroundStyle(colores.text2)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    ForEach(modelo.impresoras) { (i: Impresora) in
-                        fila(i, colores)
-                    }
+                }
+                ForEach(modelo.impresoras) { (i: Impresora) in
+                    fila(i, colores)
                 }
             }
-            .padding(BtEspacio.margen)
-            .frame(maxWidth: 560, alignment: .leading)
-            .frame(maxWidth: .infinity)
-        }
-        .background(colores.canvas.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            TaquillaBarraInferior(enFilaApaisado: true) {
-                if !modelo.faltaEnServidor {
-                    BotonBT(titulo: "Agregar impresora", estilo: .primario, icono: "ph_plus", alto: BtTamano.botonQuiosco) {
-                        editando = Edicion(actual: nil)
-                    }
-                    .accessibilityIdentifier("taquilla.impresoras.agregar")
+        } pie: {
+            if !modelo.faltaEnServidor {
+                BotonBT(titulo: "Agregar impresora", estilo: .primario, icono: "ph_plus", alto: BtTamano.botonQuiosco) {
+                    editando = Edicion(actual: nil)
                 }
-                TaquillaBotonCancelar(titulo: "Cerrar") { cerrar() }
-                    .accessibilityIdentifier("taquilla.impresoras.cerrar")
+                .accessibilityIdentifier("taquilla.impresoras.agregar")
             }
         }
+        .v4Modulo("equipo")
         .task { await modelo.cargar() }
         .sheet(item: $editando, onDismiss: { modelo.olvidarAvisos() }) { (e: Edicion) in
             TaquillaImpresoraFormulario(modelo: modelo, actual: e.actual).taquillaHoja(piel)
@@ -256,44 +225,29 @@ private struct TaquillaImpresoraFormulario: View {
 
     var body: some View {
         let colores: BtColores = piel.bt
-        ScrollView {
-            VStack(alignment: .leading, spacing: BtEspacio.s4) {
-                Text(id == nil ? "Agregar impresora" : "Impresora")
-                    .v4Rol(BtLetra.headline)
-                    .foregroundStyle(colores.text1)
-                    .accessibilityAddTraits(.isHeader)
-                CampoBT(titulo: "Nombre", texto: $nombre, marcador: "Caja 1", tamano: 17)
-                CampoBT(
-                    titulo: "Dirección IP", texto: $direccion, marcador: "192.168.1.50", teclado: .numbersAndPunctuation,
-                    mayusculas: .never, corregir: false, error: errorDeDireccion,
-                    ayuda: "Sale en la hoja de prueba que imprime la propia impresora.", tamanoAyuda: 16, tamano: 17
-                )
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Tipo").v4Rol(BtLetra.bodyStrong).foregroundStyle(colores.text1)
-                    ForEach(modelo.tipos, id: \.clave) { (t: TipoDeImpresora) in
-                        ImpresionFilaElegible(titulo: t.nombre, detalle: nil, elegida: t.clave == perfil) { perfil = t.clave }
-                    }
+        NegHojaMarco(titulo: id == nil ? "Agregar impresora" : "Impresora", puedeCerrar: !modelo.guardando && !modelo.imprimiendo) {
+            CampoBT(titulo: "Nombre", texto: $nombre, marcador: "Caja 1", tamano: 17)
+            CampoBT(
+                titulo: "Dirección IP", texto: $direccion, marcador: "192.168.1.50", teclado: .numbersAndPunctuation,
+                mayusculas: .never, corregir: false, error: errorDeDireccion,
+                ayuda: "Sale en la hoja de prueba que imprime la propia impresora.", tamanoAyuda: 16, tamano: 17
+            )
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Tipo").v4Rol(BtLetra.bodyStrong).foregroundStyle(colores.text1)
+                ForEach(modelo.tipos, id: \.clave) { (t: TipoDeImpresora) in
+                    ImpresionFilaElegible(titulo: t.nombre, detalle: nil, elegida: t.clave == perfil) { perfil = t.clave }
                 }
-                if let actual { acciones(actual) }
-                if let error = modelo.errorAlGuardar { BannerAviso(texto: error, tipo: .error, tamano: 16) }
             }
-            .padding(BtEspacio.margen)
-            .frame(maxWidth: 560, alignment: .leading)
-            .frame(maxWidth: .infinity)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .background(colores.canvas.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            TaquillaBarraInferior(enFilaApaisado: true) {
-                BotonBT(titulo: "Guardar", estilo: .primario, cargando: modelo.guardando, alto: BtTamano.botonQuiosco) {
-                    Task { await guardar() }
-                }
-                .disabled(!puedeGuardar)
-                .accessibilityIdentifier("taquilla.impresora.guardar")
-                TaquillaBotonCancelar { cerrar() }
-                    .disabled(modelo.guardando || modelo.imprimiendo)
+            if let actual { acciones(actual) }
+            if let error = modelo.errorAlGuardar { BannerAviso(texto: error, tipo: .error, tamano: 16) }
+        } pie: {
+            BotonBT(titulo: "Guardar", estilo: .primario, cargando: modelo.guardando, alto: BtTamano.botonQuiosco) {
+                Task { await guardar() }
             }
+            .disabled(!puedeGuardar)
+            .accessibilityIdentifier("taquilla.impresora.guardar")
         }
+        .v4Modulo("equipo")
         .interactiveDismissDisabled(modelo.guardando || modelo.imprimiendo)
         .task {
             await modelo.cargarTipos()
