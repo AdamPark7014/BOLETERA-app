@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 17:39 UTC · claude-code (hilo de la tienda y el panel) · íconos en 3D, ventas por día y vista de tus lugares
+
+- **Panel** (`77b176f7`): cada módulo tiene su ícono en 3D (16 dibujos nuevos y el de Reventa copiado de la tienda); se quitaron los planos. Módulos acomoda seis íconos por renglón.
+- **Promotor** (`77b176f7`): Resumen y Ventas traen gráfica por día, con los días sin venta en cero. Ventas ya no repite las tarjetas del Resumen: últimos 7 días, precio promedio y boletos por orden.
+- **Tienda** (`96dafafb`): plano con zonas de orilla lisa y su número impreso; en 3D el recinto abre quieto y, con «Mejor lugar», la cámara va atrás de los lugares con el escenario al fondo. Si el servicio tarda, la barra dice que está buscando.
+- **Pruebas locales:** tienda 295, panel 265, tipos y revisión de código sin errores. Visto en pantalla: compra a 390, 1366 y 1920; panel a 390 y 1366.
+- **Apagado para el público:** todo vive detrás de `TIENDA_GRANDE` y `SISTEMA_UNICO`; con los interruptores apagados las pantallas de siempre no cambian.
+- **Pendiente:** mismos periodos en todas las pantallas del panel, Equipo en teléfono, descargas en Reportes de Finanzas y otra calificación con revisores nuevos.
+
 ## 28-12-2026 17:18 UTC · claude-code (hilo de la app móvil) · iPhone con la letra al máximo: márgenes, fechas y barra inferior
 
 - **Repaso:** 48 capturas de iPhone con la letra más grande del sistema (entrada, comprador, administración, promotor y puerta).
