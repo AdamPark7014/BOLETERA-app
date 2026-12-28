@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 11:45 UTC · claude-code (hilo de la tienda y el panel) · «Mejor lugar» tapaba el pago
+
+- **`2e6db035`** (tienda, también la de hoy, no solo la nueva): al tocar «Mejor lugar» en el teléfono se abría sola la lista de zonas encima del total y de «Continuar al pago». Venía desde `1668f028`. Ahora solo se abre sola desde 1100 px; en teléfono la cantidad está junto al total y el nombre de la zona ya no se corta. En tableta caben evento y fecha completos.
+- **Pruebas:** nueva en Táctil (`tienda-plano.spec.ts`); compra recorrida en la copia local hasta la pantalla de pago en 390, 820, 1366 y 1920; tienda 287. CI y Táctil de `5b1ceece` en verde.
+- **Pendiente:** publicarla. No se publicó nada.
+
 ## 28-12 11:21 UTC 2026 · claude-code (hilo de caja) · Publicada en el servidor: ac53e579
 
 - **Sí de Adam (28-12 07:40 UTC):** «Si», a la pregunta de publicar ac53e579 con dos tablas nuevas, sin encender la tienda nueva, el panel nuevo ni el cobro real, aceptando que el panel de hoy está calificado 6 de 10.
