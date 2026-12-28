@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 20:22 UTC · claude-code (hilo de caja) · publicada 473bce49
+
+- **Permiso de Adam (28-12, 19:54 UTC):** «Como base publican en servidores a versión», en respuesta a la pregunta por 473bce49. Parece dictado; se leyó como un sí a publicarla y así se le avisó.
+- **Publicado** 20:08 UTC la API y después worker, tienda, panel, taquilla y portero. CI 52356264230 y Táctil 52356264210 en verde; imagen 52373807441. Sin migraciones ni respaldo. Tienda, panel y caja nuevos y cobro real siguen apagados (`CENTUMPAY_LIVE=0`).
+- **Revisado en vivo** a 390 y 1366: «Mejor lugar» deja libre «Continuar al pago» y se llega al pago; no se pagó. Portada, evento, carrito, recintos, ayuda y entradas de panel y caja a 390 y 1536: 200 y sin salirse de lado. Sin errores en los registros.
+- **Sin revisar:** panel y promotor con sesión iniciada (piden contraseña).
+- **Regreso:** `BT_TAG=6bd3dc0a`, imagen en el servidor. Disco del servidor al 86 %.
+
 ## 28-12-2026 20:08 UTC · claude-code (hilo de recintos reales) · Tres recintos más con croquis y visor 3D para planos solo de pie
 
 - **Adam (28-12 19:32 UTC):** «Si continúa porfa con todos», «Los recintos».
