@@ -13,7 +13,7 @@ import { IconoModulo } from '@/components/tienda/IconoModulo';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
 import { categoryLabel, longWhen, priceLabel, sizedImage } from '@/lib/event-display';
 import { venuePlace } from '@/lib/venue-place';
-import { groupByFamily, withoutNote, zoneFamily } from '@/lib/zone-family';
+import { groupByFamily, juntarLados, withoutNote, zoneFamily } from '@/lib/zone-family';
 import { creditoDe, tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
 import { resolveOfferForSection } from '@boletera/venue-engine';
 import { resumirGrupo, totalesRecinto } from '@/lib/tienda/ficha';
@@ -238,7 +238,10 @@ export function EventFicha(p: EventFichaProps) {
       : [venueAddress, venueCity].filter(Boolean).join(', ');
   const hasOffer = offers.length > 0;
   const conMapa = Boolean(mapData);
-  const grupos = groupByFamily(offers, (o) => o.name || o.zone);
+  const familias = groupByFamily(offers, (o) => o.name || o.zone);
+  // Tienda nueva con plano: los lados de una zona al mismo precio son una fila; el lado se elige en el plano.
+  const grupos =
+    p.grande && conMapa ? juntarLados(familias, (o) => resumirGrupo([o]).desde) : familias;
   // Recintos con muchas zonas: las zonas pasan debajo, en cuadrícula, y el plano sube junto al número.
   const muchasZonas = grupos.length > 5;
   const filas = grupos.map((grupo) => {

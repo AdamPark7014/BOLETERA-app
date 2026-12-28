@@ -45,6 +45,28 @@ export function groupByFamily<T>(list: readonly T[], nameOf: (item: T) => string
   return groups;
 }
 
+/** El lado de una zona: «Luneta Derecha», «Balcón Superior Central». */
+const LADO = /\s+(central|centro|derech[oa]|izquierd[oa]|norte|sur|oriente|poniente)$/i;
+
+/**
+ * Junta los lados de una misma zona cuando cuestan lo mismo: «Luneta Central, Derecha e Izquierda» a un solo precio es
+ * una fila, «Luneta»; el lado se elige en el plano. Con un precio distinto en algún lado se quedan separadas.
+ */
+export function juntarLados<T>(
+  grupos: readonly ZoneGroup<T>[],
+  precioDe: (item: T) => number
+): ZoneGroup<T>[] {
+  const base = (g: ZoneGroup<T>) => g.family.replace(LADO, '');
+  const porBase = new Map<string, ZoneGroup<T>[]>();
+  for (const g of grupos) porBase.set(base(g), [...(porBase.get(base(g)) ?? []), g]);
+  return [...porBase].flatMap(([family, lados]) => {
+    const precios = new Set(lados.flatMap((g) => g.items.map(precioDe)));
+    return lados.length > 1 && precios.size === 1
+      ? [{ family, items: lados.flatMap((g) => g.items) }]
+      : lados;
+  });
+}
+
 /** El nombre sin el aviso de vista: «Platea 101 · Visibilidad limitada» → «Platea 101». */
 export function withoutNote(name: string): string {
   return name

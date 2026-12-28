@@ -22,7 +22,6 @@ import {
   Giras,
   MasComprados,
   Recintos,
-  Teatro,
   Ultimos,
 } from './Secciones';
 import { Semana } from './Semana';
@@ -191,9 +190,6 @@ export function PortadaGrande({
           {p.artistas.length ? <Artistas lista={p.artistas} /> : null}
         </div>
         {giras ? <Giras destacada={p.destacada} otras={p.giras} /> : null}
-        <div className="solo-ancho solo-escritorio">
-          {p.teatro.length ? <Teatro lista={p.teatro} /> : null}
-        </div>
         {p.ultimos.length ? <Ultimos lista={p.ultimos} /> : null}
         {/* `App` (Secciones) entra aquí cuando la app esté en las tiendas: anunciar «Próximamente» no ayuda a comprar. */}
         <Ayuda />

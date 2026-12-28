@@ -414,62 +414,6 @@ export function Giras({ destacada, otras }: { destacada: Portada['destacada']; o
   );
 }
 
-export function Teatro({ lista }: { lista: Tarjeta[] }) {
-  return (
-    <Seccion
-      id="teatro"
-      titulo="Cartelera de teatro"
-      sub="Musicales, drama, danza y ópera con varias funciones."
-      lado={
-        <Link className="ver" href={hrefCategoria('THEATER')} prefetch={false}>
-          Ver todo el teatro
-        </Link>
-      }
-    >
-      <div className="carril cartelera" data-scroll-x>
-        {lista.slice(0, 7).map((e) => (
-          <Link
-            key={e.id}
-            className={`cartel hov ${colorDe(e.clave)}`}
-            href={e.href}
-            prefetch={false}
-          >
-            <div className="arte">
-              <Foto
-                foto={e.foto}
-                titulo={e.titulo}
-                hue={e.hue}
-                sizes="(max-width: 1099px) 360px, 20vw"
-                ancho={600}
-              />
-              {e.genero ? <span>{e.genero}</span> : null}
-              <h3>
-                <Nombre titulo={e.titulo} />
-              </h3>
-            </div>
-            <div className="info">
-              <span>
-                {e.cuando}
-                <br />
-                {[e.recinto, corto(e.ciudad)].filter(Boolean).join(', ')}
-              </span>
-              <b>
-                {e.agotado
-                  ? 'Agotado'
-                  : e.cerrado
-                    ? 'Venta cerrada'
-                    : e.precio !== null
-                      ? `desde ${precioCorto(e.precio, e.moneda)}`
-                      : ''}
-              </b>
-            </div>
-          </Link>
-        ))}
-      </div>
-    </Seccion>
-  );
-}
-
 export function Ultimos({ lista }: { lista: Ultimo[] }) {
   return (
     <Seccion id="ultimos" titulo="Últimos lugares" sub="Eventos con muy pocos boletos libres.">
@@ -599,30 +543,6 @@ const PUNTOS = [
   ],
 ] as const;
 
-const PREGUNTAS = [
-  [
-    '¿Cómo recibo mis boletos?',
-    'Al confirmar verás tu orden y puedes descargar el PDF con el código QR. También quedan en «Mis boletos».',
-  ],
-  [
-    '¿Cómo entro al evento?',
-    'Presenta el código QR desde el celular o impreso. Cada código sirve una sola vez.',
-  ],
-  ['¿Cómo puedo pagar?', 'Con Banorte: tarjeta, SPEI u OXXO, según lo que habilite cada evento.'],
-  [
-    '¿Qué pasa si se reprograma?',
-    'Tu boleto sigue siendo válido y puedes pedir la devolución dentro del plazo publicado.',
-  ],
-  [
-    '¿Y si se cancela?',
-    'El reembolso es del 100 % y se hace por el mismo medio de pago, sin que tengas que pedirlo.',
-  ],
-  [
-    '¿Organizas eventos?',
-    'Desde el panel creas eventos, revisas órdenes y tramitas reembolsos; la taquilla es para vender en el recinto.',
-  ],
-] as const;
-
 export function Ayuda() {
   return (
     <Seccion
@@ -644,17 +564,6 @@ export function Ayuda() {
               <p>{p}</p>
             </div>
           </div>
-        ))}
-      </div>
-      <div className="faq">
-        {PREGUNTAS.map(([p, r]) => (
-          <details key={p}>
-            <summary>
-              {p}
-              <Ico id="mas" />
-            </summary>
-            <p>{r}</p>
-          </details>
         ))}
       </div>
     </Seccion>
