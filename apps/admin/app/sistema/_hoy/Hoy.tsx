@@ -509,7 +509,7 @@ function Ventas({
   return (
     <>
       {/* Teléfono */}
-      <section className="card ventas" aria-label={titulo}>
+      <section className="card ventas" data-sobre-mod="" aria-label={titulo}>
         <div className="enc">
           {/* El dibujo no trae selector en el teléfono: el título lo abre, para no perder los periodos. */}
           <div className="periodo">
@@ -556,7 +556,7 @@ function Ventas({
         <h2>Ventas</h2>
         {segmento}
       </div>
-      <section className="card kpi" aria-label={titulo}>
+      <section className="card kpi" data-sobre-mod="" aria-label={titulo}>
         <div className="cifra">
           <b className="cif">{vendido}</b>
           {vacio ? null : (

@@ -1,3 +1,4 @@
+@use '../../sistema/_panel/sobre-mod' as *;
 @use './base' as *;
 
 // Piezas comunes de las pantallas de administración v5 (Clientes, Compradores, Liquidaciones, Reembolsos…).
@@ -179,6 +180,18 @@
 
   .cifraValor {
     color: var(--v4-gold-hi, #e8d4a8);
+  }
+}
+
+// Panel nuevo: las cifras de arriba van llenas del color del módulo.
+:global([data-marco-unico]) {
+  .cifras {
+    @include sobre-mod;
+  }
+
+  // Sin franja debajo, el color llega hasta el borde de la tarjeta.
+  .tarjeta:has(> .cifras:last-child) {
+    padding: 0;
   }
 }
 

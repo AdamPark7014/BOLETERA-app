@@ -22,7 +22,9 @@ import { Buscador } from './Buscador';
 import s from './MarcoUnico.module.scss';
 import { useModulos } from './modulos';
 import { EnPanelNuevo } from './contexto';
+import { iconoDeRuta } from './color';
 import { navegacionDe, personaDe } from './navegacion';
+import './color.scss';
 import './panel.scss';
 
 export type Hermana = { id: string; label: string; href: string };
@@ -43,6 +45,7 @@ export default function MarcoUnico({
   children: ReactNode;
 }) {
   const ruta = usePathname();
+  const icono = iconoDeRuta(ruta);
   const seccion = useSearchParams().get('seccion');
   const sesion = useSession();
   const modulos = useModulos(sesion.token, sesion.role);
@@ -100,7 +103,7 @@ export default function MarcoUnico({
         items={barra}
         persona={personaDe(sesion.user, sesion.role)}
         Link={Link}
-        clase={`panel ${s.soloNav}`}
+        clase={`panel ${s.soloNav} m-${icono}`}
         pie={
           buscando ? (
             <Buscador
@@ -117,7 +120,7 @@ export default function MarcoUnico({
       <EnPanelNuevo.Provider value>
         <V4Root
           theme={tema}
-          className={`${v5.marco} ${s.cuerpo}`}
+          className={`${v5.marco} ${s.cuerpo} m-${icono}`}
           data-marco-v5=""
           data-marco-unico=""
         >

@@ -78,7 +78,7 @@
   fill: var(--v4-gold-text);
   font: 650 12px var(--v4-f-text);
   paint-order: stroke;
-  stroke: var(--v4-card);
+  stroke: var(--v4-halo, var(--v4-card));
   stroke-width: 4px;
   stroke-linejoin: round;
 }

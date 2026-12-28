@@ -5,7 +5,7 @@
 import type { ItemNav, Persona } from '@boletera/ui/src/sistema';
 import type { Modulo } from '@boletera/shared';
 import { isKnownRole, ROLE_LABELS } from '@/lib/permissions';
-import { TAQUILLA_URL } from '@/lib/web-url';
+import { iconoDeRuta } from './color';
 
 export type Activa = 'hoy' | 'eventos' | 'ventas' | 'mas';
 
@@ -43,9 +43,10 @@ export function navegacionDe(modulos: ReadonlySet<Modulo>, activa: Activa, ruta 
     texto: l.texto,
     glifo: l.glifo,
     activo: ruta === l.href || ruta.startsWith(`${l.href}/`),
-    soloLateral: true,
+    // Sin «Vender» (es del perfil de taquilla) queda lugar para Reportes en la barra del teléfono.
+    soloLateral: l.href !== '/reports',
   }));
-  return [
+  const items: ItemNav[] = [
     ...(modulos.has('admin.hoy')
       ? [{ href: '/dashboard', texto: 'Hoy', glifo: 'house' as const, activo: activa === 'hoy' }]
       : []),
@@ -58,9 +59,6 @@ export function navegacionDe(modulos: ReadonlySet<Modulo>, activa: Activa, ruta 
             activo: activa === 'eventos',
           },
         ]
-      : []),
-    ...(modulos.has('taquilla.vender')
-      ? [{ href: `${TAQUILLA_URL}/venta`, texto: 'Vender', glifo: 'ticket' as const }]
       : []),
     ...(modulos.has('admin.ordenes')
       ? [
@@ -75,9 +73,13 @@ export function navegacionDe(modulos: ReadonlySet<Modulo>, activa: Activa, ruta 
     ...lateral,
     {
       href: '/dashboard?vista=mas',
-      texto: 'Más',
+      texto: 'Módulos',
       glifo: 'squares-four',
       activo: activa === 'mas',
     },
   ];
+  return items.map((i) => ({
+    ...i,
+    icono: i.glifo === 'squares-four' ? 'mas' : iconoDeRuta(i.href),
+  }));
 }

@@ -19,6 +19,14 @@ import { Buscador } from './Buscador';
 import { useModulos } from './modulos';
 import { navegacionDe, personaDe, type Activa } from './navegacion';
 import './panel.scss';
+import './color.scss';
+
+const ICONO_ACTIVA: Record<Activa, string> = {
+  hoy: 'inicio',
+  eventos: 'eventos',
+  ventas: 'ordenes',
+  mas: 'mas',
+};
 
 export type ContextoPanel = {
   token: string | null;
@@ -150,7 +158,7 @@ export function Armazon({
       items={items}
       persona={persona}
       Link={Link}
-      clase={`panel ${clase}`}
+      clase={`panel ${clase} m-${ICONO_ACTIVA[activa]}`}
       pie={
         buscando ? (
           <Buscador

@@ -12,11 +12,11 @@ import { adminApi } from '@/lib/api';
 import { hasCapability, type Capability } from '@/lib/permissions';
 import { useCajasAbiertas } from '@/lib/queries/reports';
 import { useSession } from '@/lib/use-session';
-import { TAQUILLA_URL } from '@/lib/web-url';
 import { leerResumen } from '../../(platform)/crm/_v5/clientes';
 import { leerAbonos } from '../../(platform)/season/_v5/abonos';
 import { leerPersonas } from '../../(platform)/staff/_v5/equipo';
 import type { ContextoPanel } from './Armazon';
+import { glifoDeRuta, iconoDeRuta } from './color';
 import { dinero, horaCorta } from './formatos';
 import { abre, seccionesDe } from './modulos';
 
@@ -131,15 +131,21 @@ const TARJETAS: readonly Tarjeta[] = [
       };
     },
   },
-  {
-    id: 'ajustes',
-    titulo: 'Ajustes',
-    href: '/settings/organization',
-    icono: 'mas',
-    cap: 'org.manage',
-    nota: 'Organización, pagos y sitio',
-  },
 ];
+
+/** Nombres de la cuadrícula cuando el del catálogo no cabe en una ficha (el guion solo sale si hace falta). */
+const CORTO: Readonly<Record<string, string>> = {
+  '/automations': 'Automati\u00adzaciones',
+  '/campaigns': 'Campañas',
+  '/dinero/cargos': 'Cargos',
+  '/lo-tuyo': 'Pendientes',
+  '/maps': 'Planos',
+  '/settings/content': 'Sitio web',
+  '/settings/organization': 'Ajustes',
+  '/staff': 'Equipo',
+};
+
+const PUERTAS = { id: 'puertas', label: 'Puertas', href: '/access-control' };
 
 export function Mas({ panel }: { panel: ContextoPanel }) {
   const { role, persona, token, modulos } = panel;
@@ -156,22 +162,60 @@ export function Mas({ panel }: { panel: ContextoPanel }) {
     enabled: Boolean(token && organizationId),
     retry: false,
   });
-  const puerta = hasCapability(role, 'safety.view')
-    ? '/access-control'
-    : modulos.has('puerta.escanear')
-      ? '/scanner'
-      : null;
+  // El panel es de administración: escanear es del perfil de puerta. Aquí queda «Puertas», donde se configuran.
+  // Quien solo tiene la puerta conserva su botón: es lo único que abre.
+  const administra = modulos.has('admin.hoy');
+  const puerta = !administra && modulos.has('puerta.escanear') ? '/scanner' : null;
   const tarjetas = TARJETAS.filter((t) => abre(role, modulos, t.href, t.cap));
-  // Lo que ya tiene tarjeta o pestaña no se repite en la lista.
-  const conEntrada = new Set([...tarjetas.map((t) => t.href), '/dashboard', '/events', '/orders']);
-  const resto = seccionesDe(role, modulos)
-    .map((g) => ({ ...g, items: g.items.filter((i) => !conEntrada.has(i.href)) }))
-    .filter((g) => g.items.length > 0);
+  // Lo que ya tiene tarjeta, pestaña o su propio botón no se repite. Van juntas, en el orden del catálogo: así las
+  // vecinas comparten color y no quedan tarjetas con un solo acceso.
+  const conEntrada = new Set([
+    ...tarjetas.map((t) => t.href),
+    '/dashboard',
+    '/events',
+    '/events/new',
+    '/orders',
+    ...(administra || puerta ? ['/scanner'] : []),
+  ]);
+  const todos = seccionesDe(role, modulos).flatMap((g) => [
+    ...g.items.filter((i) => !conEntrada.has(i.href)),
+    ...(g.id === 'recintos' && hasCapability(role, 'safety.view') ? [PUERTAS] : []),
+  ]);
 
   return (
     <>
-      <Cabecera titulo="Más" sub={organizacion.data || undefined} />
+      <Cabecera titulo="Módulos" sub={organizacion.data || undefined} />
       {panel.sinRed}
+      {puerta ? (
+        <Link href={puerta} className="btn lin">
+          <Glifo nombre="door-open" tam={20} />
+          Escanear boletos
+        </Link>
+      ) : null}
+      <ul className="mods">
+        {tarjetas.map((t) => (
+          <li key={t.id}>
+            <TarjetaModulo modulo={t} token={token} orgId={organizationId} />
+          </li>
+        ))}
+      </ul>
+      {todos.length ? (
+        <section aria-labelledby="mas-todos">
+          <h2 id="mas-todos">Todos</h2>
+          <ul className="card rejilla">
+            {todos.map((item) => (
+              <li key={item.id}>
+                <Link href={item.href} className={`acceso m-${iconoDeRuta(item.href)}`}>
+                  <span className="ficha">
+                    <Glifo nombre={glifoDeRuta(item.href)} peso="fill" tam={28} />
+                  </span>
+                  <span>{CORTO[item.href] ?? item.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <div className="dos-mas">
         <section className="card perfil">
           <span className="av g64" aria-hidden="true">
@@ -197,40 +241,6 @@ export function Mas({ panel }: { panel: ContextoPanel }) {
         {/* Las cajas de todos las ve quien supervisa: a quien la API se lo niega, la tarjeta no sale. */}
         {modulos.has('taquilla.vender') ? <CajasAbiertas orgId={organizationId} /> : null}
       </div>
-      {puerta ? (
-        <Link href={puerta} className="btn lin">
-          <Glifo nombre="door-open" tam={20} />
-          Modo día del evento
-        </Link>
-      ) : null}
-      <ul className="mods">
-        {tarjetas.map((t) => (
-          <li key={t.id}>
-            <TarjetaModulo modulo={t} token={token} orgId={organizationId} />
-          </li>
-        ))}
-      </ul>
-      <div className="secciones">
-        {resto.map((grupo) => (
-          <section key={grupo.id} aria-label={grupo.label}>
-            <h2>{grupo.label}</h2>
-            <ul className="lista">
-              {grupo.items.map((item) => (
-                <li key={item.id}>
-                  <Link href={item.href} className="fila">
-                    <span className="tx">
-                      <b>{item.label}</b>
-                    </span>
-                    <span className="ch">
-                      <Glifo nombre="caret-right" peso="bold" tam={16} />
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
     </>
   );
 }
@@ -252,7 +262,7 @@ function TarjetaModulo({
     staleTime: 60_000,
   });
   return (
-    <Link href={m.href} className="card mod">
+    <Link href={m.href} className={`card mod m-${m.icono}`} data-sobre-mod="">
       <Icono3D id={m.icono} tam={64} />
       <span className="tx">
         <b className="tt">{m.titulo}</b>
@@ -281,10 +291,10 @@ function CajasAbiertas({ orgId }: { orgId: string | null }) {
   if (!cajas.data) return null;
   if (cajas.data.length === 0) {
     return (
-      <Link href={`${TAQUILLA_URL}/venta`} className="card caja-hoy">
+      <Link href="/taquilla" className="card caja-hoy">
         <span className="tx">
           <b className="tt">Ninguna caja abierta</b>
-          <span>Se abre en la taquilla</span>
+          <span>Cada cajero abre la suya en su perfil</span>
         </span>
         <span className="ch">
           <Glifo nombre="caret-right" peso="bold" tam={16} />

@@ -453,8 +453,8 @@
     }
 
     &[aria-pressed='true'] {
-      border-color: var(--v4-tx);
-      background: var(--v4-tx);
+      border-color: var(--v4-cta);
+      background: var(--v4-cta);
       color: #fff;
 
       b {

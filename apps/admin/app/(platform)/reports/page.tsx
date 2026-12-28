@@ -357,7 +357,7 @@ function ReportesBody() {
       ) : null}
 
       <div className={s.fila}>
-        <V4Card className={s.grande} aria-labelledby="rp-venta">
+        <V4Card className={s.grande} data-sobre-mod="" aria-labelledby="rp-venta">
           <div className={s.encabezado}>
             <span className={s.etiqueta} id="rp-venta">
               Venta · {PERIODO[periodo]}

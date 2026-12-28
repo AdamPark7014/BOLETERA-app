@@ -1,0 +1,144 @@
+@use './sobre-mod' as *;
+
+// Un color por módulo, sacado de su ícono 3D: el mismo en la barra, el encabezado, la pestaña elegida y el botón
+// principal. Todos llevan texto blanco encima con contraste de 4.5 o más. Adam (28-12): «todo se ve sin color».
+$modulos: (
+  inicio #2a2118 #0e0c09,
+  eventos #6d3fe0 #4a1fc4,
+  ordenes #2563eb #1539a8,
+  compradores #c8286b #8f1751,
+  calendario #c93a26 #9c2413,
+  recintos #0f766e #075563,
+  reportes #1f7a35 #0f5423,
+  liquidaciones #13694c #0b4733,
+  reembolsos #b4500f #8a3a05,
+  abonos #3f7a1c #2b5710,
+  promotor #a336b6 #701c82,
+  cupones #477f12 #2f5a08,
+  taquilla #c93a26 #9c2413,
+  puerta #2563eb #1539a8,
+  tarjeta #0b6e99 #084c6b,
+  equipo #475569 #2f3a4a,
+  mas #475569 #2f3a4a
+);
+
+@each $id, $color, $fin in $modulos {
+  .m-#{$id} {
+    --mod: #{$color};
+    --mod-deg: linear-gradient(135deg, #{$color}, #{$fin});
+    --mod-ico: url('/iconos-v5/#{$id}-claro-128.webp');
+    --mod-ico-osc: url('/iconos-v5/#{$id}-oscuro-128.webp');
+  }
+}
+
+// Hoy es de la casa: negro con dorado; su velo es dorado.
+.m-inicio {
+  --mod-velo: #e2b75b;
+}
+
+.bts.panel[class*=' m-'],
+[data-marco-unico][class*=' m-'] {
+  --velo: color-mix(in srgb, var(--mod-velo, var(--mod)) 20%, transparent);
+  --mod-h1: var(--mod-ico);
+}
+
+.bts.panel[data-tema='oscuro'],
+[data-marco-unico][data-v4-theme='dark'] {
+  --velo: color-mix(in srgb, var(--mod-velo, var(--mod)) 42%, transparent);
+  --mod-h1: var(--mod-ico-osc);
+}
+
+// ------------------------------------------------------------------ la barra
+.bts.panel :is(.tabbar a, .riel a.it, .lateral a.it) {
+  .i3d {
+    --s: 28px;
+    width: 28px;
+    height: 28px;
+  }
+
+  &[aria-current='page'] {
+    background: var(--mod-deg);
+    color: #fff;
+    box-shadow: 0 8px 18px -10px var(--mod);
+  }
+
+  &.m-inicio[aria-current='page'] {
+    color: #f0d08a;
+  }
+}
+
+// ------------------------------------------------------------------ la pantalla
+// El color cae desde arriba detrás del encabezado y se va antes de las tarjetas.
+.bts.panel > main,
+[data-marco-unico] {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 380px;
+    background: linear-gradient(180deg, var(--velo) 72px, transparent);
+    pointer-events: none;
+  }
+}
+
+.bts.panel > main {
+  --ink: var(--mod);
+  --on-ink: #fff;
+}
+
+// Las pantallas de siempre abren su propio V4Root adentro y ahí se vuelven a declarar los colores.
+[data-marco-unico][class*=' m-'][class*=' m-'],
+[data-marco-unico][class*=' m-'] [data-v4-theme] {
+  --v4-cta: var(--mod);
+  --v4-cta-hover: color-mix(in srgb, var(--mod) 86%, #000);
+  --v4-on-cta: #fff;
+}
+
+.bts.panel.m-inicio > main,
+[data-marco-unico].m-inicio.m-inicio,
+[data-marco-unico].m-inicio.m-inicio [data-v4-theme] {
+  --on-ink: #f0d08a;
+  --v4-on-cta: #f0d08a;
+}
+
+.bts.panel.m-inicio[data-tema='oscuro'] > main {
+  --ink: #3a2f1a;
+}
+
+// El ícono del módulo junto a su nombre.
+.bts.panel > main .cab h1,
+[data-marco-unico] h1:not([data-evento] h1) {
+  &::before {
+    content: '';
+    display: inline-block;
+    width: 1.35em;
+    height: 1.35em;
+    margin: -0.2em 0.35em -0.1em 0;
+    background: var(--mod-h1) center / contain no-repeat;
+    vertical-align: middle;
+  }
+}
+
+// Cinco pestañas con ícono caben en 360 sin tocar el borde de su ficha.
+@media (max-width: 599px) {
+  .bts.panel .tabbar {
+    gap: 2px;
+    padding: 6px;
+
+    a {
+      font-size: 13px;
+    }
+  }
+}
+
+// La cifra principal de Hoy, Ventas y Reportes, llena del color del módulo.
+.bts.panel [data-sobre-mod],
+[data-marco-unico] [data-sobre-mod] {
+  @include sobre-mod;
+}

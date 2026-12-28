@@ -1,0 +1,30 @@
+// La tarjeta principal de cada pantalla va llena del color de su módulo. Se vuelven a declarar los colores del sistema
+// (los del marco nuevo y los v4) para que letras, líneas, gráfica y avisos se lean encima sin tocar cada pieza.
+@mixin sobre-mod {
+  --tx: #fff;
+  --tx-2: rgba(255, 255, 255, 0.92);
+  --tx-3: rgba(255, 255, 255, 0.84);
+  --line: rgba(255, 255, 255, 0.2);
+  --line-2: rgba(255, 255, 255, 0.3);
+  --bg-2: rgba(255, 255, 255, 0.16);
+  --gold-500: #ffd98a;
+  --gold-text: #ffe2a6;
+  --v4-tx: #fff;
+  --v4-tx-2: rgba(255, 255, 255, 0.92);
+  --v4-tx-3: rgba(255, 255, 255, 0.84);
+  --v4-tx-4: rgba(255, 255, 255, 0.6);
+  --v4-line: rgba(255, 255, 255, 0.2);
+  --v4-line-2: rgba(255, 255, 255, 0.3);
+  --v4-sunk: rgba(255, 255, 255, 0.14);
+  --v4-halo: transparent;
+  --v4-gold: #ffd98a;
+  --v4-gold-text: #ffe2a6;
+  --v4-ok: #b8f5d2;
+  --v4-warn: #ffd98a;
+  --v4-bad: #ffd0cb;
+
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgba(255, 255, 255, 0.2), transparent 60%),
+    var(--mod-deg, #0b0b0d);
+  color: #fff;
+}

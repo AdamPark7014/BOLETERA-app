@@ -494,15 +494,6 @@ a.cifra:focus-visible {
       grid-template-columns: auto auto;
       align-items: baseline;
       gap: 6px;
-      dt {
-        position: static;
-        width: auto;
-        height: auto;
-        margin: 0;
-        clip-path: none;
-        font: 400 14px/1.2 var(--v4-f-text);
-        color: var(--v4-tx-3);
-      }
       dd {
         min-width: 56px;
         font-size: 16px;
@@ -512,5 +503,29 @@ a.cifra:focus-visible {
       grid-column: 4;
       grid-row: 1;
     }
+  }
+}
+.compacta .dato small {
+  font: 400 14px/1.2 var(--v4-f-text);
+  color: var(--v4-tx-3);
+}
+// Teléfono: buscador y ciudad en un renglón, y la cifra sin su etiqueta repetida en cada fila.
+@media (max-width: 720px) {
+  .barra {
+    flex-wrap: nowrap;
+    gap: 8px;
+    > * {
+      min-width: 0;
+    }
+  }
+}
+@media (max-width: 1199px) {
+  .compacta .dato:first-child dt {
+    display: none;
+  }
+}
+@media (min-width: 1200px) {
+  .barra > :first-child {
+    max-width: 480px;
   }
 }

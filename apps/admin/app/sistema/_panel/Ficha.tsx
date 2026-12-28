@@ -19,7 +19,7 @@ import { useAccessMetrics, useEventSalesPace, useMetricsAlerts } from '@/lib/que
 import { useRecommendationBundle } from '@/lib/queries/pricing';
 import { useSession } from '@/lib/use-session';
 import { armarDecisiones, haceCuanto, leerOrdenes, leerReembolsos } from '@/lib/sistema-hoy';
-import { TAQUILLA_URL, WEB_URL } from '@/lib/web-url';
+import { WEB_URL } from '@/lib/web-url';
 import { VistaTienda } from './VistaTienda';
 import { datesFromEvent } from '@/lib/scheduling-api';
 import { EventoArte } from '../../(platform)/_listas/EventoArte';
@@ -1216,15 +1216,6 @@ function Acciones({
       id: 'publicar',
       label: 'Publicar',
       href: `/events/${eventId}/edit?seccion=publicar`,
-    });
-  }
-  // Vender es de la taquilla: a quien no vende no se le ofrece. Es la otra mitad del sistema: misma pestaña.
-  if (!borrador && hasCapability(role, 'boxoffice.operate')) {
-    extra.push({
-      id: 'taquilla',
-      label: 'Vender en taquilla',
-      href: `${TAQUILLA_URL}/venta?eventId=${encodeURIComponent(eventId)}`,
-      otra: true,
     });
   }
   if (gestiona) {

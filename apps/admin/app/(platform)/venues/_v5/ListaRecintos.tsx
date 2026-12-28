@@ -281,10 +281,14 @@ function FilaRecinto({
   const plano = mainLayout(venue);
   const conPlano = Boolean(plano && (plano.sections ?? 0) > 0);
   const estado = conPlano && plano?.publishStatus ? ESTADO_PLANO[plano.publishStatus] : null;
-  const lugar = [venue.city, venue.state].filter(Boolean).join(', ') || 'Sin ciudad';
+  const nuevo = usePanelNuevo();
+  // «Puebla, Puebla» y «Ciudad de México, CDMX» dicen dos veces lo mismo.
+  const repetido = venue.state === venue.city || venue.state === 'CDMX';
+  const lugar =
+    [venue.city, nuevo && venue.city && repetido ? null : venue.state].filter(Boolean).join(', ') ||
+    'Sin ciudad';
   const tipo = conPlano ? nombrePlano(plano?.name ?? null) : null;
   const fechas = venue.blackouts.length;
-  const nuevo = usePanelNuevo();
   return (
     <li className={`${s.fila} ${columnas}`}>
       <div className={`${s.miniatura} ${conPlano ? '' : s.miniaturaVacia}`} aria-hidden="true">
@@ -328,7 +332,10 @@ function FilaRecinto({
       <dl className={s.datos}>
         <div className={s.dato}>
           <dt>Aforo</dt>
-          <dd>{formatCount(venue.totalCapacity)}</dd>
+          <dd>
+            {formatCount(venue.totalCapacity)}
+            {nuevo ? <small> lugares</small> : null}
+          </dd>
         </div>
         {accesibles ? (
           <div className={s.dato}>

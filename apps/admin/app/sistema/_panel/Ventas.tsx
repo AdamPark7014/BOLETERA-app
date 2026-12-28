@@ -588,7 +588,7 @@ function Cifras({
   }
   return (
     <div key="cifras" className="vg">
-      <section className="card tot" aria-label={titulo}>
+      <section className="card tot" data-sobre-mod="" aria-label={titulo}>
         <p className="fig grande">
           <span>{titulo}</span>
           <b>{k ? dinero(k.grossRevenue.value) : '—'}</b>

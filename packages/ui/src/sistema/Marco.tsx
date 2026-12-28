@@ -2,6 +2,7 @@
 
 import type { ComponentType, CSSProperties, ReactNode } from 'react';
 import { Glifo, type NombreGlifo } from './Glifo';
+import { Icono3D } from './Icono3D';
 import { PLACA_BT } from './marca';
 import type { Tema } from './tema';
 import './sistema.scss';
@@ -13,6 +14,8 @@ export type ItemNav = {
   activo?: boolean;
   /** Barra lateral y riel alto (tableta de pie): ahí hay lugar; en el teléfono se llega por «Más». */
   soloLateral?: boolean;
+  /** Ícono 3D del módulo (`iconos-v5`) en vez del trazo; añade la clase `m-<ícono>` para su color. */
+  icono?: string;
 };
 
 export type Persona = {
@@ -44,10 +47,18 @@ function enlaces(items: readonly ItemNav[], Link: Enlace, clase?: string) {
     <Link
       key={item.href}
       href={item.href}
-      className={item.soloLateral && clase ? `${clase} extra` : clase}
+      className={
+        [clase, item.soloLateral && clase ? 'extra' : '', item.icono ? `m-${item.icono}` : '']
+          .filter(Boolean)
+          .join(' ') || undefined
+      }
       aria-current={item.activo ? 'page' : undefined}
     >
-      <Glifo nombre={item.glifo} peso={item.activo ? 'fill' : 'regular'} />
+      {item.icono ? (
+        <Icono3D id={item.icono} tam={28} />
+      ) : (
+        <Glifo nombre={item.glifo} peso={item.activo ? 'fill' : 'regular'} />
+      )}
       <span>{item.texto}</span>
     </Link>
   ));

@@ -27,7 +27,7 @@
   gap: 12px;
   margin: 0 -16px;
   padding: max(12px, env(safe-area-inset-top)) 16px 8px;
-  background: var(--v4-bg);
+  background: linear-gradient(var(--velo, transparent), var(--velo, transparent)), var(--v4-bg);
 }
 
 .circulo {
