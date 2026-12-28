@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026, Hoy abre con el dinero y un solo patrón de encabezado (panel nuevo, apagado)
+
+- Commit fbe44ea6. Sin publicar.
+- «Hoy» en teléfono y tableta: ventas, entrada rápida, decisiones y próximos eventos, en ese orden (en laptop siguen dos
+  columnas). Mientras se decide si abre en hoy, 7 o 30 días se ve el hueco, no un cero.
+- Módulo sin pestañas ni flecha (Reportes): Buscar comparte renglón con el título (`data-sola`, `--hueco-buscar`).
+- Recintos en teléfono con su botón a la derecha del título. Liquidaciones sin tarjetas en cero cuando no hay ninguna.
+- Verificado: tipos, pruebas del panel (267), fotos a 390, 820, 844 acostado y 1366.
+
 ## 28-12-2026, «Ver desde aquí», Dinero como módulo y un color por zona (diseños nuevos, apagados)
 
 - Commits 75305281 y e681eb7c. Sin publicar.
