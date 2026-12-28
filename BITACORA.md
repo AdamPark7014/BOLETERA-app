@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 20:08 UTC · claude-code (hilo de recintos reales) · Tres recintos más con croquis y visor 3D para planos solo de pie
+
+- **Adam (28-12 19:32 UTC):** «Si continúa porfa con todos», «Los recintos».
+- **Los 46 lugares físicos sin plano:** en Palco4 ninguno tenía butacas numeradas, solo zonas con cupo. En el repositorio de imágenes de Palco4 había croquis de tres: Estacionamiento Explanada (`mapa-freestyle.png`), Recinto Ferial de Tlaxcala (`mapa_jh.jpg`) y Plaza de Toros de Apizaco (`toros_tlaxcala.jpg`, sus seis zonas suman los 7,176 del recinto). Los tres están trazados en `croquis-carga.json`. Zonas y cupos salen de Palco4; las medidas en metros son estimadas.
+- **Visor 3D:** un plano sin ninguna butaca salía vacío, porque la escala se saca de las butacas. `packages/venue-3d/src/anclasPista.ts` la saca del contorno de las zonas. También afectaba a tres planos ya cargados: 872, 1068 y 1069. Visor de Android e iPhone regenerado.
+- **Probado:** 3 pruebas nuevas, tipos de venue-3d y fotos de los tres croquis, del 872 y de dos planos con butacas (955 y 423). No se corrieron ESLint ni la suite completa.
+- **Límite conocido:** el tipo «campo» siempre dibuja una cancha de basquetbol, así que el Estacionamiento Explanada (show de camionetas) la muestra al centro.
+- **Sin publicar ni cargar:** los tres planos no están en producción; el arreglo del visor llega con la próxima publicación web y las próximas apps.
+- **Faltan croquis de Adam (9):** Lienzo Charro Puebla, Auditorio CRIT, Sala Sonar, Tota Carbajal, Campo Colomos, Explanada del CCU, Jardín 3 Marías, Hacienda Santa Teresa y Estadio 1 de Fútbol 7. El resto es de una sola zona general o exposición por invitados.
+- **Paridad:** Web, Android e iOS usan el mismo visor, corregido y sin publicar · API no cambia.
+
 ## 28-12-2026 19:45 UTC · claude-code (hilo de recintos reales) · Los planos de taquilla ya tienen pisos y alturas en 3D
 
 - **Adam:** «No puedo ver el mapa en 3D y los recintos no tenemos reales y no tenemos mapeado nada».

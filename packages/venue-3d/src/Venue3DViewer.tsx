@@ -74,6 +74,7 @@ import {
   type LaidOutSeat,
   type SectionPlate,
 } from './bowlLayout';
+import { anclasDePistas } from './anclasPista';
 import {
   calculateSightlines,
   priceHeatColor,
@@ -2364,8 +2365,11 @@ export function Venue3DViewer({
     return list;
   }, [levelsProp]);
 
+  // Plano solo de pie: sin butacas no hay de dónde medir; se mide con el contorno de las zonas (puntos que no se dibujan).
+  const soloDePie = seats.length === 0 && Boolean(gaZones?.length);
   const layout = useMemo(() => {
-    const enriched: BowlSeat[] = seats.map((s, i) => ({
+    const base: BowlSeat[] = soloDePie ? anclasDePistas(gaZones ?? []) : seats;
+    const enriched: BowlSeat[] = base.map((s, i) => ({
       ...s,
       // Tono sobrio sobre --ink; conserva el matiz de la zona del mapa 2D.
       color:
@@ -2383,6 +2387,7 @@ export function Venue3DViewer({
       furniture: furnitureProp,
       focusPoints: focusPointsProp,
     });
+    if (soloDePie) colocado.plates = [];
     if (!realista) return colocado;
     // La proyección sube todo 0.16 sobre el piso (una base de la maqueta): en el dibujo realista el piso de la sala queda en 0.
     return {
@@ -2394,6 +2399,8 @@ export function Venue3DViewer({
   }, [
     realista,
     seats,
+    soloDePie,
+    gaZones,
     stage,
     aislesProp,
     obstaclesProp,
@@ -2424,9 +2431,10 @@ export function Venue3DViewer({
   const eyeHeight = realista ? 1.2 * metro : Math.min(1.2, Math.max(0.12, seatSize * 3.6));
 
   const laidOut = useMemo(() => {
+    if (soloDePie) return [];
     if (levelFilter === 'ALL') return laidOutAll;
     return laidOutAll.filter((s) => !s.levelId || s.levelId === levelFilter);
-  }, [laidOutAll, levelFilter]);
+  }, [laidOutAll, levelFilter, soloDePie]);
 
   const plates = useMemo(() => {
     if (levelFilter === 'ALL') return platesAll;
