@@ -155,7 +155,11 @@ async function curar(
   facetas: Facetas | null
 ): Promise<Portada> {
   const revisar = PORTADA_ELEGIDA.length || p.hero.some((h) => fotoDeAnuncio(h.foto) !== h.foto);
-  const hero = revisar ? await fotoGrande(p, ciudad, ahora) : p.hero;
+  const escogidas = revisar ? await fotoGrande(p, ciudad, ahora) : p.hero;
+  // Sin una portada elegida a mano van por fecha, como las tarjetas de abajo.
+  const hero = PORTADA_ELEGIDA.length
+    ? escogidas
+    : [...escogidas].sort((a, b) => a.iso.localeCompare(b.iso));
   // Los artistas no se filtran por ciudad en el API: con ciudad elegida no se enseñan.
   const artistas = ciudad ? null : await intentar<ArtistaPortada[]>('/discovery/artists?limit=200');
   // La portada del API trae solo los 12 recintos con más eventos; con todos hay un plano distinto por tarjeta.

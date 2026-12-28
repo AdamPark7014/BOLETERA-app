@@ -62,6 +62,14 @@ test('preventa: cuenta a la apertura o al cierre; sin datos no hay', () => {
   assert.deepEqual([cierra.abre, cierra.hasta], [false, '2026-12-30T00:00:00Z']);
 });
 
+test('preventa de una función de gira: dice cuál función, no desde cuándo va la gira', () => {
+  const p = preventaDe(
+    evento(30, { salesStartAt: '2027-01-02T18:00:00Z', series: { id: 's', dateCount: 4 } }),
+    AHORA
+  )!;
+  assert.match(p.cuando, /^Función del \S+ \d+ \S+$/);
+});
+
 test('últimos lugares solo con el dato del API, con sus zonas libres', () => {
   assert.equal(ultimoDe(evento(3), AHORA), null);
   const u = ultimoDe(

@@ -91,9 +91,11 @@ export function Calendario({
   const idas = datos.hoy.startsWith(mes.clave)
     ? Math.floor((mes.huecos + Number((abre > datos.hoy ? abre : datos.hoy).slice(8)) - 1) / 7) * 7
     : 0;
-  // A fin de mes quedarían uno o dos renglones: se completan cuatro semanas con los días del mes que sigue.
+  // A fin de mes quedarían uno o dos renglones: sigue el mes que viene, completo, porque el título lo anuncia.
   const sigue = datos.meses[indice + 1];
-  const extra = sigue && mes.huecos + mes.dias - idas <= 14 ? idas + 28 - mes.huecos - mes.dias : 0;
+  const extra = sigue && mes.huecos + mes.dias - idas <= 14 ? sigue.dias : 0;
+  // Con los dos meses en la hoja, «siguiente» salta al tercero.
+  const paso = extra ? 2 : 1;
   const pedir = [mes.clave, ...(extra && sigue ? [sigue.clave] : [])].find(
     (m) => datos.remoto && !pedidos.includes(m)
   );
@@ -179,8 +181,8 @@ export function Calendario({
             <button
               type="button"
               aria-label="Mes siguiente"
-              disabled={indice === datos.meses.length - 1}
-              onClick={() => cambiar(1)}
+              disabled={indice + paso > datos.meses.length - 1}
+              onClick={() => cambiar(paso)}
             >
               <Chevron sentido={1} />
             </button>

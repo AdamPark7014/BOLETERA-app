@@ -55,6 +55,8 @@ export type Destacada = Destacado & {
   genero: string;
   cuando: string;
   fechas: number;
+  /** Cuándo empieza, para ordenar. */
+  iso: string;
   muestra: boolean;
   preventa: boolean;
   cerrado?: boolean;
@@ -200,6 +202,9 @@ export function rango(isos: string[], zona: string): string {
   return `${inicio} – ${b.dia} ${b.mes}`;
 }
 
+/** «Arena Ciudad de México, Ciudad de México» se leía dos veces. */
+const ciudadCorta = (c?: string | null) => (c === 'Ciudad de México' ? 'CDMX' : c);
+
 /** Las fechas de cada serie, sacadas de la cartelera completa. */
 export function fechasPorSerie(funciones: EventoInicio[]): Map<string, string[]> {
   const m = new Map<string, string[]>();
@@ -262,6 +267,7 @@ export function destacadaDe(e: EventoApi, ahora: Date, series?: Map<string, stri
   const d = destacadoDe(e, ahora);
   return {
     ...d,
+    iso: new Date(e.startsAt).toISOString(),
     tituloCompleto: puntoPegado(d.tituloCompleto),
     clave: e.category ?? 'OTHER',
     genero: e.genre?.trim() ?? '',
@@ -327,14 +333,22 @@ export function preventaDe(
   series?: Map<string, string[]>
 ): Preventa | null {
   const t = ahora.getTime();
+  // El reloj es de esta función, no de la gira: «Desde sáb 13 mar» contradecía a la tarjeta, que empieza en enero.
+  const base = () => {
+    const x = tarjetaDe(e, ahora, series);
+    if (x.fechas < 2) return x;
+    const dia = rango([e.startsAt], x.zona);
+    return {
+      ...x,
+      cuando: `Función del ${dia.charAt(0).toLocaleLowerCase('es-MX')}${dia.slice(1)}`,
+    };
+  };
   const abreVenta = e.salesStartAt ? Date.parse(e.salesStartAt) : NaN;
-  if (abreVenta > t) return { ...tarjetaDe(e, ahora, series), hasta: e.salesStartAt!, abre: true };
+  if (abreVenta > t) return { ...base(), hasta: e.salesStartAt!, abre: true };
   const fase = e.presale;
   if (!fase) return null;
-  if (Date.parse(fase.startsAt) > t)
-    return { ...tarjetaDe(e, ahora, series), hasta: fase.startsAt, abre: true };
-  if (Date.parse(fase.endsAt) > t)
-    return { ...tarjetaDe(e, ahora, series), hasta: fase.endsAt, abre: false };
+  if (Date.parse(fase.startsAt) > t) return { ...base(), hasta: fase.startsAt, abre: true };
+  if (Date.parse(fase.endsAt) > t) return { ...base(), hasta: fase.endsAt, abre: false };
   return null;
 }
 
@@ -418,7 +432,7 @@ export function diasDeApi(dias: DiaApi[]): Record<string, DiaCalendario> {
           href: `/events/${e.slug}`,
           titulo: e.title,
           hora: partesFecha(e.startsAt, zona).hora,
-          lugar: [e.venue?.name, e.venue?.city].filter(Boolean).join(', '),
+          lugar: [e.venue?.name, ciudadCorta(e.venue?.city)].filter(Boolean).join(', '),
           clave: e.category ?? 'OTHER',
           precio: Number.isFinite(precio) && precio > 0 ? precio : null,
           moneda: e.currency || 'MXN',
@@ -461,7 +475,7 @@ export function calendarioDeCartelera(
           href: t.href,
           titulo: t.titulo,
           hora: t.hora,
-          lugar: [t.recinto, t.ciudad].filter(Boolean).join(', '),
+          lugar: [t.recinto, ciudadCorta(t.ciudad)].filter(Boolean).join(', '),
           clave: t.clave,
           precio: t.precio,
           moneda: t.moneda,

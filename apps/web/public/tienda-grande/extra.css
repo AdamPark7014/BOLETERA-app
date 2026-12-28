@@ -513,7 +513,7 @@ html:has(.btg) body {
 }
 
 .btg .sigue b {
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
 }
 
 /* Mapa: el número del pin; en teléfono, pin y número más grandes (como la maqueta). */
