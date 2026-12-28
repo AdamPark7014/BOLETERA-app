@@ -1,4 +1,5 @@
 # RELEVO
+> **28-12 11:07 UTC (impresión):** capturas de iPhone vistas a ojo, bien también con letra grande. El servidor en vivo ya tiene las rutas. Sigue: apps nuevas en los teléfonos y una impresora real. Detalle en BITACORA.md.
 > **28-12 09:48 UTC (caja):** API: `POST /taquilla/sessions/:sessionId/close` cierra una caja que quedó abierta, con efectivo contado y motivo. En main, sin publicar; falta el botón del panel. Detalle en BITACORA.md.
 > **28-12 09:38 UTC (caja):** iPhone: el menú de cada venta del Corte es una hoja clara que dice qué venta es, y con letra grande «Elegir asientos» queda a la vista. En main, sin publicar; faltan capturas nuevas. Detalle en BITACORA.md.
 > **28-12 09:30 UTC (impresión):** «Imprimir» a la vista, aviso claro si el servidor no la tiene y hojas parejas en iPhone (`61332903`). Sin publicar: migración y API esperan el sí de Adam. Sigue: ver capturas de iPhone 52266311114 y probar en una impresora real. Detalle en BITACORA.md.

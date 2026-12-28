@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 11:07 UTC · claude-code (hilo de impresión) · Capturas de iPhone de imprimir e impresoras, vistas
+
+- **Corrida 52266311114, sobre `61332903`:** las seis pantallas (imprimir, sin respuesta de la impresora, lista, ficha arriba y abajo, alta) en tamaño normal y con letra grande. A ojo, nada cortado ni encimado y las hojas iguales a las demás.
+- **En vivo desde las 10:36 UTC** (publicó `ac53e579` el hilo de la publicación, con el sí de Adam): `taquilla/impresion/perfiles`, `impresoras` y `trabajos` piden sesión (401); antes daban 404. No se probó con sesión ni imprimiendo.
+- **Pendiente:** Android con letra 2.0 otra vez, capataz automático, impresora real y que las apps nuevas lleguen a los teléfonos.
+
 ## 28-12-2026 11:40 UTC · claude-code (hilo de la tienda y el panel) · Correcciones de los cuatro revisores
 
 - **`743d1ea2`** (tienda nueva, apagada): próximos eventos arriba, calendario que abre en el primer día con funciones, preventa compacta, monograma para artistas sin foto.
