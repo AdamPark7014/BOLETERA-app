@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 23:42 UTC · claude-code (hilo de la app móvil) · iPhone: «Mapa en 3D» comprobado y «Código a mano» con la letra al máximo
+
+- **«Mapa en 3D» en iPhone:** capturas de administración en verde (52379060986): la tarjeta sale en el Resumen, en claro y oscuro, y abre el recinto. Falta el sí de Adam para subirlo a su TestFlight.
+- **Puerta con la letra al máximo:** revisadas las capturas 52346173075. Solo fallaba «Código a mano»: el botón salía cortado y tapado por el teclado. Ahora la explicación y el campo se desplazan y los botones quedan encima del teclado, con la letra acotada.
+- **Verificación:** compila y pasa pruebas de iPhone (52403436970). Falta retratar la hoja.
+- **Paridad:** Web no aplica · API no cambia · Android no se tocó · iOS hecho, por retratar.
+
 ## 28-12-2026, Hoy abre con el dinero y un solo patrón de encabezado (panel nuevo, apagado)
 
 - Commit fbe44ea6. Sin publicar.

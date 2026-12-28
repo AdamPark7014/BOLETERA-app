@@ -255,6 +255,7 @@ struct HojaCodigoManualPuertaView: View {
         .padding(altoClase == .compact ? Esp.m : Esp.l)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(piel.fondo.ignoresSafeArea())
+        .letraAcotada()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .task {
@@ -263,17 +264,25 @@ struct HojaCodigoManualPuertaView: View {
         }
     }
 
-    /// Teléfono vertical: título, explicación, campo, y los dos botones abajo.
+    /// Teléfono vertical: título, explicación y campo, que se desplazan si no caben, y los dos botones siempre a la vista
+    /// encima del teclado.
     private var disposicionVertical: some View {
         VStack(alignment: .leading, spacing: Esp.m) {
-            titulo
-            Text("Escribe el código que viene en el boleto, por ejemplo BT-7K2M9.")
-                .font(Tipo.cuerpo)
-                .foregroundStyle(piel.tintaSuave)
-                .fixedSize(horizontal: false, vertical: true)
-            campo
-            avisos
-            Spacer(minLength: 0)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Esp.m) {
+                    titulo
+                    Text("Escribe el código que viene en el boleto, por ejemplo BT-7K2M9.")
+                        .font(Tipo.cuerpo)
+                        .foregroundStyle(piel.tintaSuave)
+                        .fixedSize(horizontal: false, vertical: true)
+                    campo
+                    avisos
+                }
+                .padding(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
             botonValidar
             V4Boton(titulo: "Cancelar", estilo: .secundario) { cerrar() }
                 .accessibilityIdentifier("puerta.codigo.cancelar")
