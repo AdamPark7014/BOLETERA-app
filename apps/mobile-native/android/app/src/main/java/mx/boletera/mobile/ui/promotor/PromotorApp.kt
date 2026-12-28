@@ -203,8 +203,8 @@ private fun PromotorRaiz(
         return
     }
 
-    // Cada pestaña lleva el color de su módulo arriba y en sus datos; el Perfil se queda con el fondo de siempre.
-    V4EnModulo(when (pestanaActual) { PESTANA_VENTAS -> "promotor"; PESTANA_ENTRADAS -> "puerta"; else -> null }) {
+    // Cada pestaña lleva el color de su módulo arriba y en sus datos, y el Perfil el del promotor.
+    V4EnModulo(when (pestanaActual) { PESTANA_VENTAS -> "promotor"; PESTANA_ENTRADAS -> "puerta"; else -> "promotor" }) {
     Scaffold(
         containerColor = piel.fondo,
         snackbarHost = {
@@ -282,8 +282,8 @@ private fun PromotorRaiz(
                     },
                 )
                 }
-                if (verSala) HojaSala(salaApi, lista, alSinSesion) { verSala = false }
-                if (verAccesos) HojaAccesos(salaApi, alSinSesion) { verAccesos = false }
+                if (verSala) V4EnModulo("soporte") { HojaSala(salaApi, lista, alSinSesion) { verSala = false } }
+                if (verAccesos) V4EnModulo("equipo") { HojaAccesos(salaApi, alSinSesion) { verAccesos = false } }
             } else {
                 // El contenido no pasa de 720 dp y va centrado: en tableta ya no son botones y tarjetas de 1,450 px.
                 ColumnaCentrada(maximo = ANCHO_MAXIMO_CONTENIDO_DP.dp) {

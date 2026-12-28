@@ -454,13 +454,16 @@ internal fun V4HojaAlta(
             scrimColor = c.scrim,
             shape = RoundedCornerShape(topStart = V4Dim.R2xl, topEnd = V4Dim.R2xl),
             dragHandle = {
-                Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 56.dp, height = 4.dp).clip(CircleShape).background(c.line2))
+                // El asa y el contenido pintan el mismo baño del módulo: la hoja abre con el color de donde se abrió.
+                Box(Modifier.fillMaxWidth().v4FondoDeModulo(c.bg), contentAlignment = Alignment.Center) {
+                    Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 56.dp, height = 4.dp).clip(CircleShape).background(c.line2))
+                }
             },
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         ) {
             BarrasDeLaVentanaDeHoja(oscura = c.oscuro)
             // La hoja nunca sube bajo la barra de estado: su alto tope deja libre la barra y un respiro (antes el título se encimaba a la hora).
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
+            BoxWithConstraints(Modifier.fillMaxWidth().v4FondoDeModulo(c.bg)) {
             val barra = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }.coerceAtLeast(24.dp)
             val tope = (maxHeight - barra - 28.dp).coerceAtLeast(240.dp)
             Column(Modifier.fillMaxWidth().heightIn(max = tope)) {
