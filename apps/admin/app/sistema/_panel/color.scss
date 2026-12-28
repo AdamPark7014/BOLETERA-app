@@ -20,6 +20,25 @@ $modulos: (
   soporte #2563eb #1539a8,
   tarjeta #0b6e99 #084c6b,
   equipo #4f46e5 #312e81,
+  analitica #1f7a35 #0f5423,
+  fechas #6d3fe0 #4a1fc4,
+  artistas #6d3fe0 #4a1fc4,
+  promotores #a336b6 #701c82,
+  automatizar #a336b6 #701c82,
+  contenido #a336b6 #701c82,
+  planos #0f766e #075563,
+  escanear #0f766e #075563,
+  conciliacion #13694c #0b4733,
+  conceptos #13694c #0b4733,
+  iva #13694c #0b4733,
+  reventa #13694c #0b4733,
+  personas #c8286b #8f1751,
+  membresias #c8286b #8f1751,
+  mensajes #2563eb #1539a8,
+  a_atorados #2563eb #1539a8,
+  aforo #c93a26 #9c2413,
+  ajustes #2a2118 #0e0c09,
+  plataforma #2a2118 #0e0c09,
   mas #2a2118 #0e0c09
 );
 
@@ -50,8 +69,10 @@ $modulos: (
   }
 }
 
-// Hoy y Módulos son de la casa: negro con dorado; su velo es dorado.
+// Hoy, Módulos, Ajustes y Plataforma son de la casa: negro con dorado; su velo es dorado.
 .m-inicio,
+.m-ajustes,
+.m-plataforma,
 .m-mas {
   --mod-velo: #e2b75b;
 }
@@ -82,14 +103,19 @@ $modulos: (
     box-shadow: 0 8px 18px -10px var(--mod);
   }
 
-  &:is(.m-inicio, .m-mas)[aria-current='page'] {
+  &:is(.m-inicio, .m-mas, .m-ajustes, .m-plataforma)[aria-current='page'] {
     color: #f0d08a;
   }
 }
 
 // En oscuro el negro de la casa se perdía sobre la barra: se levanta con un filo dorado.
 .bts.panel[data-tema='oscuro']
-  :is(.tabbar a, .riel a.it, .lateral a.it):is(.m-inicio, .m-mas)[aria-current='page'] {
+  :is(.tabbar a, .riel a.it, .lateral a.it):is(
+    .m-inicio,
+    .m-mas,
+    .m-ajustes,
+    .m-plataforma
+  )[aria-current='page'] {
   background: linear-gradient(135deg, #4a3a1c, #241c10);
   box-shadow: inset 0 0 0 1px rgb(226 183 91 / 45%);
 }
@@ -138,16 +164,24 @@ $modulos: (
   --v4-on-cta: #fff;
 }
 
-.bts.panel:is(.m-inicio, .m-mas) > main,
+.bts.panel:is(.m-inicio, .m-mas, .m-ajustes, .m-plataforma) > main,
 [data-marco-unico].m-inicio.m-inicio,
 [data-marco-unico].m-inicio.m-inicio [data-v4-theme] {
   --on-ink: #f0d08a;
   --v4-on-cta: #f0d08a;
 }
 
-.bts.panel:is(.m-inicio, .m-mas)[data-tema='oscuro'] > main {
+.bts.panel:is(.m-inicio, .m-mas, .m-ajustes, .m-plataforma)[data-tema='oscuro'] > main {
   --ink: #e2b75b;
   --on-ink: #1a1408;
+}
+
+// En oscuro el botón negro de la casa no se distinguía del fondo: pasa a dorado con letra negra.
+[data-marco-unico][data-v4-theme='dark']:is(.m-mas, .m-ajustes, .m-plataforma)[class*=' m-'],
+[data-marco-unico]:is(.m-mas, .m-ajustes, .m-plataforma)[class*=' m-'] [data-v4-theme='dark'] {
+  --v4-cta: #e2b75b;
+  --v4-cta-hover: #eac777;
+  --v4-on-cta: #1a1408;
 }
 
 // El ícono del módulo junto a su nombre.

@@ -545,7 +545,7 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     line-height: 18px;
     text-align: center;
 
-    &:active .ficha {
+    &:active .i3d {
       transform: scale(0.94);
     }
 
@@ -556,18 +556,9 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     }
   }
 
-  .ficha {
-    display: grid;
-    place-items: center;
-    width: 56px;
-    height: 56px;
-    border-radius: 18px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), transparent 55%), var(--mod-deg);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.36),
-      0 8px 16px -8px var(--mod);
-    color: #fff;
+  .acceso .i3d {
     transition: transform 0.2s;
+    filter: drop-shadow(0 6px 8px rgb(20 12 40 / 16%));
   }
 }
 
@@ -619,7 +610,8 @@ html:has(.bts.panel[data-tema='oscuro']) body {
 
     // Los grupos caben lado a lado: todo el panel de un vistazo.
     .grupos {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      // La columna de la derecha lleva los grupos de más módulos: seis caben en un renglón.
+      grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
       gap: 16px;
 
       > .card {

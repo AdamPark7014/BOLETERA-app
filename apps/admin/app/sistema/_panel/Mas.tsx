@@ -17,7 +17,7 @@ import { leerAbonos } from '../../(platform)/season/_v5/abonos';
 import { leerLiquidaciones, resumir } from '../../(platform)/payouts/_v5/liquidaciones';
 import { leerPersonas } from '../../(platform)/staff/_v5/equipo';
 import type { ContextoPanel } from './Armazon';
-import { glifoDeRuta, iconoDeRuta } from './color';
+import { iconoDeRuta } from './color';
 import { abre, escaneaAqui, seccionesDe } from './modulos';
 
 type Dato = { cifra: string; unidad: string; extra?: string };
@@ -314,9 +314,7 @@ export function Mas({ panel }: { panel: ContextoPanel }) {
                 {g.items.map((item) => (
                   <li key={item.id}>
                     <Link href={item.href} className={`acceso m-${iconoDeRuta(item.href)}`}>
-                      <span className="ficha">
-                        <Glifo nombre={glifoDeRuta(item.href)} peso="fill" tam={28} />
-                      </span>
+                      <Icono3D id={iconoDeRuta(item.href)} tam={60} />
                       <span>{CORTO[item.href] ?? item.label}</span>
                     </Link>
                   </li>

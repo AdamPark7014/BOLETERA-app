@@ -2,6 +2,9 @@
 
 import { useMemo, useState } from 'react';
 import type { EventNumbers as Numbers, ZoneNumbers } from '@/lib/promoter-api';
+import { usePanelNuevo } from '@/app/sistema/_panel/contexto';
+import { diasSeguidos } from '@/lib/dias-de-venta';
+import { Ritmo } from './Ritmo';
 import styles from './EventNumbers.module.scss';
 
 /**
@@ -84,6 +87,57 @@ function Meter({ value, max, label }: { value: number; max: number; label: strin
       aria-label={label}
     >
       <span style={{ width: `${value > 0 ? Math.max(2, Math.min(100, p)) : 0}%` }} />
+    </div>
+  );
+}
+
+/** Panel nuevo, Ventas: lo que el Resumen no dice. Repetir las mismas cuatro tarjetas no ayudaba a decidir. */
+function KpisVentas({ n }: { n: Numbers }) {
+  const t = n.totals;
+  const ordenes = n.daily.reduce((s, d) => s + d.orders, 0);
+  const conOrden = n.daily.reduce((s, d) => s + d.tickets, 0);
+  const hace7 = new Date(Date.now() - 6 * 86_400_000).toLocaleDateString('en-CA', {
+    timeZone: 'America/Mexico_City',
+  });
+  const semana = n.daily.filter((d) => d.day >= hace7);
+  const boletosSemana = semana.reduce((s, d) => s + d.tickets, 0);
+  return (
+    <div className={styles.kpis}>
+      <div className={`${styles.kpi} ${styles.kpiHero}`} data-sobre-mod="">
+        <span className={styles.kpiLabel}>Venta de boletos</span>
+        <strong className={styles.kpiValue}>{mxn.format(t.soldValue)}</strong>
+        <span className={styles.kpiSub}>
+          {num.format(t.sold)} {t.sold === 1 ? 'boleto' : 'boletos'} a precio de lista
+          {t.ticketRevenue !== t.soldValue ? ` · ${mxn.format(t.ticketRevenue)} cobrado` : ''}
+        </span>
+      </div>
+      <div className={styles.kpi}>
+        <span className={styles.kpiLabel}>Últimos 7 días</span>
+        <strong className={styles.kpiValue}>{num.format(boletosSemana)}</strong>
+        <span className={styles.kpiSub}>
+          {boletosSemana > 0
+            ? `boletos · ${mxn.format(semana.reduce((s, d) => s + d.revenue, 0))}`
+            : 'Sin ventas esta semana'}
+        </span>
+      </div>
+      <div className={styles.kpi}>
+        <span className={styles.kpiLabel}>Precio promedio</span>
+        <strong className={styles.kpiValue}>
+          {t.sold > 0 ? mxn.format(t.soldValue / t.sold) : '—'}
+        </strong>
+        <span className={styles.kpiSub}>por boleto vendido</span>
+      </div>
+      <div className={styles.kpi}>
+        <span className={styles.kpiLabel}>Boletos por orden</span>
+        <strong className={styles.kpiValue}>
+          {ordenes > 0
+            ? (conOrden / ordenes).toLocaleString('es-MX', { maximumFractionDigits: 1 })
+            : '—'}
+        </strong>
+        <span className={styles.kpiSub}>
+          {num.format(ordenes)} {ordenes === 1 ? 'orden' : 'órdenes'} en 60 días
+        </span>
+      </div>
     </div>
   );
 }
@@ -267,6 +321,7 @@ function Inventory({ n }: { n: Numbers }) {
 function Daily({ n }: { n: Numbers }) {
   const days = n.daily;
   const [hover, setHover] = useState<number | null>(null);
+  const nuevo = usePanelNuevo();
   if (days.length === 0) {
     return (
       <p className={styles.quiet}>
@@ -275,6 +330,8 @@ function Daily({ n }: { n: Numbers }) {
       </p>
     );
   }
+  const seguidos = nuevo ? days.map(({ day, ...d }) => ({ key: day, ...d })) : [];
+  if (diasSeguidos(seguidos).length > 2) return <Ritmo days={seguidos} />;
   // Menos de tres días no dibujan una tendencia: una barra sola no dice nada (Adam, 14-12-2026). Se listan.
   if (days.length < 3) {
     return (
@@ -406,6 +463,8 @@ export function EventNumbers({
   downloading?: boolean;
 }) {
   const n = numbers;
+  const nuevo = usePanelNuevo();
+  if (module === 'ventas' && nuevo) return <KpisVentas n={n} />;
   if (module === 'ventas') {
     // El detalle (zonas cruzadas, mezcla y ritmo) lo pinta `SalesMatrix` debajo de estos indicadores.
     return <Kpis n={n} />;

@@ -378,6 +378,106 @@
   fill: var(--text-secondary);
 }
 
+// --- ritmo del panel nuevo: barras de verdad en cualquier ancho
+.ritmo {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 0;
+
+  figcaption {
+    display: grid;
+    gap: 2px;
+
+    strong {
+      color: var(--text);
+      font-size: 24px;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+    }
+
+    span {
+      color: var(--text-secondary);
+      font-size: 14px;
+
+      &::first-letter {
+        text-transform: uppercase;
+      }
+    }
+  }
+}
+
+.barras {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 168px;
+  border-bottom: 1px solid var(--line);
+
+  &[data-pocas] {
+    gap: 8px;
+  }
+
+  button {
+    display: flex;
+    flex: 1 1 0;
+    align-items: flex-end;
+    justify-content: center;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--mod, var(--gold));
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+  }
+
+  i {
+    width: 100%;
+    max-width: 44px;
+    border-radius: 6px 6px 0 0;
+    background: color-mix(in srgb, var(--mod, var(--gold)) 38%, transparent);
+    transition: background-color 0.15s;
+  }
+
+  i[data-cero] {
+    background: var(--line);
+  }
+
+  button[aria-pressed='true'] i:not([data-cero]) {
+    background: var(--mod-deg, var(--gold));
+  }
+}
+
+.barras:not([data-pocas]) + .fechas {
+  // Con muchos días, las de las orillas no se salen de la gráfica.
+  span:first-child:not(:only-child) {
+    transform: translateX(-30%);
+  }
+
+  span:last-child:not(:only-child) {
+    transform: translateX(-70%);
+  }
+}
+
+.fechas {
+  position: relative;
+  height: 18px;
+  margin-top: -4px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+
+  span {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+}
+
 // --- teléfono
 .cards {
   display: none;
@@ -457,8 +557,12 @@
   }
   .legend li {
     grid-template-columns: 12px minmax(0, 1fr) auto;
-    .legendNum {
-      display: none;
+    // La barra reparte boletos: la leyenda dice boletos, y el dinero va debajo.
+    .legendMoney {
+      grid-column: 2 / -1;
+      justify-self: end;
+      font-weight: 400;
+      color: var(--text-secondary);
     }
   }
   .days li {

@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { getSalesMatrix, type EventNumbers, type SalesMatrix as Matrix } from '@/lib/promoter-api';
+import { usePanelNuevo } from '@/app/sistema/_panel/contexto';
+import { diasSeguidos } from '@/lib/dias-de-venta';
+import { Ritmo } from './Ritmo';
 import styles from './SalesMatrix.module.scss';
 
 /**
@@ -76,6 +79,7 @@ export function SalesMatrix({
   const [failed, setFailed] = useState(false);
   const [dim, setDim] = useState<Dim>('channel');
   const [unit, setUnit] = useState<Unit>('tickets');
+  const nuevo = usePanelNuevo();
 
   useEffect(() => {
     let alive = true;
@@ -263,7 +267,7 @@ export function SalesMatrix({
                   {num.format(r.meta.sold)} de {num.format(r.meta.capacity)} ·{' '}
                   {r.meta.sold > 0 && fill === 0 ? '<1' : fill} % del aforo
                 </span>
-                {view.cols.length ? (
+                {view.cols.length && r.total.tickets > 0 ? (
                   <dl className={styles.cardRows}>
                     {view.cols
                       .filter((k) => (r.cols.get(k)?.[unit] ?? 0) > 0)
@@ -393,7 +397,11 @@ export function SalesMatrix({
           </section>
           <section className={styles.card}>
             <h2 className={styles.title}>Ritmo de venta</h2>
-            <Pace days={mixes.days} />
+            {nuevo && diasSeguidos(mixes.days).length > 2 ? (
+              <Ritmo days={mixes.days} />
+            ) : (
+              <Pace days={mixes.days} />
+            )}
           </section>
         </div>
       ) : null}

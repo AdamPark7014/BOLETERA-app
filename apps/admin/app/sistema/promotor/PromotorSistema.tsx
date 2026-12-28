@@ -32,6 +32,7 @@ import { SalaHilos } from '../../(platform)/salas/_v5/SalaPantalla';
 import { useTemaV5 } from '../../(platform)/_v5/useTemaV5';
 import frame from '../../(platform)/events/_ticket/frame.module.scss';
 import { usePortal } from '../../promotor/usePortal';
+import { EnPanelNuevo } from '../_panel/contexto';
 import { personaDe } from '../_panel/navegacion';
 import '../_panel/panel.scss';
 import '../_panel/color.scss';
@@ -79,7 +80,7 @@ const MODULOS: readonly {
     corto: 'Aforo',
     nota: 'Lleno y quién ya entró',
     glifo: 'door-open',
-    icono: 'taquilla',
+    icono: 'aforo',
     enBarra: true,
   },
   {
@@ -94,7 +95,7 @@ const MODULOS: readonly {
     texto: 'Sala',
     nota: 'Mensajes con Black Ticket',
     glifo: 'envelope-simple',
-    icono: 'soporte',
+    icono: 'mensajes',
   },
   {
     id: 'accesos',
@@ -207,83 +208,85 @@ export function PromotorSistema() {
   }
 
   return (
-    <Marco
-      tema={oscuro ? 'oscuro' : 'claro'}
-      items={items}
-      persona={persona}
-      Link={Link}
-      clase={`panel p-mas ${s.promotor} m-${icono}`}
-    >
-      <Cabecera
-        titulo={modulo === 'mas' ? 'Módulos' : pantalla.texto}
-        sub={modulo === 'mas' ? undefined : pantalla.nota}
-      />
-      {montado && conexion.tone === 'offline' ? (
-        <div className="aviso" role="status">
-          <Glifo nombre="wifi-slash" peso="bold" tam={20} />
-          <span>
-            <b>Sin conexión</b>
-            <span>Lo que ves puede estar atrasado.</span>
-          </span>
-        </div>
-      ) : null}
-      {current && modulo !== 'accesos' ? (
-        <EventoActual
-          actual={current}
-          eventos={events ?? []}
-          onElegir={(id) => portal.go({ e: id })}
+    <EnPanelNuevo.Provider value>
+      <Marco
+        tema={oscuro ? 'oscuro' : 'claro'}
+        items={items}
+        persona={persona}
+        Link={Link}
+        clase={`panel p-mas ${s.promotor} m-${icono}`}
+      >
+        <Cabecera
+          titulo={modulo === 'mas' ? 'Módulos' : pantalla.texto}
+          sub={modulo === 'mas' ? undefined : pantalla.nota}
         />
-      ) : null}
-      {error ? (
-        <div className="aviso" role="alert">
-          <Glifo nombre="warning-circle" peso="bold" tam={20} />
-          <span>
-            <b>{error}</b>
-          </span>
-          <button type="button" className="btn lin" onClick={portal.load}>
-            Reintentar
-          </button>
-        </div>
-      ) : null}
-      {modulo === 'mas' || modulo === 'sala' || modulo === 'accesos' ? (
-        cuerpo
-      ) : (
-        <BlackTicketRoot
-          density="admin"
-          className={`${frame.root} ${oscuro ? '' : frame.claro} ${s.lienzo}`}
-        >
-          {cuerpo}
-        </BlackTicketRoot>
-      )}
-      {modulo === 'mas' ? (
-        <section className="card perfil">
-          <span className="av g64" aria-hidden="true">
-            {persona.iniciales}
-          </span>
-          <span className="tx">
-            <b className="tt">{persona.nombre}</b>
-            <span className="sub">{persona.puesto}</span>
-          </span>
-          <button
-            type="button"
-            className="circ"
-            aria-label={oscuro ? 'Usar tema claro' : 'Usar tema oscuro'}
-            onClick={alternar}
+        {montado && conexion.tone === 'offline' ? (
+          <div className="aviso" role="status">
+            <Glifo nombre="wifi-slash" peso="bold" tam={20} />
+            <span>
+              <b>Sin conexión</b>
+              <span>Lo que ves puede estar atrasado.</span>
+            </span>
+          </div>
+        ) : null}
+        {current && modulo !== 'accesos' ? (
+          <EventoActual
+            actual={current}
+            eventos={events ?? []}
+            onElegir={(id) => portal.go({ e: id })}
+          />
+        ) : null}
+        {error ? (
+          <div className="aviso" role="alert">
+            <Glifo nombre="warning-circle" peso="bold" tam={20} />
+            <span>
+              <b>{error}</b>
+            </span>
+            <button type="button" className="btn lin" onClick={portal.load}>
+              Reintentar
+            </button>
+          </div>
+        ) : null}
+        {modulo === 'mas' || modulo === 'sala' || modulo === 'accesos' ? (
+          cuerpo
+        ) : (
+          <BlackTicketRoot
+            density="admin"
+            className={`${frame.root} ${oscuro ? '' : frame.claro} ${s.lienzo}`}
           >
-            <Glifo nombre={oscuro ? 'sun' : 'moon'} tam={20} />
-          </button>
-          <button
-            type="button"
-            className="btn lin salir"
-            aria-label="Salir"
-            onClick={() => void portal.salir()}
-          >
-            <Glifo nombre="sign-out" tam={20} />
-            <span>Salir</span>
-          </button>
-        </section>
-      ) : null}
-    </Marco>
+            {cuerpo}
+          </BlackTicketRoot>
+        )}
+        {modulo === 'mas' ? (
+          <section className="card perfil">
+            <span className="av g64" aria-hidden="true">
+              {persona.iniciales}
+            </span>
+            <span className="tx">
+              <b className="tt">{persona.nombre}</b>
+              <span className="sub">{persona.puesto}</span>
+            </span>
+            <button
+              type="button"
+              className="circ"
+              aria-label={oscuro ? 'Usar tema claro' : 'Usar tema oscuro'}
+              onClick={alternar}
+            >
+              <Glifo nombre={oscuro ? 'sun' : 'moon'} tam={20} />
+            </button>
+            <button
+              type="button"
+              className="btn lin salir"
+              aria-label="Salir"
+              onClick={() => void portal.salir()}
+            >
+              <Glifo nombre="sign-out" tam={20} />
+              <span>Salir</span>
+            </button>
+          </section>
+        ) : null}
+      </Marco>
+    </EnPanelNuevo.Provider>
   );
 }
 
