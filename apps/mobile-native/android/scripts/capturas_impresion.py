@@ -90,7 +90,7 @@ def impresoras(p: Pantalla, ir_a_perfil) -> None:
         if n is None:
             raise RuntimeError("no vi «Impresoras» en el Perfil")
         p.tocar_nodo(n)
-        p.captura("impresoras", ["Agregar impresora"], t=30, extra_espera=1.5)
+        p.captura("impresoras", ["Predeterminada"], t=30, extra_espera=3)
         p.tocar("Caja 1", t=10)
         p.captura("impresora-ficha", ["Dirección IP"], t=20, extra_espera=1.5)
         p.al_final()
