@@ -350,6 +350,7 @@ struct AdminEvTextoLargo: View {
     var lineasMinimas = 4
     var lineasMaximas = 10
     var maximoDeLetras: Int? = nil
+    @FocusState private var enfocado: Bool
 
     var body: some View {
         let colores: BtColores = piel.bt
@@ -357,7 +358,9 @@ struct AdminEvTextoLargo: View {
             Text(titulo)
                 .font(BtFuente.calloutSemibold)
                 .foregroundStyle(error == nil ? colores.text2 : colores.danger)
+                .v4ListoAlEscribir(enfocado) { enfocado = false }
             TextField("", text: $texto, axis: .vertical)
+                .focused($enfocado)
                 .lineLimit(lineasMinimas...max(lineasMinimas, lineasMaximas))
                 .font(BtLetra.body.v4Font)
                 .foregroundStyle(colores.text1)

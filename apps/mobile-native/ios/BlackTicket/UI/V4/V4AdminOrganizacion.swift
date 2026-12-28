@@ -136,6 +136,33 @@ struct OrgLista<Contenido: View>: View {
     }
 }
 
+/// La columna corta de una pantalla de dos columnas: se queda a la vista mientras la larga se desliza (iPad acostado). Si no cabe
+/// completa en la pantalla, se desliza como siempre. La fila que la contiene lleva `.fixedSize(horizontal: false, vertical: true)`.
+private struct V4ColumnaQueSigue: ViewModifier {
+    @State private var alto: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        let propio: CGFloat = alto
+        content
+            .background {
+                GeometryReader { (g: GeometryProxy) in
+                    Color.clear.onChange(of: g.size.height, initial: true) { (_: CGFloat, nuevo: CGFloat) in alto = nuevo }
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+            .visualEffect { (vista: EmptyVisualEffect, g: GeometryProxy) in
+                let visible: CGFloat = g.bounds(of: .scrollView(axis: .vertical))?.height ?? 0
+                let tope: CGFloat = max(0, g.size.height - propio)
+                let bajado: CGFloat = max(0, -g.frame(in: .scrollView(axis: .vertical)).minY)
+                return vista.offset(y: propio > 0 && propio <= visible ? min(tope, bajado) : 0)
+            }
+    }
+}
+
+extension View {
+    func v4ColumnaQueSigue() -> some View { modifier(V4ColumnaQueSigue()) }
+}
+
 /// El botón principal, fijo abajo.
 struct OrgPie: View {
     let titulo: String

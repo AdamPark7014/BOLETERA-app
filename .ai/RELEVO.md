@@ -1,4 +1,5 @@
 # RELEVO
+> **28-12 14:35 UTC · app móvil:** 1.1.0 (14) en el TestFlight de Adam. Sigue: retratar «Listo» y las columnas de iPad, y pulir letra muy grande.
 > **28-12 14:16 UTC (caja):** menú de cada venta en iPhone comprobado en capturas. Servidor en ac53e579; la imagen de 87f6ad78 está armada y espera el sí de Adam. Detalle en BITACORA.md.
 > **28-12 14:09 UTC (impresión):** «Dar el boleto» en iPhone con letra grande, corregido (`7b4c2a34`) y visto en captura. Sigue: apps nuevas en los teléfonos y una impresora real. Detalle en BITACORA.md.
 > **28-12 12:12 UTC · app móvil:** cabeceras de cuenta en iPhone corregidas. Sigue: revisar en capturas la hoja de Corte (3407ee7e) y subir 1.1.0 al TestFlight de Adam (ya autorizó).

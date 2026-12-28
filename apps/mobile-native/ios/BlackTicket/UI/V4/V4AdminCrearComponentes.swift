@@ -536,6 +536,39 @@ struct V4AdminCampoTexto: View {
     }
 }
 
+/// «Listo» a la derecha del nombre de un campo de varias líneas mientras se escribe: ahí «intro» baja de renglón y el teclado se
+/// quedaba tapando lo de abajo sin un botón para cerrarlo.
+private struct V4ListoAlEscribir: ViewModifier {
+    @Environment(\.piel) private var piel
+    let visible: Bool
+    let accion: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .trailing) {
+                if visible {
+                    Button(action: accion) {
+                        Text("Listo")
+                            .font(V4Rol.fuerte.font)
+                            .foregroundStyle(piel.v4.goldText)
+                            .padding(.horizontal, V4Espacio.s2)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Cierra el teclado")
+                }
+            }
+    }
+}
+
+extension View {
+    func v4ListoAlEscribir(_ visible: Bool, accion: @escaping () -> Void) -> some View {
+        modifier(V4ListoAlEscribir(visible: visible, accion: accion))
+    }
+}
+
 /// Un campo de varias líneas (la descripción): crece hasta `lineasMaximas`.
 struct V4AdminCampoLargo: View {
     @Environment(\.piel) private var piel
@@ -552,6 +585,7 @@ struct V4AdminCampoLargo: View {
     var body: some View {
         VStack(alignment: .leading, spacing: V4Espacio.s2) {
             V4AdminEtiquetaDeCampo(titulo: titulo, conError: error != nil)
+                .v4ListoAlEscribir(enfocado) { enfocado = false }
             TextField(marcador, text: $texto, axis: .vertical)
                 .lineLimit(lineasMinimas...max(lineasMinimas, lineasMaximas))
                 .font(V4Rol.cuerpo.font)

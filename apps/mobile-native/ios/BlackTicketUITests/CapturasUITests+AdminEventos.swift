@@ -92,6 +92,11 @@ extension CapturasUITests {
     /// Cierra el teclado de un campo de varias líneas (su «Return» mete un salto de línea): se arrastra el contenido hacia abajo.
     func cerrarTecladoDeEventos() {
         guard app.keyboards.count > 0 else { return }
+        if let listo = botonVisible("Listo") {
+            listo.tap()
+            pausa(0.8)
+            if app.keyboards.count == 0 { return }
+        }
         let desde = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.2))
         let hasta = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.45))
         desde.press(forDuration: 0.05, thenDragTo: hasta)
@@ -439,7 +444,9 @@ extension CapturasUITests {
         subirAlInicio(8)
 
         // Crear el BORRADOR de prueba (base desechable del runner).
-        guard let crearElBorrador = esperarBotonVisible("Crear evento", timeout: 6) else {
+        // Por identificador: el «Crear evento» de la lista de Eventos sigue debajo con la misma etiqueta.
+        let crearElBorrador = porId("admin-crear-confirmar")
+        guard crearElBorrador.waitForExistence(timeout: 6) else {
             omitir("crear-creado: no se encontró el botón «Crear evento» de la revisión")
             volcar("sin-boton-crear-evento")
             cerrarCrear()

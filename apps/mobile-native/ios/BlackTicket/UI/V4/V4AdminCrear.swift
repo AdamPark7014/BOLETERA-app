@@ -352,6 +352,7 @@ struct V4AdminCrearIA: View {
             Text("Tu frase")
                 .font(V4Rol.etiqueta.font)
                 .foregroundStyle(c.tx2)
+                .v4ListoAlEscribir(enfocado) { enfocado = false }
             TextField("", text: modelo.enlaceDelTexto, axis: .vertical)
                 .lineLimit(5...12)
                 .font(V4Rol.cuerpo.font)
@@ -629,6 +630,7 @@ struct V4AdminCrearRevision: View {
             V4AdminBotonConGlifo(titulo: "Crear evento", glifo: "check", peso: .negrita, cargando: modelo.creando) {
                 modelo.crearDesdeLaRevision(api: api)
             }
+            .accessibilityIdentifier("admin-crear-confirmar")
         }
     }
 

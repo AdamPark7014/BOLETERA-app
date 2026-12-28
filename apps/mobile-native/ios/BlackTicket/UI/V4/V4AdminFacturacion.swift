@@ -109,6 +109,7 @@ struct V4AdminFacturacionView: View {
                 } else if dosColumnas {
                     HStack(alignment: .top, spacing: V4Espacio.s6) {
                         comprobantes(leida.comprobantes)
+                            .v4ColumnaQueSigue()
                         if soloLectura {
                             VStack { emisor(leida.perfil) }.frame(maxWidth: .infinity, alignment: .top)
                         } else {
@@ -117,6 +118,7 @@ struct V4AdminFacturacionView: View {
                                 .id(version)
                         }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                 } else {
                     emisor(leida.perfil)
                     comprobantes(leida.comprobantes).padding(.top, V4Espacio.s3)

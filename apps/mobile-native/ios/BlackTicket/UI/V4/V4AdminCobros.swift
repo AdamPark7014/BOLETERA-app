@@ -89,9 +89,11 @@ struct V4AdminCobrosView: View {
                 if dosColumnas {
                     HStack(alignment: .top, spacing: V4Espacio.s6) {
                         CobrosSimulador(servicio: servicio, version: version)
+                            .v4ColumnaQueSigue()
                         VStack(alignment: .leading, spacing: V4Espacio.s6) { secciones(leidos, tasas) }
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                 } else {
                     CobrosSimulador(servicio: servicio, version: version)
                     VStack(alignment: .leading, spacing: V4Espacio.s6) { secciones(leidos, tasas) }

@@ -184,7 +184,22 @@ extension CapturasUITests {
         if opcion.waitForExistence(timeout: 4) {
             capturar("corte-venta-menu", nota: "«Reenviar boleto» y «Anular venta» (solo se mira)")
             // La hoja llegó a abrirse vacía con la corrida en verde: sin sus dos opciones es una falla, no una omisión.
-            if !botonPorEtiqueta("Anular venta", exacto: false).exists { XCTFail("El menú de la venta en Corte no trae «Anular venta»") }
+            // «Anular venta» abre su hoja con esta venta; se cierra con «No anular» y no se anula nada.
+            let anular = botonPorEtiqueta("Anular venta", exacto: false)
+            guard anular.exists, tocar(anular) else {
+                XCTFail("El menú de la venta en Corte no trae «Anular venta»")
+                cerrarHojasAbiertas()
+                return
+            }
+            if buscar([porId("taquilla.anular.confirmar")], timeout: 8) != nil {
+                pausa(1)
+                capturar("corte-venta-anular", nota: "la hoja de anular abierta desde Corte (se cierra sin anular)")
+                cancelarHoja("No anular")
+            } else {
+                XCTFail("«Anular venta» en Corte no abrió su hoja")
+                cerrarHojasAbiertas()
+            }
+            return
         } else {
             XCTFail("El menú de la venta en Corte se abrió sin «Reenviar boleto»")
             omitir("corte-venta-menu: no se abrió el menú de la venta")

@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 14:35 UTC · claude-code (hilo de la app móvil) · 1.1.0 (14) en el TestFlight de Adam y siguiente ronda en iPhone y iPad
+
+- **TestFlight:** Adam autorizó subirla a su TestFlight («Si súbela»). La 1.1.0 (14) sale de 0545027f, corrida 52300974569; Apple aceptó la carga. Sin revisión ni tienda.
+- **Capataz a ojo:** 233 capturas de administración (claro y oscuro) y promotor (52293522776): «Tu cuenta», Abonos y la pestaña Perfil del promotor quedaron bien.
+- **iPhone:** los textos largos llevan «Listo» para cerrar el teclado; al cancelar un evento tapaba «¿De quién es la causa?».
+- **iPad acostado:** en Comisiones e IVA, Facturación y Marca y tienda la columna corta sigue a la vista al bajar. Falta retratarlo.
+- **Pruebas:** la captura de Corte abre «Anular venta» y la cierra sin anular; la de administración encuentra su botón «Crear evento» y cierra el teclado antes de calcular el impacto.
+- **Verificación:** compila y pasa pruebas de iPhone (52312755096).
+- **Paridad:** Web no aplica · API no cambia · Android no aplica (el teclado se cierra con atrás) · iOS hecho.
+
 ## 28-12 14:16 UTC 2026 · claude-code (hilo de caja) · iPhone: menú de cada venta comprobado en capturas
 
 - **Capturas sobre 3407ee7e:** 52290943997 (vertical) enseña la hoja de una venta con «Reenviar boleto» y «Anular venta», y «Retirar efectivo» y «Cerrar turno» abren; 52290837504 (letra grande) enseña «Recibido» y «Cambio» enteros con el teclado completo.

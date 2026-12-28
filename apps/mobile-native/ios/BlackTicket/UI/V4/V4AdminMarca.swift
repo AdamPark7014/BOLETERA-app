@@ -77,9 +77,10 @@ private struct MarcaEditor: View {
             if guardado { V4AdminNota(texto: "Cambios guardados.", tono: .ok) }
             if dos {
                 HStack(alignment: .top, spacing: V4Espacio.s6) {
-                    MarcaVistaPrevia(f: f, foto: m.contenido.foto).frame(maxWidth: .infinity)
+                    MarcaVistaPrevia(f: f, foto: m.contenido.foto).frame(maxWidth: .infinity).v4ColumnaQueSigue()
                     VStack(alignment: .leading, spacing: V4Espacio.s4) { campos }.frame(maxWidth: .infinity)
                 }
+                .fixedSize(horizontal: false, vertical: true)
             } else {
                 MarcaVistaPrevia(f: f, foto: m.contenido.foto)
                 campos
