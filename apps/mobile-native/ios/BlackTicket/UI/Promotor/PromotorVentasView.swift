@@ -23,6 +23,8 @@ struct PromotorVentasView: View {
 
     /// Ventas por tipo de comprador: se piden solo con Ventas a la vista y se refrescan junto con el resumen.
     @State private var tipos = PromotorTiposModelo()
+    /// Cada zona por canal, tipo y día: igual, solo con Ventas a la vista.
+    @State private var cruce = PromotorCruceModelo()
     @State private var metrica: PromotorMetrica = .boletos
     @State private var preparando = false
     @State private var archivo: PromotorArchivoListo?
@@ -60,6 +62,10 @@ struct PromotorVentasView: View {
             guard fase == .active else { return }
             await tipos.vigilar(api: api, eventoId: evento.id)
         }
+        .task(id: "cruce|\(evento.id)|\(fase == .active)") {
+            guard fase == .active else { return }
+            await cruce.vigilar(api: api, eventoId: evento.id)
+        }
         .hojaMensaje($mensaje)
         .sheet(isPresented: $estadoDeCuentaAbierto) {
             PromotorEstadoCuentaView(eventoId: evento.id, titulo: evento.titulo)
@@ -95,6 +101,7 @@ struct PromotorVentasView: View {
                 V4PromotorVentasContenido(
                     datos: datos,
                     tipos: tipos,
+                    cruce: cruce,
                     eventoId: evento.id,
                     titulo: evento.titulo,
                     dosColumnas: PromotorMedidas.usaDosColumnas(ancho: ancho),
@@ -122,6 +129,7 @@ struct PromotorVentasView: View {
 
     private func recargarTipos() async {
         await tipos.cargar(api: api, eventoId: evento.id)
+        await cruce.cargar(api: api, eventoId: evento.id)
     }
 
     // MARK: CSV

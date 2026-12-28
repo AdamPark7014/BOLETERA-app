@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 03:48 UTC · claude-code (hilo de la app móvil) · iPhone promotor: cada zona por canal, tipo o día, y «Lo que queda por vender»
+
+- **Ventas del promotor en iPhone:** «Por zona» cruza cada zona con canal, tipo de comprador o día, en boletos o en dinero (`promoter/events/:id/sales-matrix`). Sin ventas o si falla, se queda la lista simple. Debajo, «Lo que queda por vender». Mismas reglas que Android y web.
+- **Verificación:** compila y pasa pruebas (52211890823, segundo intento). En el primero falló `TaquillaConflictosDeCobroTests.testUnReintentoPorMalaSenalLlevaLaMismaClave`, que aquí no se tocó: es intermitente y le toca al hilo de la caja.
+- **Paridad:** Web hecho · API no cambia · Android hecho · iOS hecho.
+
 ## 28-12-2026 02:39 UTC · claude-code (hilo de impresión) · Imprimir boletos desde el teléfono en una térmica del mismo Wi-Fi
 
 - **Adam (27-12):** «Wi-Fi, compatibilidad con impresoras térmicas, para que puedan imprimir los boletos desde el teléfono por si llega a fallar la computadora»; «no tengo modelo de impresora térmica… lo adaptes y luego lo adaptamos a un específico, pero generas el backend de todo».

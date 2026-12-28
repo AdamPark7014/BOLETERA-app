@@ -775,6 +775,7 @@ final class CapturasUITests: XCTestCase {
     func testPromotor() throws {
         guard iniciar(rol: "promotor") else { return }
         capturar("ventas")
+        promotorPorZonaYPorVender()
         promotorVentasPorTipo()
         capturarAlFinal("ventas-final", maximo: 10)
         subirAlInicio(6)
@@ -794,6 +795,20 @@ final class CapturasUITests: XCTestCase {
         capturarAccesosDelPromotor()
         // El Promotor no ve «Recintos y mapas», «Equipo» ni lo de crear y editar eventos.
         comprobarQueElPromotorNoAdministra()
+    }
+
+    /// «Por zona» (cada zona por canal, tipo o día) y «Lo que queda por vender». Solo se mira.
+    func promotorPorZonaYPorVender() {
+        pausa(2)
+        for (titulo, nombre) in [("Por zona", "ventas-por-zona"), ("Lo que queda por vender", "ventas-por-vender")] {
+            let encabezado = porEtiqueta(titulo, exacto: true)
+            guard desplazarHasta(encabezado, maximo: 10) else {
+                omitir("\(nombre): no apareció la sección «\(titulo)»")
+                continue
+            }
+            pausa(1)
+            capturar(nombre)
+        }
     }
 
     /// «Por tipo de comprador» (Ventas del promotor): la sección y, con un renglón abierto, su detalle por zona.

@@ -269,6 +269,11 @@ enum PromotorRutas {
         "promoter/events/\(segmento(eventoId))/buyer-types"
     }
 
+    /// Cada zona por canal, tipo de comprador y día.
+    static func cruce(_ eventoId: String) -> String {
+        "promoter/events/\(segmento(eventoId))/sales-matrix"
+    }
+
     static func ventasCsv(_ eventoId: String) -> String {
         "promoter/events/\(segmento(eventoId))/sales.csv"
     }

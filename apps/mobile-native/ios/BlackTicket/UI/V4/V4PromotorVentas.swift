@@ -11,6 +11,7 @@ import SwiftUI
 struct V4PromotorVentasContenido: View {
     let datos: PromotorResumen
     let tipos: PromotorTiposModelo
+    let cruce: PromotorCruceModelo
     let eventoId: String
     let titulo: String
     let dosColumnas: Bool
@@ -32,6 +33,7 @@ struct V4PromotorVentasContenido: View {
                     .frame(maxWidth: .infinity)
                     VStack(spacing: V4Espacio.s4) {
                         zonas
+                        PromotorPorVenderTarjeta(zonas: datos.zonas)
                         PromotorTiposSeccion(modelo: tipos, eventoId: eventoId)
                     }
                     .frame(maxWidth: .infinity)
@@ -42,6 +44,7 @@ struct V4PromotorVentasContenido: View {
                 notaDeDinero
                 ritmo
                 zonas
+                PromotorPorVenderTarjeta(zonas: datos.zonas)
                 acciones
                 PromotorTiposSeccion(modelo: tipos, eventoId: eventoId)
             }
@@ -77,8 +80,15 @@ struct V4PromotorVentasContenido: View {
         )
     }
 
+    /// Con ventas, cada zona por canal, tipo o día; mientras carga, sin ventas o si falla, la lista simple.
+    @ViewBuilder
     private var zonas: some View {
-        V4PromotorZonasTarjeta(zonas: datos.zonas)
+        if cruce.eventoId == eventoId, let datosDelCruce = cruce.datos, datosDelCruce.seMuestra {
+            PromotorCruceTarjeta(cruce: datosDelCruce, zonas: datos.zonas)
+                .id(eventoId)
+        } else {
+            V4PromotorZonasTarjeta(zonas: datos.zonas)
+        }
     }
 
     private var acciones: some View {
