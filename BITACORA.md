@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 16:30 UTC · claude-code (hilo de caja) · versión única 6bd3dc0a revisada, sin publicar
+
+- **Candidata:** 6bd3dc0a sustituye a 87f6ad78. Lleva «Mejor lugar» sin tapar el pago y el estado de cuenta del promotor (127eeeb3). CI 52332185297 y Táctil 52332185301 en verde; imagen armada en 52332907767 (se guarda 3 días). Sin cambios de base, infraestructura ni dependencias.
+- **Taquilla:** `apps/taquilla` no cambia contra lo publicado y `sistema.scss` solo actúa dentro de `.bts`. Fotos de la caja nueva en cinco tamaños, claro y oscuro (52332771360), contra las del 27-12 (52155613878): cambian hora, folio, fecha y datos de prueba. Pantallas de hoy: 52332762748.
+- **Sin fotografiar:** pago de la tienda actual y portal actual del promotor; revisarlos en vivo al publicar.
+- **Ojo:** un promotor con cargos en el subtotal, reembolsos o reventa puede ver cifras distintas.
+- **Servidor:** sigue en ac53e579, que es también la versión de regreso. Publicar espera el sí de Adam a 6bd3dc0a.
+
 ## 28-12-2026 16:10 UTC · claude-code (hilo de la tienda y el panel) · dos capataces nuevos y estado de cuenta
 
 - **Calificación** de dos revisores que no escribieron el código, sobre fotos de la copia local: tienda 6 y 6.5; panel 5 y 5.
