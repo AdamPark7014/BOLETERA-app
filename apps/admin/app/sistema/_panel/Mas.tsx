@@ -14,6 +14,7 @@ import { hasCapability, type Capability } from '@/lib/permissions';
 import { useSession } from '@/lib/use-session';
 import { leerResumen } from '../../(platform)/crm/_v5/clientes';
 import { leerAbonos } from '../../(platform)/season/_v5/abonos';
+import { leerLiquidaciones, resumir } from '../../(platform)/payouts/_v5/liquidaciones';
 import { leerPersonas } from '../../(platform)/staff/_v5/equipo';
 import type { ContextoPanel } from './Armazon';
 import { glifoDeRuta, iconoDeRuta } from './color';
@@ -144,6 +145,17 @@ const TARJETAS: readonly Tarjeta[] = [
     icono: 'liquidaciones',
     cap: 'payouts.view',
     nota: 'Lo que se deposita a cada organizador',
+    pide: async (token) => {
+      const r = resumir(leerLiquidaciones(await adminApi<unknown>('/admin/payouts', token)));
+      if (r.variasMonedas) throw new Error('varias monedas');
+      return {
+        cifra: formatTicketAmount(r.porPagar),
+        unidad: 'por depositar',
+        extra: r.abiertas
+          ? `${ENTERO.format(r.abiertas)} ${plural(r.abiertas, 'liquidación abierta', 'liquidaciones abiertas')}`
+          : undefined,
+      };
+    },
   },
   {
     id: 'abonos',

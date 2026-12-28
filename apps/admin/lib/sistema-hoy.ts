@@ -284,17 +284,23 @@ export function armarDecisiones(entrada: {
   }
   for (const [titulo, lista] of porTitulo) {
     const una = lista.length === 1 ? lista[0]! : null;
+    // Con varias zonas se dicen los eventos, sin repetirlos: los nombres completos llenaban media pantalla.
+    const deEventos = [
+      ...new Set(lista.flatMap((z) => (z.evento ? [z.evento.split(/ — | · /)[0]!] : []))),
+    ];
     filas.push({
       clave: `aviso-${titulo}`,
       tipo: 'aviso',
       icono: lista[0]!.icono ?? 'recintos',
-      titulo: una ? `${titulo}: ${una.nombre}` : `${titulo} · ${lista.length}`,
+      titulo: una ? `${titulo}: ${una.nombre}` : `${titulo}: ${lista.length} zonas`,
       detalle: una
         ? una.evento || 'Revisar el evento'
-        : nombres(
-            lista.map((z) => (z.evento ? `${z.nombre} (${z.evento})` : z.nombre)),
-            lista.length
-          ),
+        : deEventos.length
+          ? nombres(deEventos, deEventos.length)
+          : nombres(
+              lista.map((z) => z.nombre),
+              lista.length
+            ),
       monto: null,
       desde: null,
       href: una ? una.href : '/analytics',

@@ -280,6 +280,7 @@ function Devolucion({
   puedeReembolsar: boolean;
   onCompleta: () => void;
 }) {
+  const nuevo = usePanelNuevo();
   const [confirmando, setConfirmando] = useState(false);
   const [detalleAbierto, setDetalleAbierto] = useState(false);
   const [ocupada, setOcupada] = useState(false);
@@ -294,7 +295,7 @@ function Devolucion({
       texto: detalleAbierto ? 'Ocultar detalle' : 'Ver detalle',
       onClick: () => setDetalleAbierto((v) => !v),
     },
-    ...(accion === 'completar'
+    ...(accion === 'completar' && !nuevo
       ? [{ texto: 'Marcar completo', onClick: () => setConfirmando(true) }]
       : []),
     { texto: 'Ver orden', href: enlaceOrden(d.publicId) },
@@ -404,6 +405,13 @@ function Devolucion({
               </p>
             ) : null}
             {d.notes ? <p className={s.detalle}>Nota: {d.notes}</p> : null}
+          </div>
+        ) : null}
+        {nuevo && !confirmando && accion === 'completar' ? (
+          <div className={`${panel.soloTel} ${s.confirmaTel}`}>
+            <V4Button variant="secondary" onClick={() => setConfirmando(true)}>
+              Marcar completo
+            </V4Button>
           </div>
         ) : null}
         {confirmando && accion === 'completar' ? (

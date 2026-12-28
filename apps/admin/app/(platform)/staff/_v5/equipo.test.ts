@@ -19,6 +19,7 @@ const p = (id: string, rol: string, extra: Partial<Persona> = {}): Persona => ({
   apellido: 'Paz',
   rol,
   activa: true,
+  entro: null,
   ...extra,
 });
 

@@ -288,3 +288,26 @@ test('la curva acumulada y su trazo', () => {
   assert.deepEqual(t.fin, { x: 56, y: 6 });
   assert.equal(trazo([], 3, 10, 100, 50).d, '');
 });
+
+test('varias zonas del mismo evento lo nombran una sola vez', () => {
+  const zona = (id: string, nombre: string, evento: string) => ({
+    id,
+    titulo: 'Inventario bajo',
+    nombre,
+    evento,
+    href: '/events/e1',
+  });
+  const { filas } = armarDecisiones({
+    porReembolsar: NADA,
+    reembolsos: { filas: [], hayMas: false },
+    sinRed: 0,
+    sinConfirmar: NADA,
+    zonas: [
+      zona('z1', 'Palco Diamante', 'Gran Festival — Noche de Gala'),
+      zona('z2', 'Mesa Platino', 'Gran Festival — Noche de Gala'),
+      zona('z3', 'General', 'Jazz'),
+    ],
+  });
+  assert.equal(filas[0]!.titulo, 'Inventario bajo: 3 zonas');
+  assert.equal(filas[0]!.detalle, 'Gran Festival y Jazz');
+});

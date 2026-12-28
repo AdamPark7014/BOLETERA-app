@@ -40,8 +40,12 @@ import {
 import { statusLabel } from '../../(platform)/events/_ticket/read';
 import type { ContextoPanel } from './Armazon';
 import { cuandoEn, dinero } from './formatos';
+import { matizDeCategoria } from './matiz';
 
 const ENTERO = new Intl.NumberFormat('es-MX');
+
+/** Los cancelados van en su propia pestaña: contarlos en «En venta» inflaba el número. */
+type Ver = Pestana | 'cancelados';
 
 type Pintado = {
   texto: string;
@@ -76,11 +80,25 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
   // «Ahora» se fija al cargar: un evento no cambia de pestaña mientras se mira.
   const ahora = useMemo(() => Date.now(), [eventos.dataUpdatedAt]);
 
-  const ver = leerPestana(params.get('ver'));
-  const clasif = useMemo(() => clasificar(eventos.data ?? [], ahora), [eventos.data, ahora]);
+  const ver: Ver =
+    params.get('ver') === 'cancelados' ? 'cancelados' : leerPestana(params.get('ver'));
+  const clasif = useMemo<Record<Ver, Evento[]>>(() => {
+    const todos = clasificar(eventos.data ?? [], ahora);
+    const cancelado = (e: Evento) => e.estado === 'CANCELLED';
+    return {
+      ...todos,
+      proximos: todos.proximos.filter((e) => !cancelado(e)),
+      pasados: todos.pasados.filter((e) => !cancelado(e)),
+      cancelados: [...todos.proximos, ...todos.pasados].filter(cancelado),
+    };
+  }, [eventos.data, ahora]);
 
-  const pintar = (e: Evento, pestana: Pestana): Pintado => {
-    const est = estadoDe(e, { pestana, ahora, etiqueta: statusLabel });
+  const pintar = (e: Evento, pestana: Ver): Pintado => {
+    const est = estadoDe(e, {
+      pestana: pestana === 'cancelados' ? 'pasados' : pestana,
+      ahora,
+      etiqueta: statusLabel,
+    });
     if (est.clave === 'en-venta') {
       const r = ritmoDe(
         ritmoPorId.get(e.id),
@@ -93,10 +111,10 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
     return { texto: est.palabra, tono: TONO_ESTADO[est.tono], esperado: null };
   };
 
-  const pasa = (e: Evento, p: Pestana) =>
+  const pasa = (e: Evento, p: Ver) =>
     coincide(e, filtros, pintar(e, p).texto) &&
     (p !== ver || !filtros.estado || pintar(e, p).texto === filtros.estado);
-  const enPestana = (p: Pestana) => clasif[p].filter((e) => pasa(e, p));
+  const enPestana = (p: Ver) => clasif[p].filter((e) => pasa(e, p));
   const lista = enPestana(ver);
   const paginas = totalPaginas(lista.length);
   const pagina = paginaValida(params.get('pagina'), lista.length);
@@ -110,7 +128,7 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
     filtros.recinto || filtros.ciudad || filtros.estado || filtros.q.trim()
   );
 
-  const href = (p: Pestana, pag?: number) => {
+  const href = (p: Ver, pag?: number) => {
     const q = new URLSearchParams();
     if (p !== 'proximos') q.set('ver', p);
     if (pag && pag > 1) q.set('pagina', String(pag));
@@ -186,12 +204,16 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
         </Estado>
       ) : (
         <>
-          <nav className="seg" aria-label="Estado de los eventos">
+          <nav
+            className={clasif.cancelados.length ? 'seg cuatro' : 'seg'}
+            aria-label="Estado de los eventos"
+          >
             {(
               [
                 ['proximos', 'En venta'],
                 ['borradores', 'Borradores'],
                 ['pasados', 'Pasados'],
+                ...(clasif.cancelados.length ? ([['cancelados', 'Cancelados']] as const) : []),
               ] as const
             ).map(([p, texto]) => (
               <Link
@@ -201,7 +223,7 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
                 className={p === ver ? 'on' : undefined}
                 aria-current={p === ver ? 'page' : undefined}
               >
-                {texto} {enPestana(p).length}
+                <span>{texto}</span> <span>{enPestana(p).length}</span>
               </Link>
             ))}
           </nav>
@@ -306,11 +328,13 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
                     ? 'No tienes borradores'
                     : ver === 'pasados'
                       ? 'Todavía no hay eventos pasados'
-                      : 'No hay eventos en venta'
+                      : ver === 'cancelados'
+                        ? 'No hay eventos cancelados'
+                        : 'No hay eventos en venta'
                 }
                 acciones={
                   <>
-                    {puedeCrear && ver !== 'pasados' ? (
+                    {puedeCrear && ver !== 'pasados' && ver !== 'cancelados' ? (
                       <Link href="/events/new" className="btn pri">
                         <Glifo nombre="plus" peso="bold" tam={20} />
                         Crear evento
@@ -424,17 +448,6 @@ function Filtro({
   );
 }
 
-/** Un evento sin foto lleva el color de su categoría, el mismo de la tienda. */
-const MATIZ: Readonly<Record<string, number>> = {
-  MUSIC: 224,
-  THEATER: 345,
-  SPORTS: 145,
-  COMEDY: 296,
-  STANDUP: 296,
-  FAMILY: 188,
-  FESTIVAL: 20,
-};
-
 function Tarjeta({
   e,
   pintado,
@@ -455,10 +468,7 @@ function Tarjeta({
   return (
     <li className="card ev">
       <Link href={`/events/${e.id}`} className="abre">
-        <span
-          className="arte"
-          style={{ ['--matiz' as string]: MATIZ[e.categoria?.toUpperCase() ?? ''] ?? 262 }}
-        >
+        <span className="arte" style={{ ['--matiz' as string]: matizDeCategoria(e.categoria) }}>
           <EventoArte
             artwork={e.artwork}
             imagen={e.imagen}
@@ -483,7 +493,7 @@ function Tarjeta({
               {o.cupo > 0 ? `${ENTERO.format(o.cupo)} lugares` : 'Falta definir los lugares'}
             </span>
           </p>
-        ) : o.pct == null ? (
+        ) : o.pct == null || e.estado === 'CANCELLED' ? (
           <p>
             <span>{ENTERO.format(o.vendidas)} boletos vendidos</span>
           </p>

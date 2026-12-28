@@ -306,6 +306,7 @@
 
   .cuandoTel {
     display: inline;
+    white-space: nowrap;
     color: var(--v4-tx-3);
   }
 
@@ -321,6 +322,11 @@
 
   // El td de acciones deja de ser caja: su menú y su confirmación se acomodan en la rejilla de la fila.
   .accion {
+    display: contents;
+  }
+
+  // La tabla compartida vuelve bloque cada celda y le ganaba a la regla de arriba.
+  :global([data-marco-unico]) table tbody tr.fila .accion {
     display: contents;
   }
 

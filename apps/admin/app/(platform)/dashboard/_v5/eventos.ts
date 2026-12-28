@@ -8,6 +8,7 @@ export type EventoProximo = {
   startsAt: string;
   status: string;
   recinto: string | null;
+  categoria: string | null;
   capacidad: number;
   vendidos: number;
   imagen: string | null;
@@ -19,7 +20,11 @@ const NO_VIENE = new Set(['DRAFT', 'CANCELLED', 'COMPLETED', 'ARCHIVED']);
 const PUBLICADOS = new Set(['SCHEDULED', 'ON_SALE', 'PUBLISHED', 'SOLD_OUT']);
 
 function aEvento(row: EventRow): EventoProximo {
-  const r = row as EventRow & { bannerImage?: string | null; artwork?: unknown };
+  const r = row as EventRow & {
+    bannerImage?: string | null;
+    artwork?: unknown;
+    category?: string | null;
+  };
   return {
     id: row.id,
     title: row.title,
@@ -27,6 +32,7 @@ function aEvento(row: EventRow): EventoProximo {
     startsAt: row.startsAt,
     status: row.status,
     recinto: row.venue?.name ?? null,
+    categoria: r.category ?? null,
     capacidad: row.totalCapacity ?? 0,
     vendidos: row.soldQuantity ?? 0,
     imagen: r.bannerImage || row.image || null,

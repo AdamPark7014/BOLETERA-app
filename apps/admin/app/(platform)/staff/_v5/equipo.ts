@@ -84,6 +84,8 @@ export type Persona = {
   rol: string;
   /** `false` = dada de baja: no puede entrar, pero su cuenta y su historial se conservan. */
   activa: boolean;
+  /** Última vez que entró al sistema; null si nunca. */
+  entro: string | null;
 };
 
 export function nombreCompleto(p: Pick<Persona, 'nombre' | 'apellido'>): string {
@@ -123,7 +125,17 @@ export function leerPersonas(payload: unknown): Persona[] {
     const apellido = texto(f.lastName);
     const rol = texto(f.role);
     if (!id || !email || !nombre || !apellido || !rol || rol === 'CUSTOMER') return [];
-    return [{ id, email, nombre, apellido, rol, activa: f.active !== false }];
+    return [
+      {
+        id,
+        email,
+        nombre,
+        apellido,
+        rol,
+        activa: f.active !== false,
+        entro: texto(f.lastLogin) ?? null,
+      },
+    ];
   });
 }
 

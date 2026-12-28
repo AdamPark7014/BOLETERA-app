@@ -12,6 +12,7 @@ import {
   isKnownRole,
 } from '@/lib/permissions';
 import { actionMessage } from '@/lib/user-message';
+import { haceCuanto } from '@/lib/sistema-hoy';
 import { useSession } from '../../events/_shared/api-state';
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { ListaCabecera } from '../../_listas/ListaCabecera';
@@ -236,7 +237,7 @@ function Contenido({
                 <tr>
                   <th scope="col">Persona</th>
                   <th scope="col">Rol</th>
-                  <th scope="col">Acceso</th>
+                  <th scope="col">{nuevo ? 'Último acceso' : 'Acceso'}</th>
                   <th scope="col">
                     <span className={s.soloLector}>Acciones</span>
                   </th>
@@ -287,7 +288,16 @@ function Contenido({
                         ) : sucio ? (
                           <V4Tag tone="gold">Sin guardar</V4Tag>
                         ) : (
-                          <span className={panel.suave}>{permisosTexto(caps.length)}</span>
+                          <span
+                            className={panel.suave}
+                            title={nuevo ? permisosTexto(caps.length) : undefined}
+                          >
+                            {!nuevo
+                              ? permisosTexto(caps.length)
+                              : p.entro
+                                ? haceCuanto(p.entro)
+                                : 'Sin entrar'}
+                          </span>
                         )}
                       </td>
                       <td className={s.celdaAccion}>

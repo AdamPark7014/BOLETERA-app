@@ -1557,7 +1557,7 @@ html:has(.bts.panel[data-tema='oscuro']) body {
   .bts.p-eventos {
     // Fila más baja: caben más eventos en una laptop. El estado va junto al nombre.
     .ev {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 280px) 128px 36px;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 264px) minmax(128px, max-content) 36px;
       padding-block: 8px;
     }
 
@@ -1599,6 +1599,22 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     .mas-ev {
       width: 36px;
       height: 36px;
+    }
+  }
+}
+
+// Con cuatro pestañas en el teléfono, el número va debajo del nombre: en un renglón se encimaban.
+@media (max-width: 599px) {
+  .bts.p-eventos .seg.cuatro {
+    height: auto;
+
+    a {
+      flex-direction: column;
+      gap: 0;
+      height: auto;
+      min-height: 48px;
+      padding-inline: 2px;
+      line-height: 18px;
     }
   }
 }
@@ -1835,7 +1851,8 @@ html:has(.bts.panel[data-tema='oscuro']) body {
 }
 
 // Un evento sin foto: el color de su categoría en vez de una ficha oscura igual para todos.
-.bts .ev .arte [data-evento]:not(:has(img)) {
+.bts .ev .arte [data-evento]:not(:has(img)),
+.bts .fev .arte [data-evento]:not(:has(img)) {
   color: #fff;
   background: linear-gradient(
     150deg,

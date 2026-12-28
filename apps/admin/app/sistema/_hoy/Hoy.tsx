@@ -8,7 +8,7 @@ import { formatTicketAmount } from '@boletera/ui';
 import { Estado, Glifo, Icono3D } from '@boletera/ui/src/sistema';
 import { adminApi } from '@/lib/api';
 import type { Modulo } from '@boletera/shared';
-import { hasCapability } from '@/lib/permissions';
+import { hasCapability, type Capability } from '@/lib/permissions';
 import { BotonesEntrega } from '../_panel/BotonesEntrega';
 import { useSession } from '../../(platform)/events/_shared/api-state';
 import { useEvents } from '@/lib/queries/events';
@@ -33,6 +33,10 @@ import { alertHref } from '../../(platform)/dashboard/format';
 import { buildDashboardRange, type DashboardRangeKey } from '../../(platform)/dashboard/range';
 import { useAvisos } from '../../(platform)/events/_ticket/NotificationBell';
 import { EventoArte } from '../../(platform)/_listas/EventoArte';
+import { pctTexto } from '../../(platform)/events/_lista/eventos';
+import { iconoDeRuta } from '../_panel/color';
+import { matizDeCategoria } from '../_panel/matiz';
+import { abre } from '../_panel/modulos';
 
 const DIA = 86_400_000;
 const PERIODOS: readonly { clave: DashboardRangeKey; texto: string }[] = [
@@ -52,7 +56,12 @@ const COLOR_CANAL: Record<string, string> = {
   MOBILE: '#7c4dff',
   APP: '#7c4dff',
   TAQUILLA: '#12a36a',
+  CORPORATE: '#f08c00',
+  PHONE: '#d6336c',
+  OTROS: '#c9a227',
 };
+/** Los canales que se enseñan por nombre; los demás se suman en «Otros». */
+const CANALES_VISIBLES = 4;
 
 const CUANDO = new Intl.DateTimeFormat('es-MX', {
   timeZone: 'America/Mexico_City',
@@ -81,37 +90,39 @@ export function Hoy({
   const router = useRouter();
   const delUrl = useSearchParams().get('periodo');
   // Sin ventas hoy, la tarjeta abre en los últimos 7 días: un cero gigante no ayuda a decidir. «Hoy» sigue a un toque.
-  const [sinHoy, setSinHoy] = useState(false);
+  // Si tampoco hubo en 7, abre en 30.
+  const [base, setBase] = useState<'today' | '7d' | '30d'>('today');
   const clave: DashboardRangeKey = PERIODOS.some((p) => p.clave === delUrl)
     ? (delUrl as DashboardRangeKey)
-    : sinHoy
-      ? '7d'
-      : 'today';
+    : base;
   const elegir = (siguiente: DashboardRangeKey) =>
     router.replace(`/dashboard?periodo=${siguiente}`, { scroll: false });
 
   const rango = useMemo(() => {
-    const base = buildDashboardRange(clave);
-    if (clave !== 'today') return base;
+    const r = buildDashboardRange(clave);
+    if (clave !== 'today') return r;
     // «Hoy» se dibuja contra todo el día de ayer; el porcentaje se compara a la misma hora (abajo).
     return {
-      ...base,
-      previousFrom: new Date(Date.parse(base.from) - DIA).toISOString(),
-      previousTo: new Date(Date.parse(base.from) - 1).toISOString(),
+      ...r,
+      previousFrom: new Date(Date.parse(r.from) - DIA).toISOString(),
+      previousTo: new Date(Date.parse(r.from) - 1).toISOString(),
     };
   }, [clave]);
   const datos = useDashboardData(rango, 'revenue', { tendencias: false });
   const kpis = datos.executive.data?.kpis;
+  const deAntes = datos.executive.isPlaceholderData;
   useEffect(() => {
-    if (delUrl || clave !== 'today' || !kpis) return;
-    if (kpis.grossRevenue.value <= 0 && kpis.ordersCompleted.value === 0) setSinHoy(true);
-  }, [delUrl, clave, kpis]);
+    if (delUrl || base === '30d' || !kpis || deAntes) return;
+    if (kpis.grossRevenue.value <= 0 && kpis.ordersCompleted.value === 0)
+      setBase(base === 'today' ? '7d' : '30d');
+  }, [delUrl, base, kpis, deAntes]);
   // En el teléfono lo de abajo espera a las decisiones: si no, al llegar lo empujan.
   const [listo, setListo] = useState(false);
   const alListo = useCallback(() => setListo(true), []);
 
   return (
     <div className="hoy" data-listo={listo ? '' : undefined}>
+      <Accesos role={role} modulos={modulos} />
       <div className="col col-a">
         <Decisiones
           token={token}
@@ -128,7 +139,13 @@ export function Hoy({
           datos={datos}
           clave={clave}
           rango={rango}
-          sinHoy={sinHoy && !delUrl}
+          nota={
+            delUrl || base === 'today'
+              ? null
+              : base === '7d'
+                ? 'Hoy todavía no hay ventas.'
+                : 'En los últimos 7 días no hubo ventas.'
+          }
           onPeriodo={elegir}
         />
         <Proximos datos={datos} role={role} modulos={modulos} />
@@ -150,6 +167,45 @@ export function Hoy({
 }
 
 type Datos = ReturnType<typeof useDashboardData>;
+
+// ------------------------------------------------------------------ entrada rápida
+
+/**
+ * Los módulos de cada día, a un toque. En pantallas con barra lateral se quitan los que ya están en ella y entran
+ * otros en su lugar. Cada perfil ve solo los suyos.
+ */
+const ACCESOS: readonly {
+  href: string;
+  texto: string;
+  cap: Capability;
+  solo?: 'telefono' | 'ancho';
+}[] = [
+  { href: '/events/new', texto: 'Crear evento', cap: 'events.manage' },
+  { href: '/dinero/reembolsos', texto: 'Reembolsos', cap: 'orders.refund' },
+  { href: '/taquilla', texto: 'Cajas', cap: 'boxoffice.operate' },
+  { href: '/payouts', texto: 'Liquidaciones', cap: 'payouts.view', solo: 'ancho' },
+  { href: '/crm', texto: 'Clientes', cap: 'marketing.manage', solo: 'telefono' },
+  { href: '/calendar', texto: 'Calendario', cap: 'events.manage', solo: 'telefono' },
+  { href: '/venues', texto: 'Recintos', cap: 'venues.view', solo: 'telefono' },
+  { href: '/staff', texto: 'Equipo', cap: 'team.view' },
+  { href: '/campaigns', texto: 'Campañas', cap: 'marketing.manage', solo: 'ancho' },
+  { href: '/season', texto: 'Abonos', cap: 'marketing.manage' },
+];
+
+function Accesos({ role, modulos }: { role: string | null; modulos: ReadonlySet<Modulo> }) {
+  const mios = ACCESOS.filter((a) => abre(role, modulos, a.href, a.cap));
+  if (!mios.length) return null;
+  return (
+    <nav className="card accesos" aria-label="Entrada rápida">
+      {mios.map((a) => (
+        <Link key={a.href} href={a.href} className={a.solo ? `solo-${a.solo}` : undefined}>
+          <Icono3D id={iconoDeRuta(a.href)} tam={48} />
+          <span>{a.texto}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
 
 // ------------------------------------------------------------------ lo que espera una decisión
 
@@ -441,14 +497,14 @@ function Ventas({
   datos,
   clave,
   rango,
-  sinHoy,
+  nota,
   onPeriodo,
 }: {
   datos: Datos;
   clave: DashboardRangeKey;
   rango: ReturnType<typeof buildDashboardRange>;
-  /** Se abrió solo en 7 días porque hoy va en cero: se dice. */
-  sinHoy: boolean;
+  /** Se abrió solo en un periodo más largo porque el corto va en cero: se dice. */
+  nota: string | null;
   onPeriodo: (p: DashboardRangeKey) => void;
 }) {
   const hoy = clave === 'today';
@@ -524,8 +580,7 @@ function Ventas({
   }
 
   // Sin una sola venta hoy, los ejes vacíos y los ceros repetidos no dicen nada: se cuenta en una línea.
-  const vacio = hoy && k != null && k.grossRevenue.value <= 0 && k.ordersCompleted.value === 0;
-  const ayer = antes;
+  const vacio = k != null && k.grossRevenue.value <= 0 && k.ordersCompleted.value === 0;
   // Sin comisión ni reembolsos el neto es lo mismo que lo vendido: repetirlo parece un error.
   const conNeto = k != null && Math.abs(k.netRevenue.value - k.grossRevenue.value) >= 0.01;
 
@@ -554,11 +609,11 @@ function Ventas({
               ))}
             </select>
           </div>
-          {pildora}
+          {vacio ? null : pildora}
         </div>
         <div className="r2">
           <b className="cif">{vendido}</b>
-          {chica.fin ? (
+          {chica.fin && !vacio && vendido.length < 13 ? (
             <svg viewBox="0 0 120 36" width="120" height="36" aria-hidden="true">
               <path d={chica.d} fill="none" stroke="var(--tx)" strokeWidth="2.5" />
               <circle cx={chica.fin.x} cy={chica.fin.y} r="4" fill="var(--gold-500)" />
@@ -578,7 +633,7 @@ function Ventas({
             </span>
           ) : null}
         </div>
-        {sinHoy ? <p className="sub">Hoy todavía no hay ventas.</p> : null}
+        {nota && !vacio ? <p className="sub">{nota}</p> : null}
       </section>
 
       {/* Tableta y computadora */}
@@ -605,12 +660,22 @@ function Ventas({
         </div>
         {vacio ? (
           <p className="sub">
-            {ayer > 0
-              ? `Todavía no hay ventas hoy. Ayer cerró en ${dinero(ayer)}.`
-              : 'Todavía no hay ventas hoy ni las hubo ayer.'}{' '}
-            <button type="button" className="liga" onClick={() => onPeriodo('7d')}>
-              Ver 7 días
-            </button>
+            {hoy
+              ? antes > 0
+                ? `Todavía no hay ventas hoy. Ayer cerró en ${dinero(antes)}.`
+                : 'Todavía no hay ventas hoy ni las hubo ayer.'
+              : antes > 0
+                ? `Sin ventas en este periodo. En el anterior fueron ${dinero(antes)}.`
+                : 'Sin ventas en este periodo ni en el anterior.'}{' '}
+            {clave !== '90d' ? (
+              <button
+                type="button"
+                className="liga"
+                onClick={() => onPeriodo(hoy ? '7d' : clave === '7d' ? '30d' : '90d')}
+              >
+                Ver {hoy ? '7' : clave === '7d' ? '30' : '90'} días
+              </button>
+            ) : null}
           </p>
         ) : (
           <div className="graf">
@@ -668,7 +733,7 @@ function Ventas({
             </div>
           </div>
         )}
-        {sinHoy ? <p className="sub">Hoy todavía no hay ventas.</p> : null}
+        {nota && !vacio ? <p className="sub">{nota}</p> : null}
         {vacio ? null : (
           <div className="tres">
             <div>
@@ -700,10 +765,22 @@ const CORTO = new Intl.NumberFormat('es-MX', {
 });
 
 function Canales({ datos, clave }: { datos: Datos; clave: DashboardRangeKey }) {
-  const filas = channelRows(datos.executive.data?.revenueByChannel).filter((f) => f.revenue > 0);
+  const todas = channelRows(datos.executive.data?.revenueByChannel).filter((f) => f.revenue > 0);
+  const demas = todas.slice(CANALES_VISIBLES);
+  const filas =
+    demas.length > 1
+      ? [
+          ...todas.slice(0, CANALES_VISIBLES),
+          {
+            key: 'OTROS',
+            label: `Otros ${demas.length}`,
+            revenue: demas.reduce((s, f) => s + f.revenue, 0),
+          },
+        ]
+      : todas;
   const ventas = datos.executive.data?.kpis.ordersCompleted.value ?? 0;
   if (!filas.length) return null;
-  const color = (c: string) => COLOR_CANAL[c.toUpperCase()] ?? '#f08c00';
+  const color = (c: string) => COLOR_CANAL[c.toUpperCase()] ?? '#0c8599';
   return (
     <section className="card canales">
       <div className="enc">
@@ -806,12 +883,12 @@ function Fila({
   evento: EventoProximo;
   ritmo: { paceDelta: number; expectedPace: number } | undefined;
 }) {
-  const pct = e.capacidad > 0 ? Math.round((e.vendidos / e.capacidad) * 100) : 0;
+  const pct = e.capacidad > 0 ? Math.min(100, (e.vendidos / e.capacidad) * 100) : 0;
   const r = ritmoDe(ritmo, e.publicado, { vendidos: e.vendidos, empieza: e.startsAt });
   return (
     <li>
       <Link href={`/events/${e.id}`} className="fev">
-        <span className="arte">
+        <span className="arte" style={{ ['--matiz' as string]: matizDeCategoria(e.categoria) }}>
           <EventoArte
             artwork={e.artwork}
             imagen={e.imagen}
@@ -832,11 +909,11 @@ function Fila({
         <span className="avance">
           <i className={`st ${r.tono}`}>{r.texto}</i>
           <span className="pista">
-            <u className={r.tono} style={{ width: `${Math.min(100, pct)}%` }} />
+            <u className={r.tono} style={{ width: `${pct}%` }} />
             {r.esperado != null ? <s style={{ width: `${r.esperado}%` }} /> : null}
           </span>
         </span>
-        <strong>{pct} %</strong>
+        <strong>{pctTexto(pct, e.vendidos)}</strong>
       </Link>
     </li>
   );

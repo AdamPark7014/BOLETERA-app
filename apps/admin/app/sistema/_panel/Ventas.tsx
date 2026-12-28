@@ -93,9 +93,10 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
   const seleccion = params.get('orden');
   const estado = ESTADOS.find((e) => e === params.get('estado')) ?? '';
   // Sin ventas hoy abre en los últimos 7 días, igual que Hoy: una lista vacía no sirve. «Hoy» sigue a un toque.
-  const [sinHoy, setSinHoy] = useState(false);
+  // Si tampoco hubo en 7, en 30.
+  const [base, setBase] = useState<'today' | '7d' | '30d'>('today');
   const pedido = PERIODOS.find((p) => p.clave === params.get('periodo'))?.clave;
-  const periodo: DashboardRangeKey = pedido ?? (sinHoy ? '7d' : 'today');
+  const periodo: DashboardRangeKey = pedido ?? base;
   const [canal, setCanal] = useState('');
   const [texto, setTexto] = useState('');
   const [consulta, setConsulta] = useState('');
@@ -155,11 +156,10 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
   });
   const filas = useMemo(() => ventas.data?.pages.flatMap((p) => p.filas) ?? [], [ventas.data]);
   const total = ventas.data?.pages[0]?.total ?? null;
-  const vacioHoy =
-    !pedido && porPeriodo && !canal && periodo === 'today' && ventas.data != null && !filas.length;
+  const vacio = !pedido && porPeriodo && !canal && ventas.data != null && !filas.length;
   useEffect(() => {
-    if (vacioHoy) setSinHoy(true);
-  }, [vacioHoy]);
+    if (vacio && base !== '30d') setBase(base === 'today' ? '7d' : '30d');
+  }, [vacio, base]);
   const lugares = useMemo(
     () => new Map(ventas.data?.pages.flatMap((p) => p.lugares) ?? []),
     [ventas.data]
@@ -242,8 +242,8 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
         <Cabecera
           titulo={eventId ? 'Ventas del evento' : 'Ventas'}
           sub={
-            sinHoy && !pedido
-              ? 'Hoy va en cero · últimos 7 días'
+            base !== 'today' && !pedido
+              ? `Hoy va en cero · últimos ${base === '7d' ? 7 : 30} días`
               : `Hoy, ${fechaLarga(new Date()).replace(',', '')}`
           }
           atras={
@@ -584,6 +584,10 @@ function Cifras({
   const datos = useDashboardData(rango, 'revenue', { tendencias: false });
   const k = datos.executive.data?.kpis;
   const canales = channelRows(datos.executive.data?.revenueByChannel).filter((c) => c.revenue > 0);
+  // Los canales chicos se suman en uno; «Otros» los abre.
+  const [todos, setTodos] = useState(false);
+  const resto = canales.length > 6 && !todos ? canales.slice(5) : [];
+  const visibles = canales.filter((c) => !resto.includes(c) || c.key.toUpperCase() === canal);
   const titulo =
     periodo === 'today'
       ? 'Cobrado hoy'
@@ -641,7 +645,7 @@ function Cifras({
           <p className="sub">Sin ventas en el periodo.</p>
         ) : (
           <div className="figs">
-            {canales.map((c) => {
+            {visibles.map((c) => {
               const clave = c.key.toUpperCase();
               const puesto = canal === clave;
               return (
@@ -660,6 +664,15 @@ function Cifras({
                 </button>
               );
             })}
+            {resto.length ? (
+              <button type="button" className="fig" onClick={() => setTodos(true)}>
+                <span>
+                  Otros {resto.length}
+                  <Glifo nombre="caret-down" peso="bold" tam={16} />
+                </span>
+                <b>{dinero(resto.reduce((s, c) => s + c.revenue, 0))}</b>
+              </button>
+            ) : null}
           </div>
         )}
       </section>

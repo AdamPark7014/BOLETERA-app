@@ -656,7 +656,16 @@ function CalendarContent() {
             {view === 'month' && selectedDate ? (
               <div className={`${local.block} ${local.dia}`}>
                 {nuevo ? (
-                  <Dia date={selectedDate} esHoy={selectedDate === today} events={selectedEvents} />
+                  <Dia
+                    date={selectedDate}
+                    esHoy={selectedDate === today}
+                    events={selectedEvents}
+                    siguientes={
+                      selectedEvents.length
+                        ? []
+                        : siguientesDe(allEvents, selectedDate, venueFilter)
+                    }
+                  />
                 ) : (
                   <DayRows date={selectedDate} events={selectedEvents} density="comfortable" />
                 )}
@@ -712,8 +721,42 @@ function CalendarContent() {
   );
 }
 
+/** Los tres eventos que siguen a un día, sin borradores ni cancelados. */
+function siguientesDe(todos: CalendarItem[], dia: string, recinto: string): CalendarItem[] {
+  return todos
+    .filter(
+      (e) =>
+        e.date > dia &&
+        e.status !== 'DRAFT' &&
+        e.status !== 'CANCELLED' &&
+        (!recinto || e.venue === recinto)
+    )
+    .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`))
+    .slice(0, 3);
+}
+
+const DIA_CORTO = new Intl.DateTimeFormat('es-MX', {
+  timeZone: 'UTC',
+  day: 'numeric',
+  month: 'short',
+});
+/** «2 ene» de `AAAA-MM-DD`. */
+const diaCorto = (clave: string) =>
+  DIA_CORTO.format(new Date(`${clave}T00:00:00Z`)).replace('.', '');
+
 /** El día abierto del panel nuevo: hora, artista, gira y recinto; todo el renglón abre el evento. */
-function Dia({ date, esHoy, events }: { date: string; esHoy: boolean; events: CalendarItem[] }) {
+function Dia({
+  date,
+  esHoy,
+  events,
+  siguientes,
+}: {
+  date: string;
+  esHoy: boolean;
+  events: CalendarItem[];
+  /** Un día vacío dice qué sigue, en vez de dejar el hueco. */
+  siguientes: CalendarItem[];
+}) {
   return (
     <section aria-label={longDay(date)}>
       <h2 className={local.diaTitulo}>
@@ -721,13 +764,14 @@ function Dia({ date, esHoy, events }: { date: string; esHoy: boolean; events: Ca
         {longDay(date).replace(/ de \d{4}$/, '')}
       </h2>
       {events.length === 0 ? <p className={styles.tertiary}>Sin eventos este día.</p> : null}
+      {siguientes.length ? <h3 className={local.diaSigue}>Lo que sigue</h3> : null}
       <ul className={local.diaLista}>
-        {events.map((event) => {
+        {[...events, ...siguientes].map((event) => {
           const { nombre, gira } = partirNombre(event.title);
           return (
             <li key={event.id}>
               <Link href={`/events/${event.id}`} className={local.diaEvento}>
-                <time>{event.startTime || 'Sin hora'}</time>
+                <time>{events.length ? event.startTime || 'Sin hora' : diaCorto(event.date)}</time>
                 <span>
                   <b>{nombre}</b>
                   {gira ? <span>{gira}</span> : null}

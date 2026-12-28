@@ -98,6 +98,11 @@ $modulos: (
   position: relative;
   isolation: isolate;
 
+  // Con una ventana abierta la pantalla sube encima de la barra de abajo: tapaba sus botones en el teléfono.
+  &:has([aria-modal='true']) {
+    z-index: 40;
+  }
+
   &::before {
     content: '';
     position: absolute;
