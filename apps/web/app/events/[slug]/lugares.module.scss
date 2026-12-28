@@ -2115,3 +2115,52 @@ button.inmCtl,
     height: calc(100svh - 69px);
   }
 }
+
+// La cantidad vive arriba en pantalla ancha y junto al total en el teléfono.
+.inmSoloTel {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .inmSoloAncho {
+    display: none;
+  }
+
+  .inmTotal .inmSoloTel {
+    display: flex;
+    flex: none;
+    order: 1;
+
+    button {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  .inmTotal .inmLugar {
+    flex: 1 1 100%;
+  }
+
+  .inmTotal .inmVista + .inmLugar {
+    flex: 1 1 0;
+  }
+
+  .inmTotal .inmMonto {
+    order: 2;
+  }
+
+  .inmTotal .inmContinuar {
+    order: 3;
+  }
+}
+
+// Tableta: sin el «desde» de la zona (el total ya está abajo) caben completos el evento y su fecha.
+@media (min-width: 761px) and (max-width: 1100px) {
+  .inmCtl small {
+    display: none;
+  }
+
+  .inmEv p {
+    white-space: normal;
+  }
+}

@@ -1661,7 +1661,31 @@ export function EventPurchaseClient({
       ? seatChips.map((c) => c.text).join(', ')
       : buyMode === 'map'
         ? tituloSel
-        : unirConPunto([tituloSel, buyMode === 'best' ? 'mejor lugar' : null]);
+        : unirConPunto([tituloSel, buyMode === 'best' ? 'mejor lugar de la zona' : null]);
+    // En el teléfono, ya con lugares, la cantidad baja al total: arriba no cabía junto al nombre de la zona.
+    const cantidad = (clase: string) => (
+      <div className={`${l.inmCtl} ${l.inmCant} ${clase}`} role="group" aria-label="Boletos">
+        <button
+          type="button"
+          onClick={() => setQty((q) => Math.max(1, q - 1))}
+          aria-label="Quitar un boleto"
+          disabled={qty <= 1}
+        >
+          −
+        </button>
+        <span aria-live="polite">
+          {qty} {qty === 1 ? 'boleto' : 'boletos'}
+        </span>
+        <button
+          type="button"
+          onClick={() => setQty((q) => Math.min(8, q + 1))}
+          aria-label={qty >= 8 ? 'Máximo 8 boletos por compra' : 'Agregar un boleto'}
+          disabled={qty >= 8}
+        >
+          +
+        </button>
+      </div>
+    );
     return (
       <div id="compra" className={l.inm}>
         <HoldStickyBar expiresAt={cartExpiresAt} warnSeconds={120} compact />
@@ -1720,29 +1744,7 @@ export function EventPurchaseClient({
               {cheapest ? <small>desde {formatTicketAmount(offerPrice(cheapest))}</small> : null}
             </button>
           ) : null}
-          {buyMode !== 'map' ? (
-            <div className={`${l.inmCtl} ${l.inmCant}`} role="group" aria-label="Boletos">
-              <button
-                type="button"
-                onClick={() => setQty((q) => Math.max(1, q - 1))}
-                aria-label="Quitar un boleto"
-                disabled={qty <= 1}
-              >
-                −
-              </button>
-              <span aria-live="polite">
-                {qty} {qty === 1 ? 'boleto' : 'boletos'}
-              </span>
-              <button
-                type="button"
-                onClick={() => setQty((q) => Math.min(8, q + 1))}
-                aria-label={qty >= 8 ? 'Máximo 8 boletos por compra' : 'Agregar un boleto'}
-                disabled={qty >= 8}
-              >
-                +
-              </button>
-            </div>
-          ) : null}
+          {buyMode !== 'map' ? cantidad(haySel ? l.inmSoloAncho : '') : null}
         </header>
 
         {zonasAbiertas ? (
@@ -1765,13 +1767,14 @@ export function EventPurchaseClient({
                 onClick={() => {
                   setBuyMode('best');
                   // Un toque: sin zona elegida propone la primera zona con lugares (la mejor del orden de la
-                  // lista) y deja la lista abierta para cambiarla. El precio final se ve antes de pagar.
+                  // lista); en pantalla ancha deja la lista abierta para cambiarla. El precio final se ve antes de pagar.
                   if (!focusedOffer && offers.length > 1) {
                     const mejor = orderedOffers.find(
                       (o) => o.isAvailable !== false && o.remainingQuantity !== 0
                     );
                     if (mejor) elegirZona(mejor.zone);
-                    setZonasAbiertas(true);
+                    // En teléfono y tableta la lista taparía el total y «Continuar al pago»; se abre con «Zonas».
+                    setZonasAbiertas(!window.matchMedia('(max-width: 1100px)').matches);
                   }
                 }}
               >
@@ -1801,6 +1804,7 @@ export function EventPurchaseClient({
                 </button>
               </span>
             </div>
+            {buyMode !== 'map' ? cantidad(l.inmSoloTel) : null}
             <div className={l.inmMonto}>
               <b aria-live="polite">{hayTotal ? formatTicketAmount(allIn) : '—'}</b>
               <span>Total con cargos e IVA</span>

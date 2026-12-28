@@ -72,6 +72,15 @@ test.describe('plano de asientos', () => {
     await expect(page.getByRole('button', { name: 'Continuar al pago' })).toBeVisible();
   });
 
+  test('«Mejor lugar» deja a la vista el total y «Continuar al pago»', async ({ page }) => {
+    await tocarElegirEnElPlano(page);
+    await esperarPlano(page);
+    await page.getByRole('button', { name: /^Mejor lugar/ }).tap();
+    await expect(page.getByRole('button', { name: 'Continuar al pago' })).toBeVisible();
+    // La lista de zonas se abría sola y quedaba encima del total: no se podía pagar.
+    expect((await botonesTapados(page, /^Continuar al pago$/)).tapados).toEqual([]);
+  });
+
   test('pellizcar sobre el plano acerca el plano y no la página', async ({ page }) => {
     await tocarElegirEnElPlano(page);
     await esperarPlano(page);
