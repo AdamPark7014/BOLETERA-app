@@ -14,9 +14,13 @@ import mx.boletera.mobile.data.AdminOrganizacionApi
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.puedeGestionarPromotores
 import mx.boletera.mobile.data.puedeVerCupones
+import mx.boletera.mobile.data.puedeVerOrdenes
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.v4.V4GrupoAdmin
+import mx.boletera.mobile.ui.v4.V4HojaDeAcceso
+import mx.boletera.mobile.ui.v4.V4HojaDeApartados
+import mx.boletera.mobile.ui.v4.V4HojaDeReventa
 import mx.boletera.mobile.ui.admin.eventos.SeccionDeEdicion
 import mx.boletera.mobile.ui.admin.organizacion.HojaPromotoresDeEvento
 import mx.boletera.mobile.ui.comun.Ph
@@ -44,7 +48,7 @@ internal data class GestionDeEvento(
     val promotores: AdminOrganizacionApi? = null,
 )
 
-private enum class HojaDeEvento { VENTA, META, ESPERA, AVISOS, CUPONES, PROMOTORES, CUENTA, EXPORTAR }
+private enum class HojaDeEvento { VENTA, ACCESO, APARTADOS, REVENTA, META, ESPERA, AVISOS, CUPONES, PROMOTORES, CUENTA, EXPORTAR }
 
 /**
  * Lo que se puede hacer con un evento además de verlo, en tres grupos de filas de 56 dp: la venta en vivo, lo que
@@ -81,6 +85,9 @@ internal fun AccionesDeEvento(
             titulo = "Venta en vivo",
             filas = listOf(
                 DatosFila("Operación de venta", Ph.Lightning, "Pausar la fila o cerrar la venta", onClick = { abierta = HojaDeEvento.VENTA }),
+                DatosFila("Acceso en vivo", Ph.DoorOpen, "Cuántos ya entraron y por dónde", onClick = { abierta = HojaDeEvento.ACCESO }),
+                DatosFila("Apartados y cortesías", Ph.Gift, "Lugares en proceso de pago, bloqueados y regalados", onClick = { abierta = HojaDeEvento.APARTADOS }),
+                DatosFila("Reventa", Ph.ArrowsLeftRight, "Qué se revende y a qué precio", onClick = { abierta = HojaDeEvento.REVENTA }),
                 DatosFila("Lista de espera", Ph.Hourglass, "Avisar a quien quiso boleto", onClick = { abierta = HojaDeEvento.ESPERA }),
                 DatosFila(
                     "Avísame cuando abra", Ph.BellRinging, "Quienes esperan que abra la venta",
@@ -128,6 +135,9 @@ internal fun AccionesDeEvento(
     when (abierta) {
         HojaDeEvento.VENTA -> HojaOperacionDeVenta(ops, eventoId, eventoTitulo, sinSesion, cerrar)
         HojaDeEvento.META -> HojaMetaDeVentas(ops, eventoId, eventoTitulo, vendidos, ingreso, sinSesion, cerrar)
+        HojaDeEvento.ACCESO -> V4HojaDeAcceso(ops, eventoId, eventoTitulo, sinSesion, cerrar)
+        HojaDeEvento.APARTADOS -> V4HojaDeApartados(ops, eventoId, eventoTitulo, puedeVerOrdenes(gestion.rol), sinSesion, cerrar)
+        HojaDeEvento.REVENTA -> V4HojaDeReventa(ops, eventoId, eventoTitulo, sinSesion, cerrar)
         HojaDeEvento.ESPERA -> HojaListaDeEspera(ops, eventoId, eventoTitulo, sinSesion, cerrar)
         HojaDeEvento.AVISOS -> HojaAvisosDeVenta(ops, eventoId, eventoTitulo, sinSesion, cerrar)
         HojaDeEvento.CUPONES -> HojaCupones(ops, gestion.organizacion, eventoId, eventoTitulo, sinSesion, cerrar)

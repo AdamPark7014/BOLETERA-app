@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 02:38 UTC · claude-code (hilo de la app móvil) · Android: acceso en vivo, apartados y reventa de cada evento
+
+- En «Gestionar» de un evento, Android gana lo que solo tenía iPhone: **Acceso en vivo** (cuántos entraron, por dónde; cada 15 s), **Apartados y cortesías** y **Reventa** (anuncios con su sobreprecio, aviso desde 20 %). Solo se mira, no cambia nada.
+- Todas las filas de «Gestionar» llevan ya ícono 3D, salvo «Cancelar evento», que sigue en rojo.
+- **Verificación:** compila y pasa pruebas de Android con `probar-parche.yml` (52210056486). Faltan las capturas; el recorrido ya las pide.
+- **Paridad:** Web hecho · API no cambia · Android hecho · iOS ya lo tenía.
+
 ## 28-12-2026 02:26 UTC · claude-code (hilo de la app móvil) · Perfiles apartados, color por módulo, «Módulos», Mensajes y foto desde la galería
 
 - **Adam (28-12):** «Deben de estar seccionados y que cada perfil muestre solamente lo que tiene que mostrar… El perfil de admin solo debe mostrar temas administrativos»; «que los módulos sean de aparición rápida… que no haya módulos de más, pero también haya los suficientes… dinámicos dependiendo del tipo de perfil».

@@ -21,6 +21,7 @@ import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from capturas_impresion import impresoras, imprimir_desde_el_exito  # noqa: E402
 from capturas_lib import PAQUETE, Paso, Pantalla, TelefonoMuerto, adb, ahora, log, nz, sh  # noqa: E402
 
 CLAVE = os.environ.get("BT_CLAVE", "")
@@ -55,7 +56,7 @@ HOME = {
 # ---------------------------------------------------------------------------------------------------------------------
 # Entrada
 # ---------------------------------------------------------------------------------------------------------------------
-def entrar(p: Pantalla, perfil: str, entrada_capturas: bool = False) -> None:
+def entrar(p: Pantalla, perfil: str, entrada_capturas: bool = False, modo: str = "Administración") -> None:
     correo = f"{CUENTAS[perfil]}@{DOMINIO}"
     p.lanzar(limpiar=True)
     n = p.esperar(["Entrar con contraseña", "Tu lugar te espera", "Correo"], t=120)
@@ -100,8 +101,8 @@ def entrar(p: Pantalla, perfil: str, entrada_capturas: bool = False) -> None:
             if p.hay("Elige tu perfil"):
                 # Administra y además vende o escanea: primero escoge con qué perfil entra.
                 p.captura("elegir-perfil", ["Elige tu perfil"], t=5, extra_espera=1)
-                p.tocar("Administración", t=10)
-                p.esperar(HOME[perfil], t=60)
+                p.tocar(modo, t=10)
+                p.esperar(HOME["taquilla" if modo == "Taquilla" else perfil], t=60)
             log(f"sesión iniciada como {correo}")
             if perfil == "comprador":
                 primera_vez(p, entrada_capturas)
@@ -1554,6 +1555,19 @@ def admin(p: Pantalla) -> None:
                 time.sleep(1.2)
                 p.captura(f"evento-{nz(chip)}", marcas, t=15)
                 if chip == "Gestionar":
+                    for fila, nombre, marca in (
+                        ("Acceso en vivo", "evento-acceso", ["Ya entraron", "No tienes permiso"]),
+                        ("Apartados y cortesías", "evento-apartados", ["Apartados ahora", "No tienes permiso"]),
+                        ("Reventa", "evento-reventa", ["A la venta", "Sin reventa"]),
+                    ):
+                        if p.buscar_bajando(fila, max_pasos=5, exacto=True, ymin=0.25, ymax=0.85) and p.tocar_si_hay(fila, exacto=True, ymin=0.25, ymax=0.85):
+                            p.captura(nombre, marca, t=20, extra_espera=1)
+                            p.volcar()
+                            if not p.tocar_si_hay("Cerrar", campo="desc"):
+                                p.atras()
+                            time.sleep(1)
+                        else:
+                            p.omitir(nombre, f"no vi la fila «{fila}»", p.pantallazo())
                     for _ in range(3 if (poco or dos) else 1):
                         p.bajar(0.5)
                     p.captura("evento-gestionar-abajo", ["Cupones", "Promotores", "Estado de cuenta", "Exportar", "Meta de ventas"], t=10)
@@ -2304,6 +2318,7 @@ def taquilla(p: Pantalla) -> None:
         p.captura("taquilla-exito", ["COBRADO", "Nueva venta", "Cobrado", "Folio"], t=60, extra_espera=1)
         p.bajar(0.5)
         p.captura("taquilla-exito-abajo", ["Nueva venta", "Enviar boletos al cliente", "Entregar boletos", "Folio"], t=10)
+        imprimir_desde_el_exito(p)
         p.tocar_si_hay("Nueva venta")
         time.sleep(2)
 
@@ -2556,6 +2571,10 @@ def taquilla(p: Pantalla) -> None:
         p.volcar()
         p.tocar_si_hay("Listo")
         time.sleep(1)
+
+    with Paso(p, "entrar-gerente"):
+        entrar(p, "gerente", modo="Taquilla")
+    impresoras(p, lambda: pestana(p, "Perfil", ["Tu turno", "Mi cuenta", "Cerrar sesión"], t=20))
 
 
 # ---------------------------------------------------------------------------------------------------------------------

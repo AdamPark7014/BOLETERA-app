@@ -366,7 +366,10 @@ class V4AdminLogicaTest {
         assertEquals("cupones", v4ClaveDeModuloDeFila("Cupones"))
         assertEquals("liquidaciones", v4ClaveDeModuloDeFila("Estado de cuenta"))
         assertNull(v4ClaveDeModuloDeFila("Cancelar evento"))
-        assertNull(v4ClaveDeModuloDeFila("Lista de espera"))
+        assertNull(v4ClaveDeModuloDeFila("Una fila nueva"))
+        assertEquals("puerta", v4ClaveDeModuloDeFila("Acceso en vivo"))
+        assertEquals("cortesia", v4ClaveDeModuloDeFila("Apartados y cortesías"))
+        assertEquals("reventa", v4ClaveDeModuloDeFila("Reventa"))
         assertEquals("apariencia", v4ClaveDeModuloDeFila("Apariencia"))
         assertEquals("soporte", v4ClaveDeModuloDeFila("Escribir a soporte"))
     }

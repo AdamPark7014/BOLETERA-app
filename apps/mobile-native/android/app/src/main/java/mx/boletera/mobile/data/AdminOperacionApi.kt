@@ -71,6 +71,29 @@ class AdminOperacionApi(private val api: ApiClient) {
     suspend fun avisarEspera(eventoId: String): Int =
         parseAvisoDeEspera(api.post("waitlist/event/${enc(eventoId)}/notify", JSONObject()))
 
+    // ── El evento mientras pasa: acceso, apartados y reventa (solo lectura) ──
+
+    suspend fun acceso(eventoId: String): AccesoEnVivo = parseAccesoEnVivo(api.get(rutaDeAcceso(eventoId, System.currentTimeMillis())))
+
+    /** Las cortesías son un extra: si esa lectura falla, los lugares se enseñan igual. */
+    suspend fun lugares(eventoId: String, conOrdenes: Boolean): LugaresDelEvento {
+        val inventario = api.get("metrics/inventory" + consultaDeReporte(null, null, null, eventoId))
+        val cortesias = if (!conOrdenes) null else try {
+            parsePaginaOrdenes(api.get("admin/orders?channel=COURTESY&eventId=${enc(eventoId)}&limit=20")).ordenes
+                .filter { it.canal == "COURTESY" }.map { CortesiaEntregada(it.titulo, it.boletos) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        return parseLugaresDelEvento(inventario, eventoId, cortesias)
+    }
+
+    suspend fun reventa(eventoId: String): ReventaDelEvento = parseReventaDelEvento(
+        api.get("resale/events/${enc(eventoId)}/stats"),
+        api.get("resale/listings?eventId=${enc(eventoId)}&limit=50"),
+    )
+
     // ── «Avísame cuando abra la venta» (ola 4) ──
 
     suspend fun avisosDeVenta(eventoId: String): AvisosDeVenta =

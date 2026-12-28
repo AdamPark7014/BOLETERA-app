@@ -1,4 +1,5 @@
 # RELEVO
+> **28-12 02:38 UTC · app móvil:** Android tiene acceso en vivo, apartados y reventa por evento, igual que iPhone. Sigue: capturas por perfil, calificar y TestFlight.
 > **28-12 02:26 UTC · app móvil:** perfiles apartados, tabla única de módulos por perfil, «Módulos» con color y favoritos, Mensajes, Pagos v4 en iPhone y foto desde la galería (`POST admin/media/images`, falta desplegar el API con el OK de Adam). Sigue: capturas por perfil, calificar y TestFlight.
 > **27-12 00:14 UTC (caja):** taquilla de iPhone y Android corregida para letra máxima y «En línea» del acceso en un renglón; en `main`, sin publicar. Faltan capturas nuevas de iPhone. Detalle en BITACORA.md.
 > **27-12 00:02 UTC · app móvil:** Pagos y códigos de preventa en Android, Finanzas ve pagos en iPhone, textos claros. TestFlight 1.1.0 build 13 salió de 0f7eec54 (corrida 52183584870), sin revisión. Sigue: ver las capturas de Pagos y calificar pantalla por pantalla.

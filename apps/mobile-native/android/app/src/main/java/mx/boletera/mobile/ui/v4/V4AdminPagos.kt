@@ -105,7 +105,7 @@ internal fun V4PagosPantalla(api: PagosApi, rol: String?, organizacionId: String
                                 } else {
                                     val abiertos = lista.filter { it.abierto }
                                     val pagados = lista.filter { it.pagado }
-                                    Resumen(
+                                    V4ResumenNegro(
                                         "Por pagar", totalDePagos(abiertos.map { it.neto to it.moneda }),
                                         "Ya pagado", totalDePagos(pagados.map { it.neto to it.moneda }),
                                     )
@@ -129,7 +129,7 @@ internal fun V4PagosPantalla(api: PagosApi, rol: String?, organizacionId: String
                                 } else {
                                     val pendientes = lista.filter { !it.pagado }
                                     if (pendientes.isNotEmpty()) {
-                                        Resumen(
+                                        V4ResumenNegro(
                                             "Por depositar", totalDePagos(pendientes.map { it.neto to it.moneda }),
                                             "Vendedores", FormatoEquipo.entero(pendientes.size),
                                         )
@@ -194,7 +194,7 @@ private fun Vacio(titulo: String, detalle: String) = V4Estado(glifo = V4Gl.Check
 
 /** Lo que se debe, en grande sobre negro, y la segunda cifra a su lado. */
 @Composable
-private fun Resumen(titulo: String, valor: String, otroTitulo: String, otroValor: String) {
+internal fun V4ResumenNegro(titulo: String, valor: String, otroTitulo: String, otroValor: String) {
     val forma = RoundedCornerShape(V4Dim.RXl)
     val base = Modifier.fillMaxWidth().clip(forma).background(V4Negro)
         .then(if (LocalV4.current.oscuro) Modifier.border(1.dp, V4Oro.C700, forma) else Modifier).padding(20.dp)
@@ -243,7 +243,7 @@ private fun Tarjeta(titulo: String, detalle: String, importe: String, estado: St
 }
 
 @Composable
-private fun Renglon(titulo: String, valor: String, fuerte: Boolean = false) {
+internal fun V4RenglonDeDato(titulo: String, valor: String, fuerte: Boolean = false) {
     val c = LocalV4.current
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(titulo, color = if (fuerte) c.tx else c.tx2, style = if (fuerte) V4Letra.Strong else V4Letra.Body, modifier = Modifier.weight(1f))
@@ -279,11 +279,11 @@ private fun HojaDeOrganizador(
                 Box { V4Insignia(etiquetaDeEstadoDePago(p.estado), tonoDePago(p.estado)) }
                 V4Tarjeta(relleno = PaddingValues(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Renglon("Vendido", importeDePago(p.vendido, p.moneda))
-                        Renglon("Comisión", "−" + importeDePago(p.comision, p.moneda))
+                        V4RenglonDeDato("Vendido", importeDePago(p.vendido, p.moneda))
+                        V4RenglonDeDato("Comisión", "−" + importeDePago(p.comision, p.moneda))
                         V4Linea()
-                        Renglon("Se le paga", neto, fuerte = true)
-                        p.referencia?.let { Renglon("Referencia", it) }
+                        V4RenglonDeDato("Se le paga", neto, fuerte = true)
+                        p.referencia?.let { V4RenglonDeDato("Referencia", it) }
                     }
                 }
                 val c = LocalV4.current
@@ -339,14 +339,14 @@ private fun HojaDeVendedor(
                 Box { V4Insignia(if (p.pagado) "Depositado" else "Por pagar", if (p.pagado) V4Tono.Ok else V4Tono.Atencion) }
                 V4Tarjeta(relleno = PaddingValues(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Renglon("Evento", p.evento)
-                        p.vendidoEl?.let { Renglon("Se vendió", FormatoEquipo.fechaEvento24(it)) }
-                        Renglon("Cargo de Black Ticket", importeDePago(p.cargo, p.moneda))
+                        V4RenglonDeDato("Evento", p.evento)
+                        p.vendidoEl?.let { V4RenglonDeDato("Se vendió", FormatoEquipo.fechaEvento24(it)) }
+                        V4RenglonDeDato("Cargo de Black Ticket", importeDePago(p.cargo, p.moneda))
                         V4Linea()
-                        Renglon("Se le deposita", neto, fuerte = true)
-                        Renglon("CLABE", p.clabe ?: "Todavía no la da")
-                        p.referencia?.let { Renglon("Referencia", it) }
-                        p.pagadoEl?.let { Renglon("Depositado", FormatoEquipo.fechaEvento24(it)) }
+                        V4RenglonDeDato("Se le deposita", neto, fuerte = true)
+                        V4RenglonDeDato("CLABE", p.clabe ?: "Todavía no la da")
+                        p.referencia?.let { V4RenglonDeDato("Referencia", it) }
+                        p.pagadoEl?.let { V4RenglonDeDato("Depositado", FormatoEquipo.fechaEvento24(it)) }
                     }
                 }
             }
