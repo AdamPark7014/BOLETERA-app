@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 11:40 UTC · claude-code (hilo de la tienda y el panel) · Correcciones de los cuatro revisores
+
+- **`743d1ea2`** (tienda nueva, apagada): próximos eventos arriba, calendario que abre en el primer día con funciones, preventa compacta, monograma para artistas sin foto.
+- **`84318b10`** (panel): en Cajas, «Cerrar caja» para un turno que quedó abierto. Usa `POST /taquilla/sessions/:id/close` (`f8f57306`), pide lo contado y el motivo, y pide el PIN del gerente si el API lo exige. Además, los cambios del panel ya no se reintentan solos: un reembolso o un corte sin respuesta pudo haber pasado.
+- **`c2f309d6`** (panel nuevo, apagado): módulos de entrada rápida en Hoy según el perfil; Hoy y Ventas abren en 7 o 30 días si no hubo ventas; cancelados en su propia pestaña; por depositar en Módulos; último acceso en Equipo; lo que sigue en Calendario; en teléfono la barra ya no tapa los botones de las ventanas.
+- **Pruebas:** panel 260, tienda 287, tipos limpios. El cierre se probó en la copia local (faltante de $50); el PIN y el aviso de «el corte cambió» no se probaron en navegador.
+- **Pendiente:** ronda nueva de revisores. No se publicó ni se encendió nada.
+
 ## 28-12 09:48 UTC 2026 · claude-code (hilo de caja) · API: cerrar desde el panel una caja que quedó abierta
 
 - **Ruta nueva:** `POST /taquilla/sessions/:sessionId/close` con `closingCashCounted` (número, obligatorio), `motivo` (8 letras o más), `managerPin` solo si lo pide y `organizationId` para el superadministrador. Responde el mismo corte de `session/end`, con `cerradoDesdePanel`.
