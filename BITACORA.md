@@ -3,6 +3,19 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026, «Ver desde aquí», Dinero como módulo y un color por zona (diseños nuevos, apagados)
+
+- Commits 75305281 y e681eb7c. Sin publicar.
+- Compra: con lugares elegidos sale «Ver desde aquí» sobre el total; abre el 3D y sienta la cámara (orden `seatView` del
+  visor) en la butaca de en medio. «Ver todo el recinto» regresa. En tableta la lista de precios se quita al elegir.
+- Tienda: «Entrar / Mi cuenta» en la cabecera, términos junto a «Pagar», entrada con una sola foto, `/boletos` manda a la
+  cuenta, y el mismo color por zona (según su precio) en ficha, plano, lista e imagen 3D de Metropolitano y GNP. Los
+  recintos sin evento guardan los colores de su imagen anterior.
+- Panel: «Dinero» es módulo propio y ya no enciende «Reportes»; pestañas en dos renglones en tableta en vez de cortarse;
+  Analítica enseña primero lo próximo con su avance; hora de 24 h; «Otros canales» y «Cortesía» en vez de claves.
+- Verificado: tipos, pruebas de web (295) y panel (267), lint de web, fotos a 390, 820 y 1366.
+- Pendiente: encabezados del panel con un patrón, dinero a la vista en «Hoy» y otra calificación con revisores nuevos.
+
 ## 28-12-2026, ficha sin huecos y navegación de dinero (diseños nuevos, apagados)
 
 - Commit 77aa8504. Sin publicar.
