@@ -216,6 +216,34 @@ struct DatosFila {
     var modulo: String? = nil
     /// Una persona: sus iniciales en el círculo, en lugar de un ícono igual para todas.
     var iniciales: String? = nil
+    /// Módulo cuyo color llena el círculo de las iniciales: en el equipo, el del trabajo de cada persona.
+    var moduloDeIniciales: String? = nil
+
+    /// El ícono 3D de la fila: el que se pidió o el que toca a su glifo. Lo peligroso se queda rojo y plano.
+    var iconoDeModulo: String? {
+        if let modulo { return modulo }
+        guard !peligro, let icono else { return nil }
+        return Self.moduloDelIcono(icono)
+    }
+
+    static func moduloDelIcono(_ icono: String) -> String? {
+        switch icono {
+        case "ph_ticket": return "boletos"
+        case "ph_map_pin", "ph_map_trifold", "ph_buildings": return "recintos"
+        case "ph_shield_check", "ph_lock": return "seguridad"
+        case "ph_music_note": return "musica"
+        case "ph_receipt": return "ordenes"
+        case "ph_tag": return "cupones"
+        case "ph_identification_card": return "abonos"
+        case "ph_calendar_blank": return "calendario"
+        case "ph_calendar_plus": return "agregar_calendario"
+        case "ph_chart_bar", "ph_chart_line_up": return "reportes"
+        case "ph_users": return "compradores"
+        case "ph_arrows_left_right": return "transferencias"
+        case "ph_bank": return "spei"
+        default: return nil
+        }
+    }
 }
 
 /// Fila de lista de 56 pt (o más si lleva subtítulo): ícono en círculo, título, valor a la derecha, chevron y
@@ -247,17 +275,20 @@ struct FilaBT: View {
 
     private var contenido: some View {
         HStack(alignment: .center, spacing: Esp.m) {
-            if let modulo = datos.modulo, V4IconoModulo.tieneImagen(modulo) {
+            if let modulo = piel.v2 ? datos.iconoDeModulo : datos.modulo, V4IconoModulo.tieneImagen(modulo) {
                 V4IconoModulo(modulo, lado: 40)
                     .frame(width: 36, height: 36)
             } else if let iniciales = datos.iniciales, !iniciales.isEmpty {
                 Text(iniciales)
                     .font(.custom(V4Fuente.semibold, fixedSize: 13))
-                    .foregroundStyle(piel.tinta)
+                    .foregroundStyle(datos.moduloDeIniciales == nil ? piel.tinta : Color.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .frame(width: 36, height: 36)
-                    .background(piel.bt.surface3, in: Circle())
+                    .background(
+                        datos.moduloDeIniciales.map { (m: String) -> AnyShapeStyle in AnyShapeStyle(V4Degradado.de(m)) }
+                            ?? AnyShapeStyle(piel.bt.surface3),
+                        in: Circle())
                     .accessibilityHidden(true)
             } else if let icono = datos.icono {
                 if piel.v2 {

@@ -723,6 +723,8 @@ final class CapturasUITests: XCTestCase {
         _ = irAMas()
         capturarCobros()
         capturarFacturacion()
+        capturarMensajes()
+        capturarPagos()
         capturarCajas()
         capturarMiOrganizacion()
         capturarRecintosDelPerfil()
@@ -1944,6 +1946,7 @@ final class CapturasUITests: XCTestCase {
         // efectivo se saltaban (corrida 52055678526). Si ya está elegida no se toca.
         if abierta, let metodo {
             let opcion = porId("taquilla.vender.metodo." + metodo.lowercased())
+            _ = desplazarHasta(opcion, maximo: 4)
             if opcion.exists && opcion.isSelected {
                 pausa(0.3)
             } else if tocarTexto(metodo, exacto: true, espera: 3) {
@@ -2001,6 +2004,8 @@ final class CapturasUITests: XCTestCase {
             return
         }
         // «Exacto» solo existe en la hoja de EFECTIVO: si no se puede pulsar, no es esa hoja y no se vende nada.
+        // Con letra máxima el botón no existe en el árbol hasta desplazar.
+        _ = desplazarHasta(porId("taquilla.cobro.efectivo.exacto"), maximo: 5)
         guard tocarTexto("Exacto", exacto: true, espera: 4) else {
             omitir("cobro-exito: la hoja de cobro no trae «Exacto» (no es la de efectivo); no se vende")
             volcar("sin-exacto-venta-unica")
@@ -2585,7 +2590,17 @@ final class CapturasUITests: XCTestCase {
         let limite = Date().addingTimeInterval(60)
         while Date() < limite {
             despejarAlertas()
-            if !app.secureTextFields.firstMatch.exists { return true }
+            if !app.secureTextFields.firstMatch.exists {
+                // Quien administra y además vende o escanea escoge primero con qué perfil entra.
+                let administracion = app.buttons.matching(NSPredicate(format: "label == %@", "Administración")).firstMatch
+                if ["admin", "gerente"].contains(rol), administracion.waitForExistence(timeout: 15) {
+                    pausa(1)
+                    capturar("elegir-perfil")
+                    tocar(administracion)
+                    pausa(1.5)
+                }
+                return true
+            }
             Thread.sleep(forTimeInterval: 0.5)
         }
         capturar("error-al-entrar")
@@ -2938,18 +2953,18 @@ final class CapturasUITests: XCTestCase {
         return encontrada
     }
 
-    /// «Más» del admin, en su cuadrícula (si quedó abierta «Tu cuenta», se regresa).
+    /// «Módulos» del admin, en su cuadrícula (si quedó abierta «Tu cuenta», se regresa).
     func irAMas() -> Bool {
-        guard pestana("Más") != nil else { return false }
+        guard pestana("Módulos") != nil else { return false }
         let atras = botonPorEtiqueta("Atrás")
         if atras.exists, atras.tocable {
             tocarVisible(atras)
             pausa(1)
         }
-        return irAPestana("Más")
+        return irAPestana("Módulos")
     }
 
-    /// Abre una tarjeta de «Más» por su nombre. Solo navega.
+    /// Abre una tarjeta de «Módulos» por su nombre. Solo navega.
     func abrirModuloDeMas(_ nombre: String) -> Bool {
         guard irAMas() else { return false }
         subirAlInicio(2)
@@ -2963,7 +2978,7 @@ final class CapturasUITests: XCTestCase {
     }
 
     /// La última pestaña de la barra: «Perfil» o, en el admin, «Más».
-    func pestanaDeCuenta() -> XCUIElement? { pestana("Perfil") ?? pestana("Más") }
+    func pestanaDeCuenta() -> XCUIElement? { pestana("Perfil") ?? pestana("Módulos") }
 
     func pestana(_ titulo: String) -> XCUIElement? {
         let nativa = app.tabBars.buttons[titulo]
@@ -3084,7 +3099,7 @@ final class CapturasUITests: XCTestCase {
         let chip = app.buttons.matching(NSPredicate(format: "label == %@", "Próximos")).firstMatch
         let techo: CGFloat = chip.exists ? chip.frame.maxY + 6 : 150
         var base: CGFloat = ventana.height - 4
-        let perfiles = app.buttons.matching(NSPredicate(format: "label IN %@", ["Perfil", "Más"]))
+        let perfiles = app.buttons.matching(NSPredicate(format: "label IN %@", ["Perfil", "Módulos"]))
         if let perfil = elementoMasBajo(perfiles), perfil.exists, perfil.frame.minY > ventana.height * 0.7 {
             base = perfil.frame.minY - 4
         }
@@ -3563,7 +3578,7 @@ final class CapturasUITests: XCTestCase {
     /// de la ventana Y otra pestaña comparte su renglón (en un riel cada pestaña va en su propio renglón).
     func perfilDeLaBarraInferior() -> XCUIElement? {
         let alto = app.windows.firstMatch.frame.height
-        let perfiles = app.buttons.matching(NSPredicate(format: "label IN %@", ["Perfil", "Más"]))
+        let perfiles = app.buttons.matching(NSPredicate(format: "label IN %@", ["Perfil", "Módulos"]))
         guard let perfil = elementoMasBajo(perfiles), perfil.exists else { return nil }
         guard perfil.frame.minY > alto * 0.7 else { return nil }
         let hermanas = ["Inicio", "Buscar", "Boletos", "Hoy", "Eventos", "Órdenes", "Ordenes", "Ventas", "Entradas", "Vender",
@@ -3580,7 +3595,7 @@ final class CapturasUITests: XCTestCase {
 
     func tapadoPorLaBarra(_ elemento: XCUIElement) -> Bool {
         guard let perfil = perfilDeLaBarraInferior() else { return false }
-        let titulosDeBarra = ["Perfil", "Más", "Hoy", "Eventos", "Órdenes", "Ordenes", "Ventas", "Entradas", "Vender", "Entregar",
+        let titulosDeBarra = ["Perfil", "Módulos", "Hoy", "Eventos", "Órdenes", "Ordenes", "Ventas", "Entradas", "Vender", "Entregar",
                               "Corte", "Escanear", "En vivo", "Buscar", "Inicio", "Boletos"]
         if titulosDeBarra.contains(elemento.label) { return false }
         let marco = elemento.frame

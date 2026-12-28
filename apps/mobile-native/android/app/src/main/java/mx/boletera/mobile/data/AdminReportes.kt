@@ -71,26 +71,19 @@ object PestanaAdmin {
     const val ORDENES = 2
     const val REPORTES = 3
     const val PERFIL = 4
-
-    /** No es una pantalla del Admin: tocarla abre el modo Taquilla. */
-    const val VENDER = 5
 }
 
-/** ¿El Admin de este rol lleva «Vender» en la barra? El mismo permiso que abre el modo Taquilla. */
-fun puedeVenderDesdeAdmin(rol: String?): Boolean = "taquilla.vender" in modulosDe(rol)
-
 /**
- * Las pestañas que se enseñan a este rol, en orden, cinco como mucho. «Más» siempre. Con «Vender» en la barra, Reportes se abre
- * desde Más. Sin rol conocido (una sesión vieja) queda lo de antes —Hoy, Eventos, Ventas y Más— y es el API quien decide.
+ * Las pestañas que se enseñan a este rol, en orden, cinco como mucho. «Más» siempre. El admin solo lleva lo
+ * administrativo: vender y escanear son otros perfiles, en su propia interfaz (Adam, 28-12). Sin rol conocido (una sesión vieja) queda lo de antes —Hoy, Eventos, Ventas y Más— y es el API quien decide.
  */
 fun pestanasDeAdmin(rol: String?): List<Int> {
     if (rol.isNullOrBlank()) return listOf(PestanaAdmin.HOY, PestanaAdmin.EVENTOS, PestanaAdmin.ORDENES, PestanaAdmin.PERFIL)
     return buildList {
         if ("admin.hoy" in modulosDe(rol)) add(PestanaAdmin.HOY)
         if (puedeVerEventosAdmin(rol)) add(PestanaAdmin.EVENTOS)
-        if (puedeVenderDesdeAdmin(rol)) add(PestanaAdmin.VENDER)
         if (seccionesDeOrdenes(rol).isNotEmpty()) add(PestanaAdmin.ORDENES)
-        if (puedeVerReportes(rol) && !puedeVenderDesdeAdmin(rol)) add(PestanaAdmin.REPORTES)
+        if (puedeVerReportes(rol)) add(PestanaAdmin.REPORTES)
         add(PestanaAdmin.PERFIL)
     }
 }

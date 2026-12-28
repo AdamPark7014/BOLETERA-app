@@ -15,7 +15,7 @@ enum MiOrganizacion {
     }
 
     private static let administra: Set<String> = ["ADMIN", "SUPER_ADMIN"]
-    private static let administraOGerencia: Set<String> = ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"]
+    private static func ve(_ rol: String?, _ modulo: String) -> Bool { modulosDe(rol).contains("admin." + modulo) }
 
     static func puedeEditarArtistas(_ rol: String?) -> Bool { es(rol, administra) }
     static func puedeEditarAbonos(_ rol: String?) -> Bool { es(rol, administra) }
@@ -25,12 +25,12 @@ enum MiOrganizacion {
 
     private static func hay(_ org: String?) -> Bool { !(org ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-    static func veMarca(_ rol: String?, org: String?) -> Bool { es(rol, administra) && (hay(org) || puedeElegirOrganizacion(rol)) }
+    static func veMarca(_ rol: String?, org: String?) -> Bool { ve(rol, "marca") && (hay(org) || puedeElegirOrganizacion(rol)) }
 
     /// Artistas y promotores salen de la organización del token: sin una propia no hay nada que enseñar.
-    static func veArtistas(_ rol: String?, org: String?) -> Bool { es(rol, administraOGerencia) && hay(org) }
-    static func vePromotores(_ rol: String?, org: String?) -> Bool { es(rol, administra) && hay(org) }
-    static func veAbonos(_ rol: String?, org: String?) -> Bool { es(rol, administraOGerencia) && (hay(org) || puedeElegirOrganizacion(rol)) }
+    static func veArtistas(_ rol: String?, org: String?) -> Bool { ve(rol, "artistas") && hay(org) }
+    static func vePromotores(_ rol: String?, org: String?) -> Bool { ve(rol, "promotores") && hay(org) }
+    static func veAbonos(_ rol: String?, org: String?) -> Bool { ve(rol, "abonos") && (hay(org) || puedeElegirOrganizacion(rol)) }
 
     /// `?organizationId=…` solo cuando la elegida no es la propia.
     static func consulta(propia: String?, elegida: String) -> String {
@@ -141,6 +141,15 @@ struct MiOrganizacionServicio {
     }
 
     // MARK: Artistas
+
+    /// Sube la foto de un artista o el logo y devuelve la ruta que se guarda en su ficha. `uso`: «artista» o «logo».
+    func subirImagen(_ uso: String, _ imagen: AdminEvImagen) async throws -> String {
+        var cuerpo: [String: Any] = imagen.json
+        cuerpo["use"] = uso
+        let o = try JSONSerialization.jsonObject(with: try await pedir("POST", "admin/media/images", cuerpo)) as? [String: Any]
+        guard let url = o?["url"] as? String, !url.isEmpty else { throw URLError(.cannotParseResponse) }
+        return url
+    }
 
     func artistas() async throws -> [OrgArtista] { try OrgArtistas.lista(try await pedir("GET", "artists")) }
 

@@ -5,11 +5,39 @@ import SwiftUI
 
 // MARK: Fondo de pantalla
 
-private struct V4FondoModifier: ViewModifier {
+/// El fondo de la pantalla. Dentro de un módulo del administrador (`\.v4Modulo`) lleva arriba un baño de su color que se apaga hacia
+/// abajo. El baño se mide desde la orilla de la ventana: el encabezado fijo y lo que corre debajo pintan lo mismo y no hay costura.
+struct V4FondoLavado: View {
     @Environment(\.piel) private var piel
+    @Environment(\.v4Modulo) private var modulo
+    private static let alto: CGFloat = 340
 
+    var body: some View {
+        let c: V4Colores = piel.v4
+        if let modulo {
+            let tono: Color = V4Degradado.acento(modulo, oscuro: c.oscuro)
+            let fuerza: Double = c.oscuro ? 0.26 : 0.20
+            GeometryReader { (g: GeometryProxy) in
+                ZStack(alignment: .top) {
+                    c.bg
+                    LinearGradient(colors: [tono.opacity(fuerza), tono.opacity(0)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: V4FondoLavado.alto)
+                        .offset(y: -g.frame(in: .global).minY)
+                }
+                .frame(width: g.size.width, height: g.size.height, alignment: .top)
+                .clipped()
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        } else {
+            c.bg
+        }
+    }
+}
+
+private struct V4FondoModifier: ViewModifier {
     func body(content: Content) -> some View {
-        content.background(piel.v4.bg.ignoresSafeArea())
+        content.background(V4FondoLavado().ignoresSafeArea())
     }
 }
 
@@ -36,9 +64,18 @@ struct V4Tarjeta<Contenido: View>: View {
             .padding(relleno)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                RoundedRectangle(cornerRadius: radio, style: .continuous)
-                    .fill(c.card)
-                    .v4Sombra(nivel, radio: radio, c)
+                let forma: RoundedRectangle = RoundedRectangle(cornerRadius: radio, style: .continuous)
+                if let clave = piel.sobre {
+                    forma
+                        .fill(V4Degradado.de(clave))
+                        .overlay {
+                            forma.strokeBorder(
+                                V4Degradado.esFirma(clave) ? V4Oro.c500.opacity(0.55) : Color.white.opacity(0.16), lineWidth: 1)
+                        }
+                        .shadow(color: V4Degradado.color(clave).opacity(0.28), radius: 14, x: 0, y: 8)
+                } else {
+                    forma.fill(c.card).v4Sombra(nivel, radio: radio, c)
+                }
             }
     }
 }
@@ -370,6 +407,7 @@ extension View {
 /// que se desliza. Cada opción es un objetivo táctil de 44 pt de alto.
 struct V4Segmentado: View {
     @Environment(\.piel) private var piel
+    @Environment(\.v4Modulo) private var modulo
     @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     @Namespace private var espacio
     let opciones: [String]
@@ -380,6 +418,7 @@ struct V4Segmentado: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
+        let pintada: String? = sobreArte ? nil : modulo.flatMap { (m: String) -> String? in V4Degradado.esFirma(m) ? nil : m }
         HStack(spacing: 0) {
             ForEach(Array(opciones.enumerated()), id: \.offset) { (item: (offset: Int, element: String)) in
                 let i: Int = item.offset
@@ -392,7 +431,7 @@ struct V4Segmentado: View {
                 } label: {
                     Text(texto)
                         .font(activa ? .custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline) : V4Rol.etiqueta.font)
-                        .foregroundStyle(activa ? c.tx : c.tx2)
+                        .foregroundStyle(activa ? (pintada == nil ? c.tx : Color.white) : c.tx2)
                         .lineLimit(1)
                         .minimumScaleFactor(Adaptable.esLetraGrande(tamanoDeLetra) ? 0.6 : 0.8)
                         .frame(maxWidth: .infinity, minHeight: alto - 6)
@@ -400,7 +439,8 @@ struct V4Segmentado: View {
                             if activa {
                                 Capsule(style: .continuous)
                                     // De noche la pastilla se aclara: con el tono de tarjeta quedaba igual que la pista y no se veía cuál va.
-                                    .fill(c.oscuro ? c.tx.opacity(0.18) : c.card)
+                                    .fill(pintada.map { (m: String) -> AnyShapeStyle in AnyShapeStyle(V4Degradado.de(m)) }
+                                        ?? AnyShapeStyle(c.oscuro ? c.tx.opacity(0.18) : c.card))
                                     .v4Sombra(1, radio: (alto - 6) / 2, c)
                                     .matchedGeometryEffect(id: "pastilla", in: espacio)
                             }
@@ -681,12 +721,14 @@ private struct V4ScrimBarraEstado: ViewModifier {
         content.overlay(alignment: .top) {
             let arriba: CGFloat = MainActor.assumeIsolated { AreaSegura.arriba }
             if activo && arriba > 0 {
-                let c: V4Colores = piel.v4
-                VStack(spacing: 0) {
-                    c.bg.frame(height: arriba)
-                    LinearGradient(colors: [c.bg, c.bg.opacity(0)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 12)
-                }
+                V4FondoLavado()
+                    .frame(height: arriba + 12)
+                    .mask {
+                        VStack(spacing: 0) {
+                            Rectangle().frame(height: arriba)
+                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 12)
+                        }
+                    }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
                 .ignoresSafeArea(edges: .top)

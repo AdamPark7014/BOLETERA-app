@@ -1359,14 +1359,16 @@ struct FotoArtista: View {
     let lado: CGFloat
     /// Con el nombre, sin foto se ven sus iniciales y no una silueta igual para todos.
     var nombre: String? = nil
+    /// Módulo cuyo color va detrás de las iniciales; `nil` = superficie neutra.
+    var modulo: String? = nil
 
     var body: some View {
         ZStack {
             if let nombre, !nombre.isEmpty {
-                Circle().fill(piel.bt.surface3)
+                Circle().fill(modulo.map { (m: String) -> AnyShapeStyle in AnyShapeStyle(V4Degradado.de(m)) } ?? AnyShapeStyle(piel.bt.surface3))
                 Text(inicialesDe(nombre: nombre))
                     .font(.custom(V4Fuente.semibold, fixedSize: lado * 0.34))
-                    .foregroundStyle(piel.tinta)
+                    .foregroundStyle(modulo == nil ? piel.tinta : Color.white)
                     .accessibilityHidden(true)
             } else {
                 Circle().fill(piel.destacado)

@@ -29,6 +29,14 @@ class PerfilTest {
     }
 
     @Test
+    fun unServidorAnteriorNoEscondeLosModulosRecientes() {
+        ModulosDelServidor.poner("VENUE_MANAGER", listOf("admin.eventos"))
+        assertEquals(setOf("admin.eventos", "admin.equipo", "admin.cajas", "admin.artistas", "admin.abonos"), modulosDe("VENUE_MANAGER"))
+        ModulosDelServidor.poner("VENUE_MANAGER", listOf("admin.eventos", "admin.cajas"))
+        assertEquals(setOf("admin.eventos", "admin.cajas"), modulosDe("VENUE_MANAGER"))
+    }
+
+    @Test
     fun cadaRolAbreSuInterfaz() {
         assertEquals(Perfil.COMPRADOR, perfilDe("CUSTOMER"))
         assertEquals(Perfil.COMPRADOR, perfilDe(null))

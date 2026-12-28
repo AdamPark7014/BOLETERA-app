@@ -50,12 +50,14 @@ class AdminReportesTest {
 
     @Test
     fun `las pestanas del Admin son las que el rol puede abrir`() {
-        val todas = listOf(PestanaAdmin.HOY, PestanaAdmin.EVENTOS, PestanaAdmin.VENDER, PestanaAdmin.ORDENES, PestanaAdmin.PERFIL)
+        val todas = listOf(PestanaAdmin.HOY, PestanaAdmin.EVENTOS, PestanaAdmin.ORDENES, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL)
         assertEquals(todas, pestanasDeAdmin("ADMIN"))
         assertEquals(todas, pestanasDeAdmin("SUPER_ADMIN"))
-        assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.EVENTOS, PestanaAdmin.VENDER, PestanaAdmin.PERFIL), pestanasDeAdmin("VENUE_MANAGER"))
-        // Con «Vender» en la barra, Reportes no se pierde: se abre desde Más.
-        assertTrue(puedeVerReportes("ADMIN") && puedeVerReportes("VENUE_MANAGER"))
+        assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.EVENTOS, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL), pestanasDeAdmin("VENUE_MANAGER"))
+        // Quien administra y además vende o escanea elige perfil al entrar; una sola vez. Los demás entran directo a lo suyo.
+        assertTrue(debeElegirPerfil("ADMIN", null) && debeElegirPerfil("VENUE_MANAGER", null))
+        assertFalse(debeElegirPerfil("ADMIN", Perfil.TAQUILLA))
+        listOf("FINANCE", "PROMOTER", "BOX_OFFICE", "SCANNER", "CUSTOMER", null).forEach { assertFalse("$it", debeElegirPerfil(it, null)) }
         // Finanzas: la lista de órdenes y la cola de reembolsos dentro de la pestaña Órdenes.
         assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.ORDENES, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL), pestanasDeAdmin("FINANCE"))
         assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL), pestanasDeAdmin("MARKETING"))

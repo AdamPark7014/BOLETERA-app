@@ -80,6 +80,7 @@ struct V4PerfilComprador: View {
     let compras: [V4PerfilFila]
     let cuenta: [V4PerfilFila]
 
+    @State private var eligiendoPerfil = false
     @State private var confirmandoSalida = false
     @State private var cerrandoSesion = false
     @State private var eligiendoApariencia = false
@@ -94,7 +95,13 @@ struct V4PerfilComprador: View {
                 VStack(alignment: .leading, spacing: V4Espacio.seccion) {
                     accesos
                     if sesion.perfilesAlcanzables.count > 1 {
-                        V4PerfilGrupo(titulo: "Cambiar de perfil", filas: filasDeModo)
+                        V4PerfilGrupo(titulo: nil, filas: [V4PerfilFila(
+                            titulo: "Cambiar de perfil",
+                            icono: V4PerfilIcono.modulo(clave: "boletos", glifo: "user-circle", color: V4Modulos.firma),
+                            chevron: true,
+                            accion: { eligiendoPerfil = true }
+                        )])
+                        .elegirPerfil($eligiendoPerfil)
                     }
                     V4PerfilGrupo(titulo: "Mi cuenta", filas: filasMiCuenta)
                     V4PerfilGrupo(titulo: "Ayuda", filas: filasAyuda)
@@ -219,29 +226,6 @@ struct V4PerfilComprador: View {
 
     // MARK: Filas
 
-    /// «Cambiar de modo»: quien tiene más de una interfaz elige con cuál mira la app.
-    private var filasDeModo: [V4PerfilFila] {
-        let activo: Perfil = sesion.perfilActivo
-        let oscuro: Bool = piel.oscura
-        var filas: [V4PerfilFila] = []
-        for p in sesion.perfilesAlcanzables {
-            let esActivo: Bool = p == activo
-            let cambiar: () -> Void = {
-                Haptica.toque(.medium)
-                sesion.elegirPerfil(p)
-            }
-            filas.append(V4PerfilFila(
-                titulo: p.etiqueta,
-                subtitulo: p.descripcion,
-                icono: V4PerfilIcono.sistema(nombre: p.icono, color: p.color(oscuro: oscuro)),
-                chevron: !esActivo,
-                marcada: esActivo,
-                accion: esActivo ? nil : cambiar
-            ))
-        }
-        return filas
-    }
-
     /// «Datos y seguridad» con tu celular, «Recordatorios» con su estado y «Apariencia» (solo donde de verdad cambia algo).
     private var filasMiCuenta: [V4PerfilFila] {
         let celular: String = sesion.usuario?.phone ?? ""
@@ -362,16 +346,18 @@ struct V4PerfilComprador: View {
 /// Un título de sección y su tarjeta de filas.
 struct V4PerfilGrupo: View {
     @Environment(\.piel) private var piel
-    let titulo: String
+    let titulo: String?
     let filas: [V4PerfilFila]
 
     var body: some View {
         let c: V4Colores = piel.v4
         VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
-            Text(titulo)
-                .v4(.seccion)
-                .foregroundStyle(c.tx)
-                .accessibilityAddTraits(.isHeader)
+            if let titulo {
+                Text(titulo)
+                    .v4(.seccion)
+                    .foregroundStyle(c.tx)
+                    .accessibilityAddTraits(.isHeader)
+            }
             V4Tarjeta(relleno: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(filas) { fila in

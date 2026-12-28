@@ -155,7 +155,6 @@ internal fun v4RutaDePestana(pestana: Int): String = when (pestana) {
     PestanaAdmin.EVENTOS -> "eventos"
     PestanaAdmin.ORDENES -> "ordenes"
     PestanaAdmin.REPORTES -> "reportes"
-    PestanaAdmin.VENDER -> "vender"
     else -> "mas"
 }
 
@@ -164,19 +163,17 @@ internal fun v4PestanaDeRuta(ruta: String): Int = when (ruta) {
     "eventos" -> PestanaAdmin.EVENTOS
     "ordenes" -> PestanaAdmin.ORDENES
     "reportes" -> PestanaAdmin.REPORTES
-    "vender" -> PestanaAdmin.VENDER
     else -> PestanaAdmin.PERFIL
 }
 
-/** Las pestañas del admin con sus glifos v4, en el orden que el rol puede abrir: Hoy · Eventos · Vender · Ventas · Reportes · Más. */
+/** Las pestañas del admin con sus glifos v4, en el orden que el rol puede abrir: Hoy · Eventos · Ventas · Reportes · Módulos. */
 internal fun v4PestanasDeAdmin(pestanas: List<Int>): List<V4Pestana> = pestanas.map { p ->
     when (p) {
         PestanaAdmin.HOY -> V4Pestana("hoy", "Hoy", V4Gl.House, V4Gl.HouseFill)
-        PestanaAdmin.EVENTOS -> V4Pestana("eventos", "Eventos", V4AdminGl.EventosLinea, V4AdminGl.EventosRelleno)
-        PestanaAdmin.ORDENES -> V4Pestana("ordenes", "Ventas", V4AdminGl.OrdenesLinea, V4AdminGl.OrdenesRelleno)
-        PestanaAdmin.REPORTES -> V4Pestana("reportes", "Reportes", V4AdminGl.ReportesLinea, V4AdminGl.ReportesRelleno)
-        PestanaAdmin.VENDER -> V4Pestana("vender", "Vender", V4Gl.Ticket, V4Gl.TicketFill)
-        else -> V4Pestana("mas", "Más", V4AdminGl.MasLinea, V4AdminGl.MasRelleno)
+        PestanaAdmin.EVENTOS -> V4Pestana("eventos", "Eventos", V4AdminGl.EventosLinea, V4AdminGl.EventosRelleno, modulo = "eventos")
+        PestanaAdmin.ORDENES -> V4Pestana("ordenes", "Ventas", V4AdminGl.OrdenesLinea, V4AdminGl.OrdenesRelleno, modulo = "ordenes")
+        PestanaAdmin.REPORTES -> V4Pestana("reportes", "Reportes", V4AdminGl.ReportesLinea, V4AdminGl.ReportesRelleno, modulo = "reportes")
+        else -> V4Pestana("mas", "Módulos", V4AdminGl.MasLinea, V4AdminGl.MasRelleno, modulo = "equipo")
     }
 }
 
@@ -240,7 +237,9 @@ internal fun V4AdminCabecera(
 internal fun V4FilaDeFiltros(modifier: Modifier = Modifier, contenido: LazyListScope.() -> Unit) {
     val c = LocalV4.current
     val estado = rememberLazyListState()
-    Box(modifier.fillMaxWidth()) {
+    val bano = rememberV4Bano(c.bg)
+    val fondo = bano.en(with(LocalDensity.current) { 24.dp.toPx() })
+    Box(modifier.fillMaxWidth().then(bano.siSeMueve)) {
         LazyRow(
             Modifier.fillMaxWidth(),
             state = estado,
@@ -254,7 +253,7 @@ internal fun V4FilaDeFiltros(modifier: Modifier = Modifier, contenido: LazyListS
                     .align(Alignment.CenterEnd)
                     .width(48.dp)
                     .height(48.dp)
-                    .background(Brush.horizontalGradient(listOf(Color.Transparent, c.bg))),
+                    .background(Brush.horizontalGradient(listOf(fondo.copy(alpha = 0f), fondo))),
             )
         }
         if (estado.canScrollBackward) {
@@ -263,7 +262,7 @@ internal fun V4FilaDeFiltros(modifier: Modifier = Modifier, contenido: LazyListS
                     .align(Alignment.CenterStart)
                     .width(24.dp)
                     .height(48.dp)
-                    .background(Brush.horizontalGradient(listOf(c.bg, Color.Transparent))),
+                    .background(Brush.horizontalGradient(listOf(fondo, fondo.copy(alpha = 0f)))),
             )
         }
     }
@@ -353,7 +352,8 @@ internal fun V4ChipFiltro(
 ) {
     val c = LocalV4.current
     val forma = RoundedCornerShape(50)
-    val letra = if (activo) c.onInk else c.tx
+    val pintada = v4ModuloQuePinta()
+    val letra = if (!activo) c.tx else if (pintada != null) Color.White else c.onInk
     Box(
         modifier
             .heightIn(min = V4Dim.Tap)
@@ -365,7 +365,7 @@ internal fun V4ChipFiltro(
             Modifier
                 .heightIn(min = 40.dp)
                 .clip(forma)
-                .background(if (activo) c.ink else c.card)
+                .then(if (activo && pintada != null) Modifier.background(v4Degradado(pintada)) else Modifier.background(if (activo) c.ink else c.card))
                 .then(if (!activo) Modifier.border(1.dp, c.line2, forma) else Modifier)
                 .padding(horizontal = if (desplegable) 12.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -373,7 +373,7 @@ internal fun V4ChipFiltro(
             Text(texto, color = letra, style = V4Letra.LabelStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (desplegable) {
                 Spacer(Modifier.width(6.dp))
-                V4Icono(V4Gl.CaretDown, if (activo) c.onInk else c.tx3, tam = 12.dp)
+                V4Icono(V4Gl.CaretDown, if (activo) letra else c.tx3, tam = 12.dp)
             }
         }
     }
@@ -470,17 +470,24 @@ internal fun V4Dona(
     }
 }
 
-/** Círculo neutro con las iniciales de quien compró, el mismo de Taquilla. `matiz` ya no se pinta: el color no decía nada. */
+/** Círculo con las iniciales de una persona: neutro para quien compró, o del color de `modulo` cuando dice algo (su trabajo en el equipo). */
 @Composable
-internal fun V4AvatarIniciales(iniciales: String, @Suppress("UNUSED_PARAMETER") matiz: Float, modifier: Modifier = Modifier, tam: Dp = 44.dp) {
+internal fun V4AvatarIniciales(
+    iniciales: String,
+    @Suppress("UNUSED_PARAMETER") matiz: Float,
+    modifier: Modifier = Modifier,
+    tam: Dp = 44.dp,
+    modulo: String? = null,
+) {
     val c = LocalV4.current
     // No crecen con la letra del teléfono: el círculo mide lo mismo y «MO» se quedaba en «M».
     val letra = with(LocalDensity.current) { (tam * 0.36f).toSp() }
     val renglon = with(LocalDensity.current) { (tam * 0.42f).toSp() }
-    Box(modifier.size(tam).clip(CircleShape).background(c.bg2), contentAlignment = Alignment.Center) {
+    val fondo = if (modulo == null) Modifier.background(c.bg2) else Modifier.background(v4Degradado(modulo))
+    Box(modifier.size(tam).clip(CircleShape).then(fondo), contentAlignment = Alignment.Center) {
         Text(
             iniciales,
-            color = c.tx,
+            color = if (modulo == null) c.tx else Color.White,
             style = V4Letra.FigS.copy(fontSize = letra, lineHeight = renglon),
             maxLines = 1,
         )
@@ -593,18 +600,30 @@ internal fun V4TarjetaEventoAdmin(
     }
 }
 
+/** El anillo dice cómo va: verde al corriente, ámbar si se atrasa, rojo si urge; sin ritmo que comparar, el violeta de Eventos. */
+@Composable
+private fun colorDelAnillo(e: EventoVista): Color {
+    val tono = etiquetaDeEvento(e)?.let { v4TonoDeEtiqueta(it) } ?: return V4Modulos.Violeta
+    return when (tono) {
+        V4Tono.Ok, V4Tono.Info -> V4Modulos.Esmeralda
+        V4Tono.Atencion -> V4Modulos.Ambar
+        V4Tono.Error -> LocalV4.current.bad
+        V4Tono.Neutro -> V4Modulos.Violeta
+    }
+}
+
 @Composable
 private fun AnilloDeEvento(e: EventoVista) {
     val c = LocalV4.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         V4AnilloMeta(
             progreso = e.avance,
-            arco = c.goldText,
+            arco = colorDelAnillo(e),
             pista = if (c.oscuro) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.07f),
             marca = c.tx,
             descripcion = v4DescripcionDeAnillo(e.porcentaje, "vendido", e.esperadoPct),
             tam = 70.dp,
-            grosor = 7.dp,
+            grosor = 9.dp,
             esperado = e.esperado,
         ) {
             TextoQueSeEncoge("${e.porcentaje} %", V4Letra.FigS.copy(fontSize = 16.sp, lineHeight = 20.sp), c.tx, Modifier.padding(horizontal = 9.dp))
@@ -760,7 +779,13 @@ internal fun V4BarraAdmin(
             } else {
                 Spacer(Modifier.height(V4Dim.Pad))
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            // Dentro de un módulo, su ícono 3D acompaña al título.
+            val icono = if (onAtras != null) v4ModuloQuePinta() else null
+            Row(Modifier.fillMaxWidth(), verticalAlignment = if (icono != null) Alignment.CenterVertically else Alignment.Top) {
+                if (icono != null) {
+                    V4IconoModulo(icono, tam = 52.dp)
+                    Spacer(Modifier.width(12.dp))
+                }
                 Column(Modifier.weight(1f)) {
                     titular(Modifier.fillMaxWidth())
                     if (!subtitulo.isNullOrBlank()) Text(subtitulo, color = c.tx2, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)

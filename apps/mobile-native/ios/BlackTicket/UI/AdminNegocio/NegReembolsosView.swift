@@ -67,7 +67,7 @@ struct NegReembolsosView: View {
             }
             .refreshable { await cargar(limpiar: false) }
         }
-        .background(piel.fondo.ignoresSafeArea())
+        .v4Fondo()
         .task(id: filtro.rawValue + "|" + (organizacionId ?? "")) { await cargar(limpiar: true) }
         .sheet(item: $abierto) { (r: NegReembolso) in
             NegReembolsoDetalleHoja(reembolso: r, rol: rol) { (texto: String, bien: Bool) in
@@ -88,7 +88,8 @@ struct NegReembolsosView: View {
     // MARK: Carga
 
     private func cargar(limpiar: Bool) async {
-        if limpiar || estado.valor == nil { estado = .cargando }
+        let clave: String = "reembolsos-\(filtro)-\(organizacionId ?? "")"
+        if limpiar || estado.valor == nil { estado = MemoriaDePantallas.estado(clave) }
         do {
             let pagina = try await NegServicio(api: api).reembolsos(estado: filtro.estado, cursor: nil, organizacionId: organizacionId)
             siguiente = pagina.siguiente
@@ -96,6 +97,7 @@ struct NegReembolsosView: View {
             falloMas = false
             aviso = nil
             estado = .listo(pagina.reembolsos)
+            if let nuevo = estado.valor { MemoriaDePantallas.guardar(clave, nuevo) }
         } catch {
             if esCancelacion(error) { return }
             if !limpiar, estado.valor != nil {

@@ -97,7 +97,7 @@ internal fun V4FacturacionPantalla(
 ) {
     val alcance = rememberCoroutineScope()
     val org = organizacionId.orEmpty()
-    val carga = rememberCarga("facturacion-$org", 0L, alSinSesion) {
+    val carga = rememberCarga("facturacion-$org", 0L, alSinSesion, recordar = true) {
         if (org.isEmpty()) throw ApiException(400, "Tu cuenta no tiene una organización asignada.")
         coroutineScope {
             val perfil = async { api.perfil(org) }
@@ -124,7 +124,7 @@ internal fun V4FacturacionPantalla(
 
     V4Tema(columna = false) {
         val c = LocalV4.current
-        BoxWithConstraints(Modifier.fillMaxSize().background(c.bg).pointerInput(Unit) {}.barrasYTeclado()) {
+        BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) {}.barrasYTeclado()) {
             val dosColumnas = maxWidth >= 840.dp && LocalDensity.current.fontScale < 1.6f
             val rueda = rememberScrollState()
             val puedeFacturar = dato?.perfil != null && !soloLectura

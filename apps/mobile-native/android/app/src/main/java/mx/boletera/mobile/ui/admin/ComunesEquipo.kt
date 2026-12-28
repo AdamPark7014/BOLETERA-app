@@ -98,8 +98,10 @@ internal sealed interface EstadoCarga<out T> {
 internal class Carga<T>(
     private val traer: suspend () -> T,
     private val alSinSesion: () -> Unit,
+    inicial: EstadoCarga<T> = EstadoCarga.Cargando,
+    private val alListo: (EstadoCarga.Listo<T>) -> Unit = {},
 ) {
-    var estado: EstadoCarga<T> by mutableStateOf(EstadoCarga.Cargando)
+    var estado: EstadoCarga<T> by mutableStateOf(inicial)
         private set
 
     /** Verdadero solo mientras el usuario jala para refrescar. */
@@ -116,7 +118,7 @@ internal class Carga<T>(
             // Un «Reintentar» después de un error vuelve a enseñar el esqueleto.
             if (previo is EstadoCarga.Fallo) estado = EstadoCarga.Cargando
             try {
-                estado = EstadoCarga.Listo(traer(), System.currentTimeMillis())
+                estado = EstadoCarga.Listo(traer(), System.currentTimeMillis()).also(alListo)
             } catch (e: CancellationException) {
                 estado = previo
                 throw e
@@ -137,10 +139,16 @@ internal class Carga<T>(
 }
 
 /**
+ * Lo último que leyó cada módulo del panel mientras dura la sesión: al volver a entrar se ve al instante y los datos nuevos lo reemplazan.
+ * Vive solo en memoria. Los formularios no lo usan: siempre arrancan de lo que diga la API. `null` = no se recuerda nada.
+ */
+internal val LocalMemoriaDeCargas = staticCompositionLocalOf<MutableMap<Any?, EstadoCarga.Listo<*>>?> { null }
+
+/**
  * Crea la [Carga] y la mantiene fresca: carga al abrir, cada `refrescoMs` mientras la app
  * está a la vista (0 = solo al abrir y al volver a la app) y se detiene en segundo plano.
  * Con `activa = false` no pide nada (la pantalla no se ve) y al volver a activarse carga de nuevo.
- * Cambiar `clave` empieza de cero (otro evento, otra búsqueda).
+ * Cambiar `clave` empieza de cero (otro evento, otra búsqueda). Con `recordar` abre con lo último leído de esa clave y se actualiza solo.
  */
 @Composable
 internal fun <T> rememberCarga(
@@ -148,11 +156,17 @@ internal fun <T> rememberCarga(
     refrescoMs: Long,
     alSinSesion: () -> Unit,
     activa: Boolean = true,
+    recordar: Boolean = false,
     traer: suspend () -> T,
 ): Carga<T> {
     val traerActual by rememberUpdatedState(traer)
     val sinSesionActual by rememberUpdatedState(alSinSesion)
-    val carga = remember(clave) { Carga({ traerActual() }, { sinSesionActual() }) }
+    val memoria = if (recordar) LocalMemoriaDeCargas.current else null
+    val carga = remember(clave) {
+        @Suppress("UNCHECKED_CAST") // La misma clave guarda siempre lo mismo.
+        val ultimo = memoria?.get(clave) as? EstadoCarga.Listo<T>
+        Carga({ traerActual() }, { sinSesionActual() }, ultimo ?: EstadoCarga.Cargando) { memoria?.put(clave, it) }
+    }
     val dueno = LocalLifecycleOwner.current
     LaunchedEffect(carga, refrescoMs, activa) {
         if (!activa) return@LaunchedEffect

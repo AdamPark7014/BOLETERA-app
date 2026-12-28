@@ -118,7 +118,7 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
         .padding(.bottom, V4Espacio.s3)
         .frame(maxWidth: anchoEncabezado ?? Adaptable.anchoPanel, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: anchoEncabezado == nil ? .center : .leading)
-        .background(c.bg.ignoresSafeArea(edges: .top))
+        .background(V4FondoLavado().ignoresSafeArea(edges: .top))
     }
 
     /// Si el rol cambió y la sección elegida ya no está, se cae a la primera que sí.
@@ -130,7 +130,7 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
 
 /// Qué pestañas ve cada rol, con el mismo orden y la misma regla que Android.
 enum AdminNegocioPestanas {
-    /// En orden: Hoy · Eventos · Vender · Ventas · Reportes (en «Más» para quien vende) · Más.
+    /// En orden: Hoy · Eventos · Ventas · Reportes · Más.
     static func deRol(_ rol: String?) -> [NegPestana] { NegPestana.deRol(rol) }
 
     /// La pestaña «Reportes» para la barra de abajo del Admin. El `id` es el de `NegPestana.reportes`.

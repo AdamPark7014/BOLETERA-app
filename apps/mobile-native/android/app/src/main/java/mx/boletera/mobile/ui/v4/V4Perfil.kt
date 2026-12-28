@@ -54,7 +54,6 @@ import mx.boletera.mobile.avisos.Recordatorios
 import mx.boletera.mobile.data.ArteEvento
 import mx.boletera.mobile.data.Perfil
 import mx.boletera.mobile.ui.CifraPerfil
-import mx.boletera.mobile.ui.colorDePerfil
 import mx.boletera.mobile.ui.comprador.SeccionMembresias
 import mx.boletera.mobile.ui.comprador.SeccionSiguiendo
 import mx.boletera.mobile.ui.comun.ConfirmacionBT
@@ -63,8 +62,7 @@ import mx.boletera.mobile.ui.comun.abrirLegal
 import mx.boletera.mobile.ui.comun.abrirWhatsApp
 import mx.boletera.mobile.ui.comun.escribirCorreo
 import mx.boletera.mobile.ui.comun.inicialesDe
-import mx.boletera.mobile.ui.descripcionDePerfil
-import mx.boletera.mobile.ui.iconoDePerfil
+import mx.boletera.mobile.ui.LocalElegirPerfil
 
 /*
  * Perfil del comprador, sistema v4 (maquetas 13 y 14). Las iniciales con el nombre y el correo; los accesos en tarjetas con su
@@ -121,7 +119,6 @@ fun V4PerfilScreen(
     onAcercaDe: () -> Unit,
     onSalir: () -> Unit,
     onEliminar: () -> Unit,
-    onCambiarPerfil: (Perfil) -> Unit,
     onAbrirEvento: ((slug: String) -> Unit)? = null,
     onMisGustos: () -> Unit = {},
     onMembresia: () -> Unit = {},
@@ -181,19 +178,8 @@ fun V4PerfilScreen(
             item(key = "accesos") { V4PerfilAccesos(accesos, Modifier.padding(horizontal = V4Dim.Pad).padding(top = 24.dp)) }
             if (perfilesDeTrabajo.isNotEmpty()) {
                 item(key = "modos") {
-                    val filasDeModo = (perfilesDeTrabajo + Perfil.COMPRADOR).map { p ->
-                        val activo = p == Perfil.COMPRADOR
-                        V4PerfilFila(
-                            titulo = p.etiqueta,
-                            subtitulo = descripcionDePerfil(p),
-                            tile = iconoDePerfil(p),
-                            colorTile = colorDePerfil(p, oscuro),
-                            chevron = !activo,
-                            marcada = activo,
-                            onClick = if (activo) null else ({ onCambiarPerfil(p) }),
-                        )
-                    }
-                    V4PerfilGrupo("Cambiar de perfil", filasDeModo, Modifier.padding(horizontal = V4Dim.Pad).padding(top = V4Dim.GapSec))
+                    val fila = V4PerfilFila("Cambiar de perfil", modulo = "boletos", onClick = LocalElegirPerfil.current)
+                    V4PerfilGrupo(null, listOf(fila), Modifier.padding(horizontal = V4Dim.Pad).padding(top = V4Dim.GapSec))
                 }
             }
             item(key = "siguiendo") {
@@ -324,10 +310,10 @@ private fun V4PerfilAccesos(accesos: List<V4PerfilAcceso>, modifier: Modifier) {
 
 /** Un título de sección y su tarjeta de filas. */
 @Composable
-private fun V4PerfilGrupo(titulo: String, filas: List<V4PerfilFila>, modifier: Modifier = Modifier) {
+private fun V4PerfilGrupo(titulo: String?, filas: List<V4PerfilFila>, modifier: Modifier = Modifier) {
     val c = LocalV4.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(titulo, color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
+        if (titulo != null) Text(titulo, color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
         V4Tarjeta {
             filas.forEachIndexed { i, fila -> V4PerfilFilaVista(fila, ultima = i == filas.lastIndex) }
         }

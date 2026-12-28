@@ -93,7 +93,7 @@ internal fun CompradoresPantalla(
             buscado = texto.trim()
         }
     }
-    val carga = rememberCarga("compradores|$buscado", 0L, alSinSesion) {
+    val carga = rememberCarga("compradores|$buscado", 0L, alSinSesion, recordar = true) {
         val todas = mutableListOf<OrdenAdmin>()
         var cursor: String? = null
         var paginas = 0

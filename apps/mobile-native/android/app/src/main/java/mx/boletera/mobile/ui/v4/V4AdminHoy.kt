@@ -203,7 +203,7 @@ private fun HoyContenido(
                     is EstadoCarga.Fallo -> V4ErrorAdmin(e.error, onReintentar = { scope.launch { tablero.cargar(conIndicador = true) } })
                     is EstadoCarga.Listo -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         e.aviso?.let { V4AvisoDeActualizacion(it, e.actualizadoMs) }
-                        VentasDeHoy(e.dato, salidas.alTocarVentas(FiltroOrdenes(estado = "COMPLETED", desdeMs = hoy0)))
+                        V4SobreColor("hoy") { VentasDeHoy(e.dato, salidas.alTocarVentas(FiltroOrdenes(estado = "COMPLETED", desdeMs = hoy0))) }
                     }
                 }
             }

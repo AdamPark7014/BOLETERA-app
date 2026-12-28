@@ -88,7 +88,7 @@ internal fun PromotoresPantalla(
     onCerrar: () -> Unit,
 ) {
     val alcance = rememberCoroutineScope()
-    val carga = rememberCarga("eventos-de-promotores", 0L, alSinSesion) { admin.eventos() }
+    val carga = rememberCarga("eventos-de-promotores", 0L, alSinSesion, recordar = true) { admin.eventos() }
     var abierto by remember { mutableStateOf<EventoLista?>(null) }
 
     PantallaDeOrganizacion("Promotores", orgNombre, onCerrar) {

@@ -66,8 +66,8 @@ internal fun V4PagosPantalla(api: PagosApi, rol: String?, organizacionId: String
     val alcance = rememberCoroutineScope()
     var seccion by rememberSaveable { mutableIntStateOf(0) }
     var filtro by rememberSaveable { mutableIntStateOf(0) }
-    val organizadores = rememberCarga("pagos-org-$organizacionId", 0L, alSinSesion) { api.aOrganizadores() }
-    val vendedores = rememberCarga("pagos-reventa-$organizacionId-$filtro", 0L, alSinSesion) {
+    val organizadores = rememberCarga("pagos-org-$organizacionId", 0L, alSinSesion, recordar = true) { api.aOrganizadores() }
+    val vendedores = rememberCarga("pagos-reventa-$organizacionId-$filtro", 0L, alSinSesion, recordar = true) {
         api.aVendedores(when (filtro) { 0 -> false; 1 -> true; else -> null })
     }
     var pago by remember { mutableStateOf<PagoAOrganizador?>(null) }
@@ -78,7 +78,7 @@ internal fun V4PagosPantalla(api: PagosApi, rol: String?, organizacionId: String
 
     V4Tema(columna = false) {
         val c = LocalV4.current
-        Column(Modifier.fillMaxSize().background(c.bg).pointerInput(Unit) {}.barrasYTeclado()) {
+        Column(Modifier.fillMaxSize().pointerInput(Unit) {}.barrasYTeclado()) {
             V4BarraAdmin("Pagos", onAtras = onCerrar)
             PullTodo(
                 refrescando = activa.refrescando,
@@ -247,7 +247,7 @@ private fun Renglon(titulo: String, valor: String, fuerte: Boolean = false) {
     val c = LocalV4.current
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(titulo, color = if (fuerte) c.tx else c.tx2, style = if (fuerte) V4Letra.Strong else V4Letra.Body, modifier = Modifier.weight(1f))
-        Text(valor, color = c.tx, style = V4Letra.Strong, textAlign = TextAlign.End, modifier = Modifier.weight(1f, fill = false))
+        Text(valor, color = c.tx, style = V4Letra.Strong, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
 

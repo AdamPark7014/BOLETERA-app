@@ -109,7 +109,7 @@ enum Cajas {
 
     /// Los mismos roles que el API deja leer `taquilla/sessions/open` y `taquilla/pendientes`.
     static func puedeVer(_ rol: String?) -> Bool {
-        es(rol, ["TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN", "VENUE_MANAGER", "ADMIN", "SUPER_ADMIN"])
+        modulosDe(rol).contains("admin.cajas") || es(rol, ["TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN"])
     }
 
     /// El corte ciego vigila también a quien supervisa: solo administración lo prende o lo apaga.

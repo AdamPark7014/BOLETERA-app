@@ -19,7 +19,10 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if sesion.estaAutenticado {
+            if sesion.debeElegirPerfil {
+                ElegirPerfilView(alElegir: { (p: Perfil) in sesion.elegirPerfil(p) })
+                    .transition(.opacity)
+            } else if sesion.estaAutenticado {
                 interfaz(para: sesion.perfilActivo)
                     .id(sesion.perfilActivo)
                     .transition(.opacity)
@@ -33,6 +36,7 @@ struct RootView: View {
         .environment(nav)
         .animation(.easeInOut(duration: 0.2), value: sesion.estaAutenticado)
         .animation(.easeInOut(duration: 0.2), value: sesion.perfilActivo)
+        .animation(.easeInOut(duration: 0.2), value: sesion.debeElegirPerfil)
         .task(id: sesion.estaAutenticado) {
             if sesion.estaAutenticado {
                 await sesion.refrescarCuenta()

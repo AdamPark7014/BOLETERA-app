@@ -182,7 +182,7 @@ private fun V4FilaDeGrupo(f: DatosFila, conLinea: Boolean) {
             when {
                 conIniciales -> {
                     // Una persona: sus iniciales en un círculo del color de su rol (nunca el mismo dibujo para todos).
-                    V4AvatarIniciales(f.iniciales.orEmpty(), f.matiz ?: v4MatizDe(f.titulo), tam = 44.dp)
+                    V4AvatarIniciales(f.iniciales.orEmpty(), f.matiz ?: v4MatizDe(f.titulo), tam = 44.dp, modulo = f.moduloDeIniciales)
                     Spacer(Modifier.width(14.dp))
                 }
                 claveV5 != null -> {

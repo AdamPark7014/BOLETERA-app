@@ -186,6 +186,18 @@ internal fun v4MatizDeRol(rol: String): Float = when (rol.uppercase(java.util.Lo
     else -> v4MatizDe(rol)
 }
 
+/** El módulo que da color al círculo de cada persona del equipo: el de su trabajo. */
+internal fun v4ModuloDeRol(rol: String): String = when (rol.uppercase(java.util.Locale.ROOT)) {
+    "TAQUILLA", "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN" -> "taquilla"
+    "SCANNER" -> "puerta"
+    "PROMOTER" -> "promotor"
+    "VENUE_MANAGER" -> "recintos"
+    "FINANCE" -> "reportes"
+    "SUPPORT" -> "transferencias"
+    "CUSTOMER" -> "compradores"
+    else -> "equipo"
+}
+
 /** El módulo (ícono) de cada fila de «Por atender», por su clave. */
 internal fun v4ModuloDeAtencion(clave: String): String = when (clave) {
     "sin-emitir" -> "a_sinboletos"

@@ -3,6 +3,20 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 02:26 UTC · claude-code (hilo de la app móvil) · Perfiles apartados, color por módulo, «Módulos», Mensajes y foto desde la galería
+
+- **Adam (28-12):** «Deben de estar seccionados y que cada perfil muestre solamente lo que tiene que mostrar… El perfil de admin solo debe mostrar temas administrativos»; «que los módulos sean de aparición rápida… que no haya módulos de más, pero también haya los suficientes… dinámicos dependiendo del tipo de perfil».
+- **Perfiles:** quien tiene varios trabajos elige en «Elige tu perfil»; vender y puerta ya no son pestañas del administrador.
+- **Módulos por perfil:** una sola tabla en `packages/shared/src/modulos-por-perfil.ts` (web y apps la copian). Entraron equipo, pagos, cajas, artistas, promotores, abonos y marca.
+- **«Módulos» (antes «Más»), en las dos apps:** favoritos que se eligen, cuadrícula con ícono 3D, buscador y la cuenta. Cada módulo tiene su color, igual en web y app.
+- **«Mensajes» (nuevo):** conversaciones con organizadores que esperan respuesta: leer, contestar, resolver y reabrir.
+- **Entrada rápida:** las listas del administrador abren con lo último que se vio y se actualizan solas; se borra al salir de la cuenta.
+- **Foto del artista y logo desde la galería:** API nueva `POST admin/media/images` y botón en las dos apps. Necesita desplegar el API para funcionar en producción; mientras, el enlace sigue sirviendo.
+- **iPhone, Pagos:** con el diseño v4, igual que Android. Equipo y Artistas con círculos del color de su trabajo.
+- **Siembra de CI:** una sala de evento con dos conversaciones de prueba.
+- **Verificación:** compila y pasa pruebas en los dos con `probar-parche.yml`; pruebas del API de `event-art` en local. Faltan las capturas por perfil.
+- **Paridad:** Web: el panel toma los ids nuevos en su propio hilo · API hecho, sin desplegar · Android hecho · iOS hecho.
+
 ## 27-12-2026 00:14 UTC · claude-code (hilo de caja) · Taquilla de iPhone con letra muy grande y acceso a la caja en teléfono
 
 - **Permiso de Adam:** «continúa mejorando todo visualmente y en funciones» (27-12, 21:05 UTC). En `main`, sin publicar ni mandar a tiendas.

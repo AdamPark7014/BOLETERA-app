@@ -333,6 +333,9 @@ class AdminApi(
     /** Lo que se le paga a los organizadores y a quien revende. */
     val pagos: PagosApi by lazy { PagosApi(api) }
 
+    /** Conversaciones con los organizadores, de todos los eventos. */
+    val mensajes: PromotorSalaApi by lazy { PromotorSalaApi(api) }
+
     /** Datos fiscales, comprobantes y timbrado. */
     val facturacion: FacturacionApi by lazy { FacturacionApi(api) }
 

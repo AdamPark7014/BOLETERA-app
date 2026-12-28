@@ -81,5 +81,22 @@
     "Magenta": "#DB3A80",
     "Pizarra": "#5B687A",
     "Firma": "#17140F"
-  }
+  },
+  "degradados": {
+    "hoy": ["#2A2118", "#0E0C09"],
+    "eventos": ["#6D3FE0", "#4A1FC4"],
+    "ordenes": ["#2563EB", "#1539A8"],
+    "compradores": ["#C8286B", "#8F1751"],
+    "calendario": ["#C93A26", "#9C2413"],
+    "recintos": ["#0F766E", "#075563"],
+    "reportes": ["#1F7A35", "#0F5423"],
+    "liquidaciones": ["#13694C", "#0B4733"],
+    "transferencias": ["#0B6E99", "#084C6B"],
+    "reembolsos": ["#B4500F", "#8A3A05"],
+    "equipo": ["#475569", "#2F3A4A"],
+    "abonos": ["#3F7A1C", "#2B5710"],
+    "cupones": ["#477F12", "#2F5A08"],
+    "arte": ["#A336B6", "#701C82"]
+  },
+  "brillo": "#FFC94D"
 }

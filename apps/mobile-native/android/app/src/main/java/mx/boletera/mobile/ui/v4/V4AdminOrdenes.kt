@@ -186,7 +186,7 @@ internal fun OrdenesV4(
                             Box(margen) { if (cabecera != null) cabecera() else V4AdminCabecera("Ventas") }
                         }
                         val buscador: @Composable () -> Unit = {
-                            Column(Modifier.fillMaxWidth().background(c.bg)) {
+                            Column(Modifier.fillMaxWidth().v4FondoDeModulo(c.bg)) {
                                 V4CampoBusqueda(
                                     valor = lista.texto,
                                     onCambio = { lista.texto = it },

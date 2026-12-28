@@ -77,8 +77,7 @@ enum AdminEquipoCalculo {
     /// (`@PromoterPortal`) y `organization/:id/team` no lo es: a un promotor le da 403, así que la fila no se ofrece. Finanzas,
     /// Mercadotecnia, Soporte y Auditoría tampoco pasan. Queda administración y el gerente de recinto, que solo mira.
     static func puedeVer(rol: String?) -> Bool {
-        let r: String = (rol ?? "").uppercased()
-        return r == "ADMIN" || r == "SUPER_ADMIN" || r == "VENUE_MANAGER"
+        modulosDe(rol).contains("admin.equipo")
     }
 
     /// Quién invita, da de alta o de baja (`POST` y `PATCH organization/:id/team`: `@Roles` ADMIN, SUPER_ADMIN y PROMOTER; el
@@ -134,6 +133,20 @@ enum AdminEquipoCalculo {
         case "VENUE_MANAGER": return "Recinto"
         case "PROMOTER": return "Promotor"
         default: return nombreDeRol(rol)
+        }
+    }
+
+    /// El módulo que da color al círculo de cada persona del equipo: el de su trabajo.
+    static func moduloDeRol(_ rol: String) -> String {
+        switch rol.uppercased() {
+        case "TAQUILLA", "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN": return "taquilla"
+        case "SCANNER": return "puerta"
+        case "PROMOTER": return "promotor"
+        case "VENUE_MANAGER": return "recintos"
+        case "FINANCE": return "reportes"
+        case "SUPPORT": return "transferencias"
+        case "CUSTOMER": return "compradores"
+        default: return "equipo"
         }
     }
 
@@ -254,10 +267,13 @@ final class AdminEquipoModelo {
     var invitacionHecha: AdminInvitacionHecha?
 
     func cargar(api: ApiClient, organizacionId: String) async {
-        pantalla.empezar()
+        let clave: String = "equipo-\(organizacionId)"
+        if pantalla.valor == nil { pantalla.estado = MemoriaDePantallas.estado(clave) }
         do {
             let datos = try await api.get(AdminEquipoCalculo.rutaEquipo(organizacionId), como: [AdminMiembro].self)
-            pantalla.exito(AdminEquipoCalculo.ordenar(datos))
+            let ordenados: [AdminMiembro] = AdminEquipoCalculo.ordenar(datos)
+            pantalla.exito(ordenados)
+            MemoriaDePantallas.guardar(clave, ordenados)
         } catch {
             if esCancelacion(error) { return }
             pantalla.fallo(error)

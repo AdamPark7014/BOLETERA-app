@@ -108,9 +108,9 @@ internal fun AbonosPantalla(
     val puedeEditar = puedeEditarAbonos(rol)
     var seccion by rememberSaveable { mutableIntStateOf(0) }
     var hoja by remember { mutableStateOf<HojaDeAbonos?>(null) }
-    val abonos = rememberCarga("abonos-$orgId", 0L, alSinSesion) { api.abonos(orgId) }
-    val planes = rememberCarga("planes-$orgId", 0L, alSinSesion, activa = seccion == 1) { api.planes(orgId) }
-    val metricas = rememberCarga("metricas-$orgId", 0L, alSinSesion, activa = seccion == 1) { api.metricasDeMembresias(orgId) }
+    val abonos = rememberCarga("abonos-$orgId", 0L, alSinSesion, recordar = true) { api.abonos(orgId) }
+    val planes = rememberCarga("planes-$orgId", 0L, alSinSesion, activa = seccion == 1, recordar = true) { api.planes(orgId) }
+    val metricas = rememberCarga("metricas-$orgId", 0L, alSinSesion, activa = seccion == 1, recordar = true) { api.metricasDeMembresias(orgId) }
     // Las funciones que se pueden meter a un abono son los eventos de TU organización: con otra elegida no se ofrecen.
     val enLaPropia = orgId == propiaId
     val eventos = rememberCarga("eventos-para-abonos", 0L, alSinSesion, activa = enLaPropia && puedeEditar) { admin.eventos() }

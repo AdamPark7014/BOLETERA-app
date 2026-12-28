@@ -86,7 +86,7 @@ internal fun HojaCanalesDeVenta(
         for ((valor, alCambiar, etiqueta) in listOf(
             Triple(web, { t: String -> web = t }, "Web y app (%)"),
             Triple(taquilla, { t: String -> taquilla = t }, "Taquilla (%)"),
-            Triple(socios, { t: String -> socios = t }, "Socios por API (%)"),
+            Triple(socios, { t: String -> socios = t }, "Socios comerciales (%)"),
         )) {
             CampoBT(
                 valor, { alCambiar(it.filter { ch -> ch.isDigit() }.take(3)) }, etiqueta,

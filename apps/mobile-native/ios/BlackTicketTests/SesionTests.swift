@@ -219,9 +219,11 @@ final class SesionTests: XCTestCase {
         ProtocoloFalso.respuesta = { _ in (200, accesoAdmin) }
         try await sesion.entrar(correo: "jefe@ejemplo.com", contrasena: "clave-larga-1")
         XCTAssertEqual(sesion.perfilActivo, .admin)
+        XCTAssertTrue(sesion.debeElegirPerfil, "administra, vende y escanea: al entrar elige con cuál")
 
         sesion.elegirPerfil(.taquilla)
         XCTAssertEqual(sesion.perfilActivo, .taquilla)
+        XCTAssertFalse(sesion.debeElegirPerfil, "ya eligió")
 
         sesion.elegirPerfil(.promotor)
         XCTAssertEqual(sesion.perfilActivo, .taquilla, "un admin no puede abrir la interfaz de promotor")
@@ -233,6 +235,7 @@ final class SesionTests: XCTestCase {
             (200, #"{"accessToken":"t","user":{"id":"u3","email":"c@ejemplo.com","role":"CUSTOMER"}}"#)
         }
         try await sesion.entrar(correo: "c@ejemplo.com", contrasena: "clave-larga-1")
+        XCTAssertFalse(sesion.debeElegirPerfil)
         sesion.elegirPerfil(.admin)
         XCTAssertEqual(sesion.perfilActivo, .comprador)
     }

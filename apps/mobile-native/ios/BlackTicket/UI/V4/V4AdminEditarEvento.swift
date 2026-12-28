@@ -84,17 +84,22 @@ private struct V4CabeceraFundida: ViewModifier {
     let fondo: Color?
 
     func body(content: Content) -> some View {
-        let bg: Color = fondo ?? piel.v4.bg
         content
-            .background(bg)
+            .background { pintura }
             .overlay(alignment: .bottom) {
-                LinearGradient(colors: [bg, bg.opacity(0)], startPoint: .top, endPoint: .bottom)
+                pintura
                     .frame(height: V4Espacio.s3)
+                    .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
                     .offset(y: V4Espacio.s3)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
             .zIndex(1)
+    }
+
+    /// El color de quien lo pide o el fondo de la pantalla, con el baño del módulo si lo hay.
+    @ViewBuilder private var pintura: some View {
+        if let fondo { fondo } else { V4FondoLavado() }
     }
 }
 
@@ -126,6 +131,7 @@ extension View {
 /// El botón de atrás en vidrio a la izquierda y el título al centro (la pantalla de edición no lleva barra del sistema).
 struct V4AdminBarraEdicion: View {
     @Environment(\.piel) private var piel
+    @Environment(\.v4Modulo) private var modulo
     let titulo: String
     /// Con dos columnas el contenido llega a 1080; la barra empieza siempre en la misma línea que lo de abajo.
     var dosColumnas = false
@@ -135,12 +141,15 @@ struct V4AdminBarraEdicion: View {
         let c: V4Colores = piel.v4
         VStack(alignment: .leading, spacing: V4Espacio.s3) {
             V4BotonRedondo(glifo: "caret-left", etiqueta: "Atrás", peso: .negrita, lado: 44, accion: alAtras)
-            Text(titulo)
-                .v4(.titulo)
-                .foregroundStyle(c.tx)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: V4Espacio.s3) {
+                if let modulo { V4IconoModulo(modulo, lado: 52) }
+                Text(titulo)
+                    .v4(.titulo)
+                    .foregroundStyle(c.tx)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .accessibilityAddTraits(.isHeader)
+            }
         }
         .frame(maxWidth: dosColumnas ? 1080 : Adaptable.anchoPanel, alignment: .leading)
         .frame(maxWidth: .infinity)
@@ -435,7 +444,7 @@ struct V4AdminHoja<Contenido: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .background(c.bg.ignoresSafeArea())
+        .v4Fondo()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(V4Radio.xxl)

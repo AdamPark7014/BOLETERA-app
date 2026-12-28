@@ -26,15 +26,18 @@ import mx.boletera.mobile.data.PESO_MAXIMO_DEL_CARTEL
 import mx.boletera.mobile.data.calidadSiguiente
 import mx.boletera.mobile.data.tamanoReducido
 
+private const val LADO_MAXIMO_DEL_LOGO = 1024
+
 /** Un cartel o una foto ya reducidos para mandarlos al servidor, con una miniatura para enseñarlos. */
 internal class FotoElegida(val imagen: ImagenEnBase64, val miniatura: ImageBitmap?)
 
 /**
  * Lee la imagen que eligió la persona y la deja lista: lado mayor de 1,600 px como máximo y JPEG de menos de 600 KB
  * (el servidor rechaza cuerpos de más de 1 MB). Un PNG con transparencia se pinta sobre blanco para que no salga negro.
+ * Con `conTransparencia` (un logo) se queda en PNG de hasta 1,024 px si cabe.
  * Devuelve `null` si no se pudo leer o ni bajando la calidad cabe.
  */
-internal suspend fun prepararFoto(contexto: Context, uri: Uri): FotoElegida? = withContext(Dispatchers.IO) {
+internal suspend fun prepararFoto(contexto: Context, uri: Uri, conTransparencia: Boolean = false): FotoElegida? = withContext(Dispatchers.IO) {
     try {
         val resolver = contexto.contentResolver
         val medidas = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -49,6 +52,13 @@ internal suspend fun prepararFoto(contexto: Context, uri: Uri): FotoElegida? = w
             val leida = resolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = muestra })
             } ?: return@withContext null
+            if (conTransparencia && leida.hasAlpha()) {
+                val (w, h) = tamanoReducido(leida.width, leida.height, LADO_MAXIMO_DEL_LOGO)
+                val png = ByteArrayOutputStream().also { Bitmap.createScaledBitmap(leida, w, h, true).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                if (png.size <= PESO_MAXIMO_DEL_CARTEL) {
+                    return@withContext FotoElegida(ImagenEnBase64(Base64.encodeToString(png, Base64.NO_WRAP), "image/png"), null)
+                }
+            }
             val sobreBlanco = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
             Canvas(sobreBlanco).apply {
                 drawColor(ColorDeAndroid.WHITE)
@@ -87,7 +97,11 @@ internal suspend fun prepararFoto(contexto: Context, uri: Uri): FotoElegida? = w
  * `alElegir` recibe la foto lista o `null` si no se pudo leer; `alEmpezar` avisa que se está reduciendo.
  */
 @Composable
-internal fun rememberSelectorDeFoto(alEmpezar: () -> Unit, alElegir: (FotoElegida?) -> Unit): () -> Unit {
+internal fun rememberSelectorDeFoto(
+    alEmpezar: () -> Unit,
+    conTransparencia: Boolean = false,
+    alElegir: (FotoElegida?) -> Unit,
+): () -> Unit {
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
     val empezar by rememberUpdatedState(alEmpezar)
@@ -95,7 +109,7 @@ internal fun rememberSelectorDeFoto(alEmpezar: () -> Unit, alElegir: (FotoElegid
     val lanzador = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             empezar()
-            alcance.launch { elegir(prepararFoto(contexto, uri)) }
+            alcance.launch { elegir(prepararFoto(contexto, uri, conTransparencia)) }
         }
     }
     return { lanzador.launch("image/*") }

@@ -53,6 +53,7 @@ import mx.boletera.mobile.data.puedeFacturar
 import mx.boletera.mobile.data.puedeVerCajas
 import mx.boletera.mobile.data.puedeVerCobros
 import mx.boletera.mobile.data.puedeVerPagos
+import mx.boletera.mobile.data.modulosDe
 import mx.boletera.mobile.data.puedeVerFacturacion
 import mx.boletera.mobile.data.puedeVerReportes
 import mx.boletera.mobile.data.tieneDecisiones
@@ -61,11 +62,14 @@ import mx.boletera.mobile.data.perfilesDisponibles
 import mx.boletera.mobile.data.separarProximos
 import mx.boletera.mobile.ui.admin.organizacion.OrganizacionEnAdmin
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.LocalElegirPerfil
 import mx.boletera.mobile.ui.PerfilEquipoScreen
 import mx.boletera.mobile.ui.TemaDePerfil
 import mx.boletera.mobile.ui.admin.eventos.CrearEventoPantalla
 import mx.boletera.mobile.ui.admin.eventos.EditarEventoPantalla
 import mx.boletera.mobile.ui.admin.eventos.SeccionDeEdicion
+import mx.boletera.mobile.ui.v4.v4FondoDeModulo
+import mx.boletera.mobile.ui.v4.V4EnModulo
 import mx.boletera.mobile.ui.v4.V4
 import mx.boletera.mobile.ui.v4.MasV4
 import mx.boletera.mobile.ui.v4.ModuloDeMas
@@ -75,6 +79,7 @@ import mx.boletera.mobile.ui.v4.V4AdminGl
 import mx.boletera.mobile.ui.v4.V4CabeceraDeOrdenes
 import mx.boletera.mobile.ui.v4.V4CajasPantalla
 import mx.boletera.mobile.ui.v4.V4CobrosPantalla
+import mx.boletera.mobile.ui.v4.V4MensajesPantalla
 import mx.boletera.mobile.ui.v4.V4PagosPantalla
 import mx.boletera.mobile.ui.v4.V4Estado
 import mx.boletera.mobile.ui.v4.V4FacturacionPantalla
@@ -157,7 +162,7 @@ private fun simuladorDeDepuracion(contexto: Context): () -> EstadoSimulado? {
 }
 
 /**
- * Interfaz del administrador: Hoy · Eventos · Vender · Ventas · Más (según el rol; ver `pestanasDeAdmin`).
+ * Interfaz del administrador: Hoy · Eventos · Ventas · Reportes · Más (según el rol; ver `pestanasDeAdmin`).
  * Es pantalla completa y maneja sus propios márgenes del sistema (barra de estado y de
  * navegación): no la metas dentro de otro Scaffold con padding.
  * El API autoriza cada llamada; un 403 se explica en pantalla y un 401 cierra la sesión.
@@ -175,7 +180,9 @@ fun AdminApp(
         val neutro = (if (V4.oscuro()) V4Paleta.Noche else V4Paleta.Marfil).bg
         val piel = remember(base, neutro) { base.copy(fondo = neutro) }
         CompositionLocalProvider(LocalPiel provides piel) {
-            AdminRaiz(api, session, onCambiarPerfil, onSalir)
+            CompositionLocalProvider(LocalMemoriaDeCargas provides remember(session.organizationId(), session.userRole()) { mutableMapOf<Any?, EstadoCarga.Listo<*>>() }) {
+                AdminRaiz(api, session, onCambiarPerfil, onSalir)
+            }
         }
     }
 }
@@ -189,6 +196,7 @@ private fun AdminRaiz(
 ) {
     val piel = LocalPiel.current
     val contexto = LocalContext.current
+    val elegirPerfil = LocalElegirPerfil.current
     val admin = remember(api) { AdminApi(api, simulado = simuladorDeDepuracion(contexto)) }
     // El 401 no te saca de golpe: se queda la pantalla «Tu sesión venció» con un botón para volver a entrar.
     var sesionVencida by rememberSaveable { mutableStateOf(false) }
@@ -225,6 +233,7 @@ private fun AdminRaiz(
     var verRecintos by rememberSaveable { mutableStateOf(false) }
     var verCobros by rememberSaveable { mutableStateOf(false) }
     var verPagos by rememberSaveable { mutableStateOf(false) }
+    var verMensajes by rememberSaveable { mutableStateOf(false) }
     var verFacturacion by rememberSaveable { mutableStateOf(false) }
     var verCajas by rememberSaveable { mutableStateOf(false) }
     var vecesQueSeVolvioDeRecintos by rememberSaveable { mutableIntStateOf(0) }
@@ -335,18 +344,14 @@ private fun AdminRaiz(
 
     val alElegir: (String) -> Unit = { ruta ->
         val elegida = v4PestanaDeRuta(ruta)
-        if (elegida == PestanaAdmin.VENDER) {
-            onCambiarPerfil(Perfil.TAQUILLA)
-        } else {
-            // Tocar cualquier pestaña cierra el detalle; tocar la que ya está abierta también.
-            eventoDeOrigen = null
-            detalle = null
-            verCalendario = false
-            verCuenta = false
-            vieneDeMas = false
-            reportesEnCuentas = false
-            pestana = if (elegida in pestanas) elegida else pestanas.first()
-        }
+        // Tocar cualquier pestaña cierra el detalle; tocar la que ya está abierta también.
+        eventoDeOrigen = null
+        detalle = null
+        verCalendario = false
+        verCuenta = false
+        vieneDeMas = false
+        reportesEnCuentas = false
+        pestana = if (elegida in pestanas) elegida else pestanas.first()
     }
     // Reportes abierto desde Más no está en la barra: se queda marcada la pestaña de donde salió.
     val pestanaMarcada = if (pestana in pestanas) pestana else origenDeReportes
@@ -400,7 +405,20 @@ private fun AdminRaiz(
         )
     }
 
-    Box(Modifier.fillMaxSize()) {
+    // El módulo que da su color a la pantalla: cada sección de Ventas lleva el suyo (Clientes en rosa, Reembolsos en naranja) y Cuentas el
+    // de su tarjeta. Hoy y Módulos van en champaña.
+    val moduloActual = when {
+        creando || editando != null || detalle != null -> "eventos"
+        pestana == PESTANA_EVENTOS -> if (verCalendario && puedeCalendario) "calendario" else "eventos"
+        pestana == PESTANA_ORDENES -> when (seccionActualOrdenes) {
+            SeccionDeOrdenes.ORDENES -> "ordenes"
+            SeccionDeOrdenes.COMPRADORES -> "compradores"
+            SeccionDeOrdenes.REEMBOLSOS -> "reembolsos"
+        }
+        pestana == PESTANA_REPORTES -> if (reportesEnCuentas) "liquidaciones" else "reportes"
+        else -> "hoy"
+    }
+    V4EnModulo(moduloActual) { Box(Modifier.fillMaxSize()) {
         // Hoy, Eventos, Órdenes y Reportes son v4 (fondo Marfil o Noche del sistema nuevo); Perfil y los flujos largos siguen con la piel de siempre.
         val v4Oscuro = V4.oscuro()
         val fondoV4 = (if (v4Oscuro) V4Paleta.Noche else V4Paleta.Marfil).bg
@@ -422,7 +440,7 @@ private fun AdminRaiz(
             // El evento abierto en el teléfono sube a sangre bajo la barra de estado: solo se deja el aire de abajo (la barra de pestañas).
             val sangraArriba = detalle != null && !creando && editando == null && !dosPaneles && !conRiel
             val aireDelAdmin = if (sangraArriba) PaddingValues(bottom = pad.calculateBottomPadding()) else pad
-            Row(Modifier.padding(aireDelAdmin).consumeWindowInsets(aireDelAdmin).fillMaxSize()) {
+            Row(Modifier.v4FondoDeModulo(fondoDeLaPestana).padding(aireDelAdmin).consumeWindowInsets(aireDelAdmin).fillMaxSize()) {
                 if (conRiel && !enFlujo) {
                     // El riel flotante de Taquilla y Puerta (diseños 94 y 95): tarjeta con el logo arriba y la pestaña activa en cápsula.
                     V4Piel {
@@ -614,34 +632,36 @@ private fun AdminRaiz(
                                     val porRevisar = (decisiones.estado as? EstadoCarga.Listo)?.dato
                                         ?.let { if (it.hayMasReembolsos || it.incompleto) null else it.reembolsos.size }
                                     MasV4(
+                                        cuenta = session.userId().orEmpty(),
                                         nombre = session.userName(),
                                         correo = session.userEmail(),
                                         cargo = nombreDeRol(rol),
                                         organizacion = session.organizationName(),
                                         modulos = buildList {
                                             if (SeccionDeOrdenes.COMPRADORES in seccionesOrdenes) add(
-                                                ModuloDeMas("compradores", "Clientes") {
+                                                ModuloDeMas("compradores", "compradores", "Clientes") {
                                                     vieneDeMas = true
                                                     seccionDeOrdenes = SeccionDeOrdenes.COMPRADORES
                                                     pestana = PESTANA_ORDENES
                                                 },
                                             )
-                                            if (puedeVerReportes(rol) && PESTANA_REPORTES !in pestanas) add(ModuloDeMas("reportes", "Reportes") { abrirReportes() })
-                                            if (puedeVerRecintos(rol)) add(ModuloDeMas("recintos", "Recintos") { verRecintos = true })
-                                            if (puedeVerEquipo(rol)) add(ModuloDeMas("equipo", "Equipo") { verEquipo = true })
-                                            if (puedeVerLiquidaciones(rol)) add(ModuloDeMas("liquidaciones", "Cuentas") { abrirReportes(enCuentas = true) })
-                                            if (puedeVerPagos(rol)) add(ModuloDeMas("transferencias", "Pagos") { verPagos = true })
-                                            if (puedeVerCajas(rol)) add(ModuloDeMas("taquilla", "Cajas") { verCajas = true })
-                                            if (puedeVerCobros(rol)) add(ModuloDeMas("cupones", "Comisiones e IVA") { verCobros = true })
-                                            if (puedeVerFacturacion(rol)) add(ModuloDeMas("ordenes", "Facturación") { verFacturacion = true })
+                                            if (puedeVerReportes(rol) && PESTANA_REPORTES !in pestanas) add(ModuloDeMas("reportes", "reportes", "Reportes") { abrirReportes() })
+                                            if (puedeVerRecintos(rol)) add(ModuloDeMas("recintos", "recintos", "Recintos") { verRecintos = true })
+                                            if (puedeVerEquipo(rol)) add(ModuloDeMas("equipo", "equipo", "Equipo") { verEquipo = true })
+                                            if (puedeVerLiquidaciones(rol)) add(ModuloDeMas("liquidaciones", "liquidaciones", "Cuentas") { abrirReportes(enCuentas = true) })
+                                            if ("admin.salas" in modulosDe(rol)) add(ModuloDeMas("mensajes", "soporte", "Mensajes") { verMensajes = true })
+                                            if (puedeVerPagos(rol)) add(ModuloDeMas("pagos", "transferencias", "Pagos") { verPagos = true })
+                                            if (puedeVerCajas(rol)) add(ModuloDeMas("cajas", "taquilla", "Cajas") { verCajas = true })
+                                            if (puedeVerCobros(rol)) add(ModuloDeMas("comisiones", "cupones", "Comisiones e IVA") { verCobros = true })
+                                            if (puedeVerFacturacion(rol)) add(ModuloDeMas("facturacion", "ordenes", "Facturación") { verFacturacion = true })
                                             if (SeccionDeOrdenes.REEMBOLSOS in seccionesOrdenes) add(
-                                                ModuloDeMas("reembolsos", "Reembolsos", porRevisar?.takeIf { it > 0 }?.let { "$it por revisar" }) {
+                                                ModuloDeMas("reembolsos", "reembolsos", "Reembolsos", porRevisar?.takeIf { it > 0 }?.let { "$it por revisar" }) {
                                                     abrirReembolsos()
                                                     vieneDeMas = true
                                                 },
                                             )
                                             if (puedeCalendario) add(
-                                                ModuloDeMas("calendario", "Calendario") {
+                                                ModuloDeMas("calendario", "calendario", "Calendario") {
                                                     vieneDeMas = true
                                                     verCalendario = true
                                                     pestana = PESTANA_EVENTOS
@@ -654,11 +674,13 @@ private fun AdminRaiz(
                                                     DestinoDeOrganizacion.PROMOTORES -> "promotor" to "Promotores"
                                                     DestinoDeOrganizacion.ABONOS -> "abonos" to "Abonos"
                                                 }
-                                                add(ModuloDeMas(icono, nombreCorto) { destinoDeOrganizacion = d.name })
+                                                add(ModuloDeMas(d.name.lowercase(), icono, nombreCorto) { destinoDeOrganizacion = d.name })
                                             }
-                                            if (Perfil.PUERTA in perfilesDisponibles(rol)) add(ModuloDeMas("puerta", "Puerta") { onCambiarPerfil(Perfil.PUERTA) })
                                         },
-                                        onComprar = { onCambiarPerfil(Perfil.COMPRADOR) },
+                                        onCambiarDePerfil = elegirPerfil.takeIf { perfilesDisponibles(rol).size > 1 },
+                                        onBuscarEnVentas = if (SeccionDeOrdenes.ORDENES in seccionesOrdenes) {
+                                            { texto -> vieneDeMas = true; abrirOrdenes(FiltroOrdenes(texto = texto)) }
+                                        } else null,
                                         onCuenta = { verCuenta = true },
                                     )
                                 } else {
@@ -696,14 +718,16 @@ private fun AdminRaiz(
             }
         }
         if (verEquipo) {
-            HojaEquipo(
-                ops = admin.operaciones,
-                organizacion = session.organizationId(),
-                rolActor = session.userRole(),
-                idActor = session.userId(),
-                alSinSesion = alSinSesion,
-                onCerrar = { verEquipo = false },
-            )
+            V4EnModulo("equipo") {
+                HojaEquipo(
+                    ops = admin.operaciones,
+                    organizacion = session.organizationId(),
+                    rolActor = session.userRole(),
+                    idActor = session.userId(),
+                    alSinSesion = alSinSesion,
+                    onCerrar = { verEquipo = false },
+                )
+            }
         }
         ordenDeAviso?.let { (id, folio) ->
             OrdenDeAviso(
@@ -720,41 +744,55 @@ private fun AdminRaiz(
             )
         }
         if (verRecintos) {
-            RecintosEnAdmin(
-                api = api,
-                session = session,
-                alSinSesion = alSinSesion,
-                onCerrar = { verRecintos = false; vecesQueSeVolvioDeRecintos += 1 },
-            )
+            V4EnModulo("recintos") {
+                RecintosEnAdmin(
+                    api = api,
+                    session = session,
+                    alSinSesion = alSinSesion,
+                    onCerrar = { verRecintos = false; vecesQueSeVolvioDeRecintos += 1 },
+                )
+            }
         }
         if (verCobros && puedeVerCobros(rol)) {
-            V4CobrosPantalla(admin.cobros, rol, session.organizationId(), alSinSesion, onCerrar = { verCobros = false })
+            V4EnModulo("cupones") { V4CobrosPantalla(admin.cobros, rol, session.organizationId(), alSinSesion, onCerrar = { verCobros = false }) }
+        }
+        if (verMensajes) {
+            V4EnModulo("soporte") { V4MensajesPantalla(admin.mensajes, alSinSesion, onCerrar = { verMensajes = false }) }
         }
         if (verPagos && puedeVerPagos(rol)) {
-            V4PagosPantalla(admin.pagos, rol, session.organizationId(), alSinSesion, onCerrar = { verPagos = false })
+            V4EnModulo("transferencias") { V4PagosPantalla(admin.pagos, rol, session.organizationId(), alSinSesion, onCerrar = { verPagos = false }) }
         }
         if (verCajas && puedeVerCajas(rol)) {
-            V4CajasPantalla(admin.cajas, rol, session.organizationId(), alSinSesion, onCerrar = { verCajas = false })
+            V4EnModulo("taquilla") { V4CajasPantalla(admin.cajas, rol, session.organizationId(), alSinSesion, onCerrar = { verCajas = false }) }
         }
         if (verFacturacion && puedeVerFacturacion(rol)) {
-            V4FacturacionPantalla(
-                admin.facturacion, session.organizationId(), alSinSesion, onCerrar = { verFacturacion = false }, soloLectura = !puedeFacturar(rol),
-            )
+            V4EnModulo("ordenes") {
+                V4FacturacionPantalla(
+                    admin.facturacion, session.organizationId(), alSinSesion, onCerrar = { verFacturacion = false }, soloLectura = !puedeFacturar(rol),
+                )
+            }
         }
         // Si el rol ya no puede abrir el destino guardado (otra cuenta, otra sesión), no se abre nada.
         val destinoAbierto = destinoDeOrganizacion
             ?.let { nombre -> DestinoDeOrganizacion.entries.firstOrNull { it.name == nombre } }
             ?.takeIf { it in destinosDeOrganizacion(rol, session.organizationId()) }
         if (destinoAbierto != null) {
-            OrganizacionEnAdmin(
-                admin = admin,
-                destino = destinoAbierto,
-                rol = rol,
-                propiaId = session.organizationId(),
-                propiaNombre = session.organizationName(),
-                alSinSesion = alSinSesion,
-                onCerrar = { destinoDeOrganizacion = null },
-            )
+            V4EnModulo(when (destinoAbierto) {
+                DestinoDeOrganizacion.MARCA -> "arte"
+                DestinoDeOrganizacion.ARTISTAS -> "musica"
+                DestinoDeOrganizacion.PROMOTORES -> "promotor"
+                DestinoDeOrganizacion.ABONOS -> "abonos"
+            }) {
+                OrganizacionEnAdmin(
+                    admin = admin,
+                    destino = destinoAbierto,
+                    rol = rol,
+                    propiaId = session.organizationId(),
+                    propiaNombre = session.organizationName(),
+                    alSinSesion = alSinSesion,
+                    onCerrar = { destinoDeOrganizacion = null },
+                )
+            }
         }
-    }
+    } }
 }

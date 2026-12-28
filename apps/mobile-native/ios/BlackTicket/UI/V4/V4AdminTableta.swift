@@ -65,6 +65,8 @@ struct V4AdminRiel: View {
     private func boton(_ item: ItemPestana, lado: CGFloat, _ c: V4Colores) -> some View {
         let activa: Bool = seleccion == item.id
         let forma: RoundedRectangle = RoundedRectangle(cornerRadius: lado * 0.3, style: .continuous)
+        let modulo: String? = V4AdminLogica.moduloDePestana(item.id)
+        let fondo: AnyShapeStyle = modulo.map { (m: String) -> AnyShapeStyle in AnyShapeStyle(V4Degradado.de(m)) } ?? AnyShapeStyle(c.ink)
         return Button {
             guard !activa else { return }
             Haptica.toque(.light)
@@ -77,12 +79,12 @@ struct V4AdminRiel: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(activa ? c.onInk : c.tx3)
+            .foregroundStyle(activa ? (modulo == nil ? c.onInk : Color.white) : c.tx3)
             .frame(width: lado, height: lado)
             .background {
                 if activa {
                     forma
-                        .fill(c.ink)
+                        .fill(fondo)
                         .matchedGeometryEffect(id: "activa", in: espacio)
                 }
             }

@@ -33,6 +33,13 @@ private val MODULOS_POR_PERFIL: Map<String, Set<String>> = mapOf(
     "admin.comisiones" to setOf("ADMIN", "SUPER_ADMIN", "FINANCE"),
     "admin.facturacion" to setOf("ADMIN", "SUPER_ADMIN", "FINANCE"),
     "admin.salas" to setOf("ADMIN", "SUPER_ADMIN", "SUPPORT", "FINANCE", "VENUE_MANAGER"),
+    "admin.equipo" to setOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"),
+    "admin.pagos" to setOf("ADMIN", "SUPER_ADMIN", "FINANCE"),
+    "admin.cajas" to setOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"),
+    "admin.artistas" to setOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"),
+    "admin.promotores" to setOf("ADMIN", "SUPER_ADMIN"),
+    "admin.abonos" to setOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"),
+    "admin.marca" to setOf("ADMIN", "SUPER_ADMIN"),
     "promotor.eventos" to setOf("PROMOTER"),
     "promotor.salas" to setOf("PROMOTER"),
     "taquilla.vender" to setOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "TAQUILLA", "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN"),
@@ -55,10 +62,16 @@ object ModulosDelServidor {
     fun de(rol: String): Set<String>? = actual?.takeIf { it.first == rol }?.second
 }
 
+/** Entraron a la tabla el 28-12-2026. Un servidor publicado antes no manda ninguno: esos salen de la copia, para no esconderlos. */
+private val MODULOS_RECIENTES =
+    setOf("admin.equipo", "admin.pagos", "admin.cajas", "admin.artistas", "admin.promotores", "admin.abonos", "admin.marca")
+
 /** Los módulos de este rol: los del servidor o, si no los ha dicho, los de la copia. */
 fun modulosDe(rol: String?): Set<String> {
     val r = rol?.trim()?.uppercase().orEmpty()
-    return ModulosDelServidor.de(r) ?: MODULOS_POR_PERFIL.filterValues { r in it }.keys
+    val copia = MODULOS_POR_PERFIL.filterValues { r in it }.keys
+    val suyos = ModulosDelServidor.de(r) ?: return copia
+    return if (suyos.any { it in MODULOS_RECIENTES }) suyos else suyos + copia.filter { it in MODULOS_RECIENTES }
 }
 
 private val ROLES_ADMIN = setOf(
@@ -90,6 +103,13 @@ fun perfilesDisponibles(role: String?): List<Perfil> {
         .filter { modo -> modulos.any { it.startsWith("${modo.name.lowercase()}.") } }
     return deTrabajo + Perfil.COMPRADOR
 }
+
+/**
+ * Quien administra y además vende o escanea elige con qué perfil entra. Se pregunta una vez, hasta que cierre sesión; un cajero, un
+ * promotor o quien solo escanea entran directo a lo suyo. `elegido` = el perfil que ya había escogido.
+ */
+fun debeElegirPerfil(role: String?, elegido: Perfil?): Boolean =
+    elegido == null && perfilDe(role) == Perfil.ADMIN && perfilesDisponibles(role).count { it != Perfil.COMPRADOR } > 1
 
 /**
  * ¿Puede esta cuenta borrarse sola desde la app del comprador? Solo la que es de comprador de verdad. Las del

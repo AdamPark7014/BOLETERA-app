@@ -92,7 +92,7 @@ fun colorDePerfil(p: Perfil, oscuro: Boolean = false): Color = when (p) {
 
 fun descripcionDePerfil(p: Perfil): String = when (p) {
     Perfil.COMPRADOR -> "Cartelera y tus boletos"
-    Perfil.ADMIN -> "Ventas en vivo, eventos y órdenes"
+    Perfil.ADMIN -> "Eventos, ventas y reportes"
     Perfil.PROMOTOR -> "Las ventas de tus eventos"
     Perfil.TAQUILLA -> "Vender y cobrar en ventanilla"
     Perfil.PUERTA -> "Escanear boletos en el acceso"
@@ -126,6 +126,7 @@ data class GrupoPerfil(val titulo: String?, val filas: List<DatosFila>)
  * Compatibilidad: los parámetros nuevos traen valor por omisión; las llamadas viejas siguen compilando.
  * `extra` se dibuja entre los grupos propios y Mi cuenta (úsalo solo para casos raros; prefiere `gruposExtra`).
  */
+@Suppress("UNUSED_PARAMETER") // `onCambiar` ya no se llama desde aquí: el cambio lo hace «Elige tu perfil».
 @Composable
 fun PerfilEquipoScreen(
     nombre: String?,
@@ -146,6 +147,7 @@ fun PerfilEquipoScreen(
     val piel = LocalPiel.current
     val contexto = LocalContext.current
     val celular = remember { runCatching { SessionStore(contexto.applicationContext).userPhone() }.getOrNull() }
+    val elegirPerfil = LocalElegirPerfil.current
     var verSalir by rememberSaveable { mutableStateOf(false) }
     var verApariencia by rememberSaveable { mutableStateOf(false) }
     var pasoEliminar by rememberSaveable { mutableIntStateOf(0) }
@@ -239,24 +241,20 @@ fun PerfilEquipoScreen(
 
         }
         val bloqueB: @Composable ColumnScope.() -> Unit = {
-            /* Cambiar de perfil (antes «de interfaz»: jerga, A6-PROMOTOR-13). */
-            if (disponibles.size > 1) {
+            // Los perfiles van por separado: aquí solo la puerta a «Elige tu perfil». En el admin esa fila está en «Más».
+            if (disponibles.size > 1 && perfilActual != Perfil.ADMIN) {
                 Spacer(Modifier.height(Esp.L))
                 V4GrupoAdmin(
                     heredarPiel = heredarPiel,
-                    titulo = "Cambiar de perfil",
-                    filas = disponibles.map { p ->
-                        val activo = p == perfilActual
+                    filas = listOf(
                         DatosFila(
-                            titulo = p.etiqueta,
-                            subtitulo = descripcionDePerfil(p),
-                            icono = iconoDePerfil(p),
-                            colorIcono = colorDePerfil(p, piel.oscura),
-                            marcada = activo,
-                            chevron = !activo,
-                            onClick = if (activo) null else ({ onCambiar(p) }),
-                        )
-                    },
+                            titulo = "Cambiar de perfil",
+                            icono = iconoDePerfil(perfilActual),
+                            colorIcono = colorDePerfil(perfilActual, piel.oscura),
+                            chevron = true,
+                            onClick = elegirPerfil,
+                        ),
+                    ),
                 )
             }
 

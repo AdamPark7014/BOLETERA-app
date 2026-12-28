@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   NotFoundException,
   Param,
@@ -20,6 +21,8 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { readSource, resolveArtFile } from './art-store';
+import { saveUploadedImage } from './external-image';
+import { ImageRejected } from './image-io';
 import { EventArtService, decodeUpload, type ArtUpload } from './event-art.service';
 
 /** Arte de los eventos: imágenes públicas (van en la tienda, las apps y los correos) y panel con sesión. */
@@ -48,6 +51,36 @@ export class EventArtController {
     // Cada juego es una carpeta nueva: lo servido nunca cambia, así que se guarda un año.
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     createReadStream(served.path).pipe(res);
+  }
+
+  @Post('admin/media/images')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @ApiBearerAuth()
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Subir la foto de un artista o el logo: devuelve la ruta que se guarda en su ficha',
+  })
+  async uploadImage(
+    @CurrentUser('role') role: string,
+    @Body() body?: { use?: string; mediaType?: string; data?: string }
+  ) {
+    const use = body?.use;
+    if (use !== 'artista' && use !== 'logo')
+      throw new BadRequestException('Indica si es la foto de un artista o el logo.');
+    if (use === 'logo' && role !== 'ADMIN' && role !== 'SUPER_ADMIN')
+      throw new ForbiddenException('Solo un administrador cambia el logo.');
+    const buffer =
+      typeof body?.data === 'string'
+        ? decodeUpload({ mediaType: String(body.mediaType ?? ''), data: body.data } as ArtUpload)
+        : null;
+    if (!buffer) throw new BadRequestException('La imagen debe ser JPG, PNG o WebP.');
+    try {
+      return { url: await saveUploadedImage(buffer, use) };
+    } catch (error) {
+      if (error instanceof ImageRejected) throw new BadRequestException(error.message);
+      throw error;
+    }
   }
 
   @Get('events/:id/artwork')

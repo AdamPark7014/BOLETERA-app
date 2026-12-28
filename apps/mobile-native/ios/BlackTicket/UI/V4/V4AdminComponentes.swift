@@ -84,7 +84,6 @@ enum V4AdminLogica {
         switch id {
         case "hoy": return "house"
         case "eventos": return "calendar-star"
-        case "vender": return "storefront"
         case "ordenes": return "receipt"
         case "reportes": return "chart-bar"
         case "perfil": return "squares-four"
@@ -92,10 +91,19 @@ enum V4AdminLogica {
         }
     }
 
+    /// El color de cada pestaña cuando está abierta. Hoy lleva la tinta de la marca.
+    static func moduloDePestana(_ id: String) -> String? {
+        switch id {
+        case "eventos", "ordenes", "reportes": return id
+        case "perfil": return "equipo"
+        default: return nil
+        }
+    }
+
     /// Las pestañas del rol, convertidas a la barra flotante v4 (mismos ids y títulos: las pruebas y las capturas los buscan por nombre).
     static func itemsDeBarra(_ pestanas: [ItemPestana]) -> [V4ItemBarra] {
         pestanas.map { (p: ItemPestana) -> V4ItemBarra in
-            V4ItemBarra(id: p.id, titulo: p.titulo, glifo: V4AdminLogica.glifoDePestana(p.id))
+            V4ItemBarra(id: p.id, titulo: p.titulo, glifo: V4AdminLogica.glifoDePestana(p.id), modulo: V4AdminLogica.moduloDePestana(p.id))
         }
     }
 
@@ -668,6 +676,7 @@ struct V4AdminBusqueda: View {
 /// Un chip de filtro: «Todos», «Próximos»… Activo = tinta; con `flecha`, abre un menú («Estado ⌄»).
 struct V4AdminChipFiltro: View {
     @Environment(\.piel) private var piel
+    @Environment(\.v4Modulo) private var modulo
     let titulo: String
     var activo = false
     var flecha = false
@@ -676,6 +685,7 @@ struct V4AdminChipFiltro: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
+        let pintura: (fondo: AnyShapeStyle, letra: Color) = pinturaDeFiltro(modulo, c)
         Button {
             Haptica.toque(.light)
             accion()
@@ -688,13 +698,13 @@ struct V4AdminChipFiltro: View {
                     V4Glifo("caret-down", .negrita, tam: 12)
                 }
             }
-            .foregroundStyle(activo ? c.onInk : c.tx)
+            .foregroundStyle(activo ? pintura.letra : c.tx)
             .padding(.horizontal, 14)
             // La pastilla se ve de 36 pt (como el diseño); el área que responde al toque sigue siendo de 44 pt.
             .frame(minHeight: 36)
             .background {
                 if activo {
-                    Capsule(style: .continuous).fill(c.ink)
+                    Capsule(style: .continuous).fill(pintura.fondo)
                 } else {
                     Capsule(style: .continuous).fill(c.card).v4Sombra(1, radio: 22, c)
                 }
@@ -709,11 +719,18 @@ struct V4AdminChipFiltro: View {
     }
 }
 
+/// De qué se pinta un filtro puesto: el color del módulo con letra blanca o, fuera de uno, la tinta de siempre.
+private func pinturaDeFiltro(_ modulo: String?, _ c: V4Colores) -> (fondo: AnyShapeStyle, letra: Color) {
+    guard let modulo, !V4Degradado.esFirma(modulo) else { return (AnyShapeStyle(c.ink), c.onInk) }
+    return (AnyShapeStyle(V4Degradado.de(modulo)), Color.white)
+}
+
 // MARK: Chip con menú
 
 /// El chip «Estado ⌄»: abre un menú del sistema con sus opciones. Puesto (`activo`) lleva tinta y el valor elegido en lugar del nombre.
 struct V4AdminChipMenu<Opciones: View>: View {
     @Environment(\.piel) private var piel
+    @Environment(\.v4Modulo) private var modulo
     let titulo: String
     var activo = false
     var identificador: String = ""
@@ -722,6 +739,7 @@ struct V4AdminChipMenu<Opciones: View>: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
+        let pintura: (fondo: AnyShapeStyle, letra: Color) = pinturaDeFiltro(modulo, c)
         Menu {
             opciones()
         } label: {
@@ -732,13 +750,13 @@ struct V4AdminChipMenu<Opciones: View>: View {
                     .truncationMode(.tail)
                 V4Glifo("caret-down", .negrita, tam: 12)
             }
-            .foregroundStyle(activo ? c.onInk : c.tx)
+            .foregroundStyle(activo ? pintura.letra : c.tx)
             .padding(.horizontal, V4Espacio.s4)
             .frame(minHeight: V4Espacio.toqueMinimo)
             .frame(maxWidth: 220)
             .background {
                 if activo {
-                    Capsule(style: .continuous).fill(c.ink)
+                    Capsule(style: .continuous).fill(pintura.fondo)
                 } else {
                     Capsule(style: .continuous).fill(c.card).v4Sombra(1, radio: 22, c)
                 }

@@ -56,7 +56,7 @@ struct NegCompradoresView: View {
             }
             .refreshable { await cargar(limpiar: false) }
         }
-        .background(piel.fondo.ignoresSafeArea())
+        .v4Fondo()
         // El buscador espera medio segundo sin teclear antes de preguntarle al API.
         .task(id: texto) {
             let limpio: String = texto.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -81,11 +81,13 @@ struct NegCompradoresView: View {
     // MARK: Carga
 
     private func cargar(limpiar: Bool) async {
-        if limpiar || estado.valor == nil { estado = .cargando }
+        let clave: String = "compradores-\(buscado)-\(organizacionId ?? "")"
+        if limpiar || estado.valor == nil { estado = MemoriaDePantallas.estado(clave) }
         do {
             let pagina = try await NegServicio(api: api).ordenes(texto: buscado, organizacionId: organizacionId)
             aviso = nil
             estado = .listo(pagina)
+            if let nuevo = estado.valor { MemoriaDePantallas.guardar(clave, nuevo) }
         } catch {
             if esCancelacion(error) { return }
             if !limpiar, estado.valor != nil {

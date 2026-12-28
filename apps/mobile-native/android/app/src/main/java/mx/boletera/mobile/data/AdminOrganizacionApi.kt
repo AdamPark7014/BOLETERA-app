@@ -62,6 +62,10 @@ class AdminOrganizacionApi(private val api: ApiClient) {
 
     suspend fun artistas(): List<ArtistaAdmin> = parseArtistasAdmin(api.get("artists"))
 
+    /** Sube la foto de un artista o el logo y devuelve la ruta que se guarda en su ficha. `uso`: «artista» o «logo». */
+    suspend fun subirImagen(uso: String, imagen: ImagenEnBase64): String =
+        JSONObject(api.post("admin/media/images", imagen.aJson().put("use", uso))).getString("url")
+
     /** Devuelve el id del artista nuevo. Sin reintento de red: repetir el alta crearía dos. */
     suspend fun crearArtista(forma: FormaDeArtista): String =
         JSONObject(api.post("artists", cuerpoDeArtistaNuevo(forma), sinReintentoDeRed = true)).optString("id")

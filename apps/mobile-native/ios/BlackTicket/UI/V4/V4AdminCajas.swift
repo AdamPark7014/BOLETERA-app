@@ -59,7 +59,7 @@ struct V4AdminCajasView: View {
                 contenido(dosColumnas: dosColumnas)
             }
         }
-        .background(c.bg.ignoresSafeArea())
+        .v4Fondo()
         .task {
             // Las cajas siguen vendiendo mientras se miran: cada minuto se vuelve a leer, sin tapar nada.
             while !Task.isCancelled {
@@ -317,8 +317,11 @@ struct V4AdminCajasView: View {
             error = "Tu cuenta no tiene una organización asignada."
             return
         }
+        if leidas == nil { leidas = MemoriaDePantallas.leer("cajas-\(org)") }
         do {
-            leidas = try await servicio.todo(org)
+            let nuevas: CajasLeidas = try await servicio.todo(org)
+            leidas = nuevas
+            MemoriaDePantallas.guardar("cajas-\(org)", nuevas)
             error = nil
         } catch {
             if esCancelacion(error) { return }
@@ -347,7 +350,7 @@ private struct CajaTarjeta: View {
                     V4IconoModulo("taquilla", lado: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(caja.caja).font(V4Rol.fuerte.font).foregroundStyle(c.tx)
-                        Text(Cajas.quienYDesde(caja, ahora: ahora)).font(V4Rol.meta.font).foregroundStyle(c.tx2)
+                        Text(Cajas.quienYDesde(caja, ahora: ahora).replacingOccurrences(of: " · ", with: "\n")).font(V4Rol.meta.font).foregroundStyle(c.tx2)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)

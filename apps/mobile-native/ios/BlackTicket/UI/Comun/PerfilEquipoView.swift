@@ -55,6 +55,7 @@ struct PerfilEquipoView<Extra: View>: View {
     @State private var confirmandoSalida = false
     @State private var cerrandoSesion = false
     @State private var eligiendoApariencia = false
+    @State private var eligiendoPerfil = false
     @State private var eliminandoCuenta = false
     @State private var legal: PaginaLegal?
 
@@ -200,50 +201,28 @@ struct PerfilEquipoView<Extra: View>: View {
             bloque { cifrasDelPerfil }
         }
 
-        if sesion.perfilesAlcanzables.count > 1 && estiloV4 {
+        // Los perfiles van por separado: aquí solo la puerta a «Elige tu perfil». En el admin esa fila está en «Más».
+        if sesion.perfilesAlcanzables.count > 1 && activo != .admin {
             bloque {
-                V4PerfilGrupo(titulo: "Cambiar de perfil", filas: sesion.perfilesAlcanzables.map { (p: Perfil) -> V4PerfilFila in
-                    let esActivo: Bool = p == activo
-                    return V4PerfilFila(
-                        titulo: p.etiqueta, subtitulo: p.descripcion,
-                        icono: V4PerfilIcono.modulo(clave: Self.claveDeIcono(p), glifo: "user-circle", color: p.color(oscuro: piel.oscura)),
-                        chevron: !esActivo, marcada: esActivo,
-                        accion: esActivo ? nil : {
-                            Haptica.toque(.medium)
-                            sesion.elegirPerfil(p)
-                        }
-                    )
-                })
+                if estiloV4 {
+                    V4PerfilGrupo(titulo: nil, filas: [V4PerfilFila(
+                        titulo: "Cambiar de perfil",
+                        icono: V4PerfilIcono.modulo(clave: activo.claveDeModulo, glifo: "user-circle", color: activo.color(oscuro: piel.oscura)),
+                        chevron: true,
+                        accion: { eligiendoPerfil = true }
+                    )])
+                } else {
+                    GrupoBT(filas: [DatosFila(
+                        titulo: "Cambiar de perfil", icono: activo.icono, chevron: true, colorIcono: activo.color(oscuro: piel.oscura),
+                        accion: { eligiendoPerfil = true }
+                    )])
+                }
             }
-        } else if sesion.perfilesAlcanzables.count > 1 {
-            bloque {
-                GrupoBT(titulo: "Cambiar de perfil", filas: sesion.perfilesAlcanzables.map { p in
-                    let esActivo = p == activo
-                    return DatosFila(
-                        titulo: p.etiqueta, icono: p.icono, subtitulo: p.descripcion, chevron: !esActivo,
-                        colorIcono: p.color(oscuro: piel.oscura), marcada: esActivo,
-                        accion: esActivo ? nil : {
-                            Haptica.toque(.medium)
-                            sesion.elegirPerfil(p)
-                        }
-                    )
-                })
-            }
+            .elegirPerfil($eligiendoPerfil)
         }
 
         ForEach(Array(gruposExtra.enumerated()), id: \.offset) { _, grupo in
             bloque { GrupoBT(titulo: grupo.titulo, filas: grupo.filas) }
-        }
-    }
-
-    /// El ícono 3D de color de cada modo (`v4_mod_<clave>`): el comprador lleva el de los boletos, el admin el del equipo.
-    private static func claveDeIcono(_ perfil: Perfil) -> String {
-        switch perfil {
-        case .comprador: return "boletos"
-        case .admin: return "equipo"
-        case .promotor: return "promotor"
-        case .taquilla: return "taquilla"
-        case .puerta: return "puerta"
         }
     }
 

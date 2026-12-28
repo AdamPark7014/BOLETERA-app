@@ -4,14 +4,13 @@ import SwiftUI
 enum AdminDestino: String {
     case hoy
     case eventos
-    case vender
     case ordenes
     case reportes
     case perfil
 }
 
-/// Interfaz del admin: Hoy, Eventos, Vender, Ventas y Más (Reportes va en la barra de quien no vende), y de cada una solo lo que el
-/// rol puede abrir, igual que Android. Una pestaña que daría 403 ni se dibuja. «Vender» cambia al modo Taquilla.
+/// Interfaz del admin: Hoy, Eventos, Ventas, Reportes y Más, y de cada una solo lo que el rol puede abrir, igual que
+/// Android. Una pestaña que daría 403 ni se dibuja. Aquí solo va la administración: vender y escanear son otros perfiles.
 ///
 /// `RootView` la monta con la piel Admin ya aplicada (`.conPiel(.admin)`); aquí solo se lee `piel`.
 /// Los modelos viven aquí para que al cambiar de pestaña no se pierdan ni la búsqueda ni lo ya cargado.
@@ -39,6 +38,7 @@ struct AdminRaizView: View {
     @State private var recintosAbierto = false
     /// «Pagos» de Más: lo que se le debe a organizadores y a quien revendió un boleto.
     @State private var pagosAbiertos = false
+    @State private var mensajesAbiertos = false
     @State private var calendarioAbierto = false
     @State private var cobrosAbiertos = false
     @State private var facturacionAbierta = false
@@ -59,10 +59,9 @@ struct AdminRaizView: View {
     static let todas: [String: ItemPestana] = [
         AdminDestino.hoy.rawValue: ItemPestana(id: AdminDestino.hoy.rawValue, titulo: "Hoy", icono: "chart.bar.xaxis", color: ColorModulo.oro),
         AdminDestino.eventos.rawValue: ItemPestana(id: AdminDestino.eventos.rawValue, titulo: "Eventos", icono: "calendar", color: ColorModulo.morado),
-        AdminDestino.vender.rawValue: ItemPestana(id: AdminDestino.vender.rawValue, titulo: "Vender", icono: "storefront.fill", color: ColorModulo.oro),
         AdminDestino.ordenes.rawValue: ItemPestana(id: AdminDestino.ordenes.rawValue, titulo: "Ventas", icono: "doc.text.fill", color: ColorModulo.azul),
         AdminDestino.reportes.rawValue: AdminNegocioPestanas.itemReportes,
-        AdminDestino.perfil.rawValue: ItemPestana(id: AdminDestino.perfil.rawValue, titulo: "Más", icono: "square.grid.2x2.fill", color: ColorModulo.coral),
+        AdminDestino.perfil.rawValue: ItemPestana(id: AdminDestino.perfil.rawValue, titulo: "Módulos", icono: "square.grid.2x2.fill", color: ColorModulo.coral),
     ]
 
     private var rol: String? { sesion.usuario?.role }
@@ -91,12 +90,8 @@ struct AdminRaizView: View {
         return AdminDestino.perfil.rawValue
     }
 
-    /// Un toque en la barra. «Vender» no es una pantalla del admin: cambia al modo Taquilla.
+    /// Un toque en la barra.
     private func elegir(_ nueva: String) {
-        if nueva == AdminDestino.vender.rawValue {
-            sesion.elegirPerfil(.taquilla)
-            return
-        }
         cuentaAbierta = false
         reportesEnCuentas = false
         seleccion = nueva
@@ -116,6 +111,7 @@ struct AdminRaizView: View {
             seleccion: Binding<String>(get: { pestanaMarcada }, set: { (nueva: String) in elegir(nueva) })
         ) { (medidas: MedidasBT) in
             destinoActual(medidas)
+                .v4Modulo(moduloActual)
         }
         .task(id: leeLaListaDeEventos) {
             // La lista de eventos sirve a Eventos, a las fotos de Hoy y al filtro de Ventas.
@@ -124,21 +120,25 @@ struct AdminRaizView: View {
             }
         }
         .sheet(isPresented: $equipoAbierto) {
-            AdminEquipoView()
+            AdminEquipoView().v4Modulo("equipo")
         }
         .fullScreenCover(isPresented: $recintosAbierto) {
-            RecintosRaizView()
+            RecintosRaizView().v4Modulo("recintos")
         }
         .fullScreenCover(isPresented: $pagosAbiertos) {
-            AdminPagosView()
+            AdminPagosView().v4Modulo("transferencias")
+        }
+        .fullScreenCover(isPresented: $mensajesAbiertos) {
+            V4AdminMensajesView(alAtras: { mensajesAbiertos = false }).v4Modulo("soporte")
         }
         .fullScreenCover(isPresented: $calendarioAbierto) {
-            AdminNegocioRaiz(destino: .calendario, alAtras: { calendarioAbierto = false })
+            AdminNegocioRaiz(destino: .calendario, alAtras: { calendarioAbierto = false }).v4Modulo("calendario")
         }
         .fullScreenCover(isPresented: $cajasAbiertas) {
             V4AdminCajasView(
                 servicio: CajasServicio.de(sesion.api), rol: rol, organizacionId: sesion.usuario?.organizationId,
                 alAtras: { cajasAbiertas = false })
+                .v4Modulo("taquilla")
                 .pielV2()
         }
         .fullScreenCover(isPresented: $facturacionAbierta) {
@@ -146,15 +146,17 @@ struct AdminRaizView: View {
                 servicio: FacturacionServicio.de(sesion.api), organizacionId: sesion.usuario?.organizationId,
                 soloLectura: !Facturacion.puedeFacturar(rol),
                 alAtras: { facturacionAbierta = false })
+                .v4Modulo("ordenes")
                 .pielV2()
         }
         .fullScreenCover(item: $organizacionAbierta) { (m: MiOrganizacionModulo) in
-            moduloDeOrganizacion(m).pielV2()
+            moduloDeOrganizacion(m).v4Modulo(claveDeModulo(m)).pielV2()
         }
         .fullScreenCover(isPresented: $cobrosAbiertos) {
             V4AdminCobrosView(
                 servicio: CobrosServicio.de(sesion.api), rol: rol, organizacionId: sesion.usuario?.organizationId,
                 alAtras: { cobrosAbiertos = false })
+                .v4Modulo("cupones")
                 .pielV2()
         }
         // Sistema v2 (Noche / Marfil): al final, para que las hojas de arriba también lo hereden.
@@ -189,7 +191,7 @@ struct AdminRaizView: View {
         irA(.ordenes)
     }
 
-    /// Reportes: desde la barra o, para quien no la tiene ahí, desde «Más» y desde las cifras de Hoy (con su regreso).
+    /// Reportes: desde la barra o, para quien no la tiene ahí, desde «Módulos» y desde las cifras de Hoy (con su regreso).
     private func verReportes(enCuentas: Bool = false) {
         origenDeReportes = pestanaMarcada
         reportesEnCuentas = enCuentas
@@ -218,61 +220,87 @@ struct AdminRaizView: View {
             verCajas: Cajas.puedeVer(rol) ? { cajasAbiertas = true } : nil)
     }
 
-    /// Las tarjetas de «Más»: solo lo que este rol puede abrir.
+    /// Las tarjetas de «Módulos»: solo lo que este rol puede abrir.
     private var modulosDeMas: [ModuloDeMas] {
         let secciones: [NegSeccionOrdenes] = tiene(.ordenes) ? NegSeccionOrdenes.deRol(rol) : []
         var lista: [ModuloDeMas] = []
         if secciones.contains(.compradores) {
-            lista.append(ModuloDeMas(icono: "compradores", nombre: "Clientes") { verSeccion(.compradores) })
+            lista.append(ModuloDeMas(id: "compradores", icono: "compradores", nombre: "Clientes") { verSeccion(.compradores) })
         }
         if NegPermisos.puedeVerReportes(rol) && !tiene(.reportes) {
-            lista.append(ModuloDeMas(icono: "reportes", nombre: "Reportes") { verReportes() })
+            lista.append(ModuloDeMas(id: "reportes", icono: "reportes", nombre: "Reportes") { verReportes() })
         }
         if AdminEvPermisos.puedeVerRecintos(rol: rol) {
-            lista.append(ModuloDeMas(icono: "recintos", nombre: "Recintos") { recintosAbierto = true })
+            lista.append(ModuloDeMas(id: "recintos", icono: "recintos", nombre: "Recintos") { recintosAbierto = true })
         }
         if AdminEquipoCalculo.puedeVer(rol: rol) {
-            lista.append(ModuloDeMas(icono: "equipo", nombre: "Equipo") { equipoAbierto = true })
+            lista.append(ModuloDeMas(id: "equipo", icono: "equipo", nombre: "Equipo") { equipoAbierto = true })
         }
         if NegPermisos.puedeVerLiquidaciones(rol) {
-            lista.append(ModuloDeMas(icono: "liquidaciones", nombre: "Cuentas") { verReportes(enCuentas: true) })
+            lista.append(ModuloDeMas(id: "liquidaciones", icono: "liquidaciones", nombre: "Cuentas") { verReportes(enCuentas: true) })
         }
         if secciones.contains(.reembolsos) {
             let dato: String? = decisiones.reembolsosPorRevisar.map { (n: Int) -> String in "\(n) por revisar" }
-            lista.append(ModuloDeMas(icono: "reembolsos", nombre: "Reembolsos", dato: dato) { verSeccion(.reembolsos) })
+            lista.append(ModuloDeMas(id: "reembolsos", icono: "reembolsos", nombre: "Reembolsos", dato: dato) { verSeccion(.reembolsos) })
+        }
+        if modulosDe(rol).contains("admin.salas") {
+            lista.append(ModuloDeMas(id: "mensajes", icono: "soporte", nombre: "Mensajes") { mensajesAbiertos = true })
         }
         if AdminOperacionPermisos.puedeVerPagos(rol) {
-            lista.append(ModuloDeMas(icono: "transferencias", nombre: "Pagos") { pagosAbiertos = true })
+            lista.append(ModuloDeMas(id: "pagos", icono: "transferencias", nombre: "Pagos") { pagosAbiertos = true })
         }
         if Cajas.puedeVer(rol) {
-            lista.append(ModuloDeMas(icono: "taquilla", nombre: "Cajas") { cajasAbiertas = true })
+            lista.append(ModuloDeMas(id: "cajas", icono: "taquilla", nombre: "Cajas") { cajasAbiertas = true })
         }
         if Cobros.puedeVer(rol) {
-            lista.append(ModuloDeMas(icono: "cupones", nombre: "Comisiones e IVA") { cobrosAbiertos = true })
+            lista.append(ModuloDeMas(id: "comisiones", icono: "cupones", nombre: "Comisiones e IVA") { cobrosAbiertos = true })
         }
         if Facturacion.puedeVer(rol) {
-            lista.append(ModuloDeMas(icono: "ordenes", nombre: "Facturación") { facturacionAbierta = true })
+            lista.append(ModuloDeMas(id: "facturacion", icono: "ordenes", nombre: "Facturación") { facturacionAbierta = true })
         }
         let org: String? = sesion.usuario?.organizationId
         if MiOrganizacion.veArtistas(rol, org: org) {
-            lista.append(ModuloDeMas(icono: "musica", nombre: "Artistas") { organizacionAbierta = .artistas })
+            lista.append(ModuloDeMas(id: "artistas", icono: "musica", nombre: "Artistas") { organizacionAbierta = .artistas })
         }
         if MiOrganizacion.vePromotores(rol, org: org) {
-            lista.append(ModuloDeMas(icono: "promotor", nombre: "Promotores") { organizacionAbierta = .promotores })
+            lista.append(ModuloDeMas(id: "promotores", icono: "promotor", nombre: "Promotores") { organizacionAbierta = .promotores })
         }
         if MiOrganizacion.veAbonos(rol, org: org) {
-            lista.append(ModuloDeMas(icono: "abonos", nombre: "Abonos") { organizacionAbierta = .abonos })
+            lista.append(ModuloDeMas(id: "abonos", icono: "abonos", nombre: "Abonos") { organizacionAbierta = .abonos })
         }
         if MiOrganizacion.veMarca(rol, org: org) {
-            lista.append(ModuloDeMas(icono: "arte", nombre: "Marca y tienda") { organizacionAbierta = .marca })
+            lista.append(ModuloDeMas(id: "marca", icono: "arte", nombre: "Marca y tienda") { organizacionAbierta = .marca })
         }
         if NegPermisos.puedeVerCalendario(rol) {
-            lista.append(ModuloDeMas(icono: "calendario", nombre: "Calendario") { calendarioAbierto = true })
-        }
-        if sesion.perfilesAlcanzables.contains(.puerta) {
-            lista.append(ModuloDeMas(icono: "puerta", nombre: "Puerta") { sesion.elegirPerfil(.puerta) })
+            lista.append(ModuloDeMas(id: "calendario", icono: "calendario", nombre: "Calendario") { calendarioAbierto = true })
         }
         return lista
+    }
+
+    /// El módulo que da su color a la pantalla: cada sección de Ventas lleva el suyo (Clientes en rosa, Reembolsos en naranja) y Cuentas
+    /// el de su tarjeta. «Módulos» va en champaña.
+    private var moduloActual: String {
+        switch AdminDestino(rawValue: seleccionVigente) ?? .hoy {
+        case .hoy, .perfil: return "hoy"
+        case .eventos: return "eventos"
+        case .ordenes:
+            switch seccionDeVentas {
+            case .ordenes: return "ordenes"
+            case .compradores: return "compradores"
+            case .reembolsos: return "reembolsos"
+            }
+        case .reportes: return reportesEnCuentas ? "liquidaciones" : "reportes"
+        }
+    }
+
+    /// La misma clave que su tarjeta de «Módulos».
+    private func claveDeModulo(_ m: MiOrganizacionModulo) -> String {
+        switch m {
+        case .marca: return "arte"
+        case .artistas: return "musica"
+        case .promotores: return "promotor"
+        case .abonos: return "abonos"
+        }
     }
 
     @ViewBuilder
@@ -297,9 +325,12 @@ struct AdminRaizView: View {
             }
         } else {
             V4AdminMasView(
+                cuenta: sesion.usuario?.id ?? "",
                 nombre: sesion.usuario?.nombreCompleto, correo: sesion.usuario?.email, cargo: nombreDeRol(rol),
                 organizacion: sesion.usuario?.organizationName, modulos: modulosDeMas, anchoUtil: anchoUtil,
-                alComprar: { sesion.elegirPerfil(.comprador) }, alAbrirCuenta: { cuentaAbierta = true })
+                puedeCambiarDePerfil: sesion.perfilesAlcanzables.count > 1,
+                alBuscarEnVentas: salidasDeHoy.veOrdenes ? { (texto: String) in verOrdenes(AdminOrdenesConsulta(texto: texto)) } : nil,
+                alAbrirCuenta: { cuentaAbierta = true })
         }
     }
 
@@ -308,7 +339,7 @@ struct AdminRaizView: View {
             catalogo: eventos.lista.valor ?? [],
             enCuentas: reportesEnCuentas && NegPermisos.puedeVerLiquidaciones(rol),
             alAtras: tiene(.reportes) ? nil : { seleccion = origenDeReportes })
-            // Cada entrada desde «Más» u Hoy abre en su sección, no en la que quedó.
+            // Cada entrada desde «Módulos» u Hoy abre en su sección, no en la que quedó.
             .id(aperturaDeReportes)
     }
 
@@ -362,7 +393,7 @@ struct AdminRaizView: View {
             }
         case .reportes:
             reportes
-        case .perfil, .vender:
+        case .perfil:
             mas(anchoUtil: anchoUtil)
         }
     }
@@ -413,7 +444,7 @@ struct AdminRaizView: View {
             }
         case .reportes:
             reportes
-        case .perfil, .vender:
+        case .perfil:
             mas(anchoUtil: medidas.ancho)
         }
     }

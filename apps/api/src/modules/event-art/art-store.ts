@@ -107,7 +107,13 @@ export async function resolveArtFile(
   const [, variant, kind, ext] = m;
   const base = `${variant}-${kind}`;
   const master = join(dir, setId, `${base}.jpg`);
-  if (!existsSync(master)) return null;
+  if (!existsSync(master)) {
+    // Un logo subido con transparencia solo existe en WebP, a un tamaño.
+    const logo = join(dir, setId, `${base}.webp`);
+    return ext === 'webp' && !width && existsSync(logo)
+      ? { path: logo, contentType: TYPES.webp }
+      : null;
+  }
   const type = TYPES[ext as keyof typeof TYPES];
   if (ext === 'jpg' && !width) return { path: master, contentType: type };
 

@@ -594,12 +594,24 @@ struct V4AdminEventoTarjeta: View {
         }
     }
 
+    /// El anillo dice cómo va: verde al corriente, ámbar si se atrasa, rojo si urge; sin ritmo que comparar, el violeta de Eventos.
+    private var colorDelAnillo: Color {
+        let c: V4Colores = piel.v4
+        guard let etiqueta else { return V4Modulos.violeta }
+        switch V4AdminListaEventos.tonoDeEstado(etiqueta) {
+        case .ok, .info: return V4Modulos.esmeralda
+        case .aviso: return V4Modulos.ambar
+        case .malo: return c.bad
+        default: return V4Modulos.violeta
+        }
+    }
+
     @ViewBuilder private var anillo: some View {
         if let ficha, let vendidos = ficha.vendidos, let capacidad = ficha.capacidad {
             VStack(spacing: V4Espacio.s1) {
                 V4AdminAnillo(
                     avance: ficha.fraccionReal ?? 0, esperado: ficha.riesgo == nil ? nil : ficha.ritmoEsperado,
-                    lado: 70, grosor: 8, color: piel.v4.goldText)
+                    lado: 70, grosor: 9, color: colorDelAnillo)
                 Text("\(Formato.entero(vendidos))/\(Formato.entero(capacidad))")
                     .font(V4Rol.meta.font)
                     .monospacedDigit()

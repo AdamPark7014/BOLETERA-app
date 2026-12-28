@@ -256,8 +256,8 @@ fun V4Tarjeta(
         modifier
             .v4Sombra(1, forma)
             .clip(forma)
-            .background(c.card)
-            .then(if (c.oscuro) Modifier.border(1.dp, c.line, forma) else Modifier)
+            .then(if (c.tarjeta != null) Modifier.background(c.tarjeta) else Modifier.background(c.card))
+            .then(if (c.oscuro) Modifier.border(1.dp, c.filoDeTarjeta ?: c.line, forma) else Modifier)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = etiquetaDeToque, onClick = onClick) else Modifier)
             .padding(relleno),
         content = contenido,
@@ -365,6 +365,7 @@ fun V4Segmentado(
     sobreArte: Boolean = false,
 ) {
     val c = LocalV4.current
+    val pintada = v4ModuloQuePinta()?.takeIf { !sobreArte }
     val forma = RoundedCornerShape(50)
     // Con letra al tope (2,0×) tres opciones lado a lado ya no caben sin partir una palabra («Compra / r»): van una bajo otra.
     if (opciones.size >= 3 && LocalDensity.current.fontScale >= 1.6f) {
@@ -386,14 +387,14 @@ fun V4Segmentado(
                         .heightIn(min = alto)
                         .then(if (activo && !c.oscuro) Modifier.v4Sombra(1, formaApilada) else Modifier)
                         .clip(RoundedCornerShape(23.dp))
-                        .background(fondo)
+                        .then(if (activo && pintada != null) Modifier.background(v4Degradado(pintada)) else Modifier.background(fondo))
                         .selectable(selected = activo, role = Role.Tab, onClick = { onElegir(i) })
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         texto,
-                        color = if (activo) c.tx else if (sobreArte) Color.White.copy(alpha = 0.86f) else c.tx3,
+                        color = if (activo) (if (pintada != null) Color.White else c.tx) else if (sobreArte) Color.White.copy(alpha = 0.86f) else c.tx3,
                         style = if (activo) V4Letra.LabelStrong else V4Letra.Label,
                         textAlign = TextAlign.Center,
                     )
@@ -423,12 +424,12 @@ fun V4Segmentado(
                     .heightIn(min = alto - 6.dp)
                     .then(if (activo && !c.oscuro) Modifier.v4Sombra(1, forma) else Modifier)
                     .clip(forma)
-                    .background(fondo)
+                    .then(if (activo && pintada != null) Modifier.background(v4Degradado(pintada)) else Modifier.background(fondo))
                     .selectable(selected = activo, role = Role.Tab, onClick = { onElegir(i) })
                     .padding(horizontal = if (opciones.size >= 4) 6.dp else 10.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                val tinta = if (activo) c.tx else if (sobreArte) Color.White.copy(alpha = 0.86f) else c.tx3
+                val tinta = if (activo) (if (pintada != null) Color.White else c.tx) else if (sobreArte) Color.White.copy(alpha = 0.86f) else c.tx3
                 val letra = if (activo) V4Letra.LabelStrong else V4Letra.Label
                 // Una sola palabra se encoge un poco antes que partirse («Reembolso / s»); con varias, baja de renglón.
                 if (' ' in texto) Text(texto, color = tinta, style = letra, textAlign = TextAlign.Center, maxLines = 3)

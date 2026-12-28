@@ -108,7 +108,7 @@ struct AdminHojaMarco<Contenido: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .background(piel.v4.bg.ignoresSafeArea())
+        .v4Fondo()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }

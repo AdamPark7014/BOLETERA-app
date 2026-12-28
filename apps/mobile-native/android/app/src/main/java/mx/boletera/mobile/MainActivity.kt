@@ -81,6 +81,8 @@ import mx.boletera.mobile.ui.comprador.quitarChip
 import mx.boletera.mobile.ui.comprador.recientesCon
 import mx.boletera.mobile.ui.comprador.BuscarState
 import mx.boletera.mobile.ui.comprador.FiltroInicio
+import mx.boletera.mobile.ui.ElegirPerfilPantalla
+import mx.boletera.mobile.ui.LocalElegirPerfil
 import mx.boletera.mobile.ui.v4.V4Acceso
 import mx.boletera.mobile.ui.v4.V4SinJuntosHoja
 import mx.boletera.mobile.ui.v4.V4BarraDelShell
@@ -337,7 +339,16 @@ private fun RaizApp(initialIntent: Intent?) {
         return
     }
 
-    TemaDePerfil(sesion.perfil) {
+    // Administra y además vende o escanea: antes de abrir nada, con qué perfil entra.
+    if (sesion.debeElegirPerfil) {
+        TemaDePerfil(Perfil.COMPRADOR) {
+            ElegirPerfilPantalla(perfilesDisponibles(vm.session.userRole()), actual = null, onCerrar = null, onElegir = vm::cambiarPerfil)
+        }
+        return
+    }
+
+    var eligiendoPerfil by rememberSaveable(sesion.perfil) { mutableStateOf(false) }
+    CompositionLocalProvider(LocalElegirPerfil provides { eligiendoPerfil = true }) { TemaDePerfil(sesion.perfil) {
         // Se ligó Google a una cuenta con correo sin verificar: el servidor le quitó la contraseña. Se avisa UNA vez.
         if (avisoContrasenaQuitada) {
             AvisoBT(
@@ -364,7 +375,23 @@ private fun RaizApp(initialIntent: Intent?) {
                 V4ConfirmarCorreo(codigo, authUi.error, vm::verificarCodigo, vm::reenviarCodigo, vm::cerrarConfirmacionDeCorreo)
             }
         }
-    }
+        if (eligiendoPerfil) {
+            Dialog(
+                onDismissRequest = { eligiendoPerfil = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+            ) {
+                ElegirPerfilPantalla(
+                    perfilesDisponibles(vm.session.userRole()),
+                    actual = sesion.perfil,
+                    onCerrar = { eligiendoPerfil = false },
+                    onElegir = { p ->
+                        eligiendoPerfil = false
+                        if (p != sesion.perfil) vm.cambiarPerfil(p)
+                    },
+                )
+            }
+        }
+    } }
 }
 
 @Composable
@@ -996,7 +1023,6 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     onAcercaDe = { nav.navigate("acerca") },
                     onSalir = vm::salir,
                     onEliminar = { pasoEliminar = 1 },
-                    onCambiarPerfil = vm::cambiarPerfil,
                     // «Siguiendo»: tocar un evento abre su ficha (recibe el slug).
                     onAbrirEvento = { nav.navigate("evento/${Uri.encode(it)}") },
                     onMisGustos = { nav.navigate("gustos") },
@@ -1474,7 +1500,7 @@ data class TicketUiState(
     val error: String? = null,
 )
 
-data class SesionUi(val logueado: Boolean, val perfil: Perfil)
+data class SesionUi(val logueado: Boolean, val perfil: Perfil, val debeElegirPerfil: Boolean = false)
 data class AccountState(val busy: Boolean = false, val error: String? = null, val aviso: String? = null)
 data class PuntosState(
     val ciudades: List<CiudadPuntos> = emptyList(),
@@ -1537,7 +1563,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     val puntos: StateFlow<PuntosState> = _puntos
     private val _artista = MutableStateFlow(ArtistState())
     val artista: StateFlow<ArtistState> = _artista
-    private val _sesion = MutableStateFlow(SesionUi(session.isLoggedIn(), session.perfilActivo()))
+    private val _sesion = MutableStateFlow(SesionUi(session.isLoggedIn(), session.perfilActivo(), session.debeElegirPerfil()))
     val sesion: StateFlow<SesionUi> = _sesion
     private val _authUi = MutableStateFlow(AuthUi())
     val authUi: StateFlow<AuthUi> = _authUi
@@ -1877,7 +1903,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     }
 
     private fun publicarSesion() {
-        _sesion.value = SesionUi(session.isLoggedIn(), session.perfilActivo())
+        _sesion.value = SesionUi(session.isLoggedIn(), session.perfilActivo(), session.debeElegirPerfil())
         _sesionVencida.value = if (session.isLoggedIn()) null else session.sesionVencida()
     }
 

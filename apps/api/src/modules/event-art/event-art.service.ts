@@ -612,7 +612,8 @@ export class EventArtService {
       });
       if (!artist) return { artwork: null, notes: ['No se encontró el artista.'] };
       const ours =
-        !artist.image || artist.image.startsWith(ART_URL_PREFIX) || Boolean(artist.artwork);
+        !isPromoterCopy(artist.image) &&
+        (!artist.image || artist.image.startsWith(ART_URL_PREFIX) || Boolean(artist.artwork));
       if (!ours && !force) return { artwork: null, notes };
       const kind = /com[eé]dia|stand/i.test(artist.genre ?? '') ? 'comedia' : 'musica';
       const result = await this.search.find({ name: artist.name, kind, minSide: MIN_SIDE });

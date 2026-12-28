@@ -103,3 +103,24 @@ object V4Modulos {
     val Pizarra = Color(0xFF5B687A)
     val Firma = Color(0xFF17140F)
 }
+
+/** El color grande de cada módulo (los dos extremos de su degradado): los mismos valores que el panel web y el iPhone. */
+internal val V4_DEGRADADOS: Map<String, Pair<Color, Color>> = mapOf(
+    "hoy" to (Color(0xFF2A2118) to Color(0xFF0E0C09)),
+    "eventos" to (Color(0xFF6D3FE0) to Color(0xFF4A1FC4)),
+    "ordenes" to (Color(0xFF2563EB) to Color(0xFF1539A8)),
+    "compradores" to (Color(0xFFC8286B) to Color(0xFF8F1751)),
+    "calendario" to (Color(0xFFC93A26) to Color(0xFF9C2413)),
+    "recintos" to (Color(0xFF0F766E) to Color(0xFF075563)),
+    "reportes" to (Color(0xFF1F7A35) to Color(0xFF0F5423)),
+    "liquidaciones" to (Color(0xFF13694C) to Color(0xFF0B4733)),
+    "transferencias" to (Color(0xFF0B6E99) to Color(0xFF084C6B)),
+    "reembolsos" to (Color(0xFFB4500F) to Color(0xFF8A3A05)),
+    "equipo" to (Color(0xFF475569) to Color(0xFF2F3A4A)),
+    "abonos" to (Color(0xFF3F7A1C) to Color(0xFF2B5710)),
+    "cupones" to (Color(0xFF477F12) to Color(0xFF2F5A08)),
+    "arte" to (Color(0xFFA336B6) to Color(0xFF701C82)),
+)
+
+/** Lo que más brilla sobre una tarjeta de color: la barra de hoy. */
+internal val V4Brillo = Color(0xFFFFC94D)

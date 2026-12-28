@@ -16,7 +16,7 @@ import { isIP, type LookupFunction } from 'node:net';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { ART_URL_PREFIX, artDir, artUrl } from './art-store';
-import { normalizeSource } from './image-io';
+import { normalizeSource, type SourceImage } from './image-io';
 import {
   UnsafeUrlError,
   isPrivateAddress,
@@ -97,25 +97,62 @@ export async function copyExternalImage(
     fetchImpl: pinnedFetch,
     ...fetchOptions,
   });
-  const source = await normalizeSource(buffer);
+  return saveCopy(await normalizeSource(buffer), { dir });
+}
+
+/** Un logo puede medir menos que una foto y se sirve chico. */
+const LOGO_MIN_SIDE = 96;
+const LOGO_MAX_SIDE = 1024;
+
+/**
+ * Guarda la foto que alguien subió desde su teléfono (la de un artista o el logo). Mismo trato que una copia de fuera: se vuelve a
+ * codificar, sin metadatos ni GPS, y nadie la pisa sola. Un logo con transparencia la conserva (WebP).
+ */
+export async function saveUploadedImage(
+  buffer: Buffer,
+  use: 'artista' | 'logo',
+  dir = artDir()
+): Promise<string> {
+  const logo = use === 'logo';
+  const source = await normalizeSource(buffer, logo ? { minSide: LOGO_MIN_SIDE } : {});
+  return saveCopy(source, {
+    dir,
+    side: logo ? LOGO_MAX_SIDE : undefined,
+    transparent: logo && source.hasAlpha,
+  });
+}
+
+async function saveCopy(
+  source: SourceImage,
+  options: { dir: string; side?: number; transparent?: boolean }
+): Promise<string> {
+  const { dir, side = 2560, transparent = false } = options;
   const sharp = (await import('sharp')).default;
-  const jpg = await sharp(source.buffer)
-    .resize({ width: 2560, height: 2560, fit: 'inside', withoutEnlargement: true })
-    // Un logo con transparencia se queda sobre blanco: así se veía en la página de donde viene.
-    .flatten({ background: '#ffffff' })
-    .jpeg({ quality: 88, mozjpeg: true })
-    .toBuffer();
-  const setId = `${SET_PREFIX}${createHash('sha256').update(jpg).digest('hex').slice(0, 12)}`;
-  const file = join(dir, setId, 'web-clean.jpg');
+  const sized = sharp(source.buffer).resize({
+    width: side,
+    height: side,
+    fit: 'inside',
+    withoutEnlargement: true,
+  });
+  const ext = transparent ? 'webp' : 'jpg';
+  const out = transparent
+    ? await sized.webp({ quality: 92, alphaQuality: 100 }).toBuffer()
+    : // Una imagen de fuera con transparencia se queda sobre blanco: así se veía en la página de donde viene.
+      await sized
+        .flatten({ background: '#ffffff' })
+        .jpeg({ quality: 88, mozjpeg: true })
+        .toBuffer();
+  const setId = `${SET_PREFIX}${createHash('sha256').update(out).digest('hex').slice(0, 12)}`;
+  const file = join(dir, setId, `web-clean.${ext}`);
   if (!existsSync(file)) {
     await mkdir(join(dir, setId), { recursive: true });
     const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
     try {
-      await writeFile(tmp, jpg);
+      await writeFile(tmp, out);
       await rename(tmp, file);
     } finally {
       await rm(tmp, { force: true });
     }
   }
-  return artUrl(setId, 'web-clean', 'jpg');
+  return artUrl(setId, 'web-clean', ext);
 }

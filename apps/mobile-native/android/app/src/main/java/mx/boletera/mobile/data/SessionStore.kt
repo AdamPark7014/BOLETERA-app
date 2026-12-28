@@ -91,6 +91,12 @@ class SessionStore(context: Context) {
         return elegido?.takeIf { it in perfilesDisponibles(role) } ?: perfilDe(role)
     }
 
+    /** ¿Hay que preguntar con qué perfil entra? (ver [debeElegirPerfil]). */
+    fun debeElegirPerfil(): Boolean = isLoggedIn() && debeElegirPerfil(
+        userRole(),
+        prefs.getString(KEY_PERFIL, null)?.let { runCatching { Perfil.valueOf(it) }.getOrNull() },
+    )
+
     fun elegirPerfil(perfil: Perfil) {
         prefs.edit().putString(KEY_PERFIL, perfil.name).apply()
     }

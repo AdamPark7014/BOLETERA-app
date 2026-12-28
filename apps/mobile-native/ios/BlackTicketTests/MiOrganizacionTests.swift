@@ -72,6 +72,10 @@ final class MiOrganizacionTests: XCTestCase {
         XCTAssertNotNil(OrgArtistas.faltas(f)["nombre"])
         f.nombre = "Marea"
         XCTAssertTrue(OrgArtistas.faltas(f).isEmpty)
+        // La ruta que devuelve el servidor al subir la foto se puede guardar tal cual.
+        f.imagen = "/media/art/externa-0123456789ab/web-clean.jpg"
+        XCTAssertTrue(OrgArtistas.faltas(f).isEmpty)
+        f.imagen = ""
         f.imagen = "marea.jpg"
         f.sitio = "/marea"
         f.instagram = "@marea.mx"

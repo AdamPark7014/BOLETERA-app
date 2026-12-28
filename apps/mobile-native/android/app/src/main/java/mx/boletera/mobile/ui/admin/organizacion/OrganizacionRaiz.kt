@@ -1,5 +1,7 @@
 package mx.boletera.mobile.ui.admin.organizacion
 
+import mx.boletera.mobile.ui.v4.v4FondoDeModulo
+import mx.boletera.mobile.ui.v4.LocalV4
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -60,7 +62,7 @@ internal fun OrganizacionEnAdmin(
     var orgElegida by rememberSaveable { mutableStateOf<String?>(null) }
     val sigueLaElegida = destino == DestinoDeOrganizacion.MARCA || destino == DestinoDeOrganizacion.ABONOS
     val puedeOrg = puedeElegirOrganizacion(rol) && sigueLaElegida
-    val organizaciones = rememberCarga("organizaciones", 0L, alSinSesion, activa = puedeOrg) { admin.negocio.organizaciones() }
+    val organizaciones = rememberCarga("organizaciones", 0L, alSinSesion, activa = puedeOrg, recordar = true) { admin.negocio.organizaciones() }
     val lista: List<OrganizacionElegible> = (organizaciones.estado as? EstadoCarga.Listo)?.dato.orEmpty()
     // Elegir la propia equivale a no elegir nada: el API ya la usa.
     val orgApi = orgElegida?.takeIf { it != propiaId && sigueLaElegida }
@@ -69,7 +71,7 @@ internal fun OrganizacionEnAdmin(
     val permitido = remember(rol, propiaId, orgApi) { destino in destinosDeOrganizacion(rol, propiaId, orgApi) }
 
     // Un `pointerInput` vacío para que los toques no se cuelen a la pantalla que queda debajo.
-    Box(Modifier.fillMaxSize().background(piel.fondo).pointerInput(Unit) {}.barrasYTeclado()) {
+    Box(Modifier.fillMaxSize().v4FondoDeModulo(LocalV4.current.bg).pointerInput(Unit) {}.barrasYTeclado()) {
         BackHandler { onCerrar() }
         if (!permitido || orgTrabajo == null) {
             PantallaDeOrganizacion(destino.titulo, orgNombre, onCerrar) {

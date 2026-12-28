@@ -28,6 +28,14 @@ export const MODULOS_POR_PERFIL = {
   'admin.comisiones': [...ADMINISTRA, 'FINANCE'],
   'admin.facturacion': [...ADMINISTRA, 'FINANCE'],
   'admin.salas': [...ADMINISTRA, 'SUPPORT', 'FINANCE', 'VENUE_MANAGER'],
+  // El gerente de recinto consulta equipo, artistas y abonos sin cambiarlos. Quien supervisa la taquilla ve las cajas desde su modo.
+  'admin.equipo': [...ADMINISTRA, 'VENUE_MANAGER'],
+  'admin.pagos': [...ADMINISTRA, 'FINANCE'],
+  'admin.cajas': [...ADMINISTRA, 'VENUE_MANAGER'],
+  'admin.artistas': [...ADMINISTRA, 'VENUE_MANAGER'],
+  'admin.promotores': [...ADMINISTRA],
+  'admin.abonos': [...ADMINISTRA, 'VENUE_MANAGER'],
+  'admin.marca': [...ADMINISTRA],
   'promotor.eventos': ['PROMOTER'],
   'promotor.salas': ['PROMOTER'],
   'taquilla.vender': [

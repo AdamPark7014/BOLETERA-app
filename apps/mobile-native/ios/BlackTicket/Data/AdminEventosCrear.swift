@@ -575,8 +575,25 @@ enum AdminEvImagenLogica {
         return nil
     }
 
+    private static func conFondoLibre(_ imagen: UIImage) -> AdminEvImagen? {
+        guard let alfa = imagen.cgImage?.alphaInfo, ![.none, .noneSkipFirst, .noneSkipLast].contains(alfa) else { return nil }
+        let destino = tamanoReducido(
+            ancho: Int(imagen.size.width * imagen.scale), alto: Int(imagen.size.height * imagen.scale), ladoMaximo: 1024)
+        if destino.ancho <= 0 { return nil }
+        let formato = UIGraphicsImageRendererFormat.default()
+        formato.scale = 1
+        formato.opaque = false
+        let tam = CGSize(width: destino.ancho, height: destino.alto)
+        let datos: Data = UIGraphicsImageRenderer(size: tam, format: formato).pngData { (_: UIGraphicsImageRendererContext) in
+            imagen.draw(in: CGRect(origin: .zero, size: tam))
+        }
+        return datos.count <= pesoMaximo ? AdminEvImagen(datos: datos.base64EncodedString(), tipo: "image/png") : nil
+    }
+
     /// Reduce una foto hasta que cabe en el peso máximo; `nil` si ni a la calidad más baja cabe.
-    static func preparar(_ imagen: UIImage) -> AdminEvImagen? {
+    /// Con `conTransparencia` (un logo) se queda en PNG de hasta 1,024 px si cabe.
+    static func preparar(_ imagen: UIImage, conTransparencia: Bool = false) -> AdminEvImagen? {
+        if conTransparencia, let png = conFondoLibre(imagen) { return png }
         let pxAncho: Int = Int(imagen.size.width * imagen.scale)
         let pxAlto: Int = Int(imagen.size.height * imagen.scale)
         let destino = tamanoReducido(ancho: pxAncho, alto: pxAlto)

@@ -60,7 +60,7 @@ internal fun LiquidacionesPantalla(
     activa: Boolean,
 ) {
     val alcance = rememberCoroutineScope()
-    val carga = rememberCarga("liquidaciones|$periodo|$orgApi", 0L, alSinSesion, activa = activa) {
+    val carga = rememberCarga("liquidaciones|$periodo|$orgApi", 0L, alSinSesion, activa = activa, recordar = true) {
         val (desde, hasta) = rangoDelPeriodo(periodo, System.currentTimeMillis())
         negocio.liquidaciones(desde, hasta, orgApi)
     }
@@ -179,7 +179,7 @@ internal fun ConciliacionPantalla(
     activa: Boolean,
 ) {
     val alcance = rememberCoroutineScope()
-    val carga = rememberCarga("conciliacion|$periodo|$orgApi", 0L, alSinSesion, activa = activa) {
+    val carga = rememberCarga("conciliacion|$periodo|$orgApi", 0L, alSinSesion, activa = activa, recordar = true) {
         val (desde, hasta) = rangoDelPeriodo(periodo, System.currentTimeMillis())
         negocio.conciliacion(desde, hasta, orgApi)
     }

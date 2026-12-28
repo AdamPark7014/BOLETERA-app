@@ -537,15 +537,13 @@ struct V4AdminOrdenTarjeta: View {
     }
 
     private var circulo: some View {
-        let c: V4Colores = piel.v4
-        return Text(V4AdminLogica.inicialesDeOrden(fila.titulo))
+        Text(V4AdminLogica.inicialesDeOrden(fila.titulo))
             .font(Font.custom(V4Fuente.anchoBold, size: 18, relativeTo: .headline))
-            .foregroundStyle(c.tx)
+            .foregroundStyle(Color.white)
             .minimumScaleFactor(0.7)
             .lineLimit(1)
             .frame(width: 52, height: 52)
-            .background(Circle().fill(c.bg2))
-            .overlay(Circle().strokeBorder(c.line2, lineWidth: 1))
+            .background(Circle().fill(V4Degradado.de("ordenes")))
             .accessibilityHidden(true)
     }
 

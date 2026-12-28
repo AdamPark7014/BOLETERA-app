@@ -81,7 +81,7 @@ import mx.boletera.mobile.ui.comun.Radio
  * «Marca y tienda»: la vista previa de la tienda arriba, que cambia mientras se escribe, y debajo la identidad (color, logo y dirección),
  * los textos de la portada y los datos de la organización. Un solo «Guardar» que manda solo lo que cambió, cada parte a su ruta.
  * Para el comprador hoy cambian el color principal, el titular, el subtítulo y el WhatsApp; el correo y el PDF de boletos llevan la
- * marca de Black Ticket. El logo es un enlace: el servidor no tiene ruta para subir archivos de la organización.
+ * marca de Black Ticket. El logo se elige de la galería o se pega como enlace.
  */
 @Composable
 internal fun MarcaPantalla(
@@ -108,6 +108,7 @@ internal fun MarcaPantalla(
             EstadoError(e.error, alReintentar = { alcance.launch { carga.cargar() } })
         }
         is EstadoCarga.Listo -> MarcaEditor(
+            api = api,
             m = e.dato,
             orgNombre = orgNombre,
             selector = selector,
@@ -128,6 +129,7 @@ internal fun MarcaPantalla(
 
 @Composable
 private fun MarcaEditor(
+    api: AdminOrganizacionApi,
     m: MarcaLeida,
     orgNombre: String?,
     selector: (@Composable () -> Unit)?,
@@ -175,7 +177,8 @@ private fun MarcaEditor(
             alPerderEnfoque = { normalizarColor(f.color)?.let { f = f.copy(color = it) } },
             relleno = false,
         )
-        CampoBT(
+        ImagenDeFicha(f.logo, "logo", "Elegir logo", api, accion) { f = f.copy(logo = it) }
+        if (!esImagenSubida(f.logo)) CampoBT(
             f.logo, { f = f.copy(logo = it) }, "Enlace del logo",
             error = errores["logo"].takeIf { intentado || f.logo.isNotBlank() },
             teclado = KeyboardOptions(keyboardType = KeyboardType.Uri),

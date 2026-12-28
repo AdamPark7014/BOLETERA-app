@@ -25,6 +25,13 @@ final class PerfilTests: XCTestCase {
         XCTAssertFalse(modulosDe("ADMIN").contains { $0.hasSuffix(".boletos") })
     }
 
+    func testUnServidorAnteriorNoEscondeLosModulosRecientes() {
+        ModulosDelServidor.poner(rol: "VENUE_MANAGER", modulos: ["admin.eventos"])
+        XCTAssertEqual(modulosDe("VENUE_MANAGER"), ["admin.eventos", "admin.equipo", "admin.cajas", "admin.artistas", "admin.abonos"])
+        ModulosDelServidor.poner(rol: "VENUE_MANAGER", modulos: ["admin.eventos", "admin.cajas"])
+        XCTAssertEqual(modulosDe("VENUE_MANAGER"), ["admin.eventos", "admin.cajas"])
+    }
+
     func testLosModulosLleganDeAuthMeYSeGuardanConLaCuenta() throws {
         let json = #"{"id":"u1","email":"prueba@example.com","role":"FINANCE","modules":["admin.ordenes"]}"#
         let u = try JSONDecoder().decode(Usuario.self, from: Data(json.utf8))

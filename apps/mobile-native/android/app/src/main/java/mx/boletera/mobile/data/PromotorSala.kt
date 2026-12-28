@@ -115,6 +115,15 @@ internal fun parseSalaDelEvento(raw: String): SalaDelEvento {
     )
 }
 
+/** Una conversación de cualquier evento que espera al equipo (`client-hub/inbox`). */
+data class HiloPendiente(val hilo: HiloDeSala, val evento: String)
+
+internal fun parseHilosPendientes(raw: String): List<HiloPendiente> {
+    val a = JSONObject(raw).optJSONArray("items") ?: JSONArray()
+    return (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+        .map { HiloPendiente(parseHilo(it), it.salaTexto("eventTitle")) }.filter { it.hilo.id.isNotEmpty() }
+}
+
 internal fun parseHiloAbierto(raw: String): HiloAbierto {
     val o = JSONObject(raw)
     val yo = o.optJSONObject("me")
@@ -291,6 +300,8 @@ class PromotorSalaApi(private val api: ApiClient) {
     private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 
     suspend fun sala(eventoId: String): SalaDelEvento = parseSalaDelEvento(api.get("client-hub/events/${enc(eventoId)}/room"))
+
+    suspend fun pendientes(): List<HiloPendiente> = parseHilosPendientes(api.get("client-hub/inbox"))
 
     suspend fun hilo(hiloId: String): HiloAbierto = parseHiloAbierto(api.get("client-hub/threads/${enc(hiloId)}"))
 

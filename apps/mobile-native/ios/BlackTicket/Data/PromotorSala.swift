@@ -45,6 +45,13 @@ struct SalaDelEvento: Equatable {
     let hilos: [SalaHilo]
 }
 
+/// Una conversación de cualquier evento que espera al equipo (`client-hub/inbox`).
+struct SalaPendiente: Equatable, Identifiable {
+    let hilo: SalaHilo
+    let evento: String
+    var id: String { hilo.id }
+}
+
 struct SalaMensaje: Equatable, Identifiable {
     let id: String
     /// `USER`, `SYSTEM` o `AI`.
@@ -115,6 +122,14 @@ enum SalaJson {
                 teToca: entero(brief, "waitingOnYou"),
                 resueltos: entero(brief, "resolved")),
             hilos: lista)
+    }
+
+    static func pendientes(_ datos: Data) throws -> [SalaPendiente] {
+        let o: [String: Any] = try objeto(datos)
+        let items: [[String: Any]] = (o["items"] as? [[String: Any]]) ?? []
+        return items
+            .map { (i: [String: Any]) -> SalaPendiente in SalaPendiente(hilo: hilo(i), evento: texto(i, "eventTitle")) }
+            .filter { (p: SalaPendiente) -> Bool in !p.id.isEmpty }
     }
 
     static func hiloAbierto(_ datos: Data) throws -> SalaHiloAbierto {
@@ -430,6 +445,10 @@ struct PromotorSalaServicio {
 
     func sala(eventoId: String) async throws -> SalaDelEvento {
         try SalaJson.sala(await api.get("client-hub/events/\(PromotorRutas.segmento(eventoId))/room"))
+    }
+
+    func pendientes() async throws -> [SalaPendiente] {
+        try SalaJson.pendientes(await api.get("client-hub/inbox"))
     }
 
     func hilo(id: String) async throws -> SalaHiloAbierto {

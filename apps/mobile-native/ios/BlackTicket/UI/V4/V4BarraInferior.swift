@@ -15,6 +15,8 @@ struct V4ItemBarra: Identifiable, Equatable {
     var punto = false
     /// Lo que lee VoiceOver tras el nombre.
     var valorAccesible = ""
+    /// Clave del módulo (`V4Degradado`) que pinta la cápsula activa; sin ella, la tinta de siempre.
+    var modulo: String? = nil
 }
 
 struct V4BarraInferior: View {
@@ -62,7 +64,8 @@ struct V4BarraInferior: View {
 
     private func boton(_ item: V4ItemBarra, _ c: V4Colores) -> some View {
         let activa: Bool = seleccion == item.id
-        let color: Color = activa ? c.onInk : c.tx3
+        let color: Color = activa ? (item.modulo == nil ? c.onInk : Color.white) : c.tx3
+        let fondo: AnyShapeStyle = item.modulo.map { (m: String) -> AnyShapeStyle in AnyShapeStyle(V4Degradado.de(m)) } ?? AnyShapeStyle(c.ink)
         return Button {
             guard !activa else { return }
             Haptica.toque(.light)
@@ -83,7 +86,7 @@ struct V4BarraInferior: View {
             .background {
                 if activa {
                     Capsule(style: .continuous)
-                        .fill(c.ink)
+                        .fill(fondo)
                         .matchedGeometryEffect(id: "activa", in: espacio)
                 }
             }

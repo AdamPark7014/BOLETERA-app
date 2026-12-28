@@ -131,7 +131,10 @@ private struct MarcaEditor: View {
             titulo: "Color", texto: $f.color, marcador: "#B3261E", mayusculas: .characters, corregir: false,
             error: intento || f.color.count >= 7 ? faltas["color"] : nil,
             alPerderEnfoque: { if let bueno = OrgMarca.color(f.color) { f.color = bueno } })
-        OrgCampoLiteral(titulo: "Enlace del logo", texto: $f.logo, error: intento ? faltas["logo"] : nil)
+        V4AdminImagenDeFicha(uso: .logo, textoElegir: "Elegir logo", servicio: servicio, accion: accion, valor: $f.logo)
+        if !V4AdminImagenDeFicha.esSubida(f.logo) {
+            OrgCampoLiteral(titulo: "Enlace del logo", texto: $f.logo, error: intento ? faltas["logo"] : nil)
+        }
         OrgCampoLiteral(titulo: "Dirección de tu tienda", texto: $f.subdominio, error: intento ? faltas["subdominio"] : nil)
     }
 

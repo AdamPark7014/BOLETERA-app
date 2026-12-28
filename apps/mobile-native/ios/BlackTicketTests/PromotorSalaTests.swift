@@ -190,6 +190,14 @@ final class PromotorSalaTests: XCTestCase {
         XCTAssertFalse(SalaJson.contrasenaNueva(Data("".utf8)).enviada)
     }
 
+    func testLosPendientesDelEquipoTraenSuEvento() throws {
+        let p: [SalaPendiente] = try SalaJson.pendientes(
+            Data(#"{"items":[{"id":"h1","title":"Horario","eventTitle":"Final Regional"},{"title":"sin id"}],"total":2}"#.utf8))
+        XCTAssertEqual(p.map { (x: SalaPendiente) -> String in x.id }, ["h1"])
+        XCTAssertEqual(p.first?.evento, "Final Regional")
+        XCTAssertTrue(try SalaJson.pendientes(Data("{}".utf8)).isEmpty)
+    }
+
     func testNoSeInventanEtiquetasParaLoQueElApiNoDijo() {
         XCTAssertEqual(SalaLogica.etiquetaDeTema("RARO"), "")
         XCTAssertEqual(SalaLogica.etiquetaDePrioridad("NORMAL"), "")

@@ -21,6 +21,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalView
@@ -82,6 +83,10 @@ class V4Colores(
     val seatOff: Color,
     val glass: Color,
     val glassLine: Color,
+    /** Dentro de `V4SobreColor`: el degradado con que se pinta `V4Tarjeta`, su filo y lo que más resalta en sus gráficas. */
+    val tarjeta: Brush? = null,
+    val filoDeTarjeta: Color? = null,
+    val brillo: Color? = null,
 )
 
 /**
@@ -231,8 +236,12 @@ fun V4Tema(
     val tinte = remember(matiz, oscuro) { V4Tinte.de(matiz ?: V4Tinte.MATIZ_RESPALDO, oscuro) }
     V4BarrasDelSistema(oscuro = oscuro, iconosClaros = barrasClaras)
     CompositionLocalProvider(LocalV4 provides colores, LocalV4Tinte provides tinte) {
+        // Con el tinte de un evento manda el evento; si no, el baño del módulo en el que se está.
+        val fondo = if (conLavado) Modifier.background(tinte.evWash)
+        else if (matiz != null) Modifier.background(colores.bg)
+        else Modifier.v4FondoDeModulo(colores.bg)
         Box(
-            modifier.fillMaxSize().background(if (conLavado) tinte.evWash else colores.bg),
+            modifier.fillMaxSize().then(fondo),
             contentAlignment = Alignment.TopCenter,
         ) {
             if (columna) {

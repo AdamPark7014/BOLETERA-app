@@ -25,6 +25,8 @@ struct Piel: Equatable {
     /// Sistema v2 (una sola marca: Noche y Marfil, oro como única acción). Hoy solo el comprador; las demás pieles
     /// siguen como estaban hasta sus fases (Puerta y Taquilla, Admin y Promotor).
     var v2: Bool = false
+    /// La clave del módulo cuyo color pinta la tarjeta que envuelve a esta vista (`v4SobreColor`); nil = el tema normal.
+    var sobre: String? = nil
 
     var fondo: Color { Color(hex: hex.fondo) }
     var superficie: Color { Color(hex: hex.superficie) }

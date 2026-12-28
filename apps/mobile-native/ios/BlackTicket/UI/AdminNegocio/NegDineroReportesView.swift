@@ -39,9 +39,11 @@ struct NegLiquidacionesContenido: View {
     }
 
     private func cargar(limpiar: Bool) async {
-        if limpiar || estado.valor == nil { estado = .cargando }
+        let clave: String = "liquidaciones-\(periodo)-\(orgApi ?? "")"
+        if limpiar || estado.valor == nil { estado = MemoriaDePantallas.estado(clave) }
         do {
             estado = .listo(try await NegServicio(api: api).liquidaciones(periodo: periodo, ahora: Date(), organizacionId: orgApi))
+            if let nuevo = estado.valor { MemoriaDePantallas.guardar(clave, nuevo) }
         } catch {
             if esCancelacion(error) { return }
             if !limpiar, estado.valor != nil { return }
@@ -177,9 +179,11 @@ struct NegConciliacionContenido: View {
     }
 
     private func cargar(limpiar: Bool) async {
-        if limpiar || estado.valor == nil { estado = .cargando }
+        let clave: String = "conciliacion-\(periodo)-\(orgApi ?? "")"
+        if limpiar || estado.valor == nil { estado = MemoriaDePantallas.estado(clave) }
         do {
             estado = .listo(try await NegServicio(api: api).conciliacion(periodo: periodo, ahora: Date(), organizacionId: orgApi))
+            if let nuevo = estado.valor { MemoriaDePantallas.guardar(clave, nuevo) }
         } catch {
             if esCancelacion(error) { return }
             if !limpiar, estado.valor != nil { return }

@@ -55,7 +55,7 @@ struct AdminEvFechasView: View {
             V4AdminBarraEdicion(titulo: "Fechas", alAtras: alVolver)
             contenido
         }
-        .background(c.bg.ignoresSafeArea())
+        .v4Fondo()
         .task(id: serieId) { await cargar() }
         .sheet(item: $hoja) { (h: AdminEvFechasHoja) in
             hojaDe(h).pielV2()

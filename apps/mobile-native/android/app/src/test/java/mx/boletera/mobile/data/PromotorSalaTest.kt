@@ -160,6 +160,14 @@ class PromotorSalaTest {
     }
 
     @Test
+    fun losPendientesDelEquipoTraenSuEvento() {
+        val p = parseHilosPendientes("""{"items":[{"id":"h1","title":"Horario","eventTitle":"Final Regional"},{"title":"sin id"}],"total":2}""")
+        assertEquals(listOf("h1"), p.map { it.hilo.id })
+        assertEquals("Final Regional", p[0].evento)
+        assertTrue(parseHilosPendientes("{}").isEmpty())
+    }
+
+    @Test
     fun noSeInventanEtiquetasParaLoQueElApiNoDijo() {
         assertEquals("", SalaLogica.etiquetaDeTema("RARO"))
         assertEquals("", SalaLogica.etiquetaDePrioridad("NORMAL"))

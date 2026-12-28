@@ -303,6 +303,7 @@ struct V4AdminHoyView: View {
     private var ventas: some View {
         cargado(vivo.hoy, alto: 340, reintentar: { Task { await vivo.cargar(api: api) } }) { (datos: AdminHoyDatos) in
             V4AdminVentasDeHoy(datos: datos) { salidas.verVentas(AdminHoyV2Vista.consultaVendidas(periodo: .hoy)) }
+                .v4SobreColor("hoy")
         }
     }
 
@@ -915,8 +916,8 @@ struct V4AdminVentasDeHoy: View {
                 AreaMark(x: .value("Hora", p.hora), yStart: .value("Base", 0.0), yEnd: .value("Hoy", p.valor))
                     .foregroundStyle(relleno)
                 LineMark(x: .value("Hora", p.hora), y: .value("Hoy", p.valor), series: .value("Día", "Hoy"))
-                    .foregroundStyle(c.tx)
-                    .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                    .foregroundStyle(V4Oro.c200)
+                    .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
             }
             if let ultimo = hoy.last {
                 PointMark(x: .value("Hora", ultimo.hora), y: .value("Hoy", ultimo.valor))
@@ -962,7 +963,7 @@ struct V4AdminVentasDeHoy: View {
                     .foregroundStyle(c.tx)
                     .lineLimit(2)
             } else {
-                leyenda(color: c.tx, texto: "Hoy", ancho: 16, grosor: 3)
+                leyenda(color: V4Oro.c200, texto: "Hoy", ancho: 16, grosor: 3)
                 leyenda(color: c.tx3, texto: "Ayer", ancho: 12, grosor: 2)
             }
             Spacer(minLength: 0)

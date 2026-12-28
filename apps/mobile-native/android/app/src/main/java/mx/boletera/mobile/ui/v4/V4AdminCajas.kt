@@ -100,7 +100,7 @@ internal fun V4CajasPantalla(
 ) {
     val alcance = rememberCoroutineScope()
     val org = organizacionId.orEmpty()
-    val carga = rememberCarga("cajas-$org", 0L, alSinSesion) {
+    val carga = rememberCarga("cajas-$org", 0L, alSinSesion, recordar = true) {
         if (org.isEmpty()) throw ApiException(400, "Tu cuenta no tiene una organización asignada.")
         coroutineScope {
             val abiertas = async { api.abiertas(org) }
@@ -128,7 +128,7 @@ internal fun V4CajasPantalla(
 
     V4Tema(columna = false) {
         val c = LocalV4.current
-        BoxWithConstraints(Modifier.fillMaxSize().background(c.bg).pointerInput(Unit) {}.barrasYTeclado()) {
+        BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) {}.barrasYTeclado()) {
             val dosColumnas = maxWidth >= 840.dp && LocalDensity.current.fontScale < 1.6f
             val ancho = Modifier.widthIn(max = if (dosColumnas) 1080.dp else 704.dp).fillMaxWidth()
             Column(Modifier.fillMaxSize()) {
@@ -241,7 +241,7 @@ private fun TarjetaDeCaja(caja: CajaAbierta, ahora: Long) {
             V4IconoModulo("taquilla", tam = 40.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(caja.caja, color = c.tx, style = V4Letra.Strong)
-                Text(quienYDesde(caja, ahora), color = c.tx2, style = V4Letra.Meta)
+                Text(quienYDesde(caja, ahora).replace(" · ", "\n"), color = c.tx2, style = V4Letra.Meta)
             }
             if (!letraGrande) insignia()
         }

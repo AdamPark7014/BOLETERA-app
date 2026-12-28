@@ -61,7 +61,7 @@ struct V4AdminFacturacionView: View {
                 contenido(dosColumnas: dosColumnas)
             }
         }
-        .background(c.bg.ignoresSafeArea())
+        .v4Fondo()
         .task { await cargar() }
         .sheet(item: $hoja) { (h: FacturacionHoja) in
             hojaDe(h).pielV2()
@@ -236,6 +236,7 @@ struct V4AdminFacturacionView: View {
             error = "Tu cuenta no tiene una organización asignada."
             return
         }
+        if leida == nil { leida = MemoriaDePantallas.leer("facturacion-\(org)") }
         do {
             async let perfil: PerfilFiscal? = servicio.perfil(org)
             async let lista: [Comprobante] = servicio.comprobantes(org)
@@ -243,6 +244,7 @@ struct V4AdminFacturacionView: View {
             // Si llegaron datos fiscales distintos, el formulario de la tableta arranca de ellos.
             if leida?.perfil != nueva.perfil { version += 1 }
             leida = nueva
+            MemoriaDePantallas.guardar("facturacion-\(org)", nueva)
             error = nil
         } catch {
             if esCancelacion(error) { return }

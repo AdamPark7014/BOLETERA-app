@@ -618,6 +618,61 @@ extension CapturasUITests {
         pausa(1)
     }
 
+    /// Módulos › «Mensajes»: lo que espera respuesta y una conversación. Solo se mira: no se envía nada. Termina en Módulos.
+    func capturarMensajes() {
+        guard abrirModuloDeMas("Mensajes") else {
+            omitir("mensajes: Módulos no trae «Mensajes»")
+            return
+        }
+        guard buscar([porEtiqueta("abrimos puertas"), porEtiqueta("Estás al día")], timeout: 30) != nil else {
+            omitir("mensajes: no abrió la pantalla")
+            volcar("sin-mensajes")
+            app.buttons["Atrás"].firstMatch.tap()
+            return
+        }
+        pausa(2)
+        capturar("mensajes")
+        if let fila = buscar([porEtiqueta("abrimos puertas")], timeout: 5) {
+            tocarVisible(fila)
+            if buscar([app.buttons["Marcar resuelta"].firstMatch], timeout: 20) != nil {
+                pausa(2)
+                capturar("mensajes-conversacion")
+            }
+            app.buttons["Atrás"].firstMatch.tap()
+            pausa(1)
+        }
+        app.buttons["Atrás"].firstMatch.tap()
+        pausa(1)
+    }
+
+    /// «Pagos» desde Módulos: la lista y el detalle de uno. Solo se mira: no se marca ninguno.
+    func capturarPagos() {
+        guard abrirModuloDeMas("Pagos") else {
+            omitir("pagos: Módulos no trae «Pagos»")
+            return
+        }
+        guard buscar([porEtiqueta("Por pagar")], timeout: 30) != nil else {
+            omitir("pagos: no abrió la pantalla")
+            volcar("sin-pagos")
+            app.buttons["Atrás"].firstMatch.tap()
+            return
+        }
+        pausa(2)
+        capturar("pagos")
+        let pago = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Vendido")).firstMatch
+        if pago.exists {
+            tocarVisible(pago)
+            if hojaDeEventosAbierta() {
+                pausa(2)
+                capturar("pagos-detalle")
+            }
+            cerrarHojaDeEventos()
+            pausa(1)
+        }
+        app.buttons["Atrás"].firstMatch.tap()
+        pausa(1)
+    }
+
     /// «Cajas» desde Más: las abiertas, un corte, las ventas sin red y las reglas. Solo se mira: no se atiende ni se guarda nada.
     func capturarCajas() {
         guard abrirModuloDeMas("Cajas") else {

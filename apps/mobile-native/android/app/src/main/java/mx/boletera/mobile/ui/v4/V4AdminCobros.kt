@@ -133,7 +133,7 @@ internal fun V4CobrosPantalla(
     V4Tema(columna = false) {
         val c = LocalV4.current
         // Un `pointerInput` vacío para que los toques no se cuelen a la pantalla que queda debajo.
-        Column(Modifier.fillMaxSize().background(c.bg).pointerInput(Unit) {}.barrasYTeclado()) {
+        Column(Modifier.fillMaxSize().pointerInput(Unit) {}.barrasYTeclado()) {
             V4BarraAdmin("Comisiones e IVA", onAtras = onCerrar)
             PullTodo(
                 refrescando = cobros.refrescando,

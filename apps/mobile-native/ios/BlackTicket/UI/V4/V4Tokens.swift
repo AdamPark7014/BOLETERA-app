@@ -72,12 +72,30 @@ enum V4Paleta {
         seatOff: Color(hex: 0x2A2B35),
         glass: Color(hex: 0x1A1A20, opacidad: 0.72), glassLine: Color(hex: 0xFFFFFF, opacidad: 0.10))
 
+    /// Los colores sobre una tarjeta pintada con el degradado de un módulo (`v4SobreColor`): todo en blanco y los huecos en negro
+    /// translúcido, para que el texto chico siga leyéndose.
+    static let sobreColor = V4Colores(
+        oscuro: true,
+        bg: Color(hex: 0x08080A), bg2: Color(hex: 0x000000, opacidad: 0.26), card: Color(hex: 0x000000, opacidad: 0.18),
+        card2: Color(hex: 0x000000, opacidad: 0.18),
+        line: Color(hex: 0xFFFFFF, opacidad: 0.22), line2: Color(hex: 0xFFFFFF, opacidad: 0.30), scrim: Color(hex: 0x000000, opacidad: 0.60),
+        tx: Color(hex: 0xFFFFFF), tx2: Color(hex: 0xFFFFFF, opacidad: 0.94), tx3: Color(hex: 0xFFFFFF, opacidad: 0.92), txInv: Color(hex: 0x0B0B0F),
+        ink: Color(hex: 0xFFFFFF), ink2: Color(hex: 0xFFFFFF, opacidad: 0.86), onInk: Color(hex: 0x0B0B0D), goldText: Color(hex: 0xFFFFFF),
+        ok: Color(hex: 0xFFFFFF), okBg: Color(hex: 0x000000, opacidad: 0.26), warn: Color(hex: 0xFFFFFF), warnBg: Color(hex: 0x000000, opacidad: 0.26),
+        bad: Color(hex: 0xFFFFFF), badBg: Color(hex: 0x000000, opacidad: 0.26), info: Color(hex: 0xFFFFFF), infoBg: Color(hex: 0x000000, opacidad: 0.26),
+        seatOff: Color(hex: 0x2A2B35),
+        glass: Color(hex: 0x1A1A20, opacidad: 0.72), glassLine: Color(hex: 0xFFFFFF, opacidad: 0.10))
+
     static func de(oscuro: Bool) -> V4Colores { oscuro ? noche : marfil }
 }
 
 extension Piel {
     /// Los colores v4 del tema de esta piel (Noche si es oscura, Marfil si es clara).
-    var v4: V4Colores { V4Paleta.de(oscuro: oscura) }
+    /// Dentro de una tarjeta de color, los que se leen sobre ella.
+    var v4: V4Colores {
+        guard let clave = sobre else { return V4Paleta.de(oscuro: oscura) }
+        return V4Degradado.esFirma(clave) ? V4Paleta.noche : V4Paleta.sobreColor
+    }
 }
 
 /// Champaña: la firma junto con el negro. 300 = letra sobre negro; 700 = texto sobre claro; 500 solo filos, anillos y glifos grandes.
@@ -111,6 +129,80 @@ enum V4Modulos {
     static let magenta = Color(hex: 0xDB3A80)
     static let pizarra = Color(hex: 0x5B687A)
     static let firma = Color(hex: 0x17140F)
+}
+
+/// El color grande de cada módulo: pestaña activa, tarjetas de «Más», cabeceras y tarjetas de cifras. Son los mismos valores que el
+/// panel web. Con texto blanco todos pasan de 4.8 a 1 en sus dos extremos.
+enum V4Degradado {
+    private static let pares: [String: (UInt32, UInt32)] = [
+        "hoy": (0x2A2118, 0x0E0C09), "inicio": (0x2A2118, 0x0E0C09), "boletos": (0x2A2118, 0x0E0C09), "vender": (0x2A2118, 0x0E0C09),
+        "eventos": (0x6D3FE0, 0x4A1FC4), "musica": (0x6D3FE0, 0x4A1FC4),
+        "ordenes": (0x2563EB, 0x1539A8), "puerta": (0x2563EB, 0x1539A8), "soporte": (0x2563EB, 0x1539A8),
+        "compradores": (0xC8286B, 0x8F1751),
+        "calendario": (0xC93A26, 0x9C2413), "taquilla": (0xC93A26, 0x9C2413),
+        "recintos": (0x0F766E, 0x075563),
+        "reportes": (0x1F7A35, 0x0F5423),
+        "liquidaciones": (0x13694C, 0x0B4733),
+        "transferencias": (0x0B6E99, 0x084C6B),
+        "reembolsos": (0xB4500F, 0x8A3A05),
+        "equipo": (0x475569, 0x2F3A4A), "mas": (0x475569, 0x2F3A4A),
+        "abonos": (0x3F7A1C, 0x2B5710), "cupones": (0x477F12, 0x2F5A08),
+        "promotor": (0xA336B6, 0x701C82), "arte": (0xA336B6, 0x701C82),
+    ]
+
+    private static func par(_ clave: String) -> (UInt32, UInt32) { pares[clave] ?? (0x475569, 0x2F3A4A) }
+
+    /// Negro cálido con dorado: la marca (Hoy, boletos). Lleva los colores de Noche, no los de una tarjeta de color.
+    static func esFirma(_ clave: String) -> Bool { par(clave).0 == 0x2A2118 }
+
+    static func color(_ clave: String) -> Color { Color(hex: par(clave).0) }
+
+    static func de(_ clave: String) -> LinearGradient {
+        let p: (UInt32, UInt32) = par(clave)
+        return LinearGradient(colors: [Color(hex: p.0), Color(hex: p.1)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    /// El color de un módulo sobre el fondo de la pantalla (el lavado de arriba, el subrayado): la marca va en champaña y de noche
+    /// los oscuros se aclaran para que se lean sobre negro.
+    static func acento(_ clave: String, oscuro: Bool) -> Color {
+        if esFirma(clave) { return oscuro ? V4Oro.c400 : V4Oro.c500 }
+        let hex: UInt32 = par(clave).0
+        guard oscuro else { return Color(hex: hex) }
+        func aclara(_ canal: UInt32) -> UInt32 { canal + UInt32(Double(255 - canal) * 0.42) }
+        return Color(hex: (aclara((hex >> 16) & 0xFF) << 16) | (aclara((hex >> 8) & 0xFF) << 8) | aclara(hex & 0xFF))
+    }
+
+    /// Lo que más brilla sobre una tarjeta de color: la barra de hoy.
+    static let brillo = Color(hex: 0xFFC94D)
+}
+
+/// Pone lo de adentro sobre el color de un módulo: las `V4Tarjeta` se pintan con su degradado y los textos pasan a blanco.
+private struct V4SobreColor: ViewModifier {
+    @Environment(\.piel) private var piel
+    let clave: String
+
+    func body(content: Content) -> some View {
+        var nueva: Piel = piel
+        nueva.sobre = clave
+        return content.environment(\.piel, nueva)
+    }
+}
+
+private struct V4ModuloClave: EnvironmentKey {
+    static let defaultValue: String? = nil
+}
+
+extension EnvironmentValues {
+    /// El módulo del administrador en el que se está: su color baña el fondo de arriba y pinta lo elegido (filtros, selector, subrayado).
+    var v4Modulo: String? {
+        get { self[V4ModuloClave.self] }
+        set { self[V4ModuloClave.self] = newValue }
+    }
+}
+
+extension View {
+    func v4Modulo(_ clave: String?) -> some View { environment(\.v4Modulo, clave) }
+    func v4SobreColor(_ clave: String) -> some View { modifier(V4SobreColor(clave: clave)) }
 }
 
 // MARK: Medidas

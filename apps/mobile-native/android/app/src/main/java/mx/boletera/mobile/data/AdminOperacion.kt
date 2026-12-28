@@ -734,7 +734,7 @@ fun rangoDeRol(rol: String?): Int = RANGO_DE_ROL[rol?.uppercase()] ?: 0
  * Quién ve el equipo: lo mismo que `GET organizations/:id/team` (ADMIN, SUPER_ADMIN, PROMOTER y VENUE_MANAGER). Finanzas,
  * Mercadotecnia, Soporte y Auditoría entran a la app de administración pero ahí el API les da 403: la fila no se ofrece.
  */
-fun puedeVerEquipo(rol: String?): Boolean = rol?.uppercase() in setOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER")
+fun puedeVerEquipo(rol: String?): Boolean = "admin.equipo" in modulosDe(rol)
 
 /**
  * Quién invita, da de alta o de baja: lo mismo que `POST` y `PATCH organizations/:id/team` (sin el gerente de recinto, que

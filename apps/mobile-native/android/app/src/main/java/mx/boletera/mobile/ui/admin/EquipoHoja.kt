@@ -40,6 +40,7 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.inicialesDe
 import mx.boletera.mobile.ui.v4.V4GrupoAdmin
 import mx.boletera.mobile.ui.v4.v4MatizDeRol
+import mx.boletera.mobile.ui.v4.v4ModuloDeRol
 import mx.boletera.mobile.ui.comun.Ph
 
 private sealed interface VistaDeEquipo {
@@ -65,7 +66,7 @@ internal fun HojaEquipo(
     val piel = LocalPiel.current
     val alcance = rememberCoroutineScope()
     val org = organizacion.orEmpty()
-    val carga = rememberCarga("equipo-$org", 0L, alSinSesion) { ops.equipo(org) to ops.invitaciones(org) }
+    val carga = rememberCarga("equipo-$org", 0L, alSinSesion, recordar = true) { ops.equipo(org) to ops.invitaciones(org) }
     val accion = rememberAccionEnHoja(alSinSesion, org)
     var vista by remember { mutableStateOf<VistaDeEquipo>(VistaDeEquipo.Lista) }
     // Quien solo mira (gerente de recinto) no ve acciones que el API le negaría con 403.
@@ -197,6 +198,7 @@ private fun filaDePersona(m: MiembroEquipo, onPersona: (String) -> Unit) = Datos
     // Las iniciales en un círculo del color de su rol: cinco personas ya no comparten el mismo dibujo.
     iniciales = inicialesDe(m.nombre, m.correo),
     matiz = v4MatizDeRol(m.rol),
+    moduloDeIniciales = v4ModuloDeRol(m.rol).takeIf { m.activo },
     subtitulo = etiquetaRolDeEquipo(m.rol),
     valor = if (!m.activo) "Baja" else null,
     onClick = { onPersona(m.id) },

@@ -1281,9 +1281,27 @@ async function main() {
 
   // Membresía del comprador: un plan al año y uno al mes a la venta, y uno de temporada sin cupo.
   const planes = [
-    { slug: 'black-anual-ci', name: 'Black', price: 1499, billingPeriod: 'ANNUAL', maxMembers: null },
-    { slug: 'black-mensual-ci', name: 'Black mensual', price: 149, billingPeriod: 'MONTHLY', maxMembers: null },
-    { slug: 'black-temporada-ci', name: 'Black temporada', price: 999, billingPeriod: 'SEASON', maxMembers: 0 },
+    {
+      slug: 'black-anual-ci',
+      name: 'Black',
+      price: 1499,
+      billingPeriod: 'ANNUAL',
+      maxMembers: null,
+    },
+    {
+      slug: 'black-mensual-ci',
+      name: 'Black mensual',
+      price: 149,
+      billingPeriod: 'MONTHLY',
+      maxMembers: null,
+    },
+    {
+      slug: 'black-temporada-ci',
+      name: 'Black temporada',
+      price: 999,
+      billingPeriod: 'SEASON',
+      maxMembers: 0,
+    },
   ] as const;
   for (const plan of planes) {
     const yaEsta = await prisma.membershipPlan.findUnique({
@@ -1299,9 +1317,18 @@ async function main() {
         description: 'Entra antes, entra más rápido y paga menos en cada evento.',
         benefits: {
           create: [
-            { name: 'Preventa', type: 'PREVENTA', description: 'Compras 24 horas antes que el público' },
+            {
+              name: 'Preventa',
+              type: 'PREVENTA',
+              description: 'Compras 24 horas antes que el público',
+            },
             { name: 'Fila rápida', type: 'ACCESO', description: 'En los recintos que participan' },
-            { name: '10 % de descuento', type: 'DESCUENTO', description: 'En boletos del mes', redemptionLimit: 4 },
+            {
+              name: '10 % de descuento',
+              type: 'DESCUENTO',
+              description: 'En boletos del mes',
+              redemptionLimit: 4,
+            },
           ].map((b) => ({ ...b, organizationId: org.id })),
         },
       },
@@ -1350,7 +1377,9 @@ async function main() {
 
   // Cajas («Cajas» de Más): dos turnos abiertos, dos cortes ya cerrados y dos ventas sin red por revisar. Van con cajeros y mostradores
   // propios para no estorbar al turno que abre la cuenta `taquilla` en su recorrido.
-  const cajas: Array<[terminal: string, rol: string, nombre: string, apellido: string, horas: number, fondo: number]> = [
+  const cajas: Array<
+    [terminal: string, rol: string, nombre: string, apellido: string, horas: number, fondo: number]
+  > = [
     ['Taquilla norte', 'caja.norte', 'Luis', 'Cervantes', 6.5, 1500],
     ['Taquilla sur', 'caja.sur', 'Mariana', 'Ortega', 3, 1000],
   ];
@@ -1532,6 +1561,63 @@ async function main() {
             expiresAt: haceDias(2 + i),
             completedAt: haceDias(2 + i),
           },
+        },
+      },
+    });
+  }
+
+  // «Mensajes» del panel y de la app: dos conversaciones que la promotora abrió, una con respuesta y una nota interna del equipo.
+  const sala = await prisma.eventRoom.create({
+    data: { eventId: hoy.evento.id, organizationId: org.id, createdById: promotor.id },
+  });
+  await prisma.roomMember.create({
+    data: { roomId: sala.id, userId: promotor.id, circle: 'CLIENTE' },
+  });
+  for (const hilo of [
+    {
+      title: '¿A qué hora abrimos puertas?',
+      topic: 'PREGUNTA',
+      priority: 'URGENTE',
+      mensajes: [
+        [
+          'CLIENTE',
+          'Hola, ¿a qué hora abrimos puertas el sábado? Me preguntan los proveedores.',
+          false,
+        ],
+        [
+          'DIRECCION',
+          'Dos horas antes del partido. Hoy te confirmo la puerta de proveedores.',
+          false,
+        ],
+        ['DIRECCION', 'Falta que el recinto confirme la puerta 3.', true],
+        ['CLIENTE', 'Gracias. ¿Ya tienes la puerta de proveedores?', false],
+      ],
+    },
+    {
+      title: 'Más lugares para prensa',
+      topic: 'ACCESO',
+      priority: 'NORMAL',
+      mensajes: [['CLIENTE', '¿Podemos apartar 10 lugares más para prensa?', false]],
+    },
+  ] as const) {
+    await prisma.roomThread.create({
+      data: {
+        roomId: sala.id,
+        createdById: promotor.id,
+        creatorCircle: 'CLIENTE',
+        title: hilo.title,
+        topic: hilo.topic,
+        priority: hilo.priority,
+        circles: ['CLIENTE', 'CUENTA'],
+        lastAuthorCircle: 'CLIENTE',
+        messages: {
+          create: hilo.mensajes.map(([circulo, body, internal], i) => ({
+            authorId: circulo === 'CLIENTE' ? promotor.id : admin.id,
+            authorCircle: circulo,
+            body,
+            internal,
+            createdAt: new Date(Date.now() - (hilo.mensajes.length - i) * 9 * 60_000),
+          })),
         },
       },
     });

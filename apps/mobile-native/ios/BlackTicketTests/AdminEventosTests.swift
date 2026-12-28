@@ -799,4 +799,15 @@ final class AdminEvArtistasYTiposTests: XCTestCase {
         XCTAssertEqual(AdminEventosServicio.enc("abc-123"), "abc-123")
         XCTAssertEqual(AdminEventosServicio.enc("a/b c"), "a%2Fb%20c")
     }
+
+    func testElLogoConservaSuFondoLibreYUnaFotoNo() {
+        let formato = UIGraphicsImageRendererFormat()
+        formato.scale = 1
+        formato.opaque = false
+        let logo: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 2000, height: 500), format: formato).image { ctx in
+            ctx.fill(CGRect(x: 0, y: 0, width: 900, height: 500))
+        }
+        XCTAssertEqual(AdminEvImagenLogica.preparar(logo, conTransparencia: true)?.tipo, "image/png")
+        XCTAssertEqual(AdminEvImagenLogica.preparar(logo)?.tipo, "image/jpeg")
+    }
 }

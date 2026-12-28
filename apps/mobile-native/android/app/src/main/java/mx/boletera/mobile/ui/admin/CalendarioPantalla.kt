@@ -1,5 +1,7 @@
 package mx.boletera.mobile.ui.admin
 
+import mx.boletera.mobile.ui.v4.v4FondoDeModulo
+import mx.boletera.mobile.ui.v4.LocalV4
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -74,9 +76,9 @@ internal fun CalendarioPantalla(
     var mes by rememberSaveable { mutableIntStateOf(mesHoy) }
     var dia by rememberSaveable(anio, mes) { mutableStateOf<String?>(null) }
     val hoy = remember { FormatoEquipo.fechaIsoDelDiaMx(ahora) }
-    val carga = rememberCarga("calendario|$anio|$mes", 0L, alSinSesion) { negocio.calendario(anio, mes) }
+    val carga = rememberCarga("calendario|$anio|$mes", 0L, alSinSesion, recordar = true) { negocio.calendario(anio, mes) }
 
-    Column(Modifier.fillMaxSize().background(piel.fondo)) {
+    Column(Modifier.fillMaxSize().v4FondoDeModulo(LocalV4.current.bg)) {
         V4BarraAdmin("Calendario", onAtras = onVolver)
         PullTodo(refrescando = carga.refrescando, alJalar = { alcance.launch { carga.cargar(conIndicador = true) } }, modifier = Modifier.fillMaxSize()) {
             Column(

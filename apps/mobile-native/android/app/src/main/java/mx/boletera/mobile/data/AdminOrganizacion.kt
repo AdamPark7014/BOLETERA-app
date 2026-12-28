@@ -13,19 +13,19 @@ import java.net.URLEncoder
 private fun rolEs(rol: String?, vararg roles: String): Boolean = rol?.trim()?.uppercase() in roles
 
 /** `admin/branding` y `admin/site-content` (escritura) y `PATCH organization/:orgId`: la marca y los textos de la tienda. */
-fun puedeVerMarca(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN")
+fun puedeVerMarca(rol: String?): Boolean = "admin.marca" in modulosDe(rol)
 
 /** `GET artists`: el catálogo de artistas. La gerencia de recinto lo lee, no lo cambia. */
-fun puedeVerArtistas(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN", "VENUE_MANAGER")
+fun puedeVerArtistas(rol: String?): Boolean = "admin.artistas" in modulosDe(rol)
 
 /** `POST/PATCH/DELETE artists`. */
 fun puedeEditarArtistas(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN")
 
 /** `events/:eventId/promoters`: dar de alta, cambiar la contraseña y quitar a un promotor de un evento. */
-fun puedeGestionarPromotores(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN")
+fun puedeGestionarPromotores(rol: String?): Boolean = "admin.promotores" in modulosDe(rol)
 
 /** `GET season/org/:orgId` y `GET memberships/organization/:orgId/…`: abonos y membresías. */
-fun puedeVerAbonos(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN", "VENUE_MANAGER")
+fun puedeVerAbonos(rol: String?): Boolean = "admin.abonos" in modulosDe(rol)
 
 /** Crear y cambiar abonos, planes y altas de miembros. */
 fun puedeEditarAbonos(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN")

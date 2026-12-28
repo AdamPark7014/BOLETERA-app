@@ -39,7 +39,7 @@ struct NegCalendarioView: View {
             }
             .refreshable { await cargar(limpiar: false) }
         }
-        .background(piel.fondo.ignoresSafeArea())
+        .v4Fondo()
         .task(id: "\(anio)-\(mes)|\(organizacionId ?? "")") {
             diaElegido = nil
             await cargar(limpiar: true)
@@ -53,9 +53,11 @@ struct NegCalendarioView: View {
     }
 
     private func cargar(limpiar: Bool) async {
-        if limpiar || estado.valor == nil { estado = .cargando }
+        let clave: String = "calendario-\(anio)-\(mes)-\(organizacionId ?? "")"
+        if limpiar || estado.valor == nil { estado = MemoriaDePantallas.estado(clave) }
         do {
             estado = .listo(try await NegServicio(api: api).calendario(anio: anio, mes: mes, organizacionId: organizacionId))
+            if let nuevo = estado.valor { MemoriaDePantallas.guardar(clave, nuevo) }
         } catch {
             if esCancelacion(error) { return }
             if !limpiar, estado.valor != nil { return }

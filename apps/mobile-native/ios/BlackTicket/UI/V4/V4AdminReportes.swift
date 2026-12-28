@@ -155,7 +155,7 @@ struct V4AdminReportesView: View {
                 encabezado
                 contenido
             }
-            .background(c.bg.ignoresSafeArea())
+            .v4Fondo()
             .toolbar(.hidden, for: .navigationBar)
         }
         .task(id: puedeOrg) {
@@ -199,7 +199,7 @@ struct V4AdminReportesView: View {
         .padding(.bottom, V4Espacio.s2)
         .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
         .frame(maxWidth: .infinity)
-        .background(c.bg.ignoresSafeArea(edges: .top))
+        .background(V4FondoLavado().ignoresSafeArea(edges: .top))
     }
 
     /// La organización a la derecha del título: texto fijo para quien solo ve la suya; menú para la plataforma.
@@ -255,6 +255,7 @@ struct V4AdminReportesView: View {
 /// «Ventas · Liquidaciones · Conciliación»: texto con un trazo champaña bajo la elegida y un filete debajo de todas.
 struct V4AdminPestanasSubrayadas: View {
     @Environment(\.piel) private var piel
+    @Environment(\.v4Modulo) private var modulo
     @Namespace private var espacio
     let titulos: [String]
     @Binding var seleccion: Int
@@ -279,7 +280,7 @@ struct V4AdminPestanasSubrayadas: View {
                                 Capsule().fill(Color.clear).frame(height: 4)
                                 if activa {
                                     Capsule()
-                                        .fill(V4Oro.c500)
+                                        .fill(modulo.map { (m: String) -> Color in V4Degradado.acento(m, oscuro: c.oscuro) } ?? V4Oro.c500)
                                         .frame(height: 4)
                                         .matchedGeometryEffect(id: "subrayado", in: espacio)
                                 }
@@ -388,9 +389,11 @@ struct V4AdminVentasContenido: View {
     }
 
     private func cargarResumen(limpiar: Bool) async {
-        if limpiar || resumen.valor == nil { resumen = .cargando }
+        let clave: String = "reporte-\(periodo)-\(orgApi ?? "")"
+        if limpiar || resumen.valor == nil { resumen = MemoriaDePantallas.estado(clave) }
         do {
             resumen = .listo(try await servicio.ventas(periodo: periodo, ahora: Date(), organizacionId: orgApi))
+            if let nuevo = resumen.valor { MemoriaDePantallas.guardar(clave, nuevo) }
         } catch {
             if esCancelacion(error) { return }
             if !limpiar, resumen.valor != nil { return }
@@ -399,9 +402,11 @@ struct V4AdminVentasContenido: View {
     }
 
     private func cargarRitmo(limpiar: Bool) async {
-        if limpiar || ritmo.valor == nil { ritmo = .cargando }
+        let clave: String = "reporte-ritmo-\(orgApi ?? "")"
+        if limpiar || ritmo.valor == nil { ritmo = MemoriaDePantallas.estado(clave) }
         do {
             ritmo = .listo(try await servicio.ritmo(organizacionId: orgApi))
+            if let nuevo = ritmo.valor { MemoriaDePantallas.guardar(clave, nuevo) }
         } catch {
             if esCancelacion(error) { return }
             if !limpiar, ritmo.valor != nil { return }
@@ -410,9 +415,11 @@ struct V4AdminVentasContenido: View {
     }
 
     private func cargarCupones(limpiar: Bool) async {
-        if limpiar || cupones.valor == nil { cupones = .cargando }
+        let clave: String = "reporte-cupones-\(periodo)-\(orgApi ?? "")"
+        if limpiar || cupones.valor == nil { cupones = MemoriaDePantallas.estado(clave) }
         do {
             cupones = .listo(try await servicio.cupones(periodo: periodo, ahora: Date(), organizacionId: orgApi))
+            if let nuevo = cupones.valor { MemoriaDePantallas.guardar(clave, nuevo) }
         } catch {
             if esCancelacion(error) { return }
             if !limpiar, cupones.valor != nil { return }
@@ -452,7 +459,7 @@ struct V4AdminVentasContenido: View {
     // MARK: Ventas brutas
 
     private func tarjetaDeVentas(_ r: AdminResumen, dias: [NegPuntoDia]) -> some View {
-        let c: V4Colores = piel.v4
+        let c: V4Colores = V4Paleta.sobreColor
         let delta: AdminDeltaHoy? = periodo == .hoy ? nil : AdminHoyV2Vista.deltaDelPeriodo(r.ingresosBrutos)
         return V4Tarjeta(relleno: V4Espacio.s5, radio: V4Radio.xl) {
             VStack(alignment: .leading, spacing: V4Espacio.s3) {
@@ -485,10 +492,11 @@ struct V4AdminVentasContenido: View {
                 }
             }
         }
+        .v4SobreColor("reportes")
     }
 
     private func sinVentas(_ r: AdminResumen) -> some View {
-        let c: V4Colores = piel.v4
+        let c: V4Colores = V4Paleta.sobreColor
         let antes: Double = periodo == .hoy ? 0 : (r.ingresosBrutos.anterior ?? 0)
         return HStack(alignment: .center, spacing: V4Espacio.s4) {
             V4IconoModulo("reportes", lado: 56)
@@ -509,7 +517,7 @@ struct V4AdminVentasContenido: View {
     }
 
     private func cuadricula(_ r: AdminResumen) -> some View {
-        let c: V4Colores = piel.v4
+        let c: V4Colores = V4Paleta.sobreColor
         let promedio: String = Formato.pesos(r.ticketPromedio?.valor ?? 0)
         let netas: String = Formato.pesos(r.ingresosNetos?.valor ?? 0)
         return VStack(spacing: 0) {
@@ -529,7 +537,7 @@ struct V4AdminVentasContenido: View {
     }
 
     private func celda(_ titulo: String, icono: String, _ valor: String, nota: String? = nil, margen: Bool = false) -> some View {
-        let c: V4Colores = piel.v4
+        let c: V4Colores = V4Paleta.sobreColor
         return VStack(alignment: .leading, spacing: 2) {
             V4IconoModulo(icono, lado: 32)
                 .padding(.bottom, V4Espacio.s1)
@@ -936,7 +944,7 @@ struct V4AdminBarrasVentas: View {
                     let ultimo: Bool = item.offset == rotulos.count - 1
                     Text(item.element)
                         .font(ultimo ? Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline) : V4Rol.etiqueta.font)
-                        .foregroundStyle(ultimo ? V4Oro.c500 : c.tx3)
+                        .foregroundStyle(ultimo ? (piel.sobre == nil ? c.goldText : c.tx) : c.tx3)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .fixedSize(horizontal: dias.count > 7, vertical: false)
@@ -954,8 +962,14 @@ struct V4AdminBarrasVentas: View {
         let forma: UnevenRoundedRectangle = UnevenRoundedRectangle(
             topLeadingRadius: 10, bottomLeadingRadius: 4, bottomTrailingRadius: 4, topTrailingRadius: 10, style: .continuous)
         if ultimo {
-            V4AdminRayas(fondo: V4Oro.c300, raya: V4Oro.c500)
-                .clipShape(forma)
+            if piel.sobre != nil {
+                forma.fill(V4Degradado.brillo)
+            } else {
+                V4AdminRayas(fondo: V4Oro.c300, raya: V4Oro.c500)
+                    .clipShape(forma)
+            }
+        } else if piel.sobre != nil {
+            forma.fill(LinearGradient(colors: [Color.white, Color.white.opacity(0.72)], startPoint: .top, endPoint: .bottom))
         } else {
             forma.fill(
                 LinearGradient(

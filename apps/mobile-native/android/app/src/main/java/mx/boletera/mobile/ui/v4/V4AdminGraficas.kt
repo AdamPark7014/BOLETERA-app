@@ -76,7 +76,8 @@ internal fun V4CurvaDeHoy(t: TableroHoy, modifier: Modifier = Modifier) {
     val maximo = maxOf(hoy.lastOrNull() ?: 0.0, ayer?.lastOrNull() ?: 0.0, 1.0)
     val descripcion = "Ventas acumuladas de hoy: ${FormatoEquipo.pesos(hoy.lastOrNull() ?: 0.0, 2)}" +
         (t.ayerALaHora?.let { ". Ayer a esta hora: ${FormatoEquipo.pesos(it, 2)}" } ?: "")
-    val linea = c.tx
+    // Sobre la tarjeta negra de Hoy la línea va en champaña.
+    val linea = if (c.brillo != null) V4Oro.C200 else c.tx
     val tenue = c.tx3.copy(alpha = 0.75f)
     val base = c.line2
     val lavado = V4Oro.C400
@@ -139,7 +140,7 @@ internal fun V4EjeDeHoras(modifier: Modifier = Modifier) {
 internal fun V4LeyendaHoyAyer(conAyer: Boolean, modifier: Modifier = Modifier) {
     val c = LocalV4.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 18.dp, height = 3.dp).background(c.tx, RoundedCornerShape(50)))
+        Box(Modifier.size(width = 18.dp, height = 3.dp).background(if (c.brillo != null) V4Oro.C200 else c.tx, RoundedCornerShape(50)))
         Spacer(Modifier.width(8.dp))
         Text("Hoy", color = c.tx2, style = V4Letra.Meta)
         if (conAyer) {
@@ -173,7 +174,7 @@ internal fun V4BarrasDeDias(puntos: List<PuntoDeSerie>, modifier: Modifier = Mod
         "Total ${FormatoEquipo.pesos(total, 2)}" +
         (puntos.getOrNull(indiceMax)?.takeIf { it.valor > 0.0 }?.let { ". Mejor día ${etiquetaDeDia(it.cubeta)}, ${FormatoEquipo.pesos(it.valor, 2)}" } ?: "")
     val oscuras = Brush.verticalGradient(listOf(c.ink2, c.ink))
-    val champana = V4Oro.C400
+    val champana = c.brillo ?: V4Oro.C400
     val pista = if (c.oscuro) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f)
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = resumen }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // El hueco de la cifra crece con la letra: a tamaño fijo, con letra grande la cifra se encimaba con la barra.

@@ -194,6 +194,13 @@ final class SessionStore {
 
     var perfilesAlcanzables: [Perfil] { perfilesDisponibles(rol) }
 
+    /// Quien administra y además vende o escanea elige con qué perfil entra. Se pregunta una vez, hasta que cierre sesión; un cajero,
+    /// un promotor o quien solo escanea entran directo a lo suyo.
+    var debeElegirPerfil: Bool {
+        guard estaAutenticado, perfilElegido == nil, perfilDe(rol) == .admin else { return false }
+        return perfilesAlcanzables.filter { (p: Perfil) -> Bool in p != .comprador }.count > 1
+    }
+
     /// Rutas del comprador (cartelera, compra, reventa, cartera) ya atadas a esta sesión.
     var comprador: ApiComprador { ApiComprador(api: api, almacen: almacen) }
 
@@ -401,6 +408,7 @@ final class SessionStore {
     }
 
     private func salir(borrarBoletos: Bool) {
+        MemoriaDePantallas.borrar()
         // Todo cierre (el botón, un 401, volver a entrar) borra la lista y las claves de la puerta de esta persona. La
         // cola sin subir sí se queda: sigue ahí hasta que llegue al servidor. Va ANTES de quitar el id.
         BorradoPuerta.cerrarSesion(usuarioId: usuario?.id)

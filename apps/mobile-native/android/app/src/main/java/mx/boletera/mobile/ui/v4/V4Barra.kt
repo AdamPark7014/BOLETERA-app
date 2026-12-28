@@ -70,6 +70,8 @@ class V4Pestana(
     @DrawableRes val glifo: Int,
     @DrawableRes val glifoActivo: Int,
     val insignia: Int = 0,
+    /** Clave del módulo (`v4Degradado`) que pinta la cápsula activa; sin ella, la tinta de siempre. */
+    val modulo: String? = null,
 )
 
 /** Las cuatro del comprador, con los mismos nombres y orden que en iPhone y en la web móvil: Inicio · Buscar · Boletos · Perfil. */
@@ -123,13 +125,13 @@ fun V4BarraInferior(
             ) {
                 pestanas.forEach { p ->
                     val activa = p.ruta == actual
-                    val letra = if (activa) c.onInk else c.tx3
+                    val letra = if (!activa) c.tx3 else if (p.modulo != null) Color.White else c.onInk
                     Column(
                         Modifier
                             .weight(1f)
                             .heightIn(min = 56.dp)
                             .clip(RoundedCornerShape(28.dp))
-                            .background(if (activa) c.ink else Color.Transparent)
+                            .then(if (activa && p.modulo != null) Modifier.background(v4Degradado(p.modulo)) else Modifier.background(if (activa) c.ink else Color.Transparent))
                             .selectable(selected = activa, role = Role.Tab, onClick = { onIr(p.ruta) })
                             .semantics {
                                 contentDescription = if (p.insignia > 0) "${p.etiqueta}, tienes ${p.insignia} boletos pronto" else p.etiqueta
@@ -174,14 +176,16 @@ fun V4BarraInferior(
 /** Lo mismo que [v4Desplazable] para una lista: se apaga arriba si ya se movió y abajo si falta por ver. */
 @Composable
 internal fun Modifier.v4OrillasDeLista(estado: androidx.compose.foundation.lazy.LazyListState): Modifier {
-    val fondo = LocalV4.current.bg
-    return drawWithContent {
+    val bano = rememberV4Bano(LocalV4.current.bg)
+    return then(bano.siSeMueve).drawWithContent {
         drawContent()
         val alto = 24.dp.toPx().coerceAtMost(size.height / 2f)
         if (estado.canScrollBackward) {
+            val fondo = bano.en(0f)
             drawRect(Brush.verticalGradient(listOf(fondo, fondo.copy(alpha = 0f)), startY = 0f, endY = alto), size = Size(size.width, alto))
         }
         if (estado.canScrollForward) {
+            val fondo = bano.en(size.height)
             drawRect(
                 Brush.verticalGradient(listOf(fondo.copy(alpha = 0f), fondo), startY = size.height - alto, endY = size.height),
                 topLeft = Offset(0f, size.height - alto),
@@ -194,9 +198,10 @@ internal fun Modifier.v4OrillasDeLista(estado: androidx.compose.foundation.lazy.
 /** La orilla de una fila que corre de lado: se apaga hacia donde falta por ver, sin cortar una ficha en seco. */
 @Composable
 internal fun Modifier.v4OrillasDeFila(estado: androidx.compose.foundation.gestures.ScrollableState): Modifier {
-    val fondo = LocalV4.current.bg
-    return drawWithContent {
+    val bano = rememberV4Bano(LocalV4.current.bg)
+    return then(bano.siSeMueve).drawWithContent {
         drawContent()
+        val fondo = bano.en(size.height / 2f)
         val ancho = 32.dp.toPx().coerceAtMost(size.width / 2f)
         if (estado.canScrollBackward) {
             drawRect(Brush.horizontalGradient(listOf(fondo, fondo.copy(alpha = 0f)), startX = 0f, endX = ancho), size = Size(ancho, size.height))
@@ -238,11 +243,13 @@ internal fun Modifier.v4Desplazable(
     /** El color de detrás: en una hoja es el de la hoja (`c.card`), no el de la pantalla. */
     fondo: Color = LocalV4.current.bg,
 ): Modifier {
-    return drawWithContent {
+    val bano = rememberV4Bano(fondo)
+    return then(bano.siSeMueve).drawWithContent {
         drawContent()
         val alto = 24.dp.toPx().coerceAtMost(size.height / 2f)
         val arriba = (estado.value / alto).coerceIn(0f, 1f)
         if (arriba > 0f) {
+            val fondo = bano.en(0f)
             drawRect(
                 Brush.verticalGradient(listOf(fondo.copy(alpha = arriba), fondo.copy(alpha = 0f)), startY = 0f, endY = alto),
                 size = Size(size.width, alto),

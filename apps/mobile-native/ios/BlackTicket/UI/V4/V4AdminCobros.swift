@@ -46,7 +46,7 @@ struct V4AdminCobrosView: View {
                 contenido(dosColumnas: dosColumnas)
             }
         }
-        .background(c.bg.ignoresSafeArea())
+        .v4Fondo()
         .task { await cargar() }
         .sheet(item: $hoja) { (h: CobrosHoja) in
             hojaDe(h).pielV2()

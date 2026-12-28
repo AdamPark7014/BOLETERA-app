@@ -15,7 +15,7 @@ import java.net.URLEncoder
 private fun rolEn(rol: String?, vararg roles: String): Boolean = rol?.trim()?.uppercase() in roles
 
 /** Administración y Finanzas ven los pagos. */
-fun puedeVerPagos(rol: String?): Boolean = rolEn(rol, "ADMIN", "SUPER_ADMIN", "FINANCE")
+fun puedeVerPagos(rol: String?): Boolean = "admin.pagos" in modulosDe(rol)
 
 /** Poner en proceso o marcar pagada la cuenta de un organizador: solo administración (a Finanzas el API le contesta 403). */
 fun puedeLiquidar(rol: String?): Boolean = rolEn(rol, "ADMIN", "SUPER_ADMIN")

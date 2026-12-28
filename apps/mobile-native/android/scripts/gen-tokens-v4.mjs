@@ -73,6 +73,14 @@ val V4Negro = ${color(t.negro)}
 object V4Modulos {
 ${Object.entries(t.modulos).map(([k, v]) => `    val ${k} = ${color(v)}`).join('\n')}
 }
+
+/** El color grande de cada módulo (los dos extremos de su degradado): los mismos valores que el panel web y el iPhone. */
+internal val V4_DEGRADADOS: Map<String, Pair<Color, Color>> = mapOf(
+${Object.entries(t.degradados).map(([k, [a, b]]) => `    "${k}" to (${color(a)} to ${color(b)}),`).join('\n')}
+)
+
+/** Lo que más brilla sobre una tarjeta de color: la barra de hoy. */
+internal val V4Brillo = ${color(t.brillo)}
 `;
 
 if (COMPROBAR) {

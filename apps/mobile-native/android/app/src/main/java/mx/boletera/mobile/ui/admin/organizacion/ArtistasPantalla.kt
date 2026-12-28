@@ -1,5 +1,7 @@
 package mx.boletera.mobile.ui.admin.organizacion
 
+import mx.boletera.mobile.ui.v4.v4Degradado
+import androidx.compose.ui.graphics.Color
 import mx.boletera.mobile.ui.v4.sinPuntoAlInicio
 import mx.boletera.mobile.ui.comprador.letraGrande
 import androidx.compose.foundation.background
@@ -74,7 +76,7 @@ import mx.boletera.mobile.ui.v4.V4Gl
 /**
  * El catálogo de artistas de la organización: buscar, dar de alta, cambiar y borrar a quien no está en ningún evento. Es lo que se elige
  * después en «Editar evento › Artistas». La gerencia de recinto lo lee; solo quien administra lo cambia (el API también lo exige).
- * La foto es un enlace: el servidor no tiene ruta para subirla.
+ * La foto se elige de la galería o se pega como enlace.
  */
 @Composable
 internal fun ArtistasPantalla(
@@ -87,7 +89,7 @@ internal fun ArtistasPantalla(
     val piel = LocalPiel.current
     val alcance = rememberCoroutineScope()
     val puedeEditar = puedeEditarArtistas(rol)
-    val carga = rememberCarga("artistas", 0L, alSinSesion) { api.artistas() }
+    val carga = rememberCarga("artistas", 0L, alSinSesion, recordar = true) { api.artistas() }
     var busqueda by remember { mutableStateOf("") }
     // `nuevo` = hoja de alta; un id = hoja de ese artista.
     var hoja by remember { mutableStateOf<String?>(null) }
@@ -163,17 +165,17 @@ private fun FilaDeArtista(a: ArtistaAdmin, onClick: () -> Unit) {
     }
 }
 
-/** Una foto redonda cargada con la caché de Coil; si no hay o no llega, la inicial sobre la tinta de la piel. Es decorativa para TalkBack. */
+/** Una foto redonda cargada con la caché de Coil; si no hay o no llega, la inicial sobre el color de Artistas. Es decorativa para TalkBack. */
 @Composable
 internal fun ImagenRedonda(url: String?, nombre: String, tamano: Dp) {
     val piel = LocalPiel.current
     val contexto = LocalContext.current
     val final = remember(url, tamano) { urlImagen(url, BuildConfig.WEB_BASE_URL, 192) }
     Box(
-        Modifier.size(tamano).clip(CircleShape).background(piel.tinta.copy(alpha = 0.10f)).border(1.dp, piel.borde, CircleShape).clearAndSetSemantics { },
+        Modifier.size(tamano).clip(CircleShape).background(v4Degradado("arte")).border(1.dp, piel.borde, CircleShape).clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
-        Texto(nombre.trim().take(1).uppercase().ifBlank { "·" }, tam = (tamano.value * 0.4f).sp, peso = FontWeight.Bold, color = piel.tintaSuave)
+        Texto(nombre.trim().take(1).uppercase().ifBlank { "·" }, tam = (tamano.value * 0.4f).sp, peso = FontWeight.Bold, color = Color.White)
         if (final != null) {
             AsyncImage(
                 model = remember(final) { ImageRequest.Builder(contexto).data(final).crossfade(150).build() },
@@ -238,7 +240,8 @@ private fun HojaDeArtista(
         CampoBT(f.nombre, { f = f.copy(nombre = it) }, "Nombre", error = errores["nombre"].takeIf { intentado }, habilitado = editable, relleno = false)
         CampoBT(f.genero, { f = f.copy(genero = it) }, "Género", error = errores["genero"], habilitado = editable, relleno = false)
         CampoDeTextoLargo(f.bio, { f = f.copy(bio = it) }, "Biografía", error = errores["bio"], lineasMinimas = 3, lineasMaximas = 6, maximoDeLetras = 2000)
-        CampoBT(
+        if (editable) ImagenDeFicha(f.imagen, "artista", "Elegir foto", api, accion) { f = f.copy(imagen = it) }
+        if (!esImagenSubida(f.imagen)) CampoBT(
             f.imagen, { f = f.copy(imagen = it) }, "Enlace de la foto",
             error = errores["imagen"],
             teclado = KeyboardOptions(keyboardType = KeyboardType.Uri),

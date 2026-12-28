@@ -87,7 +87,7 @@ struct AdminEvCanalesHoja: View {
                 titulo: "Taquilla (%)", texto: $taquilla, marcador: "0", teclado: .numberPad,
                 formato: { (x: String) -> String in AdminEvVentaReglas.soloDigitos(x, maximo: 3) })
             CampoBT(
-                titulo: "Socios por API (%)", texto: $socios, marcador: "0", teclado: .numberPad,
+                titulo: "Socios comerciales (%)", texto: $socios, marcador: "0", teclado: .numberPad,
                 formato: { (x: String) -> String in AdminEvVentaReglas.soloDigitos(x, maximo: 3) })
         }
     }

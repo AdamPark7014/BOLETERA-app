@@ -55,6 +55,8 @@ data class DatosFila(
     val iniciales: String? = null,
     /** Matiz (0 a 360) del círculo de las iniciales. */
     val matiz: Float? = null,
+    /** Módulo cuyo color llena el círculo de las iniciales: en el equipo, el del trabajo de cada persona. */
+    val moduloDeIniciales: String? = null,
 )
 
 /**

@@ -8,11 +8,17 @@ import { AdminController } from '../admin/admin.controller';
 import { CustomersController } from '../admin/customers.controller';
 import { BillingController } from '../billing/billing.controller';
 import { ClientHubController } from '../client-hub/client-hub.controller';
+import { ArtistsController } from '../event-management/artists.controller';
 import { EventManagementController } from '../event-management/event-management.controller';
 import { MetricsController } from '../metrics/metrics.controller';
+import { OrganizationController } from '../organization/organization.controller';
 import { PaymentController } from '../payment/payment.controller';
 import { ChargeRulesController } from '../pricing/charge-rules.controller';
-import { PromoterPortalController } from '../promoter-portal/promoter-portal.controller';
+import {
+  EventPromotersController,
+  PromoterPortalController,
+} from '../promoter-portal/promoter-portal.controller';
+import { SeasonController } from '../season/season.controller';
 import { TaquillaPosController } from '../taquilla-pos/taquilla-pos.controller';
 import { AuthService } from './auth.service';
 import { RolesGuard } from './roles.guard';
@@ -35,6 +41,13 @@ const RUTA: Record<ModuloDeTrabajo, Ruta> = {
   'admin.comisiones': [ChargeRulesController, 'list'],
   'admin.facturacion': [BillingController, 'getProfile'],
   'admin.salas': [ClientHubController, 'inbox'],
+  'admin.equipo': [OrganizationController, 'team'],
+  'admin.pagos': [AdminController, 'payouts'],
+  'admin.cajas': [TaquillaPosController, 'openSessions'],
+  'admin.artistas': [ArtistsController, 'list'],
+  'admin.promotores': [EventPromotersController, 'list'],
+  'admin.abonos': [SeasonController, 'list'],
+  'admin.marca': [AdminController, 'getBranding'],
   'promotor.eventos': [PromoterPortalController, 'events'],
   'promotor.salas': [ClientHubController, 'inbox'],
   'taquilla.vender': [TaquillaPosController, 'startSession'],

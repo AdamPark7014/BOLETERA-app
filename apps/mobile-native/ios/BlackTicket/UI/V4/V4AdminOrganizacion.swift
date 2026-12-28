@@ -38,7 +38,7 @@ struct OrgPantalla<Dato: Equatable, Contenido: View>: View {
                 cuerpo(dosColumnas: dosColumnas)
             }
         }
-        .background(piel.v4.bg.ignoresSafeArea())
+        .v4Fondo()
         .task(id: "\(org)|\(version)") { await cargar() }
     }
 
@@ -320,7 +320,7 @@ struct V4AdminArtistasView: View {
                 ForEach(lista) { (a: OrgArtista) in
                     if a.id != lista.first?.id { V4AdminFilete() }
                     OrgFila(titulo: a.nombre, detalle: a.resumen, accion: { abrir(.uno(a)) }) {
-                        FotoArtista(ruta: a.imagen, lado: 48, nombre: a.nombre)
+                        FotoArtista(ruta: a.imagen, lado: 48, nombre: a.nombre, modulo: "arte")
                     }
                     .accessibilityIdentifier("artistas.fila")
                 }
@@ -400,12 +400,15 @@ private struct ArtistaHoja: View {
 
     @ViewBuilder private var campos: some View {
         let faltas: [String: String] = OrgArtistas.faltas(f)
-        if !MiOrganizacion.limpio(f.imagen).isEmpty { FotoArtista(ruta: f.imagen, lado: 88, nombre: f.nombre) }
+        if !MiOrganizacion.limpio(f.imagen).isEmpty { FotoArtista(ruta: f.imagen, lado: 88, nombre: f.nombre, modulo: "arte") }
         CampoBT(titulo: "Nombre", texto: $f.nombre, mayusculas: .words, error: intento ? faltas["nombre"] : nil)
             .accessibilityIdentifier("artistas.nombre")
         CampoBT(titulo: "Género", texto: $f.genero, error: faltas["genero"])
         AdminEvTextoLargo(titulo: "Biografía", texto: $f.bio, error: faltas["bio"], lineasMinimas: 3, lineasMaximas: 8, maximoDeLetras: 2000)
-        OrgCampoLiteral(titulo: "Enlace de la foto", texto: $f.imagen, error: intento ? faltas["imagen"] : nil)
+        V4AdminImagenDeFicha(uso: .artista, textoElegir: "Elegir foto", servicio: servicio, accion: accion, valor: $f.imagen)
+        if !V4AdminImagenDeFicha.esSubida(f.imagen) {
+            OrgCampoLiteral(titulo: "Enlace de la foto", texto: $f.imagen, error: intento ? faltas["imagen"] : nil)
+        }
         OrgCampoLiteral(titulo: "Instagram", texto: $f.instagram, teclado: .twitter, error: intento ? faltas["instagram"] : nil)
         OrgCampoLiteral(titulo: "Spotify", texto: $f.spotify, error: intento ? faltas["spotify"] : nil)
         OrgCampoLiteral(titulo: "Sitio web", texto: $f.sitio, error: intento ? faltas["sitio"] : nil)
@@ -423,7 +426,7 @@ private struct ArtistaHoja: View {
 
     /// Para quien solo consulta: lo que hay, sin campos apagados.
     @ViewBuilder private var ficha: some View {
-        FotoArtista(ruta: f.imagen, lado: 88, nombre: f.nombre)
+        FotoArtista(ruta: f.imagen, lado: 88, nombre: f.nombre, modulo: "arte")
         if !f.bio.isEmpty { Text(f.bio).font(V4Rol.cuerpo.font).foregroundStyle(piel.v4.tx) }
         if !(f.instagram + f.spotify + f.sitio).isEmpty {
             V4Tarjeta {

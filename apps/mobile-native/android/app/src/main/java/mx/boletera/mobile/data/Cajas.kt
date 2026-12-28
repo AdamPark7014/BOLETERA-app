@@ -11,7 +11,7 @@ import java.net.URLEncoder
 
 /** Los mismos roles que el API deja leer `taquilla/sessions/open` y `taquilla/pendientes`. */
 fun puedeVerCajas(rol: String?): Boolean =
-    rol?.trim()?.uppercase() in setOf("TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN", "VENUE_MANAGER", "ADMIN", "SUPER_ADMIN")
+    "admin.cajas" in modulosDe(rol) || rol?.trim()?.uppercase() in setOf("TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN")
 
 /** El corte ciego vigila también a quien supervisa: solo administración lo prende o lo apaga. */
 fun puedeCambiarCorteCiego(rol: String?): Boolean = rol?.trim()?.uppercase() in setOf("ADMIN", "SUPER_ADMIN")

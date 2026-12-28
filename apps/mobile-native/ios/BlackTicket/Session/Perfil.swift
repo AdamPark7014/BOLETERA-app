@@ -53,6 +53,13 @@ private let modulosPorPerfil: [String: Set<String>] = [
     "admin.comisiones": ["ADMIN", "SUPER_ADMIN", "FINANCE"],
     "admin.facturacion": ["ADMIN", "SUPER_ADMIN", "FINANCE"],
     "admin.salas": ["ADMIN", "SUPER_ADMIN", "SUPPORT", "FINANCE", "VENUE_MANAGER"],
+    "admin.equipo": ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"],
+    "admin.pagos": ["ADMIN", "SUPER_ADMIN", "FINANCE"],
+    "admin.cajas": ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"],
+    "admin.artistas": ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"],
+    "admin.promotores": ["ADMIN", "SUPER_ADMIN"],
+    "admin.abonos": ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"],
+    "admin.marca": ["ADMIN", "SUPER_ADMIN"],
     "promotor.eventos": ["PROMOTER"],
     "promotor.salas": ["PROMOTER"],
     "taquilla.vender": ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "TAQUILLA", "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN"],
@@ -86,11 +93,17 @@ enum ModulosDelServidor {
     }
 }
 
+/// Entraron a la tabla el 28-12-2026. Un servidor publicado antes no manda ninguno: esos salen de la copia, para no esconderlos.
+private let modulosRecientes: Set<String> = [
+    "admin.equipo", "admin.pagos", "admin.cajas", "admin.artistas", "admin.promotores", "admin.abonos", "admin.marca",
+]
+
 /// Los módulos de este rol: los del servidor o, si no los ha dicho, los de la copia.
 func modulosDe(_ rol: String?) -> Set<String> {
     let r = rol?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? ""
-    if let suyos = ModulosDelServidor.de(r) { return suyos }
-    return Set(modulosPorPerfil.filter { $0.value.contains(r) }.keys)
+    let copia: Set<String> = Set(modulosPorPerfil.filter { $0.value.contains(r) }.keys)
+    guard let suyos: Set<String> = ModulosDelServidor.de(r) else { return copia }
+    return suyos.isDisjoint(with: modulosRecientes) ? suyos.union(copia.intersection(modulosRecientes)) : suyos
 }
 
 private let rolesAdmin: Set<String> = [

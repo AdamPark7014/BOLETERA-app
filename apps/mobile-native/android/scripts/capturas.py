@@ -95,7 +95,13 @@ def entrar(p: Pantalla, perfil: str, entrada_capturas: bool = False) -> None:
             p.tocar_nodo(boton[0])
         else:
             p.tecla(66)
-        if p.esperar(HOME[perfil], t=120):
+        if p.esperar(HOME[perfil] + ["Elige tu perfil"], t=120):
+            p.volcar()
+            if p.hay("Elige tu perfil"):
+                # Administra y además vende o escanea: primero escoge con qué perfil entra.
+                p.captura("elegir-perfil", ["Elige tu perfil"], t=5, extra_espera=1)
+                p.tocar("Administración", t=10)
+                p.esperar(HOME[perfil], t=60)
             log(f"sesión iniciada como {correo}")
             if perfil == "comprador":
                 primera_vez(p, entrada_capturas)
@@ -292,9 +298,9 @@ def _teclas_de_cierre(p: Pantalla) -> dict:
 
 
 def abrir_mas(p: Pantalla) -> None:
-    """La pestaña «Más»: quién eres, tus módulos y «Tu cuenta y ajustes»."""
-    if not pestana(p, "Más", ["Tu cuenta y ajustes", "Comprar boletos", "Recintos", "Marca y tienda", "Equipo", "Cajas", "Comisiones e IVA"], t=20):
-        raise RuntimeError("no abrió «Más»")
+    """La pestaña «Módulos»: quién eres, tus módulos y «Tu cuenta y ajustes»."""
+    if not pestana(p, "Módulos", ["Tu cuenta y ajustes", "Cambiar de perfil", "Recintos", "Marca y tienda", "Equipo", "Cajas", "Comisiones e IVA"], t=20):
+        raise RuntimeError("no abrió «Módulos»")
     p.al_inicio()
 
 
@@ -303,7 +309,7 @@ def abrir_modulo(p: Pantalla, nombre: str) -> None:
     abrir_mas(p)
     n = p.buscar_bajando(nombre, ymin=0.1, exacto=True)
     if n is None:
-        raise RuntimeError(f"no vi «{nombre}» en Más")
+        raise RuntimeError(f"no vi «{nombre}» en Módulos")
     p.tocar_nodo(n)
 
 
@@ -1670,7 +1676,7 @@ def admin(p: Pantalla) -> None:
         p.tocar_si_hay("Todas", exacto=True, ymax=0.3)
 
     with Paso(p, "reportes", rec):
-        abrir_modulo(p, "Reportes")
+        pestana(p, "Reportes", ["Por canal", "Ventas netas", "Ventas brutas"], t=40)
         time.sleep(2)
         p.captura("reportes", ["Ventas brutas", "Por canal", "Todavía no hay ventas", "30 días"], t=15)
         for _ in range(3 if poco else 1):
@@ -1691,7 +1697,7 @@ def admin(p: Pantalla) -> None:
         en_perfil()
         p.captura("mas", ["Clientes", "Tu cuenta y ajustes"], t=10)
         p.al_final()
-        p.captura("mas-abajo", ["Tu cuenta y ajustes", "Comprar boletos"], t=10)
+        p.captura("mas-abajo", ["Tu cuenta y ajustes", "Cambiar de perfil"], t=10)
         p.al_inicio()
 
     with Paso(p, "perfil", rec):
@@ -1749,6 +1755,17 @@ def admin(p: Pantalla) -> None:
                 p.captura("pagos-reventa-detalle", ["Se le deposita"], t=10, extra_espera=1)
                 p.atras()
                 time.sleep(1)
+        p.atras()
+        time.sleep(1)
+
+    # Mensajes: lo que espera respuesta y una conversación abierta. Solo se mira: no se envía nada.
+    with Paso(p, "mensajes", rec):
+        abrir_modulo(p, "Mensajes")
+        p.captura("mensajes", ["abrimos puertas", "Estás al día"], t=30, extra_espera=1.5)
+        if p.tocar_si_hay("abrimos puertas"):
+            p.captura("mensajes-conversacion", ["Escribe tu respuesta"], t=20, extra_espera=1.5)
+            p.atras()
+            time.sleep(1)
         p.atras()
         time.sleep(1)
 
@@ -2021,7 +2038,7 @@ def gerente(p: Pantalla) -> None:
     entrar(p, "gerente")
     time.sleep(2)
     p.captura("hoy", HOME["gerente"], t=40, extra_espera=2)
-    modulos_exactos(p, ["Hoy", "Eventos", "Vender", "Más"], ["Ventas", "Reportes", "Boletos", "Mis boletos"])
+    modulos_exactos(p, ["Hoy", "Eventos", "Reportes", "Módulos"], ["Ventas", "Vender", "Boletos", "Mis boletos"])
     with Paso(p, "eventos", rec):
         pestana(p, "Eventos", ["Próximos", "Todos", "Aún no hay eventos"], t=30)
         p.captura("eventos-lista", ["Próximos", "Todos"], t=15, extra_espera=1.5)
@@ -2040,7 +2057,7 @@ def gerente(p: Pantalla) -> None:
             p.captura("evento-zonas", ["Zonas", "Las más vendidas"], t=15, extra_espera=1)
         p.atras()
         time.sleep(1)
-    reportes_y_perfil(p, rec, en_barra=False)
+    reportes_y_perfil(p, rec, en_barra=True)
     with Paso(p, "recintos", rec):
         abrir_modulo(p, "Recintos")
         p.captura("recintos-lista", ["Nuevo recinto", "recinto", "Buscar"], t=40, extra_espera=1.5)
@@ -2071,7 +2088,7 @@ def finanzas(p: Pantalla) -> None:
     entrar(p, "finanzas")
     time.sleep(2)
     p.captura("hoy", HOME["finanzas"], t=40, extra_espera=2)
-    modulos_exactos(p, ["Hoy", "Ventas", "Reportes", "Más"], ["Eventos", "Vender", "Boletos", "Mis boletos"])
+    modulos_exactos(p, ["Hoy", "Ventas", "Reportes", "Módulos"], ["Eventos", "Vender", "Boletos", "Mis boletos"])
     with Paso(p, "ordenes", rec):
         pestana(p, "Ventas", ["Últimas ventas", "ORD-", "No hay ventas así"], t=30)
         p.captura("ordenes-lista", ["Últimas ventas", "ORD-", "No hay ventas así"], t=20, extra_espera=1.5)

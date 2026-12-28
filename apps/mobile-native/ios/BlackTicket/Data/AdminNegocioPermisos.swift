@@ -101,28 +101,24 @@ enum NegSeccionOrdenes: String, CaseIterable, Identifiable {
 enum NegPestana: String, CaseIterable, Identifiable {
     case hoy
     case eventos
-    case vender
     case ordenes
     case reportes
     case perfil
 
     var id: String { rawValue }
 
-    /// Las pestañas que se enseñan a este rol, en orden. «Más» (`perfil`) siempre, al final. «Vender» abre el modo Taquilla; quien
-    /// lo tiene encuentra Reportes en «Más», para que la barra no pase de cinco. Sin rol conocido (una sesión vieja) quedan Hoy,
-    /// Eventos, Ventas y Más, y es el API quien decide.
+    /// Las pestañas que se enseñan a este rol, en orden. «Más» (`perfil`) siempre, al final. El admin solo lleva lo
+    /// administrativo: vender y escanear son otros perfiles, en su propia interfaz (Adam, 28-12). Sin rol conocido (una sesión vieja)
+    /// quedan Hoy, Eventos, Ventas y Más, y es el API quien decide.
     static func deRol(_ rol: String?) -> [NegPestana] {
         guard let rol, !rol.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return [.hoy, .eventos, .ordenes, .perfil]
         }
         var lista: [NegPestana] = []
-        let entraAlAdmin: Bool = modulosDe(rol).contains("admin.hoy")
-        let vende: Bool = entraAlAdmin && modulosDe(rol).contains("taquilla.vender")
-        if entraAlAdmin { lista.append(.hoy) }
+        if modulosDe(rol).contains("admin.hoy") { lista.append(.hoy) }
         if NegPermisos.puedeVerEventosAdmin(rol) { lista.append(.eventos) }
-        if vende { lista.append(.vender) }
         if !NegSeccionOrdenes.deRol(rol).isEmpty { lista.append(.ordenes) }
-        if !vende && NegPermisos.puedeVerReportes(rol) { lista.append(.reportes) }
+        if NegPermisos.puedeVerReportes(rol) { lista.append(.reportes) }
         lista.append(.perfil)
         return lista
     }

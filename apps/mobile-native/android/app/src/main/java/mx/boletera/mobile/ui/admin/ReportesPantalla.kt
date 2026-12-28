@@ -76,11 +76,11 @@ internal fun HojaAnaliticaDeEvento(
     val alcance = rememberCoroutineScope()
     val piel = LocalPiel.current
     val clave = "${evento.id}|$periodo|$orgApi"
-    val analitica = rememberCarga(clave, 0L, alSinSesion) {
+    val analitica = rememberCarga(clave, 0L, alSinSesion, recordar = true) {
         val (desde, hasta) = rangoDelPeriodo(periodo, System.currentTimeMillis())
         negocio.analiticaDeEvento(evento.id, desde, hasta, orgApi)
     }
-    val zonas = rememberCarga("zonas|$clave", 0L, alSinSesion) { negocio.ocupacionDeZonas(evento.id, orgApi) }
+    val zonas = rememberCarga("zonas|$clave", 0L, alSinSesion, recordar = true) { negocio.ocupacionDeZonas(evento.id, orgApi) }
     val accion = rememberAccionEnHoja(alSinSesion, clave)
     var nota by remember(clave) { mutableStateOf<String?>(null) }
 

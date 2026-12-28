@@ -50,6 +50,8 @@ class AdminCatalogoTest {
     fun `valida el artista con los limites del API`() {
         val ok = FormaDeArtista(nombre = "Los Tigres", genero = "Norteño")
         assertTrue(validarArtista(ok).isEmpty())
+        // La ruta que devuelve el servidor al subir la foto se puede guardar tal cual.
+        assertTrue(validarArtista(ok.copy(imagen = "/media/art/externa-0123456789ab/web-clean.jpg")).isEmpty())
         assertNotNull(validarArtista(ok.copy(nombre = "X"))["nombre"])
         assertNotNull(validarArtista(ok.copy(nombre = "x".repeat(81)))["nombre"])
         assertNotNull(validarArtista(ok.copy(genero = "x".repeat(41)))["genero"])

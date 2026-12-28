@@ -162,7 +162,7 @@ private struct AdminEvEditarContenido: View {
                 pantalla
             }
         }
-        .background(c.bg.ignoresSafeArea())
+        .v4Fondo()
         .task(id: idActual) {
             await recargar()
             if !inicialAbierta, let destino = inicial, modelo.evento != nil {

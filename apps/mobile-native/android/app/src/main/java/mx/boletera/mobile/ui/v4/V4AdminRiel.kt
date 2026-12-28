@@ -92,13 +92,13 @@ internal fun V4RielDeAdmin(
                 }
                 pestanas.forEach { p ->
                     val activa = p.ruta == actual
-                    val letra = if (activa) c.onInk else c.tx3
+                    val letra = if (!activa) c.tx3 else if (p.modulo != null) Color.White else c.onInk
                     Column(
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = if (compacto) 54.dp else 66.dp)
                             .clip(RoundedCornerShape(22.dp))
-                            .background(if (activa) c.ink else Color.Transparent)
+                            .then(if (activa && p.modulo != null) Modifier.background(v4Degradado(p.modulo)) else Modifier.background(if (activa) c.ink else Color.Transparent))
                             .selectable(selected = activa, role = Role.Tab, onClick = { onIr(p.ruta) })
                             // El guion de capturas y TalkBack encuentran cada pestaña por su nombre.
                             .semantics { contentDescription = p.etiqueta }
