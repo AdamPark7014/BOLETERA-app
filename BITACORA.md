@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12 03:20 UTC 2026 · claude-code (hilo de caja) · Cobrar en iPhone con letra máxima: «Cambio» y «1 boleto × precio» enteros
+
+- **Capturas de 41e5851c revisadas a ojo** (letra máxima en iPhone, corrida 52193671986; letra al doble en Android, corrida 52193685297): la hoja de Cobrar ya no se sale, nada pasa bajo el reloj, y «Cortesías» y el ícono de actualizar caben.
+- **Quedaban dos cortes en la hoja de Cobrar de iPhone:** la palabra «Cambio» se partía en tres renglones y «1 boleto × $500.00» también. Con letra de accesibilidad la cifra baja a su propio renglón; con letra normal no cambia nada.
+- **Prueba de capturas:** con letra máxima se saltaba las ventas porque las fichas de efectivo no existen hasta desplazar. La venta con cambio ya desplaza primero; faltan la venta exacta y elegir forma de pago, que van en `CapturasUITests.swift` (lo tiene abierto el hilo de la app).
+- **Pruebas:** compila y pasan las pruebas de iPhone (corrida 52202891833). Sin publicar ni mandar a tiendas.
+
 ## 28-12-2026 03:06 UTC · claude-code (hilo de la app móvil) · Android promotor: «Lo que queda por vender», y arreglo del recorrido de capturas
 
 - **Promotor, Android:** en Ventas, después de «Por zona», sale cuánto dinero falta por vender a precio de lista, boletos disponibles y apartados, y cada zona con lo suyo (la que más falta, arriba). Misma cuenta que la web.

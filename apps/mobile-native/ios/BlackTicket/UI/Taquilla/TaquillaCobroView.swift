@@ -315,12 +315,17 @@ struct TaquillaCobroHoja: View {
                 }
                 if let renglon = renglonDeBoletos {
                     Rectangle().fill(c.line).frame(height: 1)
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    // Con letra de accesibilidad el importe baja a su propio renglón: lado a lado, «1 boleto × $500.00» se partía en tres.
+                    let apilado: Bool = tamanoLetra.isAccessibilitySize
+                    let acomodo: AnyLayout = apilado
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+                    acomodo {
                         Text(renglon.izquierda)
                             .font(V4Taq.texto(17))
                             .foregroundStyle(c.tx2)
                             .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 8)
+                        if !apilado { Spacer(minLength: 8) }
                         Text(renglon.derecha)
                             .font(V4Taq.cifra(19, .semibold))
                             .foregroundStyle(c.tx)
@@ -796,7 +801,11 @@ struct TaquillaCobroHoja: View {
         let color: Color = !c.suficiente ? v4.bad : (c.cambio > 0 ? v4.ok : v4.tx)
         let etiqueta: String = c.suficiente ? "Cambio" : "Faltan"
         let monto: Double = c.suficiente ? c.cambio : c.falta
-        return HStack(alignment: .center, spacing: 12) {
+        // Con letra de accesibilidad la cifra va debajo: al lado dejaba a «Cambio» 79 pt y la palabra se partía en tres renglones.
+        let acomodo: AnyLayout = tamanoLetra.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        return acomodo {
             VStack(alignment: .leading, spacing: 2) {
                 Text(etiqueta)
                     .font(V4Taq.texto(22, .semibold))

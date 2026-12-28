@@ -288,6 +288,8 @@ extension CapturasUITests {
             return
         }
         let otroMonto = porId("taquilla.cobro.efectivo.otro-monto")
+        // Con letra muy grande las fichas quedan más abajo y no existen hasta desplazar (rejilla perezosa).
+        _ = desplazarHasta(otroMonto, maximo: 5)
         let abrio: Bool = (otroMonto.waitForExistence(timeout: 4) && tocar(otroMonto)) || tocarTexto("Otro monto", exacto: true, espera: 3)
         guard abrio else {
             omitir("cobro-exito-cambio: la hoja de efectivo no trae «Otro monto»; no se vende")

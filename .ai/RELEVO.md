@@ -1,4 +1,5 @@
 # RELEVO
+> **28-12 03:20 UTC (caja):** Cobrar en iPhone con letra máxima sin palabras partidas; en `main`, sin publicar. Falta que la prueba de capturas desplace antes de «Exacto». Detalle en BITACORA.md.
 > **28-12 03:06 UTC · app móvil:** «Lo que queda por vender» en el promotor de Android; iPhone en camino. Recorrido de capturas de Android arreglado. Sigue: capturas por perfil, calificar y TestFlight.
 > **28-12 02:38 UTC · app móvil:** Android tiene acceso en vivo, apartados y reventa por evento, igual que iPhone. Sigue: capturas por perfil, calificar y TestFlight.
 > **28-12 02:26 UTC · app móvil:** perfiles apartados, tabla única de módulos por perfil, «Módulos» con color y favoritos, Mensajes, Pagos v4 en iPhone y foto desde la galería (`POST admin/media/images`, falta desplegar el API con el OK de Adam). Sigue: capturas por perfil, calificar y TestFlight.
