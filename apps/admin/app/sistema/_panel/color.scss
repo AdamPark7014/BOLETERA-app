@@ -19,8 +19,8 @@ $modulos: (
   puerta #2563eb #1539a8,
   soporte #2563eb #1539a8,
   tarjeta #0b6e99 #084c6b,
-  equipo #475569 #2f3a4a,
-  mas #475569 #2f3a4a
+  equipo #4f46e5 #312e81,
+  mas #2a2118 #0e0c09
 );
 
 @each $id, $color, $fin in $modulos {
@@ -32,8 +32,27 @@ $modulos: (
   }
 }
 
-// Hoy es de la casa: negro con dorado; su velo es dorado.
-.m-inicio {
+// El dibujo de Equipo y el de Módulos traían el fondo gris: en el panel nuevo salen a color.
+@each $id in (equipo, mas) {
+  .m-#{$id} {
+    --mod-ico: url('/iconos-v5/#{$id}-color-claro-128.webp');
+    --mod-ico-osc: url('/iconos-v5/#{$id}-color-oscuro-128.webp');
+  }
+
+  .bts.panel .m-#{$id} > .i3d img {
+    &.c {
+      content: url('/iconos-v5/#{$id}-color-claro-128.webp');
+    }
+
+    &.o {
+      content: url('/iconos-v5/#{$id}-color-oscuro-128.webp');
+    }
+  }
+}
+
+// Hoy y Módulos son de la casa: negro con dorado; su velo es dorado.
+.m-inicio,
+.m-mas {
   --mod-velo: #e2b75b;
 }
 
@@ -63,7 +82,7 @@ $modulos: (
     box-shadow: 0 8px 18px -10px var(--mod);
   }
 
-  &.m-inicio[aria-current='page'] {
+  &:is(.m-inicio, .m-mas)[aria-current='page'] {
     color: #f0d08a;
   }
 }
@@ -107,15 +126,16 @@ $modulos: (
   --v4-on-cta: #fff;
 }
 
-.bts.panel.m-inicio > main,
+.bts.panel:is(.m-inicio, .m-mas) > main,
 [data-marco-unico].m-inicio.m-inicio,
 [data-marco-unico].m-inicio.m-inicio [data-v4-theme] {
   --on-ink: #f0d08a;
   --v4-on-cta: #f0d08a;
 }
 
-.bts.panel.m-inicio[data-tema='oscuro'] > main {
-  --ink: #3a2f1a;
+.bts.panel:is(.m-inicio, .m-mas)[data-tema='oscuro'] > main {
+  --ink: #e2b75b;
+  --on-ink: #1a1408;
 }
 
 // El ícono del módulo junto a su nombre.

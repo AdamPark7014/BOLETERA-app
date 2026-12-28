@@ -351,7 +351,9 @@ const HORA_MX = new Intl.DateTimeFormat('es-MX', {
   hourCycle: 'h23',
 });
 /** Con una semana o menos ya no hay tiempo de esperar a que el ritmo se corrija solo. */
-const DIAS_URGENTE = 7;
+const DIAS_CERCA = 7;
+/** «Urge» solo para hoy, mañana y pasado: si todo urge, nada se distingue. */
+const DIAS_URGENTE = 2;
 
 /** Días de calendario (hora de México) que faltan para la función; 0 = hoy. */
 export function diasPara(iso: string, ahora: number): number {
@@ -363,7 +365,7 @@ export function diasPara(iso: string, ahora: number): number {
 /**
  * La palabra y el color del avance de un evento, con los mismos cortes que las alertas del API. Sin ventas
  * no hay verde ni azul; con ventas y sin con qué comparar dice «En venta», del mismo verde que en la ficha. El rojo se
- * guarda para lo que ya no espera: va muy abajo y la función es en 7 días o menos. Con más tiempo, ámbar.
+ * guarda para lo que ya no espera: va muy abajo y la función es hoy, mañana o pasado. Con más tiempo, ámbar.
  */
 export function ritmoDe(
   fila: { paceDelta: number; expectedPace: number } | undefined,
@@ -376,8 +378,9 @@ export function ritmoDe(
     fila && fila.expectedPace > 0 ? Math.round(Math.min(1, fila.expectedPace) * 100) : null;
   const dias = diasPara(evento.empieza, ahora);
   if (evento.vendidos <= 0) {
-    if (dias <= 1 || (dias <= DIAS_URGENTE && (esperado ?? 0) >= 30))
-      return { texto: 'Urge vender', tono: 'bad', esperado };
+    if (dias <= DIAS_URGENTE) return { texto: 'Urge vender', tono: 'bad', esperado };
+    if (dias <= DIAS_CERCA && (esperado ?? 0) >= 30)
+      return { texto: 'Sin ventas aún', tono: 'warn', esperado };
     return { texto: 'Sin ventas aún', tono: (esperado ?? 0) >= 10 ? 'warn' : 'gris', esperado };
   }
   if (!fila || esperado == null) return { texto: 'En venta', tono: 'ok', esperado: null };

@@ -17,12 +17,20 @@ import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { ListaCabecera } from '../../_listas/ListaCabecera';
 import { Pantalla, useCarga } from '../../_listas/Pantalla';
 import { MenuFila } from '../../_listas/MenuFila';
-import { Aviso, Dialogo, Persona as PersonaVista, Tarjeta, panel } from '../../_listas/Panel';
+import {
+  Aviso,
+  Buscador,
+  Dialogo,
+  Persona as PersonaVista,
+  Tarjeta,
+  panel,
+} from '../../_listas/Panel';
 import { TEAM_ROLES } from '../_lib/roles';
 import { INITIAL_INVITE, type InviteForm } from '../_lib/types';
 import {
   cambiosDeRol,
   esRolDelCatalogo,
+  filtrarPersonas,
   leerPersonas,
   motivoSinCambio,
   nombreCompleto,
@@ -32,8 +40,10 @@ import {
   resumenCambios,
   rolesQueSePuedenDar,
   textoConteo,
+  textoConteoNuevo,
   type Persona,
 } from './equipo';
+import { usePanelNuevo } from '../../../sistema/_panel/contexto';
 import s from './equipo.module.scss';
 
 const SE_INVITA = new Set<string>(INVITABLE_ROLES);
@@ -108,7 +118,10 @@ function Contenido({
   const [baja, setBaja] = useState<{ persona: Persona; activar: boolean } | null>(null);
   const [bajaOcupada, setBajaOcupada] = useState(false);
   const [errorBaja, setErrorBaja] = useState<string | null>(null);
+  const nuevo = usePanelNuevo();
+  const [busca, setBusca] = useState('');
   const cambios = cambiosDeRol(personas, borrador);
+  const visibles = filtrarPersonas(personas, busca);
 
   async function guardar() {
     if (!orgId || cambios.length === 0 || guardando) return;
@@ -185,7 +198,11 @@ function Contenido({
     <div className={panel.pila}>
       <ListaCabecera
         titulo="Equipo"
-        subtitulo={textoConteo(personas.length)}
+        subtitulo={
+          nuevo
+            ? textoConteoNuevo(personas, (r) => isKnownRole(r) && capabilitiesFor(r).length > 0)
+            : textoConteo(personas.length)
+        }
         accion={
           administra ? (
             <V4Button variant="primary" onClick={() => setAbrirInvitar(true)}>
@@ -196,6 +213,14 @@ function Contenido({
         }
       />
       {errorGuardar ? <Aviso tono="malo">{errorGuardar}</Aviso> : null}
+      {nuevo && personas.length > 8 ? (
+        <Buscador
+          valor={busca}
+          onChange={setBusca}
+          etiqueta="Buscar en el equipo"
+          placeholder="Nombre, correo o rol"
+        />
+      ) : null}
 
       <Tarjeta plana etiqueta="Personas del equipo">
         {personas.length === 0 ? (
@@ -216,7 +241,7 @@ function Contenido({
                 </tr>
               </thead>
               <tbody>
-                {personas.map((p) => {
+                {visibles.map((p) => {
                   const actual = borrador[p.id] ?? p.rol;
                   const caps = isKnownRole(actual) ? capabilitiesFor(actual) : [];
                   const sucio = actual !== p.rol;
@@ -302,7 +327,10 @@ function Contenido({
                 })}
               </tbody>
             </table>
-            {administra ? (
+            {visibles.length === 0 ? (
+              <p className={s.nadie}>Nadie coincide con «{busca.trim()}».</p>
+            ) : null}
+            {administra && (!nuevo || cambios.length > 0 || aviso) ? (
               <div className={panel.guardaBarra} data-sucio={cambios.length > 0 ? 'true' : 'false'}>
                 <p aria-live="polite">
                   {cambios.length > 0

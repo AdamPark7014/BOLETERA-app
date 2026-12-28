@@ -431,7 +431,7 @@ function CalendarContent() {
         </p>
         {nuevo ? (
           <Link href="/events/new" className={local.crear}>
-            Programar evento
+            Programar
           </Link>
         ) : null}
       </header>

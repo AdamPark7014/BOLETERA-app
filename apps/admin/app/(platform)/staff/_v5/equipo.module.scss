@@ -66,6 +66,52 @@
   }
 }
 
+.nadie {
+  margin: 0;
+  padding: 24px;
+  color: var(--v4-tx-3);
+  text-align: center;
+}
+
+// Panel nuevo en tablet: el correo cabe en su renglón y el rol se lee completo; la baja pasa al menú «⋯».
+@media (min-width: 721px) and (max-width: 1100px) {
+  :global([data-marco-unico]) .equipo {
+    th,
+    td {
+      padding-inline: 8px;
+    }
+
+    th:first-child,
+    td:first-child {
+      padding-left: 16px;
+    }
+
+    .celdaPersona {
+      width: 100%;
+
+      div div > span {
+        white-space: nowrap;
+      }
+    }
+
+    .celdaRol select {
+      width: 216px;
+    }
+
+    .celdaAcceso {
+      white-space: nowrap;
+    }
+
+    .celdaAccion > :first-child {
+      display: none;
+    }
+
+    .celdaAccion > :last-child {
+      display: inline-flex;
+    }
+  }
+}
+
 .guia {
   .celdaGuiaRol {
     display: grid;

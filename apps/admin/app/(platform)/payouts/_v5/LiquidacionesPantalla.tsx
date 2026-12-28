@@ -26,6 +26,7 @@ import {
   type Generada,
   type Liquidacion,
 } from './liquidaciones';
+import { usePanelNuevo } from '../../../sistema/_panel/contexto';
 import s from './liquidaciones.module.scss';
 
 function monto(valor: number, l: Pick<Liquidacion, 'moneda' | 'mezclada'>): string {
@@ -97,6 +98,7 @@ function Contenido({
   puedeLiquidar: boolean;
   onCambio: () => void;
 }) {
+  const nuevo = usePanelNuevo();
   const meses = mesesCerrados();
   const [mes, setMes] = useState(`${meses[0]!.anio}-${meses[0]!.mes}`);
   const [abierta, setAbierta] = useState<string | null>(() => primeraPagable(lista));
@@ -170,33 +172,36 @@ function Contenido({
         </Aviso>
       ) : null}
 
-      <div className={s.kpis}>
-        <V4Card className={`${panel.tarjeta} ${s.kpi} ${s.kpiOscuro}`} aria-label="Por pagar">
-          <span className={s.kpiEtiqueta}>Por pagar</span>
-          <a className={s.kpiValor} href="#lista-liquidaciones">
-            {r.mismaMoneda ? pesos(r.porPagar) : '—'}
-          </a>
-          <span className={s.kpiNota}>
-            <V4Tag tone="gold">
-              {r.abiertas} {r.abiertas === 1 ? 'liquidación abierta' : 'liquidaciones abiertas'}
-            </V4Tag>
-            {r.enContra > 0 && r.mismaMoneda ? (
-              <span>Saldo en contra por descontar {pesos(r.enContra)}</span>
-            ) : null}
-          </span>
-        </V4Card>
-        <V4Card className={`${panel.tarjeta} ${s.kpi}`} aria-label="Pagado">
-          <span className={s.kpiEtiqueta}>Pagado</span>
-          <a className={s.kpiValor} href="#lista-liquidaciones">
-            {r.mismaMoneda ? pesos(r.pagado) : '—'}
-          </a>
-          <span className={s.kpiNota}>
-            <V4Tag tone="ok">
-              {r.completadas} {r.completadas === 1 ? 'completada' : 'completadas'}
-            </V4Tag>
-          </span>
-        </V4Card>
-      </div>
+      {/* Sin liquidaciones, dos ceros gigantes no dicen nada. */}
+      {nuevo && lista.length === 0 ? null : (
+        <div className={s.kpis}>
+          <V4Card className={`${panel.tarjeta} ${s.kpi} ${s.kpiOscuro}`} aria-label="Por pagar">
+            <span className={s.kpiEtiqueta}>Por pagar</span>
+            <a className={s.kpiValor} href="#lista-liquidaciones">
+              {r.mismaMoneda ? pesos(r.porPagar) : '—'}
+            </a>
+            <span className={s.kpiNota}>
+              <V4Tag tone="gold">
+                {r.abiertas} {r.abiertas === 1 ? 'liquidación abierta' : 'liquidaciones abiertas'}
+              </V4Tag>
+              {r.enContra > 0 && r.mismaMoneda ? (
+                <span>Saldo en contra por descontar {pesos(r.enContra)}</span>
+              ) : null}
+            </span>
+          </V4Card>
+          <V4Card className={`${panel.tarjeta} ${s.kpi}`} aria-label="Pagado">
+            <span className={s.kpiEtiqueta}>Pagado</span>
+            <a className={s.kpiValor} href="#lista-liquidaciones">
+              {r.mismaMoneda ? pesos(r.pagado) : '—'}
+            </a>
+            <span className={s.kpiNota}>
+              <V4Tag tone="ok">
+                {r.completadas} {r.completadas === 1 ? 'completada' : 'completadas'}
+              </V4Tag>
+            </span>
+          </V4Card>
+        </div>
+      )}
 
       {puedeLiquidar ? (
         <Tarjeta titulo="Generar la liquidación de un mes cerrado" plana>

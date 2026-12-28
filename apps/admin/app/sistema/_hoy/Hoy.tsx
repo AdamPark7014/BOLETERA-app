@@ -80,13 +80,15 @@ export function Hoy({
 }) {
   const router = useRouter();
   const delUrl = useSearchParams().get('periodo');
+  // Sin ventas hoy, la tarjeta abre en los últimos 7 días: un cero gigante no ayuda a decidir. «Hoy» sigue a un toque.
+  const [sinHoy, setSinHoy] = useState(false);
   const clave: DashboardRangeKey = PERIODOS.some((p) => p.clave === delUrl)
     ? (delUrl as DashboardRangeKey)
-    : 'today';
+    : sinHoy
+      ? '7d'
+      : 'today';
   const elegir = (siguiente: DashboardRangeKey) =>
-    router.replace(siguiente === 'today' ? '/dashboard' : `/dashboard?periodo=${siguiente}`, {
-      scroll: false,
-    });
+    router.replace(`/dashboard?periodo=${siguiente}`, { scroll: false });
 
   const rango = useMemo(() => {
     const base = buildDashboardRange(clave);
@@ -99,6 +101,11 @@ export function Hoy({
     };
   }, [clave]);
   const datos = useDashboardData(rango, 'revenue', { tendencias: false });
+  const kpis = datos.executive.data?.kpis;
+  useEffect(() => {
+    if (delUrl || clave !== 'today' || !kpis) return;
+    if (kpis.grossRevenue.value <= 0 && kpis.ordersCompleted.value === 0) setSinHoy(true);
+  }, [delUrl, clave, kpis]);
   // En el teléfono lo de abajo espera a las decisiones: si no, al llegar lo empujan.
   const [listo, setListo] = useState(false);
   const alListo = useCallback(() => setListo(true), []);
@@ -117,7 +124,13 @@ export function Hoy({
         <Canales datos={datos} clave={clave} />
       </div>
       <div className="col col-b">
-        <Ventas datos={datos} clave={clave} rango={rango} onPeriodo={elegir} />
+        <Ventas
+          datos={datos}
+          clave={clave}
+          rango={rango}
+          sinHoy={sinHoy && !delUrl}
+          onPeriodo={elegir}
+        />
         <Proximos datos={datos} role={role} modulos={modulos} />
       </div>
       {datos.failures.length > 0 ? (
@@ -428,11 +441,14 @@ function Ventas({
   datos,
   clave,
   rango,
+  sinHoy,
   onPeriodo,
 }: {
   datos: Datos;
   clave: DashboardRangeKey;
   rango: ReturnType<typeof buildDashboardRange>;
+  /** Se abrió solo en 7 días porque hoy va en cero: se dice. */
+  sinHoy: boolean;
   onPeriodo: (p: DashboardRangeKey) => void;
 }) {
   const hoy = clave === 'today';
@@ -469,13 +485,13 @@ function Ventas({
   const vendido = k ? dinero(k.grossRevenue.value) : '—';
   const titulo = hoy
     ? 'Ventas de hoy'
-    : `Ventas · ${PERIODOS.find((p) => p.clave === clave)!.texto}`;
+    : `Ventas ·\u00a0${PERIODOS.find((p) => p.clave === clave)!.texto}`;
   const pildora =
     delta == null ? null : (
       <span className={delta < 0 ? 'pill bad' : 'pill ok'}>
         <Glifo nombre={delta < 0 ? 'trend-down' : 'trend-up'} peso="bold" tam={16} />
         {delta < 0 ? '−' : '+'}
-        {ENTERO.format(Math.abs(delta))} % {CONTRA[clave]}
+        {ENTERO.format(Math.abs(delta))}&nbsp;% <span className="contra">{CONTRA[clave]}</span>
       </span>
     );
   const segmento = (
@@ -549,6 +565,7 @@ function Ventas({
             Neto <b>{k ? dinero(k.netRevenue.value) : '—'}</b>
           </span>
         </div>
+        {sinHoy ? <p className="sub">Hoy todavía no hay ventas.</p> : null}
       </section>
 
       {/* Tableta y computadora */}
@@ -637,6 +654,7 @@ function Ventas({
             </div>
           </div>
         )}
+        {sinHoy ? <p className="sub">Hoy todavía no hay ventas.</p> : null}
         {vacio ? null : (
           <div className="tres">
             <div>
@@ -792,7 +810,7 @@ function Fila({
           <i className={`st ${r.tono}`}>{r.texto}</i>
           <span className="pista">
             <u className={r.tono} style={{ width: `${Math.min(100, pct)}%` }} />
-            {r.esperado != null ? <s style={{ left: `${r.esperado}%` }} /> : null}
+            {r.esperado != null ? <s style={{ width: `${r.esperado}%` }} /> : null}
           </span>
         </span>
         <strong>{pct} %</strong>

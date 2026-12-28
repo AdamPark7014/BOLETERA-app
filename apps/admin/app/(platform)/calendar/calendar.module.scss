@@ -563,3 +563,26 @@
     }
   }
 }
+
+// Panel nuevo: la vista elegida, el día de hoy y el botón principal llevan el color del módulo.
+:global([data-marco-unico]) {
+  .cabeza .crear {
+    background: var(--mod-deg);
+    color: #fff;
+  }
+  .toolbar :global([aria-pressed='true']),
+  .toolbar :global([aria-checked='true']) {
+    background: var(--mod);
+    color: #fff;
+  }
+}
+@media (min-width: 1100px) {
+  :global([data-marco-unico]) .filters {
+    display: flex;
+    gap: 12px;
+
+    > div {
+      width: 240px;
+    }
+  }
+}

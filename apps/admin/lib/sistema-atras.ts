@@ -42,8 +42,12 @@ export function pestanasPropias<T extends { href: string }>(
   otros: readonly string[],
   ruta: string
 ): T[] {
+  // Dinero es una sola familia: Reportes se queda en la tira aunque también esté en la barra, para que las pestañas
+  // sean las mismas en todas sus pantallas.
+  const dinero = pestanas.some((p) => p.href.split('?')[0] === '/payouts');
   return pestanas.filter((p) => {
     const destino = p.href.split('?')[0]!;
+    if (dinero && destino === '/reports') return true;
     return destino === ruta || !otros.includes(destino);
   });
 }

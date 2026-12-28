@@ -9,7 +9,7 @@ import { TAQUILLA_URL } from '@/lib/web-url';
 import { AnonymousView, useSession } from '../events/_shared/api-state';
 import { IconoModulo } from '../_v5/IconoModulo';
 import { entero } from '../_v5/numeros';
-import { dinero } from '../events/_v5/util';
+import { pesos as dinero } from '../_listas/dinero';
 import { usePanelNuevo } from '../../sistema/_panel/contexto';
 import { DECIDE_PENDIENTES, PendientesSinRed } from './PendientesSinRed';
 import s from './taquilla.module.scss';
@@ -136,6 +136,7 @@ export function TaquillaV5() {
 }
 
 function Cortes({ orgId }: { orgId: string | null }) {
+  const nuevo = usePanelNuevo();
   const q = useZReports(orgId);
   const filas = (q.data ?? []).slice(0, 12);
   return (
@@ -162,7 +163,14 @@ function Cortes({ orgId }: { orgId: string | null }) {
           <div className={`${s.fila} ${s.filaCab}`} aria-hidden="true">
             <span>Caja y cierre</span>
             <span>Vendido</span>
-            <span>Esperado · contado</span>
+            {nuevo ? (
+              <>
+                <span>Debía haber</span>
+                <span>Se contó</span>
+              </>
+            ) : (
+              <span>Esperado · contado</span>
+            )}
             <span className={s.der}>Resultado</span>
           </div>
           <ul className={s.lista}>
@@ -178,9 +186,10 @@ function Cortes({ orgId }: { orgId: string | null }) {
                       <div className={s.tx}>
                         <b>{z.terminalName ?? 'Caja'}</b>
                         <span>
-                          {z.cashierName ? `Cerró ${z.cashierName} · ` : ''}
-                          {cuando(z.endedAt)}
+                          {z.cashierName ? `Cerró ${z.cashierName}${nuevo ? '' : ' · '}` : ''}
+                          {nuevo ? null : cuando(z.endedAt)}
                         </span>
+                        {nuevo ? <span>{cuando(z.endedAt)}</span> : null}
                         {c.pendientes ? (
                           <span>
                             {c.pendientes.sinLeer
@@ -198,12 +207,25 @@ function Cortes({ orgId }: { orgId: string | null }) {
                           </span>
                         ) : null}
                       </div>
-                      <div className={s.cifra}>
-                        <span className={s.etq}>Esperado · contado</span>
-                        <b>
-                          {dinero(c.esperado)} · {dinero(c.contado)}
-                        </b>
-                      </div>
+                      {nuevo ? (
+                        <>
+                          <div className={s.cifra}>
+                            <span className={s.etq}>Debía haber</span>
+                            <b>{dinero(c.esperado)}</b>
+                          </div>
+                          <div className={s.cifra}>
+                            <span className={s.etq}>Se contó</span>
+                            <b>{dinero(c.contado)}</b>
+                          </div>
+                        </>
+                      ) : (
+                        <div className={s.cifra}>
+                          <span className={s.etq}>Esperado · contado</span>
+                          <b>
+                            {dinero(c.esperado)} · {dinero(c.contado)}
+                          </b>
+                        </div>
+                      )}
                       <span className={s.fin}>
                         <span className={s.chip} data-tono={tono}>
                           {c.diferencia == null
@@ -312,6 +334,7 @@ function Cortes({ orgId }: { orgId: string | null }) {
 
 /** Cajas abiertas ahora: quién atiende, desde cuándo y cuánto lleva (revisor, 25-12). */
 function Abiertas({ orgId }: { orgId: string | null }) {
+  const nuevo = usePanelNuevo();
   const q = useCajasAbiertas(orgId);
   const cajas = q.data ?? [];
   return (
@@ -345,9 +368,16 @@ function Abiertas({ orgId }: { orgId: string | null }) {
                 <span className={s.punto} aria-hidden="true" />
                 <div className={s.tx}>
                   <b>{c.terminalName ?? 'Caja'}</b>
-                  <span>
-                    {c.cashierName ?? 'Sin nombre'} · desde {cuando(c.startedAt)}
-                  </span>
+                  {nuevo ? (
+                    <>
+                      <span>{c.cashierName ?? 'Sin nombre'}</span>
+                      <span>Desde {cuando(c.startedAt)}</span>
+                    </>
+                  ) : (
+                    <span>
+                      {c.cashierName ?? 'Sin nombre'} · desde {cuando(c.startedAt)}
+                    </span>
+                  )}
                   {vieja ? (
                     <span className={s.aviso}>
                       Abierta hace{' '}

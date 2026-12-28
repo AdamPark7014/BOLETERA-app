@@ -339,10 +339,14 @@
   }
 
   .marca-l i {
-    width: 4px;
-    height: 16px;
+    width: 20px;
+    height: 8px;
     border-radius: 999px;
-    background: var(--tx);
+    background: repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--tx) 34%, transparent) 0 2px,
+      transparent 2px 5px
+    );
   }
 
   .fevs {
@@ -434,6 +438,8 @@
 
   .fev .pista u {
     display: block;
+    position: relative;
+    z-index: 1;
     height: 100%;
     border-radius: 999px;
     text-decoration: none;
@@ -455,14 +461,29 @@
     background: var(--bad);
   }
 
+  // En el teléfono basta «+12 %»; contra qué se compara se lee en pantallas anchas.
+  @media (max-width: 599px) {
+    .ventas .enc .contra {
+      display: none;
+    }
+
+    .ventas .enc h2 {
+      white-space: nowrap;
+    }
+  }
+
   .fev .pista s {
     position: absolute;
-    // Una raya dentro de la barra, no una perilla.
+    // Lo esperado a hoy: un tramo tenue debajo de lo vendido, no una raya suelta.
     top: 0;
     bottom: 0;
-    width: 2px;
-    margin-left: -1px;
-    background: var(--tx);
+    left: 0;
+    border-radius: 999px;
+    background: repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--tx) 34%, transparent) 0 2px,
+      transparent 2px 5px
+    );
     text-decoration: none;
   }
 

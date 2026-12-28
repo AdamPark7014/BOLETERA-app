@@ -495,7 +495,7 @@ function Tarjeta({
               aria-label={`${pct} vendido${pintado.esperado != null ? `, se esperaba ${pintado.esperado} %` : ''}`}
             >
               <u style={{ width: `${o.pct}%` }} />
-              {pintado.esperado != null ? <s style={{ left: `${pintado.esperado}%` }} /> : null}
+              {pintado.esperado != null ? <s style={{ width: `${pintado.esperado}%` }} /> : null}
             </div>
           </>
         )}

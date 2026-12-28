@@ -535,3 +535,19 @@ a.cifra:focus-visible {
     max-width: 480px;
   }
 }
+
+// Panel nuevo en computadora: dos recintos por renglón; uno solo dejaba medio monitor vacío.
+@media (min-width: 1600px) {
+  :global([data-marco-unico]) .compacta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    > .encabezado {
+      grid-column: 1 / -1;
+    }
+
+    > .fila:nth-child(odd) {
+      border-left: 1px solid var(--v4-line);
+    }
+  }
+}

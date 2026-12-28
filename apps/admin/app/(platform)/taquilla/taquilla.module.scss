@@ -324,7 +324,7 @@
   padding: 0;
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 0 24px;
 }
 .caja {
@@ -478,5 +478,41 @@
   &:focus-visible {
     outline: 2px solid var(--v4-gold);
     outline-offset: 2px;
+  }
+}
+
+// Panel nuevo: lo que debía haber y lo que se contó, cada uno en su columna.
+:global([data-marco-unico]) .fila {
+  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(104px, 1fr)) 132px;
+}
+@container (max-width: 620px) {
+  :global([data-marco-unico]) .filaCab {
+    display: none;
+  }
+  :global([data-marco-unico]) .etq {
+    display: block;
+  }
+  // Medias columnas: caja y resultado se reparten el renglón de arriba; las tres cifras, el de abajo.
+  :global([data-marco-unico]) .fila {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    .tx,
+    .fin {
+      grid-row: 1;
+      grid-column: 1 / span 3;
+    }
+    .fin {
+      grid-column: 4 / span 3;
+    }
+    .cifra {
+      grid-row: 2;
+      grid-column: span 2;
+      align-self: start;
+    }
+  }
+}
+// En laptop las reglas van debajo: los cortes necesitan todo el ancho para leerse como tabla.
+@media (max-width: 1500px) {
+  :global([data-marco-unico]) .rej {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

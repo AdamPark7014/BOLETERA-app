@@ -67,7 +67,11 @@ export default function MarcoUnico({
   const modulo =
     base.find((b) => b.href === ruta) ??
     (conPestanas
-      ? base.find((b) => b.soloLateral && pestanas.some((h) => h.href.split('?')[0] === b.href))
+      ? base.find(
+          (b) =>
+            (b.soloLateral || b.href === '/reports') &&
+            pestanas.some((h) => h.href.split('?')[0] === b.href)
+        )
       : undefined);
   // En el teléfono esos módulos viven en «Más»: ahí se enciende «Más» (con barra lateral, <Marco> deja solo el módulo).
   const barra = modulo

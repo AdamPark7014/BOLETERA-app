@@ -41,4 +41,13 @@ test('un módulo no repite como pestaña lo que ya es botón de la barra', () =>
     pestanasPropias([p('/orders?estado=1'), p('/resale')], otros, '/orders').map((x) => x.href),
     ['/orders?estado=1', '/resale']
   );
+  // Dinero lleva las mismas pestañas en Liquidaciones y en Reportes.
+  for (const ruta of ['/payouts', '/reports']) {
+    assert.deepEqual(
+      pestanasPropias([p('/payouts'), p('/reports')], [...otros, '/reports'], ruta).map(
+        (x) => x.href
+      ),
+      ['/payouts', '/reports']
+    );
+  }
 });

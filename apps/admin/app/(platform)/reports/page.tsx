@@ -331,9 +331,15 @@ function ReportesBody() {
             >
               <V4Icon name="download-simple" size={18} />
               <span className={s.etiquetaLarga}>
-                {exportando ? 'Preparando archivo' : 'Exportar ventas (CSV)'}
+                {exportando
+                  ? 'Preparando archivo'
+                  : nuevo
+                    ? 'Descargar para Excel'
+                    : 'Exportar ventas (CSV)'}
               </span>
-              <span className={s.etiquetaCorta}>{exportando ? 'Preparando' : 'CSV'}</span>
+              <span className={s.etiquetaCorta}>
+                {exportando ? 'Preparando' : nuevo ? 'Excel' : 'CSV'}
+              </span>
             </V4Button>
           ) : null
         }
@@ -589,7 +595,7 @@ function Cambio({
   if (parte > 999) {
     return (
       <span className={s.cambio}>
-        Eran <b>{escribir(antes)}</b> en los {dias} anteriores
+        {antes === 1 ? 'Era' : 'Eran'} <b>{escribir(antes)}</b> en los {dias} anteriores
       </span>
     );
   }

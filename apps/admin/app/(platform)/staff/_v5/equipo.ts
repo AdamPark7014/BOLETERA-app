@@ -150,6 +150,24 @@ export function resumenCambios(
   return cambios.map((p) => `${nombreCompleto(p)}: ${nombreRol(borrador[p.id] ?? '')}`).join(' · ');
 }
 
+/** En el panel nuevo se dice cuántos entran: promotores y afiliados son del equipo, pero no abren el panel. */
+export function textoConteoNuevo(personas: Persona[], entran: (rol: string) => boolean): string {
+  const activas = personas.filter((p) => p.activa);
+  const total = `${activas.length} ${activas.length === 1 ? 'persona' : 'personas'}`;
+  const dentro = activas.filter((p) => entran(p.rol)).length;
+  return dentro === activas.length ? total : `${total} · ${dentro} entran al panel`;
+}
+
+/** Por nombre, correo o rol, sin acentos ni mayúsculas. */
+export function filtrarPersonas(personas: Persona[], q: string): Persona[] {
+  const llano = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  const busca = llano(q);
+  if (!busca) return personas;
+  return personas.filter((p) =>
+    llano(`${nombreCompleto(p)} ${p.email} ${nombreRol(p.rol)}`).includes(busca)
+  );
+}
+
 export function textoConteo(cantidad: number): string {
   return `${cantidad} ${cantidad === 1 ? 'persona' : 'personas'} con acceso al panel`;
 }

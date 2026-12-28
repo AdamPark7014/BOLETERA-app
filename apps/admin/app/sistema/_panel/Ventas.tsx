@@ -94,8 +94,10 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
   const ruta = evento ? `/events/${evento}` : '/orders';
   const seleccion = params.get('orden');
   const estado = ESTADOS.find((e) => e === params.get('estado')) ?? '';
-  const periodo: DashboardRangeKey =
-    PERIODOS.find((p) => p.clave === params.get('periodo'))?.clave ?? 'today';
+  // Sin ventas hoy abre en los últimos 7 días, igual que Hoy: una lista vacía no sirve. «Hoy» sigue a un toque.
+  const [sinHoy, setSinHoy] = useState(false);
+  const pedido = PERIODOS.find((p) => p.clave === params.get('periodo'))?.clave;
+  const periodo: DashboardRangeKey = pedido ?? (sinHoy ? '7d' : 'today');
   const [canal, setCanal] = useState('');
   const [texto, setTexto] = useState('');
   const [consulta, setConsulta] = useState('');
@@ -155,6 +157,11 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
   });
   const filas = useMemo(() => ventas.data?.pages.flatMap((p) => p.filas) ?? [], [ventas.data]);
   const total = ventas.data?.pages[0]?.total ?? null;
+  const vacioHoy =
+    !pedido && porPeriodo && !canal && periodo === 'today' && ventas.data != null && !filas.length;
+  useEffect(() => {
+    if (vacioHoy) setSinHoy(true);
+  }, [vacioHoy]);
   const lugares = useMemo(
     () => new Map(ventas.data?.pages.flatMap((p) => p.lugares) ?? []),
     [ventas.data]
@@ -234,7 +241,11 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
       ) : (
         <Cabecera
           titulo={eventId ? 'Ventas del evento' : 'Ventas'}
-          sub={`Hoy, ${fechaLarga(new Date()).replace(',', '')}`}
+          sub={
+            sinHoy && !pedido
+              ? 'Hoy va en cero · últimos 7 días'
+              : `Hoy, ${fechaLarga(new Date()).replace(',', '')}`
+          }
           atras={
             eventId ? (
               <Link href={`/events/${eventId}`} className="circ" aria-label="Volver al evento">
@@ -282,7 +293,7 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
                 type="button"
                 className={p.clave === periodo ? 'on' : undefined}
                 aria-pressed={p.clave === periodo}
-                onClick={() => cambiarUrl({ periodo: p.clave === 'today' ? null : p.clave })}
+                onClick={() => cambiarUrl({ periodo: p.clave })}
               >
                 {p.texto}
               </button>

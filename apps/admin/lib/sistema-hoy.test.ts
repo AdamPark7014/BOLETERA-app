@@ -173,10 +173,10 @@ test('hace cuánto y cuándo ya es viejo', () => {
 
 test('el avance del evento usa los cortes del API', () => {
   const e = { vendidos: 10, empieza: '2027-01-20T02:00:00Z' };
-  const cerca = { vendidos: 10, empieza: '2026-12-30T02:00:00Z' };
+  const cerca = { vendidos: 10, empieza: '2026-12-28T02:00:00Z' };
   const con = (paceDelta: number, evento = e) =>
     ritmoDe({ paceDelta, expectedPace: 0.5 }, true, evento, AHORA).texto;
-  // El rojo se guarda para la última semana: con tiempo por delante se vigila.
+  // El rojo se guarda para hoy, mañana y pasado: con tiempo por delante se vigila.
   assert.equal(con(-0.85, cerca), 'Urge vender');
   assert.equal(con(-0.85), 'Vigilar');
   assert.equal(con(-0.2, cerca), 'Vigilar');
@@ -204,7 +204,7 @@ test('sin ventas o sin con qué comparar, nunca en verde ni azul', () => {
   });
 });
 
-test('sin vender nada: rojo en la última semana si ya debía llevar 30 %, ámbar si aún hay tiempo', () => {
+test('sin vender nada: rojo hasta pasado mañana, ámbar en la semana si ya debía llevar 30 %', () => {
   const con = (expectedPace: number, empieza: string) => {
     const r = ritmoDe(
       { paceDelta: -expectedPace, expectedPace },
@@ -215,9 +215,11 @@ test('sin vender nada: rojo en la última semana si ya debía llevar 30 %, ámba
     return `${r.texto} ${r.tono}`;
   };
   const lejos = '2027-01-20T02:00:00Z';
-  const cerca = '2026-12-30T02:00:00Z';
+  const cerca = '2026-12-28T02:00:00Z';
+  const estaSemana = '2026-12-30T02:00:00Z';
   assert.equal(con(0.4, cerca), 'Urge vender bad');
-  assert.equal(con(0.2, cerca), 'Sin ventas aún warn');
+  assert.equal(con(0.4, estaSemana), 'Sin ventas aún warn');
+  assert.equal(con(0.2, estaSemana), 'Sin ventas aún warn');
   assert.equal(con(0.4, lejos), 'Sin ventas aún warn');
   assert.equal(con(0.05, lejos), 'Sin ventas aún gris');
 });
