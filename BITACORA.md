@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12 11:21 UTC 2026 · claude-code (hilo de caja) · Publicada en el servidor: ac53e579
+
+- **Sí de Adam (28-12 07:40 UTC):** «Si», a la pregunta de publicar ac53e579 con dos tablas nuevas, sin encender la tienda nueva, el panel nuevo ni el cobro real, aceptando que el panel de hoy está calificado 6 de 10.
+- **Antes:** CI 52248259115, Táctil 52248259156 e imagen 52248406808 en verde; copia externa del 28-12 a las 10:32 UTC, bien.
+- **Publicación (10:34 a 10:36 UTC):** migración `20261228010000_pos_impresion`, API y después tienda, panel, taquilla, worker y portero. Reemplaza a fccfdd4a, que se conserva para regresar.
+- **En vivo:** seis servicios sin reinicios ni errores; mismas órdenes, boletos y cuentas; interruptores y cobro real apagados. Tienda, evento, carrito, recintos, ayuda y las entradas de panel y taquilla abren a 390 y 1536; `/categoria/conciertos` lleva a Conciertos. No se entró al panel con sesión.
+- **Fuera de esta versión:** el cierre de cajas abiertas (f8f57306) y la cuarta tanda del panel. Publicarlos necesita otro sí.
+
 ## 28-12-2026 11:07 UTC · claude-code (hilo de impresión) · Capturas de iPhone de imprimir e impresoras, vistas
 
 - **Corrida 52266311114, sobre `61332903`:** las seis pantallas (imprimir, sin respuesta de la impresora, lista, ficha arriba y abajo, alta) en tamaño normal y con letra grande. A ojo, nada cortado ni encimado y las hojas iguales a las demás.
