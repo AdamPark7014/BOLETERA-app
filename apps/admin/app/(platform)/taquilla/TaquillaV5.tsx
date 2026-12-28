@@ -10,6 +10,7 @@ import { AnonymousView, useSession } from '../events/_shared/api-state';
 import { IconoModulo } from '../_v5/IconoModulo';
 import { entero } from '../_v5/numeros';
 import { dinero } from '../events/_v5/util';
+import { usePanelNuevo } from '../../sistema/_panel/contexto';
 import { DECIDE_PENDIENTES, PendientesSinRed } from './PendientesSinRed';
 import s from './taquilla.module.scss';
 
@@ -98,6 +99,8 @@ function cuando(iso?: string | null): string {
 /** Módulo Taquilla del panel (maqueta 24-12): abrir la taquilla, los cortes de caja y las reglas del corte. */
 export function TaquillaV5() {
   const session = useSession();
+  // Panel nuevo: aquí se administran las cajas; vender es del perfil de taquilla.
+  const nuevo = usePanelNuevo();
   if (session.status === 'anonymous') return <AnonymousView />;
   const role = session.role;
   const orgId = session.orgId;
@@ -110,13 +113,15 @@ export function TaquillaV5() {
     <div className={s.pila}>
       <header className={s.cabecera}>
         <div>
-          <h1 className={s.h1}>Taquilla</h1>
+          <h1 className={s.h1}>{nuevo ? 'Cajas' : 'Taquilla'}</h1>
           <p className={s.sub}>Cortes de caja y reglas para cerrar turno.</p>
         </div>
-        <a className={s.btnPrim} href={`${TAQUILLA_URL}/venta`} target="_blank" rel="noreferrer">
-          <IconoModulo id="vender" size={22} />
-          Abrir taquilla
-        </a>
+        {nuevo ? null : (
+          <a className={s.btnPrim} href={`${TAQUILLA_URL}/venta`} target="_blank" rel="noreferrer">
+            <IconoModulo id="vender" size={22} />
+            Abrir taquilla
+          </a>
+        )}
       </header>
       {DECIDE_PENDIENTES.has(role ?? '') && session.token ? (
         <PendientesSinRed orgId={orgId} />

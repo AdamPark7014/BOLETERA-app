@@ -9,6 +9,7 @@ import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { ListaCabecera } from '../../_listas/ListaCabecera';
 import { Pantalla, useCarga } from '../../_listas/Pantalla';
 import { Buscador, iniciales, panel } from '../../_listas/Panel';
+import { usePanelNuevo } from '../../../sistema/_panel/contexto';
 import { tipoCliente } from './salas';
 import s from './salas.module.scss';
 
@@ -24,6 +25,7 @@ export function ClientesPantalla() {
 
 function Cuerpo() {
   const sesion = useSession();
+  const nuevo = usePanelNuevo();
   const { datos, error, cargando, reintentar } = useCarga<Client[]>(sesion, true, (token) =>
     salas.clients(token)
   );
@@ -34,7 +36,7 @@ function Cuerpo() {
   return (
     <Pantalla
       etiqueta="Clientes"
-      titulo="Salas y accesos"
+      titulo={nuevo ? 'Mensajes' : 'Salas y accesos'}
       sesion={sesion}
       permiso
       error={error}
@@ -44,7 +46,7 @@ function Cuerpo() {
       {datos ? (
         <div className={panel.pila}>
           <ListaCabecera
-            titulo="Salas y accesos"
+            titulo={nuevo ? 'Mensajes' : 'Salas y accesos'}
             subtitulo="Cada cliente con sus salas y sus accesos."
           />
           <div className={s.busqueda}>

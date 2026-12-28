@@ -20,6 +20,12 @@ const PANTALLAS: Record<string, Capability> = {
   'admin.reportes': 'reports.view',
   'admin.liquidaciones': 'payouts.view',
   'admin.conciliacion': 'finance.view',
+  'admin.comisiones': 'billing.view',
+  'admin.facturacion': 'billing.view',
+  'admin.equipo': 'team.view',
+  'admin.artistas': 'artists.view',
+  'admin.promotores': 'org.manage',
+  'admin.marca': 'settings.branding',
 };
 
 // MARKETING, AUDITOR y SUPPORT no entran todavía al panel; el promotor usa /promotor.

@@ -61,6 +61,8 @@ export type Capability =
   | 'boxoffice.operate'
   /** Equipo, invitaciones y claves de API. */
   | 'org.manage'
+  /** Consultar quién está en el equipo, sin cambiarlo. */
+  | 'team.view'
   /** Bitácora de auditoría. */
   | 'audit.view'
   /** Configuración de pasarela de pago. */
@@ -139,6 +141,7 @@ const MATRIX: Record<Role, Capability[]> = {
     'access.scan',
     'reports.view',
     'artists.view',
+    'team.view',
   ],
 
   /**
@@ -167,6 +170,7 @@ const MATRIX: Record<Role, Capability[]> = {
     'access.scan',
     'boxoffice.operate',
     'org.manage',
+    'team.view',
     'audit.view',
     'settings.payments',
     'settings.branding',
@@ -225,6 +229,7 @@ export function canAccessBackoffice(role: string | null | undefined): boolean {
 export const CAPABILITY_LABELS: Record<Capability, string> = {
   'dashboard.view': 'Resumen de operación',
   'events.view': 'Ver eventos',
+  'team.view': 'Consultar el equipo',
   'events.manage': 'Crear y editar eventos',
   'orders.view': 'Ver órdenes',
   'orders.refund': 'Reembolsar órdenes',

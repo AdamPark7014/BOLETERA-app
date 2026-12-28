@@ -23,6 +23,7 @@ test('cada módulo tiene color e íconos en claro y oscuro', () => {
     '/season',
     '/staff',
     '/scanner',
+    '/clientes',
   ]) {
     const id = iconoDeRuta(ruta);
     assert.ok(css.includes(`${id} #`), `sin color: ${id}`);

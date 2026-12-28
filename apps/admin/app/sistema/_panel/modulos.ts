@@ -27,6 +27,16 @@ const MODULO_DE: Readonly<Record<string, Modulo>> = {
   '/payouts': 'admin.liquidaciones',
   '/dinero/conciliacion': 'admin.conciliacion',
   '/clientes': 'admin.salas',
+  '/dinero/comisiones': 'admin.comisiones',
+  '/dinero/cargos': 'admin.comisiones',
+  '/dinero/iva': 'admin.comisiones',
+  '/billing/cfdi': 'admin.facturacion',
+  '/staff': 'admin.equipo',
+  '/taquilla': 'admin.cajas',
+  '/artistas': 'admin.artistas',
+  '/promotores': 'admin.promotores',
+  '/season': 'admin.abonos',
+  '/settings/content': 'admin.marca',
   '/scanner': 'puerta.escanear',
 };
 

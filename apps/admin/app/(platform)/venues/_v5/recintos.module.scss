@@ -514,8 +514,14 @@ a.cifra:focus-visible {
   .barra {
     flex-wrap: nowrap;
     gap: 8px;
-    > * {
+    > :first-child {
+      flex: 1 1 0;
       min-width: 0;
+    }
+    // El nombre del filtro va entero en su renglón; quien cede ancho es el buscador.
+    > :last-child {
+      flex: none;
+      white-space: nowrap;
     }
   }
 }

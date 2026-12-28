@@ -50,8 +50,8 @@ export function EquipoPantalla() {
 
 function Cuerpo() {
   const sesion = useSession();
-  // SUPER_ADMIN tiene todas las capacidades. ADMIN es quien ya tiene `org.manage`.
-  const permiso = sesion.status !== 'loading' && hasCapability(sesion.role, 'org.manage');
+  // El gerente de recinto consulta quién está; invitar, cambiar roles y dar de baja es de la administración.
+  const permiso = sesion.status !== 'loading' && hasCapability(sesion.role, 'team.view');
   const { datos, error, cargando, reintentar } = useCarga<Persona[]>(
     sesion,
     permiso,
@@ -95,6 +95,7 @@ function Contenido({
   onRecargar: () => void;
 }) {
   const yo = decodeToken(token)?.sub ?? null;
+  const administra = hasCapability(rol, 'org.manage');
   const roles = rolesQueSePuedenDar(rol);
   const [borrador, setBorrador] = useState<Record<string, string>>(() =>
     Object.fromEntries(personas.map((p) => [p.id, p.rol]))
@@ -186,10 +187,12 @@ function Contenido({
         titulo="Equipo"
         subtitulo={textoConteo(personas.length)}
         accion={
-          <V4Button variant="primary" onClick={() => setAbrirInvitar(true)}>
-            <V4Icon name="plus" size={18} />
-            Invitar
-          </V4Button>
+          administra ? (
+            <V4Button variant="primary" onClick={() => setAbrirInvitar(true)}>
+              <V4Icon name="plus" size={18} />
+              Invitar
+            </V4Button>
+          ) : undefined
         }
       />
       {errorGuardar ? <Aviso tono="malo">{errorGuardar}</Aviso> : null}
@@ -217,7 +220,7 @@ function Contenido({
                   const actual = borrador[p.id] ?? p.rol;
                   const caps = isKnownRole(actual) ? capabilitiesFor(actual) : [];
                   const sucio = actual !== p.rol;
-                  const editable = puedeModificar(rol, yo, p);
+                  const editable = administra && puedeModificar(rol, yo, p);
                   const nombre = nombreCompleto(p);
                   return (
                     <tr key={p.id} data-baja={p.activa ? undefined : 'true'}>
@@ -299,20 +302,22 @@ function Contenido({
                 })}
               </tbody>
             </table>
-            <div className={panel.guardaBarra} data-sucio={cambios.length > 0 ? 'true' : 'false'}>
-              <p aria-live="polite">
-                {cambios.length > 0
-                  ? `${cambios.length} ${cambios.length === 1 ? 'cambio' : 'cambios'} sin guardar`
-                  : (aviso ?? 'Cambia un rol para guardar')}
-              </p>
-              <V4Button
-                variant="primary"
-                disabled={cambios.length === 0 || guardando}
-                onClick={() => void guardar()}
-              >
-                {guardando ? 'Guardando' : 'Guardar cambios'}
-              </V4Button>
-            </div>
+            {administra ? (
+              <div className={panel.guardaBarra} data-sucio={cambios.length > 0 ? 'true' : 'false'}>
+                <p aria-live="polite">
+                  {cambios.length > 0
+                    ? `${cambios.length} ${cambios.length === 1 ? 'cambio' : 'cambios'} sin guardar`
+                    : (aviso ?? 'Cambia un rol para guardar')}
+                </p>
+                <V4Button
+                  variant="primary"
+                  disabled={cambios.length === 0 || guardando}
+                  onClick={() => void guardar()}
+                >
+                  {guardando ? 'Guardando' : 'Guardar cambios'}
+                </V4Button>
+              </div>
+            ) : null}
           </>
         )}
       </Tarjeta>

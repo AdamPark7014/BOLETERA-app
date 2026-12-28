@@ -137,12 +137,14 @@ const TARJETAS: readonly Tarjeta[] = [
 const CORTO: Readonly<Record<string, string>> = {
   '/automations': 'Automati\u00adzaciones',
   '/campaigns': 'Campañas',
+  '/clientes': 'Mensajes',
   '/dinero/cargos': 'Cargos',
   '/lo-tuyo': 'Pendientes',
   '/maps': 'Planos',
   '/settings/content': 'Sitio web',
   '/settings/organization': 'Ajustes',
   '/staff': 'Equipo',
+  '/taquilla': 'Cajas',
 };
 
 const PUERTAS = { id: 'puertas', label: 'Puertas', href: '/access-control' };
