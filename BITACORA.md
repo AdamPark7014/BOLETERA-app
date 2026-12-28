@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 14:09 UTC · claude-code (hilo de impresión) · iPhone: «Dar el boleto» con letra grande, visto
+
+- **`7b4c2a34`:** con letra grande «Guardar» va debajo del correo, a todo el ancho, y el botón dice «Mandar boletos» completo.
+- **Capturas, corrida 52294031156 ✓:** hoja y QR con letra grande vistos a ojo; botones completos y nada encimado. El campo del correo queda fuera de cuadro en las dos capturas, así que esa parte no se vio.
+- **Paridad:** Android no aplica (ya lo tenía así, revisado en código); web y API no aplican.
+- **Pendiente:** sin cambios (apps nuevas en los teléfonos, impresora real, capataz automático, Android con letra 2.0).
+
 ## 28-12-2026 12:35 UTC · claude-code (hilo de la tienda y el panel) · segunda tanda de los revisores
 
 - **Tienda nueva** (`db8a35f5` y la subida de este bloque): cada color del recinto dice su precio; la zona con vista limitada lo avisa al elegir y al pagar, y «Mejor lugar» ya no la propone; al pagar, evento, fecha y asientos van arriba en teléfono y tableta, y el total con «Pagar» se ve sin bajar en laptop. Portada: destacados en orden de fecha (si no hay `TIENDA_PORTADA`), calendario con el mes siguiente completo y la preventa dice de qué función es.
