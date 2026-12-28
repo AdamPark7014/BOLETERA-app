@@ -397,13 +397,13 @@
     display: block;
     height: 100%;
     border-radius: 6px;
-    background: var(--v4-tx, #0b0b0f);
+    background: var(--v4-meter, var(--v4-tx, #0b0b0f));
     transition: width var(--v4-t-3, 360ms) var(--v4-ease, ease);
   }
 }
 
 .meterGold > i {
-  background: var(--v4-gold, #a68a6b);
+  background: var(--v4-meter, var(--v4-gold, #a68a6b));
 }
 
 .meterThick {

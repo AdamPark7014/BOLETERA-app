@@ -67,6 +67,10 @@ $modulos: (
   }
 }
 
+.bts.panel :is(.lateral, .riel) {
+  z-index: 1;
+}
+
 // ------------------------------------------------------------------ la pantalla
 // El color cae desde arriba detrás del encabezado y se va antes de las tarjetas.
 .bts.panel > main,
@@ -82,7 +86,8 @@ $modulos: (
     right: 0;
     left: 0;
     height: 380px;
-    background: linear-gradient(180deg, var(--velo) 72px, transparent);
+    // `border-image` pinta fuera de la caja sin estirar la página: en monitores el color llega de lado a lado.
+    border-image: linear-gradient(180deg, var(--velo) 72px, transparent) fill 0 / 0 / 0 100vw;
     pointer-events: none;
   }
 }
@@ -95,6 +100,7 @@ $modulos: (
 // Las pantallas de siempre abren su propio V4Root adentro y ahí se vuelven a declarar los colores.
 [data-marco-unico][class*=' m-'][class*=' m-'],
 [data-marco-unico][class*=' m-'] [data-v4-theme] {
+  --v4-meter: var(--mod-deg);
   --v4-cta: var(--mod);
   --v4-cta-hover: color-mix(in srgb, var(--mod) 86%, #000);
   --v4-on-cta: #fff;
