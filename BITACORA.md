@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 00:20 UTC · claude-code (hilo de la tienda y el panel) · Segundo bloque: Reportes, Calendario, Eventos y ficha del panel; Artistas, ciudad y categoría de la tienda
+
+- **Panel nuevo (apagado), `8b636169`, `47b8b789`, `62a4fe7b`, `5e1b42d7`:** Calendario con el estado de cada evento en color; Reportes compara venta, órdenes y promedio contra el periodo anterior; Eventos dice «Urge vender» en vez de «Atrasado» y enseña los tres filtros en teléfono; la ficha dice cuántos boletos va arriba o abajo de lo esperado; en teléfono se enciende «Más» en Clientes, Calendario, Recintos y Reportes.
+- **Tienda nueva (apagada), `21fe6db4`, `2fd2b96a`:** ciudad y categoría enseñan eventos desde la primera pantalla; Artistas con buscador propio (`/artistas?q=`); Buscar filtra por mes de todo el año.
+- **API, `21fe6db4`:** la búsqueda ofrece 11 meses siguientes (antes menos). Sin migración; la tienda esconde los vacíos. Android e iOS: por revisar que su filtro de fecha esconda también los meses sin eventos.
+- **Pruebas locales:** tienda 284, panel 249, descubrimiento 45, tipos limpios en las tres. Visto a ojo en 390 y 1366; ciudad también en 820 y Artistas en 1920.
+- **Pendiente:** ronda nueva de revisores y calificación. No se publicó ni se encendió nada.
+
 ## 27-12-2026 00:02 UTC · claude-code (hilo de la app móvil) · Pagos en Android, códigos de preventa y textos claros
 
 - **Android, «Más › Pagos» (nuevo, lo tenía solo iPhone):** lo que se debe a organizadores y a quien revendió. Administración pone en proceso y marca pagado; Finanzas consulta los de organizadores y marca los depósitos de reventa. La app no mueve dinero; cada marca es un solo intento, sin reintento automático. Reglas en `data/PagosAdmin.kt`, pantalla en `ui/v4/V4AdminPagos.kt`.
