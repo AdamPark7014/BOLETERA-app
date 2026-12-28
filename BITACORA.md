@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 05:39 UTC · claude-code (hilo de la tienda y el panel) · Tercera tanda del panel
+
+- **Revisores nuevos sobre 56 capturas:** teléfono 5.5, tablet 4, laptop 6, monitor 6.5. Lo corregido, en el commit anterior a esta nota (panel nuevo, apagado).
+- **Hoy y Ventas:** un cambio mayor a 300 % se enseña como «Antes $X»; «Neto» solo sale si es distinto de lo vendido; ventas agrupadas por día, con el evento como título cuando no hay comprador, y el buscador siempre a la vista.
+- **Reembolsos:** lo pendiente arriba, con «Vencida» o los días hábiles que quedan (`plazoDe`). **Liquidaciones:** avisa si falta la cuenta de depósito.
+- **Artistas:** carteles con foto en tablet y computadora, y «Subir foto» (`POST admin/media/images`). En `.claro` del marco el botón principal toma el color del módulo (`--mod-deg`).
+- **Pruebas:** panel 253, tipos limpios. La subida de la foto no se probó contra una API con esa ruta.
+- **Pendiente:** cerrar cajas desde el panel, ventas por evento en Reportes, tienda (capturas y revisores nuevos). No se publicó ni se encendió nada.
+
 ## 28-12-2026 05:28 UTC · claude-code (hilo de la app móvil) · Android: sin franja gris junto al reloj y color en las pantallas de la cuenta
 
 - **Franja gris:** en Reventa, Transferencias, Abonos y Membresía el color empezaba debajo de la barra de estado, porque ese margen lo ponía el marco. Ahora lo pone cada pantalla y el color llega hasta arriba (`pintaBajoElReloj` en `MainActivity.kt`).
