@@ -69,11 +69,16 @@ export default function MarcoUnico({
   // Dentro de un evento u otra ficha ya hay pestañas propias: las del módulo solo salen en sus listas.
   const conPestanas = pestanas.length > 1 && pestanas.some((h) => h.href.split('?')[0] === ruta);
   // El módulo de la barra al que pertenece esta pantalla: queda encendido también en sus otras pestañas, y sin flecha
-  // de regreso, porque ya se está en él.
+  // de regreso, porque ya se está en él. Calendario no: comparte pestañas con Analítica, pero no es su módulo.
   const modulo =
     base.find((b) => b.href === ruta) ??
     (conPestanas
-      ? base.find((b) => b.soloLateral && pestanas.some((h) => h.href.split('?')[0] === b.href))
+      ? base.find(
+          (b) =>
+            b.soloLateral &&
+            b.href !== '/calendar' &&
+            pestanas.some((h) => h.href.split('?')[0] === b.href)
+        )
       : undefined);
   // En el teléfono esos módulos viven en «Más»: ahí se enciende «Más» (con barra lateral, <Marco> deja solo el módulo).
   const barra = modulo

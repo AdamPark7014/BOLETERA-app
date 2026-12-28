@@ -17,6 +17,7 @@ import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { Segment } from '../events/_ticket/controls';
 import styles from '../events/_ticket/frame.module.scss';
 import { formatCount, formatWhen } from '../events/_ticket/read';
+import { claveDiaMx, diaMesAnio } from '../_listas/fechas';
 import { usePanelNuevo } from '../../sistema/_panel/contexto';
 import own from './analytics.module.scss';
 
@@ -76,6 +77,12 @@ function day(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
   return uiDateLong(date);
+}
+
+/** «28 dic 2026» en hora de México. */
+function diaCorto(value: string): string {
+  const clave = claveDiaMx(value);
+  return clave ? diaMesAnio(clave) : '—';
 }
 
 export default function AnalyticsPage() {
@@ -157,9 +164,11 @@ function AnaliticaBody() {
         <p className={styles.quiet}>
           Ventas {phrase}
           {data?.dateRange
-            ? ` · ${day(data.dateRange.startDate)} – ${day(data.dateRange.endDate)}`
+            ? nuevo
+              ? ` · ${diaCorto(data.dateRange.startDate)} – ${diaCorto(data.dateRange.endDate)}`
+              : ` · ${day(data.dateRange.startDate)} – ${day(data.dateRange.endDate)}`
             : ''}
-          {data?.name ? ` · ${data.name}` : ''}
+          {!nuevo && data?.name ? ` · ${data.name}` : ''}
         </p>
       </header>
       <div className={own.toolbar}>
@@ -207,7 +216,7 @@ function AnaliticaBody() {
                     </div>
                     <span />
                     <Link className={own.link} href={`/events/${event.id}/analytics`}>
-                      Ver embudo y enlaces
+                      {nuevo ? 'Ver embudo' : 'Ver embudo y enlaces'}
                     </Link>
                   </div>
                 ))}

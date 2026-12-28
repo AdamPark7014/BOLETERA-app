@@ -177,3 +177,63 @@
 .eventRow .link {
   white-space: normal;
 }
+
+// Panel nuevo: el color del módulo en lo elegido y en las barras; en teléfono las tres cifras van en un solo bloque.
+:global([data-marco-unico]) {
+  .seg [role='radio'][aria-checked='true'] {
+    background: var(--mod-deg, var(--text));
+    color: #fff;
+  }
+
+  .bar span {
+    background: var(--mod-deg, var(--text));
+  }
+
+  .kpiMain {
+    border-color: transparent;
+    background: var(--mod-deg, var(--card));
+
+    span,
+    small,
+    strong {
+      color: #fff;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .kpis {
+      gap: 0;
+    }
+
+    .kpiMain {
+      margin-bottom: 12px;
+    }
+
+    .kpi:not(.kpiMain) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 2px 12px;
+      align-items: baseline;
+      padding: 14px 20px;
+      border-radius: 0;
+
+      strong {
+        grid-row: 1 / 3;
+        grid-column: 2;
+        align-self: center;
+        font-size: 18px;
+      }
+
+      &:nth-child(2) {
+        border-radius: 16px 16px 0 0;
+      }
+
+      &:nth-child(3) {
+        border-block: 0;
+      }
+
+      &:last-child {
+        border-radius: 0 0 16px 16px;
+      }
+    }
+  }
+}

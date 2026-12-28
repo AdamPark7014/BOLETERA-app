@@ -340,6 +340,7 @@ function Devolucion({
           {tieneDetalle ? (
             <details className={`${panel.mas} ${panel.soloEscritorio}`}>
               <summary>Ver detalle</summary>
+              {pidio ? <p className={s.detalle}>Lo pidió {pidio}</p> : null}
               {d.processedAt ? (
                 <p className={s.detalle}>
                   Cerrado {fechaHoraMx(d.processedAt)}
@@ -356,14 +357,8 @@ function Devolucion({
           <span>{cuandoCorto(d.requestedAt)}</span>
           {pidio ? (
             <span title={pidio}>
-              {/* Un correo largo parte en la arroba, no a media palabra. */}
+              {/* En la columna angosta basta la persona; el correo completo va en «Ver detalle». */}
               por {pidio.split('@')[0]}
-              {pidio.includes('@') ? (
-                <>
-                  @<wbr />
-                  {pidio.slice(pidio.indexOf('@') + 1)}
-                </>
-              ) : null}
             </span>
           ) : null}
         </div>
@@ -399,6 +394,7 @@ function Devolucion({
         {detalleAbierto ? (
           <div className={`${panel.soloTel} ${s.detalleTel}`}>
             {d.eventTitle ? <p className={s.detalle}>Evento: {d.eventTitle}</p> : null}
+            {pidio ? <p className={s.detalle}>Lo pidió {pidio}</p> : null}
             {d.processedAt ? (
               <p className={s.detalle}>
                 Cerrado {fechaHoraMx(d.processedAt)}

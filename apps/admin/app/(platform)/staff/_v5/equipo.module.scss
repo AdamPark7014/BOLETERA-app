@@ -66,6 +66,73 @@
   }
 }
 
+// Panel nuevo en teléfono: el rol va bajo el nombre como texto que se toca, sin caja, y cabe el doble de gente.
+@include tel {
+  :global([data-marco-unico]) .equipo.equipo {
+    .celdaPersona {
+      grid-column: 1 / 3;
+    }
+
+    .celdaAccion {
+      z-index: 1;
+    }
+
+    .celdaRol,
+    .celdaAcceso {
+      margin-block: -8px -12px;
+    }
+
+    .celdaRol {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      padding-left: 52px;
+    }
+
+    .celdaRol select:not([multiple]) {
+      width: auto;
+      max-width: 100%;
+      min-height: 44px;
+      padding: 0 20px 0 0;
+      background-position: right 0 center;
+      font-size: 14px;
+      border-color: transparent;
+      background-color: transparent;
+      color: var(--mod, var(--v4-tx));
+    }
+  }
+  // Sobre negro el color del módulo se aclara para leerse.
+  :global([data-marco-unico][data-v4-theme='dark'])
+    .equipo.equipo
+    .celdaRol
+    select:not([multiple]) {
+    color: color-mix(in srgb, var(--mod, #fff) 45%, #fff);
+  }
+
+  // En 360 px «Supervisor de taquilla» y su flecha caben enteros junto al último acceso.
+  @media (max-width: 380px) {
+    :global([data-marco-unico]) .equipo.equipo {
+      .celdaRol {
+        margin-right: -8px;
+      }
+
+      .celdaRol select:not([multiple]) {
+        padding-right: 16px;
+        font-size: 13px;
+        letter-spacing: -0.01em;
+      }
+
+      .celdaAcceso {
+        font-size: 12px;
+
+        span {
+          font-size: 12px;
+        }
+      }
+    }
+  }
+}
+
 .nadie {
   margin: 0;
   padding: 24px;

@@ -47,7 +47,9 @@ import {
   ListaSinSesion,
 } from '../_listas/ListaEstados';
 import { ListaRoot } from '../_listas/ListaRoot';
+import { downloadBlob, toCsv } from './_lib/download';
 import { BarrasDia } from './_v4/BarrasDia';
+import { COLUMNAS_CORTE, filasDelCorte } from './_v4/corte-csv';
 import { leerReparto, type FilaReparto, type Reparto, type VistaReparto } from './_v4/reparto';
 import s from './_v4/reportes.module.scss';
 
@@ -365,6 +367,32 @@ function ReportesBody() {
     puedeSalida &&
     (!nuevo || (recintos ?? []).some((v) => v.seatsWithPath > 0 || v.clearanceMinutes != null));
   const etiquetaGrafica = `Venta de los últimos ${PERIODO[periodo]}`;
+  // Quien no puede bajar las órdenes (traen correos) descarga el corte que ya está viendo.
+  const bajaCorte = nuevo && !puedeExportar && hayVenta;
+
+  function descargarCorte() {
+    const cortes = filasDelCorte({
+      dias: barras?.barras ?? [],
+      secciones: [
+        {
+          corte: 'Canal',
+          filas: filas.map((f) => ({
+            nombre: channelLabel(f.channel),
+            orders: f.orders,
+            total: f.total,
+          })),
+        },
+        ...(reparto
+          ? [
+              { corte: 'Evento', filas: reparto.evento },
+              { corte: 'Recinto', filas: reparto.recinto },
+              { corte: 'Forma de pago', filas: reparto.pago },
+            ]
+          : []),
+      ],
+    });
+    downloadBlob(`reporte-${DIAS[periodo]}-dias.csv`, toCsv(COLUMNAS_CORTE, cortes));
+  }
 
   return (
     <div className={s.pagina}>
@@ -378,12 +406,12 @@ function ReportesBody() {
               : 'Corte de venta por canal'
         }
         accion={
-          orgId && puedeExportar ? (
+          orgId && (puedeExportar || bajaCorte) ? (
             <V4Button
               variant="secondary"
               className={s.csv}
               disabled={exportando}
-              onClick={() => void exportar()}
+              onClick={() => (puedeExportar ? void exportar() : descargarCorte())}
             >
               <V4Icon name="download-simple" size={18} />
               <span className={s.etiquetaLarga}>
