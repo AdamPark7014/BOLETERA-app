@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 18:51 UTC · claude-code (hilo de la tienda y el panel) · pago, Reportes, Equipo y Analítica
+
+- **Pago, también en la tienda actual** (`bf969d73`): la palomita verde sale solo con un correo bien escrito, y entonces dice a cuál queda ligada la orden; el reloj dice «Te quedan» en teléfono y en computadora; con cinco planes, el pago de contado va arriba y los meses en renglones parejos. Visto a 390 y 1366 con el diseño nuevo encendido.
+- **Reportes** (`bb16216a`): quien ve reportes y no puede bajar las órdenes (Finanzas y el gerente de recinto) descarga el corte que ya está en pantalla: por día, canal, evento, recinto y forma de pago. No lleva correos ni datos de compradores, y la API no abrió ningún permiso.
+- **Equipo en teléfono**: el rol va bajo el nombre, sin caja, y se lee completo también en 360 px y en oscuro.
+- **Analítica**: usa el verde de su módulo, las cifras van en un bloque en teléfono y el menú ya no enciende Calendario.
+- **Reembolsos**: la columna dice quién lo pidió y el correo completo va en «Ver detalle».
+- **Pruebas locales:** tienda 295, panel 267; tipos sin errores. La descarga se probó con pruebas de su contenido; el archivo no se abrió en Excel.
+- **Sin publicar.** Los diseños nuevos siguen apagados.
+
 ## 28-12-2026 18:36 UTC · claude-code (hilo de caja) · 2c93a22f visto en fotos
 
 - Corrida 52356080952 en verde. Vistas las fotos en claro a 1180 y en oscuro a 820: las filas A y B se ven completas sin bajar (la C asoma) y el folio de la venta va en un renglón. No se revisaron a ojo los demás tamaños de esta corrida.
