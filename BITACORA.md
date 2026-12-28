@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 09:30 UTC · claude-code (hilo de impresión) · «Imprimir» a la vista, avisos claros y hojas parejas
+
+- **Android (`36bc501e`, `91fc1e89`, `f461e28d`):** «Imprimir» arriba al dar los boletos y botón «Enviar o imprimir boletos» tras la venta; el tipo de impresora no se corta con letra grande.
+- **iPhone (`8a676d68`, `48e21b92`, `61332903`):** lo mismo, y las hojas de imprimir e impresoras usan `NegHojaMarco` como las demás.
+- **Servidor sin esta función:** las dos apps solo lo avisan, sin «Reintentar» ni «Agregar impresora».
+- **Verificación:** CI completa del primer envío 52217483165; iPhone 52233023923 y 52249105666; Android 52232864440. Capturas de Android 52233578373 y 52237147230 vistas a ojo: imprime con impresora simulada y avisa cuando no contesta.
+- **Pendiente:** ver las capturas nuevas de iPhone (52266311114, en la fila); repetir las de Android con letra 2.0; capataz automático; impresora real; el sí de Adam para la migración `20261228010000_pos_impresion` y la API.
+- **Paridad:** Web no aplica (es el respaldo desde el teléfono) · API hecho, sin publicar · Android hecho · iOS hecho, capturas por revisar.
+
 ## 28-12-2026 09:29 UTC · claude-code (hilo de la app móvil) · Color en lo que seguía gris del equipo, iPhone y Android
 
 - **Capataz a ojo:** 305 capturas de iPhone (52228994765) y siete perfiles de Android (52231836221, 52249842848). Lo gris que quedaba: Perfil, Sala y Accesos del promotor, «Tu cuenta» del administrador y el reporte de cada evento.
