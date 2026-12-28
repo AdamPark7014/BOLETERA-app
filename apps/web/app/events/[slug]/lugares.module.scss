@@ -1312,7 +1312,8 @@ button.vistaVacia {
   --g-gold: #d8b46a;
   --g-gold2: #f0d79c;
   position: relative;
-  height: calc(100svh - var(--bt-hdr, 69px));
+  // `--apartado-barra`: alto del aviso «Lugares apartados», cuando está.
+  height: calc(100svh - var(--bt-hdr, 69px) - var(--apartado-barra, 0px));
   min-height: 520px;
   background: #040405;
   color: #f4f2ee;
@@ -1796,9 +1797,8 @@ button.inmCtl,
     display: block;
     font-size: 16px;
     font-weight: 650;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.25;
+    text-wrap: balance;
   }
 
   span {
@@ -1900,7 +1900,7 @@ button.inmCtl,
 
 @media (max-width: 760px) {
   .inm {
-    height: calc(100svh - var(--bt-hdr, 61px));
+    height: calc(100svh - var(--bt-hdr, 61px) - var(--apartado-barra, 0px));
     min-height: 480px;
   }
 
@@ -2004,7 +2004,7 @@ button.inmCtl,
 // Teléfono: el encabezado del sitio se oculta en la compra (globals.css), así que el recinto toma todo el alto.
 @media (max-width: 720px) {
   .inm {
-    height: 100svh;
+    height: calc(100svh - var(--apartado-barra, 0px));
   }
 }
 
@@ -2112,7 +2112,7 @@ button.inmCtl,
 // entera y «Continuar al pago» quedaba cortado abajo.
 @media (min-width: 721px) {
   :global(html[data-tienda='grande']) .inm {
-    height: calc(100svh - 69px);
+    height: calc(100svh - 69px - var(--apartado-barra, 0px));
   }
 }
 
@@ -2141,8 +2141,9 @@ button.inmCtl,
     flex: 1 1 100%;
   }
 
+  // Vista (92) y separación (12): el nombre llena su renglón y la cantidad baja junto al total.
   .inmTotal .inmVista + .inmLugar {
-    flex: 1 1 0;
+    flex: 1 1 calc(100% - 104px);
   }
 
   .inmTotal .inmMonto {

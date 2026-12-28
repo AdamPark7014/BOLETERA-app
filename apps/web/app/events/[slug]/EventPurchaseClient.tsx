@@ -1831,218 +1831,226 @@ export function EventPurchaseClient({
       </div>
     );
     return (
-      <div id="compra" className={l.inm}>
+      <>
+        {/* Fuera del recinto: tiene su propio renglón y no tapa los mandos del plano. */}
         <HoldStickyBar expiresAt={cartExpiresAt} warnSeconds={120} compact />
-        {/* Hasta medir su alto la escena no se ve: así no salta de 560 px al alto real al cargar. */}
-        <div
-          className={l.inmEscena}
-          ref={escenaInmRef}
-          data-medida={inmAlto == null && view3d ? 'no' : undefined}
-        >
-          {escenaEl}
-        </div>
-
-        <header className={l.inmFila}>
-          {onVolver ? (
-            <button
-              type="button"
-              className={l.inmAtras}
-              aria-label="Volver a la ficha del evento"
-              onClick={onVolver}
-            >
-              <Icono nombre="atras" tam={20} />
-            </button>
-          ) : null}
-          <div className={l.inmEv}>
-            <h1>{eventTitle ?? 'Elegir lugares'}</h1>
-            <p>
-              {fechaFila}
-              {venueName ? (
-                <span className={l.inmRecinto}>{fechaFila ? ` · ${venueName}` : venueName}</span>
-              ) : null}
-            </p>
-          </div>
-          <div className={l.inmSeg} role="group" aria-label="Vista del recinto">
-            <button type="button" aria-pressed={!view3d} onClick={() => setView3d(false)}>
-              Plano
-            </button>
-            <button
-              type="button"
-              aria-pressed={view3d}
-              onClick={() => {
-                setViewer3dError(null);
-                setView3d(true);
-              }}
-              {...AL_ACERCARSE}
-            >
-              3D
-            </button>
-          </div>
-          {offers.length > 1 ? (
-            <button
-              type="button"
-              className={l.inmCtl}
-              aria-expanded={zonasAbiertas}
-              aria-controls="lista-zonas"
-              onClick={() => setZonasAbiertas((v) => !v)}
-            >
-              <span
-                className={l.zbNom}
-                style={{ '--z': puntoSel ?? tones.get(focusedOffer?.id ?? '') } as CSSProperties}
-              >
-                <i aria-hidden="true" />
-                <span>{haySel ? tituloSel : (zonaElegida ?? 'Zonas')}</span>
-              </span>
-              {precioBarra ? <small>{precioBarra}</small> : null}
-            </button>
-          ) : null}
-          {conCantidad ? cantidad(haySel ? l.inmSoloAncho : '') : null}
-        </header>
-
-        {grande && leyenda.length > 1 && colorMode === 'precio' && !panel ? (
-          <ul
-            className={l.inmPrecios}
-            data-total={haySel || undefined}
-            aria-label="Precio de cada color"
+        <div id="compra" className={l.inm}>
+          {/* Hasta medir su alto la escena no se ve: así no salta de 560 px al alto real al cargar. */}
+          <div
+            className={l.inmEscena}
+            ref={escenaInmRef}
+            data-medida={inmAlto == null && view3d ? 'no' : undefined}
           >
-            {leyenda.map((e) => (
-              <li key={e.precio}>
-                <i style={{ background: e.color }} aria-hidden="true" />
-                <span>
-                  {zonasDelPrecio(
-                    offers.filter((o) => offerPrice(o) === e.precio).map((o) => o.name || o.zone)
-                  )}
-                </span>
-                <b>{formatTicketAmount(e.precio)}</b>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-
-        {zonasAbiertas ? (
-          <div className={l.inmZonas}>
-            <p className={l.inmZonasTit}>Zonas y precio final</p>
-            {zonasEl}
+            {escenaEl}
           </div>
-        ) : null}
 
-        {!haySel ? (
-          <div className={l.inmPie}>
-            <p className={l.inmPista} role="status">
-              <i aria-hidden="true" />
-              {zonaElegida
-                ? 'Toca un lugar o pide el mejor de la zona'
-                : view3d
-                  ? 'Toca una butaca o pide el mejor lugar'
-                  : 'Toca tu lugar en el plano'}
-            </p>
-            <div className={l.inmBotones}>
+          <header className={l.inmFila}>
+            {onVolver ? (
               <button
                 type="button"
-                className={l.inmMejor}
-                disabled={proponiendo}
+                className={l.inmAtras}
+                aria-label="Volver a la ficha del evento"
+                onClick={onVolver}
+              >
+                <Icono nombre="atras" tam={20} />
+              </button>
+            ) : null}
+            <div className={l.inmEv}>
+              <h1>{eventTitle ?? 'Elegir lugares'}</h1>
+              <p>
+                {fechaFila}
+                {venueName ? (
+                  <span className={l.inmRecinto}>{fechaFila ? ` · ${venueName}` : venueName}</span>
+                ) : null}
+              </p>
+            </div>
+            <div className={l.inmSeg} role="group" aria-label="Vista del recinto">
+              <button type="button" aria-pressed={!view3d} onClick={() => setView3d(false)}>
+                Plano
+              </button>
+              <button
+                type="button"
+                aria-pressed={view3d}
                 onClick={() => {
-                  if (grande) {
-                    // Sin zona elegida, la de mejor precio de lista con lugares; con vista limitada, solo si no hay otra.
-                    const libres = offers
-                      .filter(zonaDisponible)
-                      .sort((a, b) => offerPrice(b) - offerPrice(a));
-                    const oferta =
-                      (zonaElegida && focusedOffer) ||
-                      libres.find((o) => !zoneFamily(o.name || o.zone).note) ||
-                      libres[0];
-                    if (!oferta) return;
-                    const cuantos = cantidadAlElegirZona(qty);
-                    setZonePick(oferta.zone);
-                    setQty(cuantos);
-                    void proponerMejor(oferta, cuantos);
-                    return;
-                  }
-                  setBuyMode('best');
-                  // Un toque: sin zona elegida propone la primera zona con lugares (la mejor del orden de la
-                  // lista). La lista no se abre sola: taparía el recinto, el total y «Continuar al pago»; se abre con «Zonas».
-                  if (!focusedOffer && offers.length > 1) {
-                    // Con vista limitada solo se propone si no queda otra cosa.
-                    const libres = orderedOffers.filter(zonaDisponible);
-                    const mejor =
-                      libres.find((o) => !zoneFamily(o.name || o.zone).note) ?? libres[0];
-                    if (mejor) elegirZona(mejor.zone);
-                  }
+                  setViewer3dError(null);
+                  setView3d(true);
+                }}
+                {...AL_ACERCARSE}
+              >
+                3D
+              </button>
+            </div>
+            {offers.length > 1 ? (
+              <button
+                type="button"
+                className={l.inmCtl}
+                aria-expanded={zonasAbiertas}
+                aria-controls="lista-zonas"
+                onClick={() => setZonasAbiertas((v) => !v)}
+              >
+                <span
+                  className={l.zbNom}
+                  style={{ '--z': puntoSel ?? tones.get(focusedOffer?.id ?? '') } as CSSProperties}
+                >
+                  <i aria-hidden="true" />
+                  <span>{haySel ? tituloSel : (zonaElegida ?? 'Zonas')}</span>
+                </span>
+                {precioBarra ? <small>{precioBarra}</small> : null}
+              </button>
+            ) : null}
+            {conCantidad ? cantidad(haySel ? l.inmSoloAncho : '') : null}
+          </header>
+
+          {grande && leyenda.length > 1 && colorMode === 'precio' && !panel ? (
+            <ul
+              className={l.inmPrecios}
+              data-total={haySel || undefined}
+              aria-label="Precio de cada color"
+            >
+              {leyenda.map((e) => (
+                <li key={e.precio}>
+                  <i style={{ background: e.color }} aria-hidden="true" />
+                  <span>
+                    {zonasDelPrecio(
+                      offers.filter((o) => offerPrice(o) === e.precio).map((o) => o.name || o.zone)
+                    )}
+                  </span>
+                  <b>{formatTicketAmount(e.precio)}</b>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          {zonasAbiertas ? (
+            <div className={l.inmZonas}>
+              <p className={l.inmZonasTit}>Zonas y precio final</p>
+              {zonasEl}
+            </div>
+          ) : null}
+
+          {!haySel ? (
+            <div className={l.inmPie}>
+              <p className={l.inmPista} role="status">
+                <i aria-hidden="true" />
+                {zonaElegida
+                  ? 'Toca un lugar o pide el mejor de la zona'
+                  : view3d
+                    ? 'Toca una butaca o pide el mejor lugar'
+                    : 'Toca tu lugar en el plano'}
+              </p>
+              <div className={l.inmBotones}>
+                <button
+                  type="button"
+                  className={l.inmMejor}
+                  disabled={proponiendo}
+                  onClick={() => {
+                    if (grande) {
+                      // Sin zona elegida, la de mejor precio de lista con lugares; con vista limitada, solo si no hay otra.
+                      const libres = offers
+                        .filter(zonaDisponible)
+                        .sort((a, b) => offerPrice(b) - offerPrice(a));
+                      const oferta =
+                        (zonaElegida && focusedOffer) ||
+                        libres.find((o) => !zoneFamily(o.name || o.zone).note) ||
+                        libres[0];
+                      if (!oferta) return;
+                      const cuantos = cantidadAlElegirZona(qty);
+                      setZonePick(oferta.zone);
+                      setQty(cuantos);
+                      void proponerMejor(oferta, cuantos);
+                      return;
+                    }
+                    setBuyMode('best');
+                    // Un toque: sin zona elegida propone la primera zona con lugares (la mejor del orden de la
+                    // lista). La lista no se abre sola: taparía el recinto, el total y «Continuar al pago»; se abre con «Zonas».
+                    if (!focusedOffer && offers.length > 1) {
+                      // Con vista limitada solo se propone si no queda otra cosa.
+                      const libres = orderedOffers.filter(zonaDisponible);
+                      const mejor =
+                        libres.find((o) => !zoneFamily(o.name || o.zone).note) ?? libres[0];
+                      if (mejor) elegirZona(mejor.zone);
+                    }
+                  }}
+                >
+                  <Icono nombre="destello" tam={18} />
+                  {proponiendo ? (
+                    'Buscando…'
+                  ) : (
+                    <span>
+                      Mejor lugar<span className={l.inmLargo}> disponible</span>
+                    </span>
+                  )}
+                </button>
+                <button type="button" className={l.inmMas} onClick={() => setPanelPedido(true)}>
+                  Opciones
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className={l.inmTotal} aria-label="Tu selección">
+              {vistaEjemplo ? (
+                <figure className={l.inmVista}>
+                  <img src={vistaEjemplo.src} alt={vistaEjemplo.alt} width={136} height={77} />
+                  <figcaption>Vista de ejemplo</figcaption>
+                </figure>
+              ) : null}
+              <div className={l.inmLugar}>
+                <b>{lugarSel}</b>
+                <span>
+                  {nTexto}
+                  {' · '}
+                  <button type="button" onClick={() => setPanelPedido(true)}>
+                    Detalles
+                  </button>
+                </span>
+                {propuesta && !propuesta.juntos && selected.length > 1 ? (
+                  <span className={l.inmAviso} role="status">
+                    <Icono nombre="alerta" tam={16} />
+                    {AVISO_SIN_JUNTOS}
+                  </span>
+                ) : null}
+                {avisoVista ? (
+                  <span className={l.inmAviso} role="status">
+                    <Icono nombre="alerta" tam={16} />
+                    {avisoVista}
+                  </span>
+                ) : null}
+              </div>
+              {conCantidad ? cantidad(l.inmSoloTel) : null}
+              <div className={l.inmMonto}>
+                <b aria-live="polite">{hayTotal ? formatTicketAmount(allIn) : '—'}</b>
+                <span>Total con cargos e IVA</span>
+              </div>
+              <button
+                type="button"
+                className={l.inmContinuar}
+                disabled={payDisabled}
+                onClick={apart}
+              >
+                {payLabel}
+              </button>
+            </div>
+          )}
+
+          {panel ? (
+            <div className={l.inmPanel} role="dialog" aria-label="Tu selección y opciones">
+              <button
+                type="button"
+                className={l.inmCerrar}
+                aria-label="Cerrar"
+                onClick={() => {
+                  setPanelPedido(false);
+                  setCodeOpen(false);
                 }}
               >
-                <Icono nombre="destello" tam={18} />
-                {proponiendo ? (
-                  'Buscando…'
-                ) : (
-                  <span>
-                    Mejor lugar<span className={l.inmLargo}> disponible</span>
-                  </span>
-                )}
+                <Icono nombre="cerrar" tam={18} />
               </button>
-              <button type="button" className={l.inmMas} onClick={() => setPanelPedido(true)}>
-                Opciones
-              </button>
+              {leyendaEl}
+              {selEl}
             </div>
-          </div>
-        ) : (
-          <div className={l.inmTotal} aria-label="Tu selección">
-            {vistaEjemplo ? (
-              <figure className={l.inmVista}>
-                <img src={vistaEjemplo.src} alt={vistaEjemplo.alt} width={136} height={77} />
-                <figcaption>Vista de ejemplo</figcaption>
-              </figure>
-            ) : null}
-            <div className={l.inmLugar}>
-              <b>{lugarSel}</b>
-              <span>
-                {nTexto}
-                {' · '}
-                <button type="button" onClick={() => setPanelPedido(true)}>
-                  Detalles
-                </button>
-              </span>
-              {propuesta && !propuesta.juntos && selected.length > 1 ? (
-                <span className={l.inmAviso} role="status">
-                  <Icono nombre="alerta" tam={16} />
-                  {AVISO_SIN_JUNTOS}
-                </span>
-              ) : null}
-              {avisoVista ? (
-                <span className={l.inmAviso} role="status">
-                  <Icono nombre="alerta" tam={16} />
-                  {avisoVista}
-                </span>
-              ) : null}
-            </div>
-            {conCantidad ? cantidad(l.inmSoloTel) : null}
-            <div className={l.inmMonto}>
-              <b aria-live="polite">{hayTotal ? formatTicketAmount(allIn) : '—'}</b>
-              <span>Total con cargos e IVA</span>
-            </div>
-            <button type="button" className={l.inmContinuar} disabled={payDisabled} onClick={apart}>
-              {payLabel}
-            </button>
-          </div>
-        )}
-
-        {panel ? (
-          <div className={l.inmPanel} role="dialog" aria-label="Tu selección y opciones">
-            <button
-              type="button"
-              className={l.inmCerrar}
-              aria-label="Cerrar"
-              onClick={() => {
-                setPanelPedido(false);
-                setCodeOpen(false);
-              }}
-            >
-              <Icono nombre="cerrar" tam={18} />
-            </button>
-            {leyendaEl}
-            {selEl}
-          </div>
-        ) : null}
-      </div>
+          ) : null}
+        </div>
+      </>
     );
   };
 
