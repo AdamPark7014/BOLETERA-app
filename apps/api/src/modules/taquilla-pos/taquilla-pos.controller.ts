@@ -22,6 +22,7 @@ import { BLIND_COUNT_ADMIN_ROLES, redactBlindSummary } from './pos-org-settings'
 import type {
   AttendPendingDto,
   CashDropDto,
+  CloseOpenSessionDto,
   CreateHoldDto,
   EndSessionDto,
   ExchangeDto,
@@ -403,6 +404,24 @@ export class TaquillaPosController {
       throw new ForbiddenException('Sin organización válida');
     }
     return await this.posService.listOpenSessions(orgId);
+  }
+
+  @Post('sessions/:sessionId/close')
+  @HttpCode(200)
+  @Roles('TAQUILLA_SUPERVISOR', 'TAQUILLA_ADMIN', 'VENUE_MANAGER', 'ADMIN', 'SUPER_ADMIN')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Cerrar una caja que quedó abierta (efectivo contado y motivo)' })
+  async closeOpenSession(
+    @Request() req: { user: JwtUser },
+    @Param('sessionId') sessionId: string,
+    @Body() data: CloseOpenSessionDto
+  ) {
+    const orgId = posOrgScope(req.user, data?.organizationId);
+    if (!orgId) {
+      throw new ForbiddenException('Sin organización válida');
+    }
+    await this.posService.assertSessionInOrg(sessionId, orgId);
+    return await this.posService.closeOpenSession(sessionId, req.user.sub, data);
   }
 
   @Post('sync-inventory')

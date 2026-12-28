@@ -192,6 +192,16 @@ export type HandoffDto = {
   managerPin?: string;
 };
 
+/** Cerrar desde el panel una caja que quedó abierta: `POST /taquilla/sessions/:sessionId/close`. */
+export type CloseOpenSessionDto = {
+  /** El efectivo que se contó en el cajón: sin contarlo no se cierra. */
+  closingCashCounted: number;
+  motivo: string;
+  /** Solo si la diferencia pasa el tope de la organización o hay devoluciones sin registrar. */
+  managerPin?: string;
+  organizationId?: string;
+};
+
 /** «Ya la atendí» de una venta sin registrar (panel). */
 export type AttendPendingDto = {
   organizationId?: string;

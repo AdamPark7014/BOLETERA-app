@@ -1752,6 +1752,76 @@ suite('Venta de caja en el servidor · contra Postgres', () => {
     expect(await pendientesDeGerente(s)).toMatchObject([{ clientSaleId: id, porRegistrar: 500 }]);
   });
 
+  it('una caja que quedó abierta se cierra desde el panel: contada, con motivo y firmada por quien la cerró', async () => {
+    const s = await seed();
+    await prisma.posCashierSession.update({
+      where: { id: s.turno.id },
+      data: { metadata: { openingCash: 1000 } },
+    });
+    const vendida = await services().caja.reviewSale(
+      { terminalId: s.terminal.id, clientSaleId: clave(), managerPin: PIN, cashToRefund: 500 },
+      s.org.id,
+      'gerente-1'
+    );
+    expect(vendida).toBeTruthy();
+    const ordenes = () =>
+      prisma.order.findMany({ where: { organizationId: s.org.id }, orderBy: { id: 'asc' } });
+    const antes = await ordenes();
+    const turno = () => prisma.posCashierSession.findUnique({ where: { id: s.turno.id } });
+    const cierra = (data: Record<string, unknown>) =>
+      services().caja.closeOpenSession(s.turno.id, 'supervisora-1', data);
+    const motivo = 'Se fue sin cerrar su caja';
+
+    await expect(cierra({ closingCashCounted: 1000 })).rejects.toMatchObject({ status: 400 });
+    await expect(cierra({ closingCashCounted: 1000, motivo: 'corto' })).rejects.toMatchObject({
+      status: 400,
+    });
+    for (const closingCashCounted of [undefined, '', '1000', -1, NaN])
+      await expect(cierra({ closingCashCounted, motivo })).rejects.toMatchObject({ status: 400 });
+    // Le faltan 900: sin el PIN de gerente no se cierra.
+    await expect(cierra({ closingCashCounted: 100, motivo })).rejects.toMatchObject({
+      response: { code: 'PIN_REQUERIDO' },
+    });
+    expect(await turno()).toMatchObject({ status: 'ACTIVE', endedAt: null });
+
+    expect(await cierra({ closingCashCounted: 100, motivo, managerPin: PIN })).toMatchObject({
+      status: 'CLOSED',
+      cashierId: 'caja-1',
+      expectedCash: 1000,
+      closingCashCounted: 100,
+      variance: -900,
+      cerradoDesdePanel: { por: 'supervisora-1', motivo },
+    });
+    const eventos = () =>
+      prisma.auditEvent.findMany({
+        where: { organizationId: s.org.id, action: 'POS_SHIFT_CLOSED_FROM_PANEL' },
+      });
+    expect(await eventos()).toMatchObject([
+      {
+        userId: 'supervisora-1',
+        entityId: s.turno.id,
+        metadata: { motivo, cajero: 'caja-1', esperado: 1000, contado: 100, diferencia: -900 },
+      },
+    ]);
+    expect(await ordenes()).toEqual(antes);
+
+    // Un corte hecho no se vuelve a hacer ni cambia.
+    const hecho = await turno();
+    await expect(
+      cierra({ closingCashCounted: 1000, motivo, managerPin: PIN })
+    ).rejects.toMatchObject({ status: 400 });
+    expect(await turno()).toEqual(hecho);
+    expect(await eventos()).toHaveLength(1);
+    // El cierre normal de la caja no deja esa marca.
+    const otro = await seed();
+    await services().caja.endCashierSession(otro.turno.id, 'caja-1', 0);
+    expect(
+      await prisma.auditEvent.count({
+        where: { organizationId: otro.org.id, action: 'POS_SHIFT_CLOSED_FROM_PANEL' },
+      })
+    ).toBe(0);
+  });
+
   it('un turno sin devoluciones sin registrar cierra sin PIN, como lo manda la 1.1.0', async () => {
     const s = await seed();
     const id = clave();

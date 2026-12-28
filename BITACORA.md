@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12 09:48 UTC 2026 · claude-code (hilo de caja) · API: cerrar desde el panel una caja que quedó abierta
+
+- **Ruta nueva:** `POST /taquilla/sessions/:sessionId/close` con `closingCashCounted` (número, obligatorio), `motivo` (8 letras o más), `managerPin` solo si lo pide y `organizationId` para el superadministrador. Responde el mismo corte de `session/end`, con `cerradoDesdePanel`.
+- **Quién:** los mismos que ven las cajas abiertas: supervisor y administrador de taquilla, gerente de recinto, administrador y superadministrador. Ni cajero ni promotor.
+- **Reglas:** es el corte de siempre. Si la diferencia pasa el tope o hay devoluciones sin registrar, pide el PIN de gerente (`PIN_REQUERIDO`, `PIN_GERENTE_REQUERIDO`); si entró una venta mientras se cerraba, `CORTE_CAMBIO`. No toca ventas ni cortes hechos.
+- **Bitácora del producto:** `POS_SHIFT_CLOSED_FROM_PANEL`, firmada por quien la cerró, con motivo, cajero, esperado, contado y diferencia.
+- **Pruebas:** corrida 52266781244 con Postgres, en verde. Sin migración y sin publicar. Falta el botón del panel y el nombre del registro en su Bitácora (hilo de diseño). Android e iOS: no tienen todavía esa acción.
+
 ## 28-12 09:38 UTC 2026 · claude-code (hilo de caja) · iPhone: menú de cada venta en hoja propia y asientos a la vista con letra grande
 
 - **Menú de una venta (Corte):** en iOS 26 salía como globo translúcido a media pantalla, sin señalar la venta y con la barra viéndose detrás de «Anular venta». Ahora es una hoja opaca al pie que dice arriba qué venta es (zona, hora, forma de pago e importe), con «Reenviar boleto» y «Anular venta» en rojo. Lo vio el hilo de la app en las capturas 52228994765.

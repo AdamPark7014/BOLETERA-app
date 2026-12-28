@@ -75,6 +75,7 @@ import {
 import {
   CIERRE_CON_DEVOLUCIONES_SIN_REGISTRAR,
   CIERRE_CON_PENDIENTES,
+  CIERRE_DESDE_PANEL,
   CORTE_CON_VENTAS_SIN_CERRAR,
   VENTA_ATENDIDA,
   SUBIDA_VIVE_MS,
@@ -2439,6 +2440,32 @@ export class TaquillaPosService {
     };
   }
 
+  /**
+   * Cierra desde el panel una caja que se quedó abierta. Es el corte de siempre (efectivo contado, PIN si la diferencia lo
+   * pide) con dos cosas más: el motivo es obligatorio y la bitácora dice quién la cerró. No toca ventas ni cortes hechos.
+   */
+  async closeOpenSession(
+    sessionId: string,
+    por: string,
+    data: { closingCashCounted?: unknown; motivo?: unknown; managerPin?: string }
+  ) {
+    const motivo = motivoObligatorio(data.motivo);
+    // `Number('')` es 0: un campo vacío no puede pasar por «conté cero».
+    if (typeof data.closingCashCounted !== 'number') {
+      throw new BadRequestException('Cuenta el efectivo de la caja para cerrar el turno.');
+    }
+    return await this.endCashierSession(
+      sessionId,
+      por,
+      data.closingCashCounted,
+      data.managerPin,
+      undefined,
+      undefined,
+      undefined,
+      motivo
+    );
+  }
+
   async endCashierSession(
     sessionId: string,
     cashierId: string,
@@ -2447,7 +2474,9 @@ export class TaquillaPosService {
     pendientes?: unknown,
     motivo?: string,
     /** La caja no pudo leer su lista de ventas sin red: cerrar así pide lo mismo y queda dicho. */
-    sinLeer?: boolean
+    sinLeer?: boolean,
+    /** Motivo de quien la cierra desde el panel (`closeOpenSession`); la caja no lo manda. */
+    motivoPanel?: string
   ) {
     const session = await this.prisma.posCashierSession.findUnique({
       where: { id: sessionId },
@@ -2609,9 +2638,27 @@ export class TaquillaPosService {
       status: 'CLOSED',
       ...(marca ? { pendientes: marca } : {}),
       ...(sinCerrar ? { ventasSinCerrar: sinCerrar } : {}),
+      ...(motivoPanel ? { cerradoDesdePanel: { por: cerradoPor, motivo: motivoPanel } } : {}),
     };
 
-    const avisos = [
+    const avisos: { action: string; detalle: Prisma.InputJsonObject; userId?: string }[] = [
+      ...(motivoPanel
+        ? [
+            {
+              action: CIERRE_DESDE_PANEL,
+              // Esta la firma quien la cerró, no el cajero del turno.
+              userId: cerradoPor,
+              detalle: {
+                motivo: motivoPanel,
+                cajero: cashierId,
+                abiertaDesde: session.startedAt.toISOString(),
+                esperado: summary.expectedCash,
+                contado: counted,
+                diferencia: roundMoney2(variance),
+              },
+            },
+          ]
+        : []),
       ...(marca ? [{ action: CIERRE_CON_PENDIENTES, detalle: marca }] : []),
       ...(sinCerrar ? [{ action: CORTE_CON_VENTAS_SIN_CERRAR, detalle: sinCerrar }] : []),
       // El PIN es de la organización: queda quién mandó el cierre con él.
@@ -2641,11 +2688,11 @@ export class TaquillaPosService {
         });
       }
       // Juntos: no puede quedar cerrado sin que administración se entere.
-      for (const { action, detalle } of avisos) {
+      for (const { action, detalle, userId } of avisos) {
         await tx.auditEvent.create({
           data: {
             organizationId: session.terminal.organizationId,
-            userId: cashierId,
+            userId: userId ?? cashierId,
             action,
             entityType: 'PosCashierSession',
             entityId: sessionId,

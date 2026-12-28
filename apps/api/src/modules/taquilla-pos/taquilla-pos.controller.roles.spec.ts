@@ -30,6 +30,40 @@ describe('TaquillaPosController · rol SCANNER', () => {
   });
 });
 
+describe('TaquillaPosController · cerrar desde el panel una caja abierta', () => {
+  const cierra = (user: Record<string, unknown>, body: Record<string, unknown> = {}) => {
+    const closeOpenSession = jest.fn().mockResolvedValue({ status: 'CLOSED' });
+    const assertSessionInOrg = jest.fn();
+    const c = new TaquillaPosController({ closeOpenSession, assertSessionInOrg } as never);
+    const datos = { closingCashCounted: 100, motivo: 'Se fue sin cerrar', ...body };
+    const sale = c.closeOpenSession({ user } as never, 's1', datos);
+    return { sale, closeOpenSession, assertSessionInOrg, datos };
+  };
+
+  it('solo quien ya puede ver las cajas abiertas; ni el cajero ni el promotor', () => {
+    const proto = TaquillaPosController.prototype as unknown as Record<string, () => unknown>;
+    const roles = new Reflector().get<string[]>(ROLES_KEY, proto.closeOpenSession!);
+    expect(roles).toEqual(new Reflector().get<string[]>(ROLES_KEY, proto.openSessions!));
+    for (const rol of ['TAQUILLA', 'PROMOTER', 'SCANNER']) expect(roles).not.toContain(rol);
+  });
+
+  it('la organización y quién cierra salen de la sesión, no del cuerpo', async () => {
+    const { sale, closeOpenSession, assertSessionInOrg, datos } = cierra(
+      { sub: 'super-1', role: 'TAQUILLA_SUPERVISOR', organizationId: 'org1' },
+      { organizationId: 'otra' }
+    );
+    await sale;
+    expect(assertSessionInOrg).toHaveBeenCalledWith('s1', 'org1');
+    expect(closeOpenSession).toHaveBeenCalledWith('s1', 'super-1', datos);
+  });
+
+  it('un superadministrador sin organización elegida no cierra nada', async () => {
+    const { sale, closeOpenSession } = cierra({ sub: 'sa', role: 'SUPER_ADMIN' });
+    await expect(sale).rejects.toMatchObject({ status: 403 });
+    expect(closeOpenSession).not.toHaveBeenCalled();
+  });
+});
+
 describe('TaquillaPosController · gerente de recinto (Adam, 25-12-2026)', () => {
   const reflector = new Reflector();
   const proto = TaquillaPosController.prototype as unknown as Record<string, () => unknown>;

@@ -17,6 +17,8 @@ export const SUBIDA_VIVE_MS = 5 * 60_000;
 export const DEVOLUCION_REGISTRADA = 'POS_REFUND_REGISTERED';
 /** El corte se cerró con PIN de gerente y devoluciones que el gerente todavía no registra. */
 export const CIERRE_CON_DEVOLUCIONES_SIN_REGISTRAR = 'POS_SHIFT_CLOSED_WITH_UNREGISTERED_REFUNDS';
+/** Alguien con permiso cerró desde el panel una caja que quedó abierta. */
+export const CIERRE_DESDE_PANEL = 'POS_SHIFT_CLOSED_FROM_PANEL';
 /** La caja quiso subir una venta que ya se resolvió: no se registra y la caja la saca de su lista. */
 export const VENTA_YA_RESUELTA = 'SALE_ALREADY_RESOLVED';
 
