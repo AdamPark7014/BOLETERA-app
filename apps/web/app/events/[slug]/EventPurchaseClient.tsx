@@ -41,6 +41,7 @@ import { precioFinal } from '@/lib/tienda/ficha';
 import { useWaitingRoom } from '@/components/waiting-room/useWaitingRoom';
 import { CHAMPANA_ZONA, relleno } from '@/lib/tienda/tonos';
 import { leyendaDePrecios, tonosDelPlano, tonosSobrios } from '@/lib/tienda/plano';
+import { decirLugares, numeroDe, zonasDelPrecio } from '@/lib/tienda/lugares';
 import { AL_ACERCARSE } from '@/lib/tienda/precarga-3d';
 import { unirConPunto } from '@/lib/tienda/separadores';
 import { horaCorta } from '@/lib/tienda/fechas';
@@ -266,7 +267,10 @@ export function EventPurchaseClient({
     setRealista(activo);
     // Galería 24-12-2026: el recinto abre en 3D a pantalla completa donde el equipo puede; si no, el plano.
     // En el teléfono abre el plano (ligero y táctil); el 3D se pide con su botón.
-    if (activo && hasSeatMap && !esTelefonoTactil()) setView3d(true);
+    // En grande, la tableta de pie también: el recinto a lo ancho quedaba chico entre dos bandas negras.
+    const deTabletaDePie =
+      grande && window.matchMedia('(max-width: 1100px) and (orientation: portrait)').matches;
+    if (activo && hasSeatMap && !esTelefonoTactil() && !deTabletaDePie) setView3d(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [loading, setLoading] = useState(false);
@@ -289,6 +293,18 @@ export function EventPurchaseClient({
     setZonePick(zona);
     setQty(cantidadAlElegirZona);
   }, []);
+  /**
+   * «Mejor lugar» en la tienda en grande: butacas concretas que propone el servidor sin apartarlas. Quedan elegidas en
+   * el plano (se ven fila y asiento antes de pagar) y la cantidad las vuelve a pedir. Tocar otra butaca lo deja en
+   * elección a mano.
+   */
+  const [propuesta, setPropuesta] = useState<{
+    offerId: string;
+    ids: string[];
+    juntos: boolean;
+  } | null>(null);
+  const [proponiendo, setProponiendo] = useState(false);
+  const pedidoPropuesta = useRef(0);
   const [allIn, setAllIn] = useState<number | null>(null);
   const [pricingLoading, setPricingLoading] = useState(false);
   const [totalMoved, setTotalMoved] = useState(false);
@@ -579,8 +595,7 @@ export function EventPurchaseClient({
       // «Zona · Fila A · Asiento 6» con el aviso de vista tal cual: el pago y el boleto lo separan y lo dicen una vez.
       const seat = seats2d.find((x) => x.id === info.seatId);
       const row = seat?.row?.trim();
-      const number =
-        row && info.label.startsWith(`${row}-`) ? info.label.slice(row.length + 1) : info.label;
+      const number = numeroDe({ label: info.label, row });
       const label = row
         ? `${info.sectionName ? `${info.sectionName} · ` : ''}Fila ${row} · Asiento ${number}`
         : info.sectionName
@@ -790,9 +805,66 @@ export function EventPurchaseClient({
       const expiresAt = holdData.expiresAt ?? new Date(Date.now() + 900_000).toISOString();
       goCheckout(lines, expiresAt);
     } catch (e) {
+      const oferta = propuesta && offers.find((o) => o.id === propuesta.offerId);
+      if (oferta && isInventoryError(e) && e.kind === 'seat-taken') {
+        // Los lugares propuestos se fueron mientras se decidía: se proponen otros y se dice, sin pasar al pago.
+        const hay = await proponerMejor(oferta, selected.length, true);
+        handleHoldFailure({
+          ...e,
+          seatId: undefined,
+          message: hay
+            ? 'Alguien se llevó esos lugares justo antes que tú. Ya te marcamos los siguientes mejores: revísalos y continúa.'
+            : 'Alguien se llevó esos lugares justo antes que tú. Elige otros en el recinto.',
+        });
+        return;
+      }
       handleHoldFailure(e);
     } finally {
       setLoading(false);
+    }
+  }
+
+  /**
+   * Pide al servidor los mejores lugares de una zona, sin apartarlos, y los deja elegidos en el plano. Si no puede
+   * decir butacas (zona de pie, sin plano o sin señal) se queda en «mejor lugar de la zona», que las asigna al apartar.
+   */
+  async function proponerMejor(oferta: Offer, cuantos: number, otros = false): Promise<boolean> {
+    const pedido = ++pedidoPropuesta.current;
+    setProponiendo(true);
+    try {
+      const params = new URLSearchParams({
+        offerId: oferta.id,
+        quantity: String(cuantos),
+        // Tras perderlos, entre las tres mejores opciones: si no, todos volverían a pedir la misma.
+        options: otros ? '3' : '1',
+      });
+      if (otros) params.set('t', String(Date.now()));
+      const res = await fetch(`${API}/inventory/${eventId}/best-available?${params}`, {
+        // Con mala señal no se queda «Buscando…»: pasa a «mejor lugar de la zona», que también vende.
+        signal: AbortSignal.timeout(12_000),
+      });
+      const data = res.ok
+        ? ((await res.json()) as { options?: { seatIds: string[]; together: boolean }[] })
+        : null;
+      if (pedido !== pedidoPropuesta.current) return false;
+      const opciones = (data?.options ?? []).filter(
+        (o) =>
+          o.seatIds.length === cuantos && o.seatIds.every((id) => seats2d.some((x) => x.id === id))
+      );
+      const opcion = opciones[otros ? Math.floor(Math.random() * opciones.length) : 0];
+      if (!opcion) throw new Error('sin propuesta');
+      setPropuesta({ offerId: oferta.id, ids: opcion.seatIds, juntos: opcion.together });
+      setSelected(opcion.seatIds);
+      setBuyMode('map');
+      return true;
+    } catch {
+      if (pedido !== pedidoPropuesta.current) return false;
+      setPropuesta(null);
+      setSelected([]);
+      setBuyMode('best');
+      return false;
+    } finally {
+      if (pedido === pedidoPropuesta.current) setProponiendo(false);
     }
   }
 
@@ -953,7 +1025,13 @@ export function EventPurchaseClient({
   });
   const apart = () => (buyMode === 'map' ? void checkoutMap() : void checkoutBestOrGa());
   const payDisabled =
-    loading || pricingLoading || !canApart || allIn == null || allIn <= 0 || sinJuntos !== null;
+    loading ||
+    proponiendo ||
+    pricingLoading ||
+    !canApart ||
+    allIn == null ||
+    allIn <= 0 ||
+    sinJuntos !== null;
 
   /** Quita el aviso de «sin lugares juntos»; con `soltar` también devuelve los lugares apartados a la venta. */
   const descartarSinJuntos = useCallback((soltar: boolean) => {
@@ -1012,6 +1090,9 @@ export function EventPurchaseClient({
   const showSeatView = buyMode === 'map' && selected.length > 0 && !view3d;
   /** Tocar una butaca (en el plano o en 3D) pasa a «Elegir en el mapa». */
   const pickSeat = (seatId: string) => {
+    pedidoPropuesta.current += 1;
+    setProponiendo(false);
+    setPropuesta(null);
     if (buyMode !== 'map') setBuyMode('map');
     toggleSeat(seatId);
   };
@@ -1178,6 +1259,7 @@ export function EventPurchaseClient({
       onClear={() => setSelected([])}
       conflictSeatIds={conflictSeatIds}
       resyncToken={resyncToken}
+      acercarA={propuesta?.ids}
       compact
       tones={tones}
       colorMode={colorMode}
@@ -1669,16 +1751,36 @@ export function EventPurchaseClient({
       focusedOffer && zonePick ? withoutNote(focusedOffer.name || focusedOffer.zone) : null;
     // «Sáb 27 feb 2027 · 21:00», en la hora del recinto.
     const lugarSel = seatChips.length
-      ? seatChips.map((c) => c.text).join(', ')
+      ? decirLugares(
+          chipSeatIds.flatMap((id) => {
+            const seat = seats2d.find((x) => x.id === id);
+            return seat ? [seat] : [];
+          })
+        ).join(', ')
       : buyMode === 'map'
         ? tituloSel
         : unirConPunto([tituloSel, buyMode === 'best' ? 'mejor lugar de la zona' : null]);
+    const ofertaPropuesta = propuesta
+      ? (offers.find((o) => o.id === propuesta.offerId) ?? null)
+      : null;
+    const conCantidad = buyMode !== 'map' || ofertaPropuesta !== null;
+    const cambiarCantidad = (n: number) => {
+      setQty(n);
+      if (ofertaPropuesta) void proponerMejor(ofertaPropuesta, n);
+    };
+    // El precio de lo que se está viendo; «desde» solo cuando aún no hay zona.
+    const zonaVista = haySel ? ofertaSel : zonaElegida ? focusedOffer : null;
+    const precioBarra = zonaVista
+      ? `${formatTicketAmount(offerPrice(zonaVista))} c/u`
+      : cheapest && !haySel
+        ? `desde ${formatTicketAmount(offerPrice(cheapest))}`
+        : null;
     // En el teléfono, ya con lugares, la cantidad baja al total: arriba no cabía junto al nombre de la zona.
     const cantidad = (clase: string) => (
       <div className={`${l.inmCtl} ${l.inmCant} ${clase}`} role="group" aria-label="Boletos">
         <button
           type="button"
-          onClick={() => setQty((q) => Math.max(1, q - 1))}
+          onClick={() => cambiarCantidad(Math.max(1, qty - 1))}
           aria-label="Quitar un boleto"
           disabled={qty <= 1}
         >
@@ -1689,7 +1791,7 @@ export function EventPurchaseClient({
         </span>
         <button
           type="button"
-          onClick={() => setQty((q) => Math.min(8, q + 1))}
+          onClick={() => cambiarCantidad(Math.min(8, qty + 1))}
           aria-label={qty >= 8 ? 'Máximo 8 boletos por compra' : 'Agregar un boleto'}
           disabled={qty >= 8}
         >
@@ -1722,7 +1824,12 @@ export function EventPurchaseClient({
           ) : null}
           <div className={l.inmEv}>
             <h1>{eventTitle ?? 'Elegir lugares'}</h1>
-            <p>{unirConPunto([fechaFila, venueName])}</p>
+            <p>
+              {fechaFila}
+              {venueName ? (
+                <span className={l.inmRecinto}>{fechaFila ? ` · ${venueName}` : venueName}</span>
+              ) : null}
+            </p>
           </div>
           <div className={l.inmSeg} role="group" aria-label="Vista del recinto">
             <button type="button" aria-pressed={!view3d} onClick={() => setView3d(false)}>
@@ -1755,10 +1862,10 @@ export function EventPurchaseClient({
                 <i aria-hidden="true" />
                 <span>{haySel ? tituloSel : (zonaElegida ?? 'Zonas')}</span>
               </span>
-              {cheapest ? <small>desde {formatTicketAmount(offerPrice(cheapest))}</small> : null}
+              {precioBarra ? <small>{precioBarra}</small> : null}
             </button>
           ) : null}
-          {buyMode !== 'map' ? cantidad(haySel ? l.inmSoloAncho : '') : null}
+          {conCantidad ? cantidad(haySel ? l.inmSoloAncho : '') : null}
         </header>
 
         {grande && leyenda.length > 1 && colorMode === 'precio' && !panel ? (
@@ -1770,7 +1877,12 @@ export function EventPurchaseClient({
             {leyenda.map((e) => (
               <li key={e.precio}>
                 <i style={{ background: e.color }} aria-hidden="true" />
-                {formatTicketAmount(e.precio)}
+                <span>
+                  {zonasDelPrecio(
+                    offers.filter((o) => offerPrice(o) === e.precio).map((o) => o.name || o.zone)
+                  )}
+                </span>
+                <b>{formatTicketAmount(e.precio)}</b>
               </li>
             ))}
           </ul>
@@ -1790,14 +1902,31 @@ export function EventPurchaseClient({
               {zonaElegida
                 ? 'Toca un lugar o pide el mejor de la zona'
                 : view3d
-                  ? 'Toca una butaca para elegirla'
+                  ? 'Toca una butaca o pide el mejor lugar'
                   : 'Toca tu lugar en el plano'}
             </p>
             <div className={l.inmBotones}>
               <button
                 type="button"
                 className={l.inmMejor}
+                disabled={proponiendo}
                 onClick={() => {
+                  if (grande) {
+                    // Sin zona elegida, la de mejor precio de lista con lugares; con vista limitada, solo si no hay otra.
+                    const libres = offers
+                      .filter(zonaDisponible)
+                      .sort((a, b) => offerPrice(b) - offerPrice(a));
+                    const oferta =
+                      (zonaElegida && focusedOffer) ||
+                      libres.find((o) => !zoneFamily(o.name || o.zone).note) ||
+                      libres[0];
+                    if (!oferta) return;
+                    const cuantos = cantidadAlElegirZona(qty);
+                    setZonePick(oferta.zone);
+                    setQty(cuantos);
+                    void proponerMejor(oferta, cuantos);
+                    return;
+                  }
                   setBuyMode('best');
                   // Un toque: sin zona elegida propone la primera zona con lugares (la mejor del orden de la
                   // lista). La lista no se abre sola: taparía el recinto, el total y «Continuar al pago»; se abre con «Zonas».
@@ -1811,7 +1940,13 @@ export function EventPurchaseClient({
                 }}
               >
                 <Icono nombre="destello" tam={18} />
-                Mejor lugar<span className={l.inmLargo}> disponible</span>
+                {proponiendo ? (
+                  'Buscando…'
+                ) : (
+                  <span>
+                    Mejor lugar<span className={l.inmLargo}> disponible</span>
+                  </span>
+                )}
               </button>
               <button type="button" className={l.inmMas} onClick={() => setPanelPedido(true)}>
                 Opciones
@@ -1835,6 +1970,12 @@ export function EventPurchaseClient({
                   Detalles
                 </button>
               </span>
+              {propuesta && !propuesta.juntos && selected.length > 1 ? (
+                <span className={l.inmAviso} role="status">
+                  <Icono nombre="alerta" tam={16} />
+                  {AVISO_SIN_JUNTOS}
+                </span>
+              ) : null}
               {avisoVista ? (
                 <span className={l.inmAviso} role="status">
                   <Icono nombre="alerta" tam={16} />
@@ -1842,7 +1983,7 @@ export function EventPurchaseClient({
                 </span>
               ) : null}
             </div>
-            {buyMode !== 'map' ? cantidad(l.inmSoloTel) : null}
+            {conCantidad ? cantidad(l.inmSoloTel) : null}
             <div className={l.inmMonto}>
               <b aria-live="polite">{hayTotal ? formatTicketAmount(allIn) : '—'}</b>
               <span>Total con cargos e IVA</span>

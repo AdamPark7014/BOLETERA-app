@@ -676,10 +676,13 @@ function SelectedMarkers({
   seats,
   selectedIds,
   seatSize,
+  aLaVista = false,
 }: {
   seats: LaidOutSeat[];
   selectedIds: Set<string>;
   seatSize?: number;
+  /** De lejos la marca crece para no perderse entre miles de butacas; de cerca mide lo de siempre. */
+  aLaVista?: boolean;
 }) {
   const picked = useMemo(
     () => (selectedIds.size === 0 ? [] : seats.filter((s) => selectedIds.has(s.id))),
@@ -687,11 +690,16 @@ function SelectedMarkers({
   );
   const k = Math.min(1.3, Math.max(0.12, (seatSize ?? 0.3) / 0.3));
   const group = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     if (!group.current) return;
     const t = clock.getElapsedTime();
     group.current.children.forEach((c, i) => {
-      c.position.y = (c.userData.baseY as number) + Math.sin(t * 2 + i) * 0.04 * k;
+      const veces = aLaVista
+        ? Math.max(1, (camera.position.distanceTo(c.position) * 0.035) / (0.3 * k))
+        : 1;
+      c.scale.setScalar(veces);
+      c.position.y =
+        (c.userData.baseY as number) + Math.sin(t * 2 + i) * 0.04 * k + (veces - 1) * 0.08 * k;
     });
   });
   return (
@@ -1984,7 +1992,12 @@ function Scene({
         />
       )}
       {onPickSeat ? <SeatPicker seats={seats} onPick={onPickSeat} /> : null}
-      <SelectedMarkers seats={seats} selectedIds={marcados} seatSize={seatSize} />
+      <SelectedMarkers
+        seats={seats}
+        selectedIds={marcados}
+        seatSize={seatSize}
+        aLaVista={etiquetasSobreButacas}
+      />
       {etiquetasZona && mode !== 'seat' && !cameraShot?.key.startsWith('asiento') ? (
         realista ? (
           <EtiquetasHtml
@@ -2007,6 +2020,8 @@ function Scene({
             }
             textoEscenario={stageKind === 'field' ? 'Cancha' : 'Escenario'}
             protegido={zonaEscenario}
+            porColor={etiquetasSobreButacas}
+            elegidas={etiquetasSobreButacas ? marcados : undefined}
           />
         ) : (
           <SectionNameLabels
@@ -2999,7 +3014,7 @@ export function Venue3DViewer({
           </div>
         ) : null}
 
-        {selectedIds.length > 0 && (
+        {selectedIds.length > 0 && !etiquetasSobreButacas && (
           <span className={styles.selBadge}>{selectedIds.length} elegidos</span>
         )}
 

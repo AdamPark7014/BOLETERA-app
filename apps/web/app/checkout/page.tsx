@@ -1062,6 +1062,24 @@ function CheckoutForm() {
     `Descuento incluido${promo.trim() ? ` · ${promo.trim().toUpperCase()}` : ''}`
   );
   const camposVisibles = !cuenta || editarDatos;
+  // El desglose va una vez a la vista: junto al total en pantalla ancha, arriba con la compra en tableta y teléfono.
+  const desglose = (
+    <dl className={p.lineas}>
+      {lineas.length ? (
+        lineas.map((linea) => (
+          <div key={linea.clave} data-info={linea.informativa ? '' : undefined}>
+            <dt>{linea.texto}</dt>
+            <dd>{formatTicketAmount(linea.valor)}</dd>
+          </div>
+        ))
+      ) : (
+        <div>
+          <dt>{lineaBase}</dt>
+          <dd>…</dd>
+        </div>
+      )}
+    </dl>
+  );
 
   return (
     <>
@@ -1078,7 +1096,8 @@ function CheckoutForm() {
             </Link>
             <div className={p.cabTxt}>
               <h1>Pago</h1>
-              <p>Revisa tu compra y elige cómo pagar</p>
+              <p className={p.guia}>Revisa tu compra y elige cómo pagar</p>
+              <p className={p.pasoCorto}>Paso 2 de 3</p>
             </div>
             <ol className={p.pasos} aria-label="Pasos de la compra">
               <li data-ok="">
@@ -1125,7 +1144,10 @@ function CheckoutForm() {
                 />
               </svg>
               <span>
-                <small>Tiempo para pagar</small>
+                <small>
+                  <span className={p.relojLargo}>Tiempo para pagar</span>
+                  <span className={p.relojCorto}>Apartado</span>
+                </small>
                 <b>{expired ? '00:00' : formatCountdown(remain)}</b>
               </span>
             </div>
@@ -1201,6 +1223,14 @@ function CheckoutForm() {
                     {seatInfo.note}
                   </span>
                 ) : null}
+                <div className={p.cortoTotal}>
+                  <h3>Resumen</h3>
+                  {desglose}
+                  <p>
+                    <span>Total con cargos e IVA</span>
+                    <strong>{pricing ? formatTicketAmount(payAmount) : '…'}</strong>
+                  </p>
+                </div>
               </section>
 
               <section className={`${p.tarjeta} ${p.comprador}`} aria-labelledby="datos-title">
@@ -1422,23 +1452,9 @@ function CheckoutForm() {
                 ) : null}
               </section>
 
-              <section className={p.tarjeta} aria-label="Resumen del pago">
+              <section className={`${p.tarjeta} ${p.resumen}`} aria-label="Resumen del pago">
                 <h2 className={p.titulo}>Resumen</h2>
-                <dl className={p.lineas}>
-                  {lineas.length ? (
-                    lineas.map((linea) => (
-                      <div key={linea.clave} data-info={linea.informativa ? '' : undefined}>
-                        <dt>{linea.texto}</dt>
-                        <dd>{formatTicketAmount(linea.valor)}</dd>
-                      </div>
-                    ))
-                  ) : (
-                    <div>
-                      <dt>{lineaBase}</dt>
-                      <dd>…</dd>
-                    </div>
-                  )}
-                </dl>
+                {desglose}
                 <div className={p.total}>
                   <span>
                     <b>Total a pagar</b>
@@ -1557,12 +1573,12 @@ function CheckoutForm() {
                       </div>
                     ) : null}
                     {cartItem?.venueName ? (
-                      <div>
+                      <div className={p.datoRecinto}>
                         <dt>Recinto</dt>
                         <dd>{cartItem.venueName}</dd>
                       </div>
                     ) : null}
-                    <div>
+                    <div className={p.datoBoletos}>
                       <dt>Boletos</dt>
                       <dd>{ticketCount}</dd>
                     </div>
@@ -1602,6 +1618,7 @@ function CheckoutForm() {
                     <Icono nombre="candadoLinea" tam={20} />
                     <span>Tu QR se activa al pagar y aparece en Mis boletos.</span>
                   </p>
+                  <div className={p.boletoLineas}>{desglose}</div>
                   <div className={p.boletoTotal}>
                     <span>Total</span>
                     <b>{pricing ? formatTicketAmount(payAmount) : '…'}</b>

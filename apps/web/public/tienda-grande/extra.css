@@ -2766,20 +2766,6 @@ main[data-vacio]:has(~ .bgc-sigue) {
   }
 }
 
-/* Los filtros acompañan a los resultados al bajar, con su propio desplazamiento. */
-@media (min-width: 1100px) and (min-height: 560px) {
-  .btg .l-res > .l-filtros {
-    position: sticky;
-    top: calc(var(--hh, 82px) + 16px);
-    max-height: calc(100vh - var(--hh, 82px) - 32px);
-  }
-  .btg .l-res > .l-filtros .l-f-cuerpo {
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: rgb(246 223 164 / 35%) transparent;
-  }
-}
-
 /* «Ejemplo» junto a la fecha: con aire, no pegado a la ciudad. */
 .btg p > .ejemplo {
   margin-left: 4px;
@@ -2886,15 +2872,6 @@ main[data-vacio]:has(~ .bgc-sigue) {
 @media (pointer: coarse), (max-width: 699px) {
   .btg .acc {
     min-height: 44px;
-  }
-}
-
-/* Los filtros que siguen abajo se difuminan: un título partido por la mitad parecía un error. */
-@media (min-width: 1100px) and (min-height: 560px) {
-  .btg .l-res > .l-filtros .l-f-cuerpo {
-    padding-bottom: 28px;
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent);
   }
 }
 

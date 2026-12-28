@@ -15,6 +15,8 @@ interface Punto {
   /** Más butacas = más prioridad al repartir el lugar. */
   peso: number;
   color: string;
+  /** «Tus lugares»: va antes que todos y nada tapa la marca que señala. */
+  tuyo?: boolean;
   /** Es el letrero del escenario (o de la cancha). */
   esc?: boolean;
   /** Pendiente de la gradería de la sección (cuánto sube cada fila hacia atrás) y hacia dónde mira (vector horizontal unitario). */
@@ -51,6 +53,8 @@ export function EtiquetasHtml({
   escenario,
   textoEscenario = 'Escenario',
   protegido,
+  porColor = false,
+  elegidas,
 }: {
   seats: LaidOutSeat[];
   /** Distancia de la cámara a la vista general: sirve para decidir qué nivel de letrero toca. */
@@ -60,6 +64,10 @@ export function EtiquetasHtml({
   textoEscenario?: string;
   /** Puntos del mundo que encierran el escenario (o la cancha): ningún otro letrero se pone encima de lo que ocupan en pantalla. */
   protegido?: ReadonlyArray<{ x: number; y: number; z: number }> | null;
+  /** Un nivel con varios precios lleva un letrero por color: con uno solo, su punto no era el de las gradas de debajo. */
+  porColor?: boolean;
+  /** Butacas elegidas: con alguna, sale «Tus lugares» arriba de su marca. */
+  elegidas?: ReadonlySet<string>;
 }) {
   const { gl } = useThree();
   // El escenario llega como objeto nuevo en cada render: se fija por valores para no rehacer los letreros (y su aparición).
@@ -145,13 +153,14 @@ export function EtiquetasHtml({
       const hl = Math.hypot(hx, hz) || 1;
       return { x: mejor.px, y: mejor.py, z: mejor.pz, m: pend, fx: hx / hl, fz: hz / hl };
     };
-    const grupos = new Map<string, Acum & { mayor: Acum | null }>();
+    const grupos = new Map<string, Acum & { mayor: Acum | null; texto: string }>();
     const salida: Punto[] = [];
     const vistos = new Set<string>();
     for (const [nombre, a] of acc) {
       if (a.n < 8) continue;
       const g = grupoDe(nombre);
-      const ag = grupos.get(g);
+      const clave = porColor ? `${g}|${a.color}` : g;
+      const ag = grupos.get(clave);
       if (ag) {
         ag.x += a.x;
         ag.y = Math.max(ag.y, a.y / a.n);
@@ -159,7 +168,8 @@ export function EtiquetasHtml({
         ag.n += a.n;
         if (!ag.mayor || a.n > ag.mayor.n) ag.mayor = a;
       } else
-        grupos.set(g, {
+        grupos.set(clave, {
+          texto: g,
           x: a.x,
           y: a.y / a.n,
           z: a.z,
@@ -180,13 +190,13 @@ export function EtiquetasHtml({
       });
     }
     const cuantos = grupos.size;
-    for (const [g, a] of grupos) {
+    for (const a of grupos.values()) {
       // Un grupo (un nivel entero) es un anillo: su centro cae en el medio del recinto. El letrero va sobre su sección más grande.
       const ancla = a.mayor
         ? anclar(a.mayor)
         : { x: a.x / a.n, y: a.y, z: a.z / a.n, m: 0, fx: 0, fz: 0 };
       salida.push({
-        texto: g,
+        texto: a.texto,
         nivel: 'grupo',
         ...ancla,
         // Con muchos grupos solo van los más grandes.
@@ -196,7 +206,25 @@ export function EtiquetasHtml({
     }
     salida.sort((p, q) => q.peso - p.peso);
     return salida;
-  }, [seats, ex, ez]);
+  }, [seats, ex, ez, porColor]);
+
+  const tuyos = useMemo<Punto | null>(() => {
+    if (!elegidas?.size) return null;
+    const mias = seats.filter((s) => elegidas.has(s.id));
+    if (!mias.length) return null;
+    const media = (de: (s: LaidOutSeat) => number) =>
+      mias.reduce((t, s) => t + de(s), 0) / mias.length;
+    return {
+      texto: mias.length === 1 ? 'Tu lugar' : 'Tus lugares',
+      nivel: 'grupo',
+      x: media((s) => s.px),
+      y: media((s) => s.py),
+      z: media((s) => s.pz),
+      peso: 2e9,
+      color: '',
+      tuyo: true,
+    };
+  }, [seats, elegidas]);
 
   // Capa DOM sobre el lienzo.
   useEffect(() => {
@@ -225,6 +253,7 @@ export function EtiquetasHtml({
             },
           ]
         : []),
+      ...(tuyos ? [tuyos] : []),
     ];
     for (const p of todos) {
       const el = document.createElement('div');
@@ -235,13 +264,13 @@ export function EtiquetasHtml({
         'transition:opacity .18s ease;',
         'padding:3px 9px 3px 8px;border-radius:999px;',
         'font-size:11px;line-height:14px;font-weight:600;letter-spacing:.03em;',
-        esc
+        esc || p.tuyo
           ? 'color:#2a2113;background:rgba(243,223,174,.92);'
           : 'color:#f4f1ea;background:rgba(12,14,20,.66);border:1px solid rgba(255,255,255,.16);',
         'box-shadow:0 1px 6px rgba(0,0,0,.35);',
         'display:flex;align-items:center;gap:6px;',
       ].join('');
-      if (!esc) {
+      if (!esc && !p.tuyo) {
         const punto = document.createElement('span');
         punto.style.cssText = `width:6px;height:6px;border-radius:50%;background:${p.color};flex:none;`;
         el.prepend(punto);
@@ -256,7 +285,7 @@ export function EtiquetasHtml({
       capa.current = null;
       nodos.current = [];
     };
-  }, [gl, puntos, escFijo, textoEscenario]);
+  }, [gl, puntos, escFijo, textoEscenario, tuyos]);
 
   const _v = useMemo(() => new THREE.Vector3(), []);
   const colocados = useRef<number[]>([]);
@@ -283,6 +312,7 @@ export function EtiquetasHtml({
             },
           ]
         : []),
+      ...(tuyos ? [tuyos] : []),
     ];
     // El escenario va primero en prioridad.
     const orden = todos.map((_, i) => i).sort((a, b) => todos[b]!.peso - todos[a]!.peso);
@@ -295,11 +325,12 @@ export function EtiquetasHtml({
       const el = lista[i];
       if (!el) continue;
       const esc = p.esc === true;
-      let visible = esc
-        ? fase !== 'cerca'
-        : p.nivel === 'grupo'
-          ? fase === 'lejos'
-          : fase === 'medio';
+      let visible =
+        esc || p.tuyo
+          ? fase !== 'cerca'
+          : p.nivel === 'grupo'
+            ? fase === 'lejos'
+            : fase === 'medio';
       if (visible) {
         _v.set(p.x, p.y, p.z).project(camera);
         if (_v.z > 1) visible = false;
@@ -310,6 +341,11 @@ export function EtiquetasHtml({
           const h = 20;
           // Lo que ocupa el escenario (o la cancha) en pantalla: el letrero se pone arriba de eso, nunca encima.
           let caja: [number, number, number, number] | null = null;
+          // «Tus lugares» flota arriba de la marca y aparta ese hueco: ningún otro letrero la cubre.
+          if (p.tuyo) {
+            caja = [cx, cy - 12, 64, 56];
+            cy -= 52;
+          }
           if (esc && protegido && protegido.length > 0) {
             let x0 = Infinity;
             let x1 = -Infinity;
@@ -358,7 +394,7 @@ export function EtiquetasHtml({
               break;
             }
           }
-          if (visible && !esc) {
+          if (visible && !esc && !p.tuyo) {
             if (p.nivel === 'grupo') nGrupos += 1;
             else nSecc += 1;
             if (nGrupos > 8 || nSecc > 14) visible = false;

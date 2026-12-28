@@ -171,6 +171,7 @@ export function SeatMapViewer({
   focusZone,
   conflictSeatIds,
   resyncToken = 0,
+  acercarA,
   compact = false,
   grande = false,
   vistaPrevia = false,
@@ -205,6 +206,8 @@ export function SeatMapViewer({
   conflictSeatIds?: readonly string[];
   /** Cambiar este número fuerza una resincronización del inventario. */
   resyncToken?: number;
+  /** Butacas que se acaban de proponer: el plano se acerca a ellas (otra lista, otro acercamiento). */
+  acercarA?: readonly string[];
   /**
    * Compra pública: controles flotantes sobre el mapa (zoom, encajar,
    * accesibles, vista, salidas) en vez de la barra y la fila de secciones;
@@ -951,6 +954,24 @@ export function SeatMapViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fitBounds, map.sections, gestures, seatPitch]
   );
+
+  useEffect(() => {
+    if (!ready || !acercarA?.length) return;
+    const puntos = acercarA.flatMap((id) => {
+      const i = indexById.get(id);
+      return i == null ? [] : [seats[i]];
+    });
+    if (!puntos.length) return;
+    autoFitRef.current = false;
+    gestures.centerOn(
+      puntos.reduce((s, p) => s + p.x, 0) / puntos.length,
+      puntos.reduce((s, p) => s + p.y, 0) / puntos.length,
+      acercarSeatPx / (seatPitch * 0.86),
+      true
+    );
+    // Solo cuando cambia la propuesta: después, el plano lo mueve quien compra.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [acercarA, ready]);
 
   const tryToggle = useCallback(
     (index: number) => {

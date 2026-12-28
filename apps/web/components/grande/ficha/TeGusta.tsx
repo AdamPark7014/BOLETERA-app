@@ -40,13 +40,16 @@ export async function TeGusta({
   if (!elegidos) return null;
   const registro = crearRegistro();
   if (fotoDeEsta) registro.tomar({ tipo: 'legado', src: fotoDeEsta }, 'esta');
-  const vistas = conFotoUnica(
+  const todas = conFotoUnica(
     conFotoPrimero(
       elegidos.map((e) => vistaDe(e, ahora)),
       registro
     ),
     registro
   );
+  // Con tres o más fotos distintas salen solo esos: una tarjeta sin foto entre carteles parece un error de carga.
+  const conFoto = todas.filter((v) => v.foto.tipo !== 'ninguna');
+  const vistas = conFoto.length >= 3 ? conFoto : todas;
   return (
     <Bloque id="parecidos" titulo="También te puede gustar">
       <Carril etiqueta="También te puede gustar">

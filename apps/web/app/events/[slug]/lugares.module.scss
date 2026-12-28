@@ -2163,6 +2163,10 @@ button.inmCtl,
   .inmEv p {
     white-space: normal;
   }
+
+  :global(html[data-tienda='grande']) .inmRecinto {
+    display: none;
+  }
 }
 
 // La vista limitada, dicha junto al lugar elegido.
@@ -2198,6 +2202,12 @@ button.inmCtl,
     gap: 8px;
   }
 
+  b {
+    margin-left: auto;
+    padding-left: 12px;
+    font-weight: 650;
+  }
+
   i {
     flex: none;
     width: 14px;
@@ -2209,29 +2219,148 @@ button.inmCtl,
     bottom: 120px;
   }
 
+  // Con el total a la vista, la lista sube: en laptop chocaba con él.
+  @media (min-width: 761px) and (max-width: 1600px) {
+    &[data-total] {
+      bottom: 120px;
+    }
+  }
+
   // Teléfono: en renglones, bajo los controles del plano y sin tapar el recinto.
   @media (max-width: 760px) {
-    top: 196px;
+    top: 250px;
     right: 12px;
     bottom: auto;
     left: 12px;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 4px 14px;
+    gap: 4px;
     padding: 0;
     border: 0;
     background: none;
     backdrop-filter: none;
     font-size: 13px;
 
+    // Ya con lugares, el precio está en el total y el plano necesita el alto.
+    &[data-total] {
+      display: none;
+    }
+
     li {
       gap: 6px;
+      line-height: 16px;
+    }
+
+    b {
+      padding-left: 0;
     }
 
     i {
       width: 11px;
       height: 11px;
+    }
+  }
+}
+
+// Teléfono, tienda en grande: qué evento y qué día se compra, siempre arriba; los controles pasan al segundo renglón.
+@media (max-width: 760px) {
+  :global(html[data-tienda='grande']) {
+    .inmEv {
+      display: flex;
+      flex: 1 1 calc(100% - 60px);
+      flex-direction: column;
+      justify-content: center;
+      min-height: 54px;
+      margin-right: 0;
+      padding: 0 4px;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      backdrop-filter: none;
+
+      // El nombre largo ocupa dos renglones: el alto ya está apartado y nada se mueve.
+      h1 {
+        font-size: 15px;
+        line-height: 18px;
+        white-space: normal;
+        text-wrap: balance;
+      }
+    }
+
+    .inmRecinto {
+      display: none;
+    }
+
+    // La lista de zonas y precios va arriba del plano, no encima.
+    .inm:has(.inmPrecios:not([data-total]))
+      .escena[data-vista='plano']
+      :global([class*='__viewport']) {
+      margin-top: 112px;
+    }
+
+    .escena[data-vista='plano'] {
+      padding-top: 126px;
+    }
+  }
+}
+
+// Pantalla ancha: el nombre de la zona y su precio se leen enteros.
+@media (min-width: 1101px) {
+  :global(html[data-tienda='grande']) .inmCtl {
+    max-width: 440px;
+  }
+}
+
+// Tableta, tienda en grande: la cantidad baja al total y, en el plano, los precios van en renglones arriba del dibujo.
+@media (min-width: 761px) and (max-width: 1100px) {
+  :global(html[data-tienda='grande']) {
+    .inmSoloAncho {
+      display: none;
+    }
+
+    .inmTotal .inmSoloTel {
+      display: flex;
+      flex: none;
+    }
+
+    .inmEv p {
+      white-space: nowrap;
+    }
+
+    .inmLugar b {
+      white-space: normal;
+      overflow: visible;
+    }
+
+    .inm:has(.escena[data-vista='plano']) .inmPrecios {
+      top: 268px;
+      right: 16px;
+      bottom: auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px 24px;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      backdrop-filter: none;
+
+      b {
+        margin: 0;
+        padding: 0;
+      }
+
+      &[data-total] {
+        display: none;
+      }
+    }
+
+    .inm:has(.escena[data-vista='plano']):has(.inmPrecios:not([data-total]))
+      :global([class*='__viewport']) {
+      margin-top: 64px;
+    }
+
+    .escena[data-vista='plano'] {
+      padding-top: 76px;
     }
   }
 }
