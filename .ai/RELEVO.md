@@ -1,4 +1,5 @@
 # RELEVO
+> **28-12 09:38 UTC (caja):** iPhone: el menú de cada venta del Corte es una hoja clara que dice qué venta es, y con letra grande «Elegir asientos» queda a la vista. En main, sin publicar; faltan capturas nuevas. Detalle en BITACORA.md.
 > **28-12 09:30 UTC (impresión):** «Imprimir» a la vista, aviso claro si el servidor no la tiene y hojas parejas en iPhone (`61332903`). Sin publicar: migración y API esperan el sí de Adam. Sigue: ver capturas de iPhone 52266311114 y probar en una impresora real. Detalle en BITACORA.md.
 > **28-12 09:29 UTC · app móvil:** color en lo que seguía gris del promotor y del administrador. Sigue: capturas de iPhone, calificar y subir 1.1.0 al TestFlight de Adam (ya autorizó).
 > **28-12 08:26 UTC (caja):** iPhone con letra grande: el teclado del cobro se ve entero y nada pasa bajo el reloj en Anular, Cambiar, Comprador y Abrir caja. En main, sin publicar; faltan capturas nuevas. Detalle en BITACORA.md.

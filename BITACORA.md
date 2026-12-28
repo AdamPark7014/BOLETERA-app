@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12 09:38 UTC 2026 · claude-code (hilo de caja) · iPhone: menú de cada venta en hoja propia y asientos a la vista con letra grande
+
+- **Menú de una venta (Corte):** en iOS 26 salía como globo translúcido a media pantalla, sin señalar la venta y con la barra viéndose detrás de «Anular venta». Ahora es una hoja opaca al pie que dice arriba qué venta es (zona, hora, forma de pago e importe), con «Reenviar boleto» y «Anular venta» en rojo. Lo vio el hilo de la app en las capturas 52228994765.
+- **Lista de ventas:** una venta mixta ya no ocupa cuatro renglones de detalle; la hora y «Mixto» van juntas.
+- **Elegir asientos con letra grande:** se quita la pista y «Ver el lugar en 3D» baja debajo del plano; así «Elegir asientos» queda a la vista sin desplazar.
+- **Pruebas:** compila y pasan las de iPhone (corrida 52249165417). Falta ver las capturas nuevas. Android: no usa ese menú de iOS (anula desde la venta terminada); no se tocó.
+
 ## 28-12-2026 09:30 UTC · claude-code (hilo de impresión) · «Imprimir» a la vista, avisos claros y hojas parejas
 
 - **Android (`36bc501e`, `91fc1e89`, `f461e28d`):** «Imprimir» arriba al dar los boletos y botón «Enviar o imprimir boletos» tras la venta; el tipo de impresora no se corta con letra grande.

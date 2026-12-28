@@ -60,6 +60,7 @@ struct TaquillaAsientosHoja: View {
                         if !modelo.asientosElegidos.isEmpty {
                             elegidos
                         }
+                        if letraGrande, hay3D { botonVer3D }
                         TaquillaMarcaDeFin()
                     }
                     .padding(16)
@@ -95,14 +96,18 @@ struct TaquillaAsientosHoja: View {
         ) {
             cerrar()
         }
-        Text("Toca una zona y luego los asientos.")
-            .v4Rol(BtLetra.body)
-            .foregroundStyle(piel.bt.text2)
-            .fixedSize(horizontal: false, vertical: true)
-        if modelo.hayPlano, modelo.planoJson != nil {
-            botonVer3D
+        // De pie con letra grande, la indicación (el plano ya trae la suya) y el 3D dejaban la tarjeta de la zona, el único camino a los
+        // asientos, bajo la barra de «Usar»: ahí la indicación no se repite y el 3D va debajo del plano.
+        if !letraGrande || apaisado {
+            Text("Toca una zona y luego los asientos.")
+                .v4Rol(BtLetra.body)
+                .foregroundStyle(piel.bt.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            if hay3D { botonVer3D }
         }
     }
+
+    private var hay3D: Bool { return modelo.hayPlano && modelo.planoJson != nil }
 
     /// «Usar N asientos» y «Quitar todos» (en la columna de la izquierda con el teléfono acostado; en la barra de abajo de pie).
     @ViewBuilder

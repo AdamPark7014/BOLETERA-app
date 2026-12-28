@@ -27,6 +27,8 @@ struct TaquillaCorteView: View {
     @State private var ventaConAcciones: TaquillaVentaReciente?
     /// Aparte de la venta: al cerrarse la hoja la venta se queda, y el título no parpadea a «Esta venta».
     @State private var accionesVisibles = false
+    /// Lo que se eligió en la hoja de acciones: se abre cuando esa hoja ya se cerró (dos hojas a la vez no se presentan).
+    @State private var accionElegida: TaquillaAccionDeVenta?
 
     /// Cambia cuando cambia la cuenta o el turno: el ciclo de refresco vuelve a empezar.
     private var claveTarea: String {
@@ -83,19 +85,29 @@ struct TaquillaCorteView: View {
         }
         // T4: reenviar el boleto de una venta del turno.
         .hojaDarBoleto($boletoParaDar, servicio: caja.servicio, terminalId: caja.terminal?.id)
-        .confirmationDialog(
-            TaquillaCorteV2.tituloDeAcciones(ventaConAcciones, hora: ventaConAcciones.map { (v: TaquillaVentaReciente) -> String in V4TaqFormato.hora(iso: v.creada) }),
-            isPresented: $accionesVisibles,
-            titleVisibility: .visible,
-            presenting: ventaConAcciones
-        ) { (venta: TaquillaVentaReciente) in
-            Button(TaquillaCorteV2.textoReenviar) { boletoParaDar = TaquillaCorteV2.paraDar(venta) }
-            Button(TaquillaCorteV2.textoAnular, role: .destructive) { ventaParaAnular = TaquillaCorteV2.paraAnular(venta) }
-            Button("Cancelar", role: .cancel) {}
+        // Hoja propia y no `confirmationDialog`: en iOS 26 ese sale como globo translúcido a media pantalla, sin señalar la venta y con
+        // la lista y la barra de abajo viéndose detrás de «Anular venta».
+        .sheet(isPresented: $accionesVisibles, onDismiss: abrirAccionElegida) {
+            if let venta = ventaConAcciones {
+                TaquillaAccionesDeVentaHoja(venta: venta, detalle: detalle(de: venta)) { (accion: TaquillaAccionDeVenta) in
+                    accionElegida = accion
+                    accionesVisibles = false
+                }
+                .taquillaHoja(piel)
+            }
         }
         // «Cerrar ese turno y abrir uno nuevo» (hoja de turno retomado) deja el cierre listo al llegar aquí.
         .onChange(of: caja.cierreRetomadoPendiente, initial: true) { _, pendiente in
             if pendiente { abrirCierreDeTurnoRetomado() }
+        }
+    }
+
+    private func abrirAccionElegida() {
+        guard let accion = accionElegida, let venta = ventaConAcciones else { return }
+        accionElegida = nil
+        switch accion {
+        case .reenviar: boletoParaDar = TaquillaCorteV2.paraDar(venta)
+        case .anular: ventaParaAnular = TaquillaCorteV2.paraAnular(venta)
         }
     }
 
@@ -1036,6 +1048,7 @@ struct TaquillaCorteView: View {
     /// acciones al pie. «Reenviar boleto» (T4) y, aparte y en rojo, «Anular venta» (T3: la hoja pide el PIN del gerente).
     private func menuDeVenta(_ venta: TaquillaVentaReciente, colores: BtColores) -> some View {
         Button {
+            accionElegida = nil
             ventaConAcciones = venta
             accionesVisibles = true
         } label: {
@@ -1074,6 +1087,78 @@ extension Text {
         self
             .font(rol.v4Font.monospacedDigit())
             .lineSpacing(max(0, rol.interlinea - rol.tamano))
+    }
+}
+
+enum TaquillaAccionDeVenta {
+    case reenviar
+    case anular
+}
+
+private struct AltoAccionesDeVentaClave: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+/// Lo que se puede hacer con una venta del turno. Arriba dice QUÉ venta es (zona, hora, forma de pago e importe): anular la
+/// equivocada cuesta dinero. Mide lo que su contenido; con letra muy grande se desplaza.
+@MainActor
+private struct TaquillaAccionesDeVentaHoja: View {
+    @Environment(\.piel) private var piel
+    let venta: TaquillaVentaReciente
+    let detalle: String
+    let elegir: (TaquillaAccionDeVenta) -> Void
+    @State private var alto: CGFloat = 320
+
+    var body: some View {
+        let colores: BtColores = piel.bt
+        ScrollView {
+            VStack(alignment: .leading, spacing: BtEspacio.s4) {
+                VStack(alignment: .leading, spacing: BtEspacio.s1) {
+                    Text(V4TaqVentaTexto.titulo(venta) ?? (venta.funcion.isEmpty ? "Venta" : venta.funcion))
+                        .font(V4Taq.nombre(20))
+                        .foregroundStyle(colores.text1)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    TaquillaLineaDePartes(texto: detalle, tamano: 16)
+                    Text(Formato.moneda(venta.total))
+                        .font(V4Taq.cifra(28))
+                        .foregroundStyle(colores.text1)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                BotonBT(titulo: TaquillaCorteV2.textoReenviar, estilo: .secundario, alto: BtTamano.botonQuiosco) {
+                    elegir(.reenviar)
+                }
+                .accessibilityIdentifier("taquilla.corte.venta.reenviar")
+                BotonBT(
+                    titulo: TaquillaCorteV2.textoAnular, estilo: .primario, icono: "ph_trash", peligro: true,
+                    alto: BtTamano.botonQuiosco
+                ) {
+                    elegir(.anular)
+                }
+                .accessibilityIdentifier("taquilla.corte.venta.anular")
+            }
+            .padding(.horizontal, BtEspacio.margen)
+            .padding(.top, BtEspacio.s6)
+            .padding(.bottom, BtEspacio.s3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                GeometryReader { (g: GeometryProxy) in
+                    Color.clear.preference(key: AltoAccionesDeVentaClave.self, value: g.size.height)
+                }
+            )
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .onPreferenceChange(AltoAccionesDeVentaClave.self) { (nuevo: CGFloat) in
+            if nuevo > 0, abs(nuevo - alto) > 0.5 { alto = nuevo }
+        }
+        .background(colores.canvas.ignoresSafeArea())
+        .presentationDetents([.height(alto)])
+        .presentationDragIndicator(.visible)
     }
 }
 

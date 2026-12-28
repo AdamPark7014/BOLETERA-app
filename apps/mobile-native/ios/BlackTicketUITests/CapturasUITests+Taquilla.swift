@@ -390,6 +390,10 @@ extension CapturasUITests {
     /// se mira; se vuelve con «Atrás» a la hoja de asientos.
     private func verElLugarEn3DDeLaTaquilla() {
         let ver3D = porId("taquilla.asientos.ver-3d")
+        // Con letra grande el botón va debajo del plano: se baja hasta él y, al terminar, se vuelve arriba.
+        let abajo: Bool = ver3D.exists && !ver3D.tocable
+        if abajo { _ = desplazarHasta(ver3D, maximo: 4) }
+        defer { if abajo { subirAlInicio(3) } }
         guard ver3D.exists, ver3D.tocable else {
             omitir("asientos-plano-3d: la hoja de asientos no ofreció «Ver el lugar en 3D» a la vista")
             volcar("sin-ver-3d-taquilla")

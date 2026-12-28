@@ -439,6 +439,17 @@ struct TaquillaLineaDePartes: View {
                         .fixedSize(horizontal: true, vertical: false)
                 }
             }
+            // Las dos cortas del principio juntas («01:21 · Mixto») y las demás solas: una venta mixta ocupaba cuatro renglones.
+            if partes.count > 2 {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach([TaquillaTextos.unir(Array(partes.prefix(2)))] + Array(partes.dropFirst(2)), id: \.self) { (renglon: String) in
+                        Text(renglon)
+                            .font(V4Taq.texto(tamano, peso))
+                            .foregroundStyle(tinta)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                }
+            }
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(partes.indices, id: \.self) { (i: Int) in
                     Text(partes[i])
