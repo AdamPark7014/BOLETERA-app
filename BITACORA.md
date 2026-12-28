@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026, ficha sin huecos y navegación de dinero (diseños nuevos, apagados)
+
+- Commit 77aa8504. Sin publicar.
+- Ficha del evento: artista único en tarjeta compacta; reglas en un renglón y preguntas en dos columnas desde 1000 px;
+  «También te puede gustar» reparte el renglón cuando hay cuatro o menos.
+- Panel: todas las pantallas de dinero encienden «Reportes» y no traen flecha en tableta y laptop; en teléfono se abren
+  desde «Módulos» y ahí regresan (activoCorto en ItemNav de packages/ui). Reembolsos en teléfono: primero el evento,
+  luego la persona y el folio. «Guardar cambios» de los plazos sale solo cuando hay algo que guardar.
+- Verificado: tipos y pruebas del panel, tipos de taquilla (usa el mismo Marco), fotos a 390, 820, 1366 y 1920.
 ## 28-12-2026, segunda vuelta de la ronda 8 (tienda y panel nuevos, apagados)
 
 - Commit 510b27d8. Sin publicar. Notas de la ronda 8: tienda 7.5 en teléfono y 7 en laptop; panel 7 y 6.5.
