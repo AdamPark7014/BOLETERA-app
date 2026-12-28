@@ -14,6 +14,7 @@ import {
   resumir,
   tipoDe,
   type Liquidacion,
+  mesEnCurso,
 } from './liquidaciones.ts';
 
 const base = (extra: Partial<Liquidacion> = {}): Liquidacion => ({
@@ -144,4 +145,13 @@ test('la liquidación generada trae el neto del periodo y lo arrastrado', () => 
 test('se abre sola la primera liquidación que se puede pagar', () => {
   assert.equal(primeraPagable([base({ id: 'a', estado: 'COMPLETED' }), base({ id: 'b' })]), 'b');
   assert.equal(primeraPagable([base({ estado: 'COMPLETED' })]), null);
+});
+
+test('el mes en curso se liquida desde el primero del siguiente, en hora de México', () => {
+  assert.deepEqual(mesEnCurso(new Date('2026-12-28T18:00:00Z')), {
+    nombre: 'diciembre',
+    desde: '1 de enero',
+  });
+  // 31 de diciembre a las 20:00 en México ya es enero en UTC.
+  assert.equal(mesEnCurso(new Date('2027-01-01T02:00:00Z')).nombre, 'diciembre');
 });

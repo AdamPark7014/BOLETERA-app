@@ -18,6 +18,9 @@ const mxn = new Intl.NumberFormat('es-MX', {
 });
 const num = new Intl.NumberFormat('es-MX');
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+/** Lo mismo en texto: con algo vendido nunca dice «0». */
+const pctTexto = (part: number, whole: number) =>
+  part > 0 && pct(part, whole) === 0 ? '<1' : `${pct(part, whole)}`;
 
 export function formatEventDate(iso: string) {
   return new Intl.DateTimeFormat('es-MX', {
@@ -80,7 +83,7 @@ function Meter({ value, max, label }: { value: number; max: number; label: strin
       aria-valuenow={value}
       aria-label={label}
     >
-      <span style={{ width: `${Math.min(100, p)}%` }} />
+      <span style={{ width: `${value > 0 ? Math.max(2, Math.min(100, p)) : 0}%` }} />
     </div>
   );
 }
@@ -89,11 +92,11 @@ function Kpis({ n }: { n: Numbers }) {
   const t = n.totals;
   return (
     <div className={styles.kpis}>
-      <div className={`${styles.kpi} ${styles.kpiHero}`}>
+      <div className={`${styles.kpi} ${styles.kpiHero}`} data-sobre-mod="">
         <span className={styles.kpiLabel}>Boletos vendidos</span>
         <strong className={styles.kpiValue}>{num.format(t.sold)}</strong>
         <span className={styles.kpiSub}>
-          de {num.format(t.capacity)} · {pct(t.sold, t.capacity)} % del aforo
+          de {num.format(t.capacity)} · {pctTexto(t.sold, t.capacity)} % del aforo
         </span>
         <Meter value={t.sold} max={t.capacity} label="Aforo vendido" />
       </div>
@@ -117,7 +120,7 @@ function Kpis({ n }: { n: Numbers }) {
         <strong className={styles.kpiValue}>{num.format(t.checkedIn)}</strong>
         <span className={styles.kpiSub}>
           {t.checkedIn > 0
-            ? `${pct(t.checkedIn, t.sold)} % de los vendidos · ${num.format(t.checkedInLastHour)} en la última hora`
+            ? `${pctTexto(t.checkedIn, t.sold)} % de los vendidos · ${num.format(t.checkedInLastHour)} en la última hora`
             : 'Las puertas aún no abren'}
         </span>
       </div>
@@ -236,7 +239,7 @@ function Inventory({ n }: { n: Numbers }) {
                 </th>
                 <td className={styles.invBar}>
                   <Meter value={g.sold} max={g.capacity} label={`Vendido en ${g.family}`} />
-                  <small>{pct(g.sold, g.capacity)} % vendido</small>
+                  <small>{pctTexto(g.sold, g.capacity)} % vendido</small>
                 </td>
                 <td>{num.format(g.sold)}</td>
                 <td>{g.held ? num.format(g.held) : '—'}</td>
@@ -472,9 +475,9 @@ export function EventNumbers({
   if (module === 'reportes') {
     return (
       <section className={styles.card}>
-        <h2 className={styles.cardTitle}>Reportes</h2>
+        <h2 className={styles.cardTitle}>Ventas por orden</h2>
         <p className={styles.quiet}>
-          Ventas por orden con fecha, zona, boletos e importe. Se abre en Excel o Google Sheets.
+          Fecha, zona, boletos e importe de cada orden. Se abre en Excel o Google Sheets.
         </p>
         <div className={styles.actions}>
           <button
@@ -561,7 +564,7 @@ function Ring({ value, held, max }: { value: number; held: number; max: number }
       viewBox="0 0 180 180"
       className={styles.ring}
       role="img"
-      aria-label={`${pct(value, max)} % vendido`}
+      aria-label={`${pctTexto(value, max)} % vendido`}
     >
       <circle cx={90} cy={90} r={r} className={styles.ringTrack} />
       <circle
@@ -583,7 +586,7 @@ function Ring({ value, held, max }: { value: number; held: number; max: number }
         />
       ) : null}
       <text x={90} y={88} textAnchor="middle" className={styles.ringValue}>
-        {pct(value, max)} %
+        {value > 0 && pct(value, max) === 0 ? '<1' : pct(value, max)} %
       </text>
       <text x={90} y={112} textAnchor="middle" className={styles.ringLabel}>
         vendido

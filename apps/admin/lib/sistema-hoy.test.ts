@@ -180,6 +180,10 @@ test('el avance del evento usa los cortes del API', () => {
   assert.equal(con(-0.85, cerca), 'Urge vender');
   assert.equal(con(-0.85), 'Vigilar');
   assert.equal(con(-0.2, cerca), 'Vigilar');
+  // Esta semana y con más de la mitad del aforo por debajo ya no espera (4 días y <1 % contra 77 %).
+  const cuatroDias = { ...e, empieza: '2026-12-30T02:00:00Z' };
+  assert.equal(con(-0.76, cuatroDias), 'Urge vender');
+  assert.equal(con(-0.3, cuatroDias), 'Vigilar');
   assert.equal(con(-0.2), 'Vigilar');
   assert.equal(con(0.02), 'Al corriente');
   assert.equal(con(0.08), 'Adelantado');

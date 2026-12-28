@@ -18,4 +18,6 @@ export function proxy(request: NextRequest) {
   return NextResponse.rewrite(url);
 }
 
-export const config = { matcher: ['/dashboard', '/events', '/events/:id', '/orders'] };
+export const config = {
+  matcher: ['/dashboard', '/events', '/events/:id', '/orders', '/promotor'],
+};

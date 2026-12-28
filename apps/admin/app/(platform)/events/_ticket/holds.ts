@@ -35,7 +35,7 @@ const CHANNEL_LABEL: Record<string, string> = {
   PROMOTER: 'Promotor',
   COURTESY: 'Cortesía',
   CORPORATE: 'Corporativo',
-  MOBILE: 'Móvil',
+  MOBILE: 'App móvil',
   PHONE: 'Teléfono',
   INVITATION: 'Invitación',
   AFFILIATE: 'Afiliado',

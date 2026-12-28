@@ -1,0 +1,189 @@
+// El portal del promotor dentro del marco del sistema único.
+
+.promotor {
+  // Con barra lateral todos los módulos están a la vista: «Módulos» sobra (perfil y salir se abren desde la persona).
+  @media (min-width: 1200px) {
+    :global(.lateral a.it.m-mas) {
+      display: none;
+    }
+  }
+}
+
+.selector {
+  position: relative;
+  z-index: 5;
+}
+
+.evento {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  color: var(--tx);
+  font: inherit;
+  text-align: left;
+}
+
+button.evento {
+  border: 0;
+  cursor: pointer;
+  transition: box-shadow 0.2s;
+
+  @media (hover: hover) {
+    &:hover {
+      box-shadow: 0 0 0 2px var(--mod);
+    }
+  }
+}
+
+.arte {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--mod-deg);
+
+  // Sin imagen, la ficha va del color del módulo y no en gris.
+  [data-evento]:not(:has(img)) {
+    background: var(--mod-deg);
+    color: #fff;
+  }
+}
+
+.texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  b {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 24px;
+  }
+
+  > span {
+    color: var(--tx-3);
+    font-size: 14px;
+    line-height: 20px;
+
+    &::first-letter {
+      text-transform: uppercase;
+    }
+  }
+}
+
+.cambiar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--mod);
+  font-weight: 600;
+
+  @media (max-width: 599px) {
+    > span:first-child {
+      display: none;
+    }
+  }
+}
+
+.promotor[data-tema='oscuro'] .cambiar {
+  color: var(--tx);
+}
+
+.lista {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: min(60vh, 480px);
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  list-style: none;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 24px 48px -16px rgba(11, 11, 15, 0.36);
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    padding: 8px;
+    border: 0;
+    border-radius: 16px;
+    background: transparent;
+    color: var(--tx);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover,
+    &[aria-current] {
+      background: var(--bg-2);
+    }
+  }
+}
+
+.numeros {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+// Los números y la sala usan los colores del panel de siempre: aquí toman el del módulo, sin fondo propio.
+.lienzo.lienzo.lienzo {
+  --font-ui: var(--font-geist, 'Geist'), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --gold: var(--mod);
+  --gold-fill: var(--mod-deg);
+  --sobre-oro: #fff;
+  --ficha-radio: 24px;
+  --boton-radio: 999px;
+
+  min-height: 0;
+  background: transparent;
+  font-family: var(--font-ui);
+}
+
+.promotor[data-tema='oscuro'] .lienzo.lienzo.lienzo {
+  // Sobre negro, barras y letras del color del módulo aclarado; la tarjeta llena conserva el original.
+  --gold: color-mix(in srgb, var(--mod) 62%, #fff);
+  --gold-soft: color-mix(in srgb, var(--mod) 45%, #fff);
+  --sobre-oro: #0b0b0c;
+  --card: #1a1a1e;
+}
+
+// Título, renglones y tablas de una tarjeta empiezan en la misma línea.
+.numeros.numeros.numeros h2 {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
+// Sala y Accesos son las pantallas del panel: aquí toman el color de su módulo.
+.suelto {
+  --v4-gold: var(--mod);
+
+  h2 {
+    padding: 0;
+  }
+
+  // Vacío: la seña va del color del módulo y todo junto al centro.
+  [role='status']:has(> h3) {
+    align-content: center;
+
+    > span:first-child {
+      background: var(--mod-deg);
+      color: #fff;
+    }
+  }
+}

@@ -7,6 +7,7 @@ const FIJAS: Record<string, string> = {
   '/dashboard': '/sistema/hoy',
   '/events': '/sistema/eventos',
   '/orders': '/sistema/ventas',
+  '/promotor': '/sistema/promotor',
 };
 
 /**

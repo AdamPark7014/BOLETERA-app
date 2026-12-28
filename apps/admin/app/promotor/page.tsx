@@ -1,7 +1,6 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { BlackTicketRoot, BrandLogo } from '@boletera/ui';
 import { SalesMatrix } from '@/components/event-numbers/SalesMatrix';
 import { Statement } from '@/components/event-numbers/Statement';
@@ -10,19 +9,9 @@ import {
   formatEventDate,
   type NumbersModule,
 } from '@/components/event-numbers/EventNumbers';
-import { ApiError } from '@/lib/api';
-import { eventoInicial } from '@/lib/evento-inicial';
-import { logoutSession } from '@/lib/http';
-import {
-  downloadSalesCsv,
-  getEventNumbers,
-  listPortalEvents,
-  type EventNumbers as Numbers,
-  type PortalEvent,
-} from '@/lib/promoter-api';
-import { useSession } from '@/lib/use-session';
 import { AccessView } from '@/components/salas/AccessView';
 import { RoomView } from '@/components/salas/RoomView';
+import { usePortal } from './usePortal';
 import styles from './promotor.module.scss';
 
 /**
@@ -50,13 +39,9 @@ export default function PromotorPage() {
 }
 
 function Portal() {
-  const session = useSession();
-  const router = useRouter();
-  const params = useSearchParams();
-  const token = session.token;
-  const [events, setEvents] = useState<PortalEvent[] | null>(null);
-  const [numbers, setNumbers] = useState<Numbers | null>(null);
-  const [error, setError] = useState('');
+  const portal = usePortal();
+  const { token, events, eventId, current, numbers, error, load, download, downloading, salir } =
+    portal;
   const [menuOpen, setMenuOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -74,9 +59,7 @@ function Portal() {
       window.removeEventListener('pointerdown', onDown);
     };
   }, [pickerOpen]);
-  const [downloading, setDownloading] = useState(false);
-
-  const moduleId = (MODULES.find((m) => m.id === params.get('m'))?.id ?? 'resumen') as PortalModule;
+  const moduleId = (MODULES.find((m) => m.id === portal.modulo)?.id ?? 'resumen') as PortalModule;
   const hub = moduleId === 'sala' || moduleId === 'accesos';
   const tabsRef = useRef<HTMLElement>(null);
   // En el teléfono la barra de módulos se desliza: la pestaña activa siempre queda a la vista.
@@ -87,66 +70,12 @@ function Portal() {
     const left = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
     nav.scrollLeft = Math.max(0, left);
   }, [moduleId]);
-  const eventId = params.get('e') ?? eventoInicial(events ?? [])?.id ?? null;
-
-  useEffect(() => {
-    if (session.status === 'unauthenticated') router.replace('/login');
-  }, [session.status, router]);
-
-  useEffect(() => {
-    if (!token) return;
-    listPortalEvents(token)
-      .then(setEvents)
-      .catch((e) =>
-        setError(e instanceof ApiError ? e.userMessage : 'No pudimos cargar tus eventos.')
-      );
-  }, [token]);
-
-  const load = useCallback(() => {
-    if (!token || !eventId) return;
-    getEventNumbers(token, eventId)
-      .then((n) => {
-        setNumbers(n);
-        setError('');
-      })
-      .catch((e) =>
-        setError(e instanceof ApiError ? e.userMessage : 'No pudimos cargar las ventas.')
-      );
-  }, [token, eventId]);
-
-  useEffect(() => {
-    setNumbers(null);
-    load();
-    const t = window.setInterval(() => {
-      if (document.visibilityState === 'visible') load();
-    }, 60_000);
-    return () => window.clearInterval(t);
-  }, [load]);
 
   function go(next: { m?: string; e?: string }) {
-    const q = new URLSearchParams(params.toString());
-    if (next.m) q.set('m', next.m);
-    if (next.e) q.set('e', next.e);
-    router.replace(`/promotor?${q.toString()}`);
+    portal.go(next);
     setMenuOpen(false);
   }
 
-  async function download() {
-    if (!token || !eventId) return;
-    setDownloading(true);
-    try {
-      await downloadSalesCsv(token, eventId);
-    } finally {
-      setDownloading(false);
-    }
-  }
-
-  async function salir() {
-    await logoutSession();
-    window.location.replace('/login');
-  }
-
-  const current = events?.find((e) => e.id === eventId) ?? null;
   const active = MODULES.find((m) => m.id === moduleId)!;
 
   return (

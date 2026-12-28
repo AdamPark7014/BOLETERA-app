@@ -512,7 +512,9 @@ function leerLugares(cruda: unknown): [string, string][] {
     const r = (o ?? {}) as { id?: unknown; ticketCount?: unknown; seatSummary?: unknown };
     if (typeof r.id !== 'string' || typeof r.ticketCount !== 'number') return [];
     const n = r.ticketCount;
-    const donde = typeof r.seatSummary === 'string' ? r.seatSummary : '';
+    // «Fila A» no se parte entre dos renglones.
+    const donde =
+      typeof r.seatSummary === 'string' ? r.seatSummary.replace(/\bFila /g, 'Fila\u00a0') : '';
     const cuantos = `${n} ${n === 1 ? 'boleto' : 'boletos'}`;
     return [
       [r.id, donde.includes('boleto') ? donde : [cuantos, donde].filter(Boolean).join(' · ')],
@@ -541,6 +543,14 @@ function Renglon({
   // El día ya va en el encabezado del grupo.
   const hora = f.createdAt ? horaCorta(f.createdAt) : '';
   const total = f.currency === 'MXN' ? dinero(f.total) : `${dinero(f.total)} ${f.currency}`;
+  // Solo lo cobrado va en tinta: lo devuelto o cancelado, tachado; lo pendiente, en gris.
+  const estado = f.status.toUpperCase();
+  const importe =
+    f.devolucion || /^(REFUNDED|CANCELLED|EXPIRED|FAILED)$/.test(estado)
+      ? 'fuera'
+      : estado === 'PENDING'
+        ? 'espera'
+        : undefined;
   return (
     <li>
       <button type="button" className="fila" onClick={onAbrir}>
@@ -564,7 +574,7 @@ function Renglon({
           {evento ? <small>{evento}</small> : null}
         </span>
         <span className="q">
-          <b>{total}</b>
+          <b className={importe}>{total}</b>
           <span className={tono === 'ok' ? 'pill ok normal' : tono ? `pill ${tono}` : 'pill'}>
             {palabra}
           </span>
@@ -674,7 +684,7 @@ function Cifras({
             {resto.length ? (
               <button type="button" className="fig" onClick={() => setTodos(true)}>
                 <span>
-                  Otros {resto.length}
+                  Otros {resto.length} canales
                   <Glifo nombre="caret-down" peso="bold" tam={16} />
                 </span>
                 <b>{dinero(resto.reduce((s, c) => s + c.revenue, 0))}</b>

@@ -458,3 +458,25 @@
     }
   }
 }
+
+// Sin transferencias, los plazos van solos: los tres lado a lado y a todo el ancho, sin un hueco al lado.
+:global([data-marco-unico]) .abajo > :only-child {
+  grid-column: 1 / -1;
+
+  @media (min-width: 721px) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    > :not(.plazo) {
+      grid-column: 1 / -1;
+    }
+
+    .plazo {
+      align-content: start;
+    }
+
+    .plazo + .plazo {
+      border-left: 1px solid var(--v4-line);
+    }
+  }
+}

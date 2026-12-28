@@ -9,6 +9,8 @@ import { leerFaltaCuenta } from '@/lib/sistema-hoy';
 import { useSession } from '../../events/_shared/api-state';
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { importe, pesos } from '../../_listas/dinero';
+import { claveDiaMx } from '../../_listas/fechas';
+import { leerVentaPorDia } from '../../_listas/serie';
 import { ListaCabecera } from '../../_listas/ListaCabecera';
 import { Pantalla, useCarga } from '../../_listas/Pantalla';
 import { Aviso, Tarjeta, panel } from '../../_listas/Panel';
@@ -19,6 +21,7 @@ import {
   leerGenerada,
   leerLiquidaciones,
   mesDe,
+  mesEnCurso,
   mesesCerrados,
   primeraPagable,
   rangoDe,
@@ -122,6 +125,28 @@ function Contenido({
     };
   }, [nuevo, puedeLiquidar, orgId, token]);
 
+  // Panel nuevo: lo que va del mes, para no abrir en «$0.00» cuando ya hay dinero esperando el cierre.
+  const enCurso = mesEnCurso();
+  const [netoMes, setNetoMes] = useState<number | null>(null);
+  useEffect(() => {
+    if (!nuevo || !token) return;
+    let vivo = true;
+    const hoy = claveDiaMx(new Date());
+    if (!hoy) return;
+    adminApi<unknown>(`/admin/reports/sales-daily?from=${hoy.slice(0, 8)}01&to=${hoy}`, token, {
+      silent: true,
+    })
+      .then((raw) => {
+        const venta = leerVentaPorDia(raw);
+        if (vivo && venta) setNetoMes(importe(venta.totals.net));
+      })
+      // Sin el dato, la tarjeta no sale.
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [nuevo, token]);
+
   async function accion(l: Liquidacion, tipo: 'process' | 'complete') {
     if (ocupada) return;
     const referencia = (referencias[l.id] ?? l.referencia ?? '').trim();
@@ -187,16 +212,28 @@ function Contenido({
 
       {nuevo && faltaCuenta ? (
         <Aviso tono="atencion" titulo="Falta la cuenta de depósito">
-          Puedes generar la liquidación, pero no hay a dónde transferirla.{' '}
-          <Link href="/settings/payments" className={s.liga}>
+          <span>Puedes generar la liquidación, pero no hay a dónde transferirla.</span>{' '}
+          <Link href="/settings/payments" className={`${s.liga} ${s.ligaAparte}`}>
             Agregar la cuenta
           </Link>
         </Aviso>
       ) : null}
 
       {/* Sin liquidaciones, dos ceros gigantes no dicen nada. */}
-      {nuevo && lista.length === 0 ? null : (
-        <div className={s.kpis}>
+      {nuevo && lista.length === 0 && netoMes == null ? null : (
+        <div className={netoMes == null ? s.kpis : `${s.kpis} ${s.kpisTres}`}>
+          {netoMes != null ? (
+            <V4Card className={`${panel.tarjeta} ${s.kpi}`} aria-label="Mes en curso">
+              <span className={s.kpiEtiqueta}>Mes en curso · {enCurso.nombre}</span>
+              <Link className={s.kpiValor} href="/reports">
+                {pesos(netoMes)}
+              </Link>
+              <span className={s.kpiNota}>
+                Neto tras comisión y reembolsos. Se liquida al cerrar el mes, desde el{' '}
+                {enCurso.desde}.
+              </span>
+            </V4Card>
+          ) : null}
           <V4Card className={`${panel.tarjeta} ${s.kpi} ${s.kpiOscuro}`} aria-label="Por pagar">
             <span className={s.kpiEtiqueta}>Por pagar</span>
             <a className={s.kpiValor} href="#lista-liquidaciones">
@@ -246,7 +283,7 @@ function Contenido({
               </select>
             </label>
             <V4Button
-              variant={nuevo ? 'primary' : 'secondary'}
+              variant={nuevo && !faltaCuenta ? 'primary' : 'secondary'}
               disabled={ocupada === 'generar'}
               onClick={() => void generar()}
             >

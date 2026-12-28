@@ -21,8 +21,12 @@ function mensaje(causa: unknown, respaldo: string): string {
   return causa instanceof ApiError ? causa.userMessage : respaldo;
 }
 
-/** Accesos de un cliente: cuentas por sucursal, bóveda, habilitar y alta de sucursales con IA. */
-export function AccesosVista({ token, cliente }: { token: string; cliente: ClientDetail }) {
+/**
+ * Accesos de un cliente: cuentas por sucursal, bóveda, habilitar y alta de sucursales con IA. Sin `cliente` son los de
+ * quien mira (el promotor): los administra, pero el alta la hace Black Ticket.
+ */
+export function AccesosVista({ token, cliente }: { token: string; cliente?: ClientDetail }) {
+  const clienteId = cliente?.id;
   const [cuentas, setCuentas] = useState<Account[] | null>(null);
   const [error, setError] = useState('');
   const [consulta, setConsulta] = useState('');
@@ -33,14 +37,13 @@ export function AccesosVista({ token, cliente }: { token: string; cliente: Clien
   const [aviso, setAviso] = useState('');
 
   const cargar = useCallback(() => {
-    salas
-      .accounts(token, cliente.id)
+    (clienteId ? salas.accounts(token, clienteId) : salas.myAccounts(token))
       .then((a) => {
         setCuentas(a);
         setError('');
       })
       .catch((causa) => setError(mensaje(causa, 'No pudimos cargar los accesos.')));
-  }, [token, cliente.id]);
+  }, [token, clienteId]);
 
   useEffect(() => cargar(), [cargar]);
 
@@ -83,24 +86,30 @@ export function AccesosVista({ token, cliente }: { token: string; cliente: Clien
 
   return (
     <div className={panel.pila}>
-      <Cifras columnas={3} etiqueta="Resumen de accesos">
-        <Cifra etiqueta="Cuentas" valor={resumen.total} ancla="lista-accesos" />
-        <Cifra etiqueta="En bóveda" valor={resumen.enBoveda} ancla="lista-accesos" />
-        <Cifra etiqueta="Deshabilitadas" valor={resumen.deshabilitadas} ancla="lista-accesos" />
-      </Cifras>
+      {!cliente && !cuentas?.length ? null : (
+        <>
+          <Cifras columnas={3} etiqueta="Resumen de accesos">
+            <Cifra etiqueta="Cuentas" valor={resumen.total} ancla="lista-accesos" />
+            <Cifra etiqueta="En bóveda" valor={resumen.enBoveda} ancla="lista-accesos" />
+            <Cifra etiqueta="Deshabilitadas" valor={resumen.deshabilitadas} ancla="lista-accesos" />
+          </Cifras>
 
-      <div className={s.herramientas}>
-        <Buscador
-          valor={consulta}
-          onChange={setConsulta}
-          etiqueta="Buscar"
-          placeholder="Buscar sucursal o usuario"
-        />
-        <V4Button variant="secondary" onClick={() => setAlta(true)}>
-          <V4Icon name="plus" size={18} />
-          Crear sucursales y accesos
-        </V4Button>
-      </div>
+          <div className={s.herramientas}>
+            <Buscador
+              valor={consulta}
+              onChange={setConsulta}
+              etiqueta="Buscar"
+              placeholder="Buscar sucursal o usuario"
+            />
+            {cliente ? (
+              <V4Button variant="secondary" onClick={() => setAlta(true)}>
+                <V4Icon name="plus" size={18} />
+                Crear sucursales y accesos
+              </V4Button>
+            ) : null}
+          </div>
+        </>
+      )}
 
       {aviso ? <Aviso tono="ok">{aviso}</Aviso> : null}
       {error ? <Aviso tono="malo">{error}</Aviso> : null}
@@ -113,12 +122,16 @@ export function AccesosVista({ token, cliente }: { token: string; cliente: Clien
             icon="users"
             title="Sin accesos todavía"
             action={
-              <V4Button variant="primary" onClick={() => setAlta(true)}>
-                Crear sucursales y accesos
-              </V4Button>
+              cliente ? (
+                <V4Button variant="primary" onClick={() => setAlta(true)}>
+                  Crear sucursales y accesos
+                </V4Button>
+              ) : undefined
             }
           >
-            Aquí viven las cuentas de taquilla, puerta y sucursales de este cliente.
+            {cliente
+              ? 'Aquí viven las cuentas de taquilla, puerta y sucursales de este cliente.'
+              : 'Cuando Black Ticket cree las cuentas de tus sucursales, las administras desde aquí.'}
           </V4State>
         </V4Card>
       ) : grupos.length === 0 ? (
@@ -246,7 +259,7 @@ export function AccesosVista({ token, cliente }: { token: string; cliente: Clien
           </>
         }
       />
-      {alta ? (
+      {alta && cliente ? (
         <AltaMasiva
           token={token}
           cliente={cliente}

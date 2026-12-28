@@ -12,6 +12,7 @@ import {
   pesosDeCentavos,
   pesosEje,
   porcentaje,
+  porcentajesQueSuman,
 } from './dinero.ts';
 import {
   claveDiaMx,
@@ -300,4 +301,10 @@ test('Órdenes y Reportes usan la misma cuenta de venta (ventaDeVentana) y ningu
       `${pantalla} no debe sumar la venta por su cuenta`
     );
   }
+});
+
+test('la participación por canal suma 100 y lo mínimo no se pierde', () => {
+  assert.deepEqual(porcentajesQueSuman([1, 1, 1]), ['34%', '33%', '33%']);
+  assert.deepEqual(porcentajesQueSuman([999, 1]), ['100%', '<1%']);
+  assert.deepEqual(porcentajesQueSuman([0, 0]), ['0%', '0%']);
 });

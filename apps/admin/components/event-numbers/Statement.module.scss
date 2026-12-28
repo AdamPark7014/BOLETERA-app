@@ -5,7 +5,7 @@
   margin-top: 16px;
   padding: 20px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--ficha-radio, 14px);
   background: var(--card);
   min-width: 0;
 }
@@ -36,6 +36,10 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
+
+  @media (max-width: 599px) {
+    align-items: flex-start;
+  }
 }
 
 .net span {
@@ -53,6 +57,7 @@
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-items: start;
   gap: 24px;
 }
 
@@ -130,7 +135,7 @@
   border: 0;
   border-radius: 999px;
   background: var(--gold);
-  color: #000;
+  color: var(--sobre-oro, #000);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -144,6 +149,6 @@
 .skeleton {
   height: 240px;
   margin-top: 16px;
-  border-radius: 14px;
+  border-radius: var(--ficha-radio, 14px);
   background: var(--card);
 }

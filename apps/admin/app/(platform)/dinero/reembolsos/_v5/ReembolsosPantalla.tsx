@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { V4Button, V4Icon, V4SrOnly, V4State, V4Tag, type V4Tone } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
+import { partirNombre } from '@/lib/partir-nombre';
 import { hasCapability } from '@/lib/permissions';
 import { useSession } from '../../../events/_shared/api-state';
 import { AdminFrame } from '../../../events/_ticket/AdminFrame';
@@ -324,7 +325,7 @@ function Devolucion({
           <span className={s.folio}>{d.publicId}</span>
           {d.eventTitle ? (
             <span className={s.evento} title={d.eventTitle}>
-              {d.eventTitle}
+              {nuevo ? partirNombre(d.eventTitle).nombre : d.eventTitle}
             </span>
           ) : null}
           {d.buyerName ? <span className={s.comprador}>{d.buyerName}</span> : null}

@@ -19,6 +19,13 @@
     gap: 4px;
     padding: 8px;
 
+    // Con cinco o seis, dos renglones de tres: a cuatro por renglón los nombres largos se pegan.
+    @media (max-width: 599px) {
+      &:has(> :nth-child(5)):not(:has(> :nth-child(7))) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
     a {
       display: flex;
       flex-direction: column;

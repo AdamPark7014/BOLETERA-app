@@ -8,7 +8,7 @@
   --s5: #e24d8b;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--ficha-radio, 14px);
   padding: 20px;
   min-width: 0;
 }
@@ -94,7 +94,7 @@
 
 .segOn {
   background: var(--gold);
-  color: #111;
+  color: var(--sobre-oro, #111);
 }
 
 .scroll {

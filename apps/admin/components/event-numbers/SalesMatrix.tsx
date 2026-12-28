@@ -255,10 +255,13 @@ export function SalesMatrix({
                   {!none ? <span>{fmt(r.total)}</span> : null}
                 </div>
                 <span className={styles.meter} aria-hidden="true">
-                  <span style={{ width: `${Math.min(100, fill)}%` }} />
+                  <span
+                    style={{ width: `${r.meta.sold > 0 ? Math.max(2, Math.min(100, fill)) : 0}%` }}
+                  />
                 </span>
                 <span className={styles.fillText}>
-                  {num.format(r.meta.sold)} de {num.format(r.meta.capacity)} · {fill} % del aforo
+                  {num.format(r.meta.sold)} de {num.format(r.meta.capacity)} ·{' '}
+                  {r.meta.sold > 0 && fill === 0 ? '<1' : fill} % del aforo
                 </span>
                 {view.cols.length ? (
                   <dl className={styles.cardRows}>
@@ -314,10 +317,15 @@ export function SalesMatrix({
                         aria-valuenow={r.meta.sold}
                         aria-label={`Aforo vendido en ${r.family}`}
                       >
-                        <span style={{ width: `${Math.min(100, fill)}%` }} />
+                        <span
+                          style={{
+                            width: `${r.meta.sold > 0 ? Math.max(2, Math.min(100, fill)) : 0}%`,
+                          }}
+                        />
                       </span>
                       <span className={styles.fillText}>
-                        {num.format(r.meta.sold)} de {num.format(r.meta.capacity)} · {fill} %
+                        {num.format(r.meta.sold)} de {num.format(r.meta.capacity)} ·{' '}
+                        {r.meta.sold > 0 && fill === 0 ? '<1' : fill} %
                       </span>
                     </td>
                     {view.cols.map((k) => {

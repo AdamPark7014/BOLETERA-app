@@ -303,7 +303,8 @@ function Contenido({
                       <td className={s.celdaAccion}>
                         {editable ? (
                           <>
-                            <div className={panel.soloEscritorio}>
+                            {/* Panel nuevo: dar de baja se elige en el menú, no va suelto en cada renglón. */}
+                            <div className={panel.soloEscritorio} hidden={nuevo}>
                               <button
                                 type="button"
                                 className={panel.accionTexto}
@@ -316,7 +317,7 @@ function Contenido({
                                 {p.activa ? 'Dar de baja' : 'Reactivar'}
                               </button>
                             </div>
-                            <div className={panel.soloTel}>
+                            <div className={nuevo ? undefined : panel.soloTel}>
                               <MenuFila
                                 etiqueta={`Acciones de ${nombre}`}
                                 acciones={[

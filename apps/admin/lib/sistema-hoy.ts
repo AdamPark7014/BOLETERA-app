@@ -371,7 +371,8 @@ export function diasPara(iso: string, ahora: number): number {
 /**
  * La palabra y el color del avance de un evento, con los mismos cortes que las alertas del API. Sin ventas
  * no hay verde ni azul; con ventas y sin con qué comparar dice «En venta», del mismo verde que en la ficha. El rojo se
- * guarda para lo que ya no espera: va muy abajo y la función es hoy, mañana o pasado. Con más tiempo, ámbar.
+ * guarda para lo que ya no espera: va muy abajo y la función es hoy, mañana o pasado, o es esta semana y le falta la mitad
+ * del aforo contra lo que debería llevar. Con más tiempo, ámbar.
  */
 export function ritmoDe(
   fila: { paceDelta: number; expectedPace: number } | undefined,
@@ -391,7 +392,8 @@ export function ritmoDe(
   }
   if (!fila || esperado == null) return { texto: 'En venta', tono: 'ok', esperado: null };
   const desvio = Math.round(fila.paceDelta * 100);
-  if (desvio <= -30 && dias <= DIAS_URGENTE) return { texto: 'Urge vender', tono: 'bad', esperado };
+  if ((desvio <= -30 && dias <= DIAS_URGENTE) || (desvio <= -50 && dias <= DIAS_CERCA))
+    return { texto: 'Urge vender', tono: 'bad', esperado };
   if (desvio <= -10) return { texto: 'Vigilar', tono: 'warn', esperado };
   if (desvio >= 5) return { texto: 'Adelantado', tono: 'ok', esperado };
   return { texto: 'Al corriente', tono: 'info', esperado };

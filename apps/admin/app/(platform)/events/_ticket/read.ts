@@ -232,7 +232,7 @@ const CHANNEL_LABEL: Record<string, string> = {
   promoter: 'Promotor',
   courtesy: 'Cortesía',
   corporate: 'Corporativo',
-  mobile: 'Móvil',
+  mobile: 'App móvil',
   invitation: 'Invitación',
   affiliate: 'Afiliado',
   vip: 'VIP',

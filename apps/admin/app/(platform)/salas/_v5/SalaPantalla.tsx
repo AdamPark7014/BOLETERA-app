@@ -24,7 +24,7 @@ import {
 import { useSession } from '../../events/_shared/api-state';
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { Pantalla, useCarga } from '../../_listas/Pantalla';
-import { Aviso, Cifra, Cifras, Dialogo, irAlListado, panel } from '../../_listas/Panel';
+import { Aviso, Cifra, Cifras, Dialogo, Esqueleto, irAlListado, panel } from '../../_listas/Panel';
 import { avancePasos, hilosDe, tonoDeHilo, type VistaHilos } from './salas';
 import s from './salas.module.scss';
 
@@ -73,8 +73,6 @@ function Cuerpo() {
     setVista(cual);
     requestAnimationFrame(() => irAlListado('hilos-sala'));
   }
-  const [elegido, setElegido] = useState<string | null>(params.get('hilo'));
-  const [creando, setCreando] = useState(false);
 
   // La sala se refresca sola cada 20 s con la pestaña a la vista.
   useEffect(() => {
@@ -85,7 +83,6 @@ function Cuerpo() {
     return () => window.clearInterval(id);
   }, [reintentar]);
 
-  const hilos = useMemo(() => hilosDe(sala?.threads ?? [], vista), [sala, vista]);
   const externo = sala?.me.circle === 'CLIENTE' || sala?.me.circle === 'CAMPO';
 
   return (
@@ -139,85 +136,163 @@ function Cuerpo() {
             />
           </Cifras>
 
-          <V4Card id="hilos-sala" className={s.sala2} data-hilo={elegido ? 'si' : 'no'}>
-            <section className={s.lista} aria-label="Hilos">
-              <div className={s.listaCabeza}>
-                <V4Segmented
-                  label="Filtrar hilos"
-                  value={vista}
-                  options={[
-                    {
-                      value: 'abiertos',
-                      label: sala.brief.open ? `Abiertos · ${sala.brief.open}` : 'Abiertos',
-                    },
-                    { value: 'resueltos', label: 'Resueltos' },
-                  ]}
-                  onChange={(v) => setVista(v as VistaHilos)}
-                />
-                {sala.me.canStartThreads ? (
-                  <V4Button variant="secondary" onClick={() => setCreando(true)}>
-                    <V4Icon name="plus" size={18} />
-                    Nuevo hilo
-                  </V4Button>
-                ) : null}
-              </div>
-              {hilos.length === 0 ? (
-                <V4State
-                  icon="check-circle"
-                  title={vista === 'abiertos' ? 'Todo al día' : 'Sin hilos resueltos'}
-                >
-                  {vista === 'abiertos'
-                    ? 'No hay conversaciones abiertas en esta sala.'
-                    : 'Los hilos que se cierren aparecen aquí.'}
-                </V4State>
-              ) : (
-                <ul className={s.hilos}>
-                  {hilos.map((t) => (
-                    <li key={t.id}>
-                      <FilaHilo
-                        hilo={t}
-                        activo={t.id === elegido}
-                        onElegir={() => setElegido(t.id)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            {elegido ? (
-              <PanelHilo
-                key={elegido}
-                token={sesion.token}
-                hiloId={elegido}
-                onVolver={() => setElegido(null)}
-                onCambio={reintentar}
-              />
-            ) : (
-              <section className={s.hilo} data-vacio="si" aria-label="Hilo">
-                <V4State icon="info" title="Elige un hilo">
-                  Aquí se lee la conversación y se responde.
-                </V4State>
-              </section>
-            )}
-          </V4Card>
-
-          <NuevoHilo
-            abierto={creando}
+          <Hilos
             token={sesion.token}
             eventId={eventId}
-            opciones={sala.me.shareChoices}
-            onCerrar={() => setCreando(false)}
-            onCreado={(t) => {
-              setCreando(false);
-              setVista('abiertos');
-              setElegido(t.id);
-              reintentar();
-            }}
+            sala={sala}
+            vista={vista}
+            onVista={setVista}
+            hiloInicial={params.get('hilo')}
+            onCambio={reintentar}
           />
         </div>
       ) : null}
     </Pantalla>
+  );
+}
+
+/** Los hilos de un evento sin el marco de la pantalla: para el portal del promotor, que ya dice de qué evento son. */
+export function SalaHilos({ token, eventId }: { token: string; eventId: string }) {
+  const [sala, setSala] = useState<Room | null>(null);
+  const [error, setError] = useState('');
+  const [vista, setVista] = useState<VistaHilos>('abiertos');
+
+  const cargar = useCallback(() => {
+    salas
+      .room(token, eventId)
+      .then((r) => {
+        setSala(r);
+        setError('');
+      })
+      .catch((causa) => setError(mensaje(causa, 'No pudimos abrir la sala.')));
+  }, [token, eventId]);
+
+  useEffect(() => {
+    cargar();
+    const id = window.setInterval(() => document.visibilityState === 'visible' && cargar(), 20_000);
+    return () => window.clearInterval(id);
+  }, [cargar]);
+
+  if (!sala) {
+    return error ? (
+      <div className={panel.pila}>
+        <Aviso tono="malo">{error}</Aviso>
+        <V4Button variant="secondary" onClick={cargar}>
+          Reintentar
+        </V4Button>
+      </div>
+    ) : (
+      <Esqueleto etiqueta="Cargando la sala" filas={4} />
+    );
+  }
+  return (
+    <Hilos
+      token={token}
+      eventId={eventId}
+      sala={sala}
+      vista={vista}
+      onVista={setVista}
+      onCambio={cargar}
+    />
+  );
+}
+
+function Hilos({
+  token,
+  eventId,
+  sala,
+  vista,
+  onVista,
+  hiloInicial = null,
+  onCambio,
+}: {
+  token: string;
+  eventId: string;
+  sala: Room;
+  vista: VistaHilos;
+  onVista: (v: VistaHilos) => void;
+  hiloInicial?: string | null;
+  onCambio: () => void;
+}) {
+  const [elegido, setElegido] = useState<string | null>(hiloInicial);
+  const [creando, setCreando] = useState(false);
+  const hilos = useMemo(() => hilosDe(sala.threads, vista), [sala, vista]);
+
+  return (
+    <>
+      <V4Card id="hilos-sala" className={s.sala2} data-hilo={elegido ? 'si' : 'no'}>
+        <section className={s.lista} aria-label="Hilos">
+          <div className={s.listaCabeza}>
+            <V4Segmented
+              label="Filtrar hilos"
+              value={vista}
+              options={[
+                {
+                  value: 'abiertos',
+                  label: sala.brief.open ? `Abiertos · ${sala.brief.open}` : 'Abiertos',
+                },
+                { value: 'resueltos', label: 'Resueltos' },
+              ]}
+              onChange={(v) => onVista(v as VistaHilos)}
+            />
+            {sala.me.canStartThreads ? (
+              <V4Button variant="secondary" onClick={() => setCreando(true)}>
+                <V4Icon name="plus" size={18} />
+                Nuevo hilo
+              </V4Button>
+            ) : null}
+          </div>
+          {hilos.length === 0 ? (
+            <V4State
+              icon="check-circle"
+              title={vista === 'abiertos' ? 'Todo al día' : 'Sin hilos resueltos'}
+            >
+              {vista === 'abiertos'
+                ? 'No hay conversaciones abiertas en esta sala.'
+                : 'Los hilos que se cierren aparecen aquí.'}
+            </V4State>
+          ) : (
+            <ul className={s.hilos}>
+              {hilos.map((t) => (
+                <li key={t.id}>
+                  <FilaHilo hilo={t} activo={t.id === elegido} onElegir={() => setElegido(t.id)} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {elegido ? (
+          <PanelHilo
+            key={elegido}
+            token={token}
+            hiloId={elegido}
+            onVolver={() => setElegido(null)}
+            onCambio={onCambio}
+          />
+        ) : (
+          <section className={s.hilo} data-vacio="si" aria-label="Hilo">
+            <V4State icon="info" title="Elige un hilo">
+              Aquí se lee la conversación y se responde.
+            </V4State>
+          </section>
+        )}
+      </V4Card>
+
+      <NuevoHilo
+        abierto={creando}
+        token={token}
+        eventId={eventId}
+        opciones={sala.me.shareChoices}
+        onCerrar={() => setCreando(false)}
+        onCreado={(t) => {
+          setCreando(false);
+          onVista('abiertos');
+          setElegido(t.id);
+          onCambio();
+        }}
+      />
+    </>
   );
 }
 

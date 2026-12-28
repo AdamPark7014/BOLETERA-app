@@ -129,7 +129,8 @@
     box-sizing: border-box;
   }
 
-  :where(*) {
+  // `data-v4-suelto`: ahí vive una pantalla del panel con sus propios márgenes.
+  :where(:not([data-v4-suelto] *)) {
     margin: 0;
     padding: 0;
   }
@@ -138,7 +139,7 @@
     list-style: none;
   }
 
-  :where(a, button, input, textarea, label) {
+  :where(:is(a, button, input, textarea, label):not([data-v4-suelto] *)) {
     font: inherit;
     color: inherit;
   }
@@ -147,7 +148,7 @@
     text-decoration: none;
   }
 
-  :where(a, button) {
+  :where(:is(a, button):not([data-v4-suelto] *)) {
     border: 0;
     background: none;
     cursor: pointer;

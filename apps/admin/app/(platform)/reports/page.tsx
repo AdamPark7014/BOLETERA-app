@@ -24,7 +24,14 @@ import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { channelLabel } from '../events/_ticket/holds';
 import { asRecord, readNumber, readString } from '../events/_ticket/read';
 import { buildDashboardRange, type DashboardRangeKey } from '../dashboard/range';
-import { centavos, cuenta, pesos, pesosDeCentavos, porcentaje } from '../_listas/dinero';
+import {
+  centavos,
+  cuenta,
+  pesos,
+  pesosDeCentavos,
+  porcentaje,
+  porcentajesQueSuman,
+} from '../_listas/dinero';
 import { claveDiaMx, diaMesAnio } from '../_listas/fechas';
 import {
   leerVentaPorDia,
@@ -273,7 +280,14 @@ function ReportesBody() {
     }
   }
 
-  const filas = useMemo(() => [...(canales ?? [])].sort((a, b) => b.total - a.total), [canales]);
+  // Panel nuevo: un canal que no vendió no cuenta entre «Otros», igual que en Hoy y Ventas.
+  const filas = useMemo(
+    () =>
+      [...(canales ?? [])]
+        .filter((f) => !nuevo || f.total > 0 || f.orders > 0)
+        .sort((a, b) => b.total - a.total),
+    [canales, nuevo]
+  );
   const totalCanales = filas.reduce((suma, f) => suma + f.total, 0);
   // Panel nuevo: la misma tabla reparte la venta por canal, evento, recinto o forma de pago.
   const vistaActual = VISTAS.find((v) => v.value === (reparto ? vista : 'canal')) ?? VISTAS[0];
@@ -335,6 +349,12 @@ function ReportesBody() {
   const resto = completa ? [] : filasTabla.slice(corte);
   const restoTotal = resto.reduce((suma, f) => suma + f.total, 0);
   const restoOrdenes = resto.reduce((suma, f) => suma + f.orders, 0);
+  const partes = nuevo
+    ? porcentajesQueSuman([
+        ...visibles.map((f) => f.total),
+        ...(resto.length > 0 ? [restoTotal] : []),
+      ])
+    : [];
   const netoTexto =
     diario && centavos(diario.totals.net) !== venta
       ? `Neto ${pesos(diario.totals.net)} tras comisión y reembolsos`
@@ -557,8 +577,9 @@ function ReportesBody() {
                   Total
                 </span>
               </div>
-              {visibles.map((f) => (
+              {visibles.map((f, i) => (
                 <FilaTabla
+                  parteTexto={partes[i]}
                   key={f.clave}
                   nombre={
                     f.href ? (
@@ -578,6 +599,7 @@ function ReportesBody() {
               ))}
               {resto.length > 0 ? (
                 <FilaTabla
+                  parteTexto={partes[visibles.length]}
                   nombre={
                     <button
                       type="button"
@@ -691,6 +713,7 @@ function FilaTabla({
   base,
   esTotal,
   dorado,
+  parteTexto = porcentaje(total, base),
 }: {
   nombre: React.ReactNode;
   total: number;
@@ -699,6 +722,8 @@ function FilaTabla({
   esTotal?: boolean;
   /** Taquilla lleva la tinta champaña, la misma de su etiqueta en Órdenes. */
   dorado?: boolean;
+  /** Participación ya repartida para que la columna sume 100. */
+  parteTexto?: string;
 }) {
   const parte = base > 0 ? (total / base) * 100 : 0;
   return (
@@ -711,10 +736,10 @@ function FilaTabla({
           <V4Meter
             value={Math.max(parte, total > 0 ? 1 : 0)}
             tone={dorado ? 'gold' : 'ink'}
-            label={`${porcentaje(total, base)} de la venta`}
+            label={`${parteTexto} de la venta`}
           />
         )}
-        <span className={s.porcentaje}>{esTotal ? '100%' : porcentaje(total, base)}</span>
+        <span className={s.porcentaje}>{esTotal ? '100%' : parteTexto}</span>
       </span>
       <span role="cell" className={`${s.der} ${s.ordenesCol}`}>
         {cuenta(ordenes)}

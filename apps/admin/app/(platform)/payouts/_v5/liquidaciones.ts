@@ -195,6 +195,13 @@ export function mesesCerrados(
   return lista;
 }
 
+/** El mes que corre en México y el día en que ya se puede liquidar: «diciembre» y «1 de enero». */
+export function mesEnCurso(ahora = new Date()): { nombre: string; desde: string } {
+  const p = partesDeClave(claveDiaMx(ahora) ?? '');
+  const mes = p?.mes ?? ahora.getUTCMonth() + 1;
+  return { nombre: MESES[mes - 1]!, desde: `1 de ${MESES[mes % 12]!}` };
+}
+
 export type Generada = {
   periodo: string;
   netoDelPeriodo: number;

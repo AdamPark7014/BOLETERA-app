@@ -231,6 +231,8 @@ export function Mas({ panel }: { panel: ContextoPanel }) {
   // Quien solo tiene la puerta conserva su botón; quien administra ve «Puertas», donde se configuran.
   const puerta = escaneaAqui(modulos) ? '/scanner' : null;
   const tarjetas = TARJETAS.filter((t) => abre(role, modulos, t.href, t.cap));
+  // Con una sola fuera de la barra lateral (finanzas) se dejan todas: una ficha estirada a todo lo ancho queda hueca.
+  const pocas = tarjetas.filter((t) => !t.enBarra).length < 2;
   // Lo que ya tiene tarjeta, pestaña o su propio botón no se repite.
   const conEntrada = new Set([
     ...tarjetas.map((t) => t.href),
@@ -240,7 +242,11 @@ export function Mas({ panel }: { panel: ContextoPanel }) {
     '/orders',
   ]);
   const secciones = seccionesDe(role, modulos);
-  const grupos = GRUPOS.map((g) => ({
+  // Quien no arma eventos viene a su dinero: ese grupo va primero.
+  const orden = hasCapability(role, 'events.manage')
+    ? GRUPOS
+    : [...GRUPOS].sort((a, b) => Number(b.titulo === 'Dinero') - Number(a.titulo === 'Dinero'));
+  const grupos = orden.map((g) => ({
     titulo: g.titulo,
     items: g.de.flatMap((id) => [
       ...(secciones.find((x) => x.id === id)?.items ?? []),
@@ -293,7 +299,7 @@ export function Mas({ panel }: { panel: ContextoPanel }) {
       {q ? null : (
         <ul className="mods">
           {tarjetas.map((t) => (
-            <li key={t.id} className={t.enBarra ? 'en-barra' : undefined}>
+            <li key={t.id} className={t.enBarra && !pocas ? 'en-barra' : undefined}>
               <TarjetaModulo modulo={t} token={token} orgId={organizationId} />
             </li>
           ))}

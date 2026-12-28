@@ -172,12 +172,9 @@ type Datos = ReturnType<typeof useDashboardData>;
  * Los módulos de cada día, a un toque. En pantallas con barra lateral se quitan los que ya están en ella y entran
  * otros en su lugar. Cada perfil ve solo los suyos.
  */
-const ACCESOS: readonly {
-  href: string;
-  texto: string;
-  cap: Capability;
-  solo?: 'telefono' | 'ancho';
-}[] = [
+type Acceso = { href: string; texto: string; cap: Capability; solo?: 'telefono' | 'ancho' };
+
+const ACCESOS: readonly Acceso[] = [
   { href: '/events/new', texto: 'Crear evento', cap: 'events.manage' },
   { href: '/dinero/reembolsos', texto: 'Reembolsos', cap: 'orders.refund' },
   { href: '/taquilla', texto: 'Cajas', cap: 'boxoffice.operate' },
@@ -190,13 +187,33 @@ const ACCESOS: readonly {
   { href: '/season', texto: 'Abonos', cap: 'marketing.manage' },
 ];
 
+/** Quien no arma eventos (finanzas, gerente de recinto, auditoría) entra a otra cosa: su dinero, su recinto. */
+const ACCESOS_DE_PERFIL: readonly Acceso[] = [
+  { href: '/dinero/reembolsos', texto: 'Reembolsos', cap: 'orders.refund' },
+  { href: '/payouts', texto: 'Liquidaciones', cap: 'payouts.view' },
+  { href: '/dinero/comisiones', texto: 'Comisiones', cap: 'billing.view' },
+  { href: '/billing/cfdi', texto: 'Facturación', cap: 'billing.view' },
+  { href: '/venues', texto: 'Recintos', cap: 'venues.view' },
+  { href: '/inventory', texto: 'Inventario', cap: 'inventory.operate' },
+  { href: '/taquilla', texto: 'Cajas', cap: 'reports.view' },
+  { href: '/staff', texto: 'Equipo', cap: 'team.view' },
+  { href: '/season', texto: 'Abonos', cap: 'marketing.manage' },
+  { href: '/reports', texto: 'Reportes', cap: 'reports.view' },
+  { href: '/clientes', texto: 'Mensajes', cap: 'orders.view' },
+];
+
 function Accesos({ role, modulos }: { role: string | null; modulos: ReadonlySet<Modulo> }) {
-  const mios = ACCESOS.filter((a) => abre(role, modulos, a.href, a.cap));
+  const lista = hasCapability(role, 'events.manage') ? ACCESOS : ACCESOS_DE_PERFIL;
+  const mios = lista.filter((a) => abre(role, modulos, a.href, a.cap));
   if (!mios.length) return null;
   return (
     <nav className="card accesos" aria-label="Entrada rápida">
       {mios.map((a) => (
-        <Link key={a.href} href={a.href} className={a.solo ? `solo-${a.solo}` : undefined}>
+        <Link
+          key={a.href}
+          href={a.href}
+          className={[`m-${iconoDeRuta(a.href)}`, a.solo ? `solo-${a.solo}` : ''].join(' ').trim()}
+        >
           <Icono3D id={iconoDeRuta(a.href)} tam={48} />
           <span>{a.texto}</span>
         </Link>
@@ -543,14 +560,8 @@ function Ventas({
     ? 'Ventas de hoy'
     : `Ventas ·\u00a0${PERIODOS.find((p) => p.clave === clave)!.texto}`;
   const pildora =
-    delta == null ? null : Math.abs(delta) > 300 ? (
-      antes > 0 && !hoy ? (
-        <span className="pill ok">
-          <Glifo nombre="trend-up" peso="bold" tam={16} />
-          Antes {dinero(antes)} <span className="contra">en el mismo lapso</span>
-        </span>
-      ) : null
-    ) : (
+    // Contra casi nada (de $640 a millones) el porcentaje no dice nada: la cifra de antes va en la leyenda.
+    delta == null || Math.abs(delta) > 300 ? null : (
       <span className={delta < 0 ? 'pill bad' : 'pill ok'}>
         <Glifo nombre={delta < 0 ? 'trend-down' : 'trend-up'} peso="bold" tam={16} />
         {delta < 0 ? '−' : '+'}
@@ -651,6 +662,7 @@ function Ventas({
               <span>
                 <i className="a" />
                 {hoy ? 'Ayer' : 'Antes'}
+                {!hoy && antes > 0 && !pildora ? ` ${dinero(antes)}` : null}
               </span>
               {pildora}
             </div>
@@ -771,7 +783,7 @@ function Canales({ datos, clave }: { datos: Datos; clave: DashboardRangeKey }) {
           ...todas.slice(0, CANALES_VISIBLES),
           {
             key: 'OTROS',
-            label: `Otros ${demas.length}`,
+            label: `Otros ${demas.length} canales`,
             revenue: demas.reduce((s, f) => s + f.revenue, 0),
           },
         ]
