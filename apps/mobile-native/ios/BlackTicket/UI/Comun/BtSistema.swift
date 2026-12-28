@@ -353,14 +353,17 @@ struct BtEstiloBoton: ButtonStyle {
 
 /// Chip de 40 pt del diseño v4: elegido = relleno de tinta con letra champaña; sin elegir = tarjeta con filete.
 struct BtChipFondo: ViewModifier {
+    @Environment(\.v4Modulo) private var modulo
     let colores: BtColores
     let elegido: Bool
 
     func body(content: Content) -> some View {
         let c: V4Colores = V4Paleta.de(oscuro: colores.oscuro)
+        // Dentro de un módulo, lo elegido lleva su color, igual que los filtros de la pantalla.
+        let puesto = pinturaDeFiltro(modulo, c)
         content
-            .foregroundStyle(elegido ? c.onInk : c.tx)
-            .background(elegido ? c.ink : c.card, in: Capsule())
+            .foregroundStyle(elegido ? puesto.letra : c.tx)
+            .background(elegido ? puesto.fondo : AnyShapeStyle(c.card), in: Capsule())
             .overlay(Capsule().stroke(elegido ? Color.clear : c.line2, lineWidth: 1))
     }
 }

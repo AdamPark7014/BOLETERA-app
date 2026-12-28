@@ -340,7 +340,7 @@ struct V4AdminCuentaView: View {
         }
         .padding(.horizontal, V4Espacio.margen)
         .padding(.vertical, V4Espacio.s2)
-        .background(piel.fondo)
+        .v4CabeceraFundida()
         PerfilEquipoView(conTitulo: false, estiloV4: true, encabezado: AnyView(cabecera))
         .background(piel.fondo.ignoresSafeArea())
     }

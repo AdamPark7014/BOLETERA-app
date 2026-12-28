@@ -206,6 +206,7 @@ struct NegRepartoView: View {
 /// Una barra de avance (0 a 1) con su marca de «lo esperado» opcional.
 struct NegBarraAvance: View {
     @Environment(\.piel) private var piel
+    @Environment(\.v4Modulo) private var modulo
     let avance: Double
     var esperado: Double? = nil
     var color: Color? = nil
@@ -215,7 +216,7 @@ struct NegBarraAvance: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(piel.bt.surface3)
                 Capsule()
-                    .fill(color ?? piel.bt.goldText)
+                    .fill(color ?? modulo.map { (m: String) -> Color in V4Degradado.acento(m, oscuro: piel.v4.oscuro) } ?? piel.bt.goldText)
                     .frame(width: geo.size.width * CGFloat(min(max(avance, 0), 1)))
                 if let esperado, esperado > 0, esperado < 1 {
                     Rectangle()
@@ -296,9 +297,10 @@ struct NegHojaMarco<Contenido: View, Pie: View>: View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: Esp.m) {
                 VStack(alignment: .leading, spacing: 2) {
+                    // El mismo título grande de las demás hojas (`AdminHojaMarco`).
                     Text(titulo)
-                        .btRol(BtLetra.headline)
-                        .foregroundStyle(piel.bt.text1)
+                        .v4(.titulo)
+                        .foregroundStyle(piel.v4.tx)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     if let subtitulo {
@@ -306,20 +308,14 @@ struct NegHojaMarco<Contenido: View, Pie: View>: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Button { cerrar() } label: {
-                    IconoBT("ph_x", tam: 22)
-                        .foregroundStyle(piel.bt.text1)
-                        .frame(width: Alto.toque, height: Alto.toque)
-                        .background(piel.bt.surface3, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .disabled(!puedeCerrar)
-                .opacity(puedeCerrar ? 1 : 0.4)
-                .accessibilityLabel("Cerrar")
+                V4BotonRedondo(glifo: "x", etiqueta: "Cerrar", peso: .negrita, lado: 48) { cerrar() }
+                    .disabled(!puedeCerrar)
+                    .opacity(puedeCerrar ? 1 : 0.4)
             }
             .padding(.horizontal, Esp.margen)
-            .padding(.top, Esp.m)
+            .padding(.top, V4Espacio.s6)
             .padding(.bottom, Esp.s)
+            .v4CabeceraFundida()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: Esp.m) { contenido }
@@ -337,10 +333,11 @@ struct NegHojaMarco<Contenido: View, Pie: View>: View {
                     .padding(.bottom, Esp.m)
                     .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
-                    .v4PieFundido(fondo: piel.bt.canvas)
+                    .v4PieFundido()
             }
         }
-        .background(piel.bt.canvas.ignoresSafeArea())
+        .v4Fondo()
+        .presentationDragIndicator(.visible)
     }
 }
 

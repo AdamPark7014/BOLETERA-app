@@ -1,4 +1,5 @@
 # RELEVO
+> **28-12 09:29 UTC · app móvil:** color en lo que seguía gris del promotor y del administrador. Sigue: capturas de iPhone, calificar y subir 1.1.0 al TestFlight de Adam (ya autorizó).
 > **28-12 08:26 UTC (caja):** iPhone con letra grande: el teclado del cobro se ve entero y nada pasa bajo el reloj en Anular, Cambiar, Comprador y Abrir caja. En main, sin publicar; faltan capturas nuevas. Detalle en BITACORA.md.
 > **28-12 07:14 UTC · app móvil:** aviso claro cuando el servidor no tiene una función y color en la cuenta de iPhone. Adam autorizó la siguiente versión a su TestFlight. Antes de armarla: impresión de iPhone en main y capturas calificadas.
 > **28-12 05:28 UTC · app móvil:** Android sin franja gris junto al reloj y con color en las pantallas de la cuenta. iPhone: escrito en disco y compilándose. Sigue: capturas, calificar y TestFlight.

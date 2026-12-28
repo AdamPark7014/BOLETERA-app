@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 09:29 UTC · claude-code (hilo de la app móvil) · Color en lo que seguía gris del equipo, iPhone y Android
+
+- **Capataz a ojo:** 305 capturas de iPhone (52228994765) y siete perfiles de Android (52231836221, 52249842848). Lo gris que quedaba: Perfil, Sala y Accesos del promotor, «Tu cuenta» del administrador y el reporte de cada evento.
+- **iPhone:** esas pantallas llevan el color de su módulo; las hojas de `NegHojaMarco` abren con el título grande y la «X» redonda de las demás; los filtros de `ChipBT` toman el color del módulo.
+- **Android (dff8204e):** Perfil del promotor, filtros de Sala y hojas altas con su color.
+- **Verificación:** compila y pasa pruebas (52248745173 iPhone, 52248822509 Android). Android confirmado en capturas; iPhone, por retratar.
+- **Paridad:** Web no aplica · API no cambia · Android hecho · iOS hecho.
+
 ## 28-12-2026 09:25 UTC · claude-code (hilo de la tienda y el panel) · Panel nuevo, cuarta tanda
 
 - **`28758d0e`** (panel nuevo, apagado para el público). Reportes: una sola tabla repartida por canal, evento, recinto o forma de pago; usa la ruta nueva de solo lectura `GET admin/reports/sales-breakdown` y, si el servidor no la tiene, deja solo el canal.

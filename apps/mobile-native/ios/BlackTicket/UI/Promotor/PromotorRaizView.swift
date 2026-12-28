@@ -78,9 +78,10 @@ struct PromotorRaizView: View {
         }
         .sheet(isPresented: $salaAbierta) {
             PromotorSalaHoja(eventos: eventos.estado.valor ?? [], eventoInicial: eventos.elegidoId)
+                .v4Modulo("soporte")
         }
         .sheet(isPresented: $accesosAbiertos) {
-            PromotorAccesosHoja()
+            PromotorAccesosHoja().v4Modulo("equipo")
         }
         .fullScreenCover(isPresented: $facturacionAbierta) {
             V4AdminFacturacionView(
@@ -187,6 +188,7 @@ struct PromotorRaizView: View {
                 )
                 .toolbar(.hidden, for: .navigationBar)
             }
+            .v4Modulo("promotor")
         }
     }
 }
@@ -207,11 +209,11 @@ private struct V4PromotorTituloPerfil: View {
             .padding(.bottom, 8)
             .columnaCentrada(maximo: MedidasEquipo.columnaDePerfil(dosColumnas: false, columnaUnica: PromotorMedidas.anchoMaximo))
             .background {
-                piel.fondo
+                V4FondoLavado()
                     .ignoresSafeArea(edges: [.top, .horizontal])
                     .accessibilityHidden(true)
             }
-            .v4CabeceraFundida(fondo: piel.fondo)
+            .v4CabeceraFundida()
     }
 }
 

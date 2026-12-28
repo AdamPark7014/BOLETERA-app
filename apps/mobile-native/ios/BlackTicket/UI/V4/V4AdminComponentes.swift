@@ -720,7 +720,7 @@ struct V4AdminChipFiltro: View {
 }
 
 /// De qué se pinta un filtro puesto: el color del módulo con letra blanca o, fuera de uno, la tinta de siempre.
-private func pinturaDeFiltro(_ modulo: String?, _ c: V4Colores) -> (fondo: AnyShapeStyle, letra: Color) {
+func pinturaDeFiltro(_ modulo: String?, _ c: V4Colores) -> (fondo: AnyShapeStyle, letra: Color) {
     guard let modulo, !V4Degradado.esFirma(modulo) else { return (AnyShapeStyle(c.ink), c.onInk) }
     return (AnyShapeStyle(V4Degradado.de(modulo)), Color.white)
 }

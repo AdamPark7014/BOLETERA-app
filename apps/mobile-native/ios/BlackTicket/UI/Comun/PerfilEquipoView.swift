@@ -29,6 +29,7 @@ struct GrupoPerfil {
 struct PerfilEquipoView<Extra: View>: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
+    @Environment(\.v4Modulo) private var modulo
     @Environment(\.openURL) private var abrirURL
 
     /// Se conserva por las llamadas anteriores; la letra ya crece sola con Dynamic Type.
@@ -99,7 +100,10 @@ struct PerfilEquipoView<Extra: View>: View {
             }
             .scrollIndicators(.hidden)
         }
-        .background(piel.fondo.ignoresSafeArea())
+        // Dentro de un módulo (administrador y promotor) lleva el baño de su color; Taquilla y Puerta siguen con el fondo de su piel.
+        .background {
+            if modulo != nil { V4FondoLavado().ignoresSafeArea() } else { piel.fondo.ignoresSafeArea() }
+        }
         // Con encabezado propio (`conTitulo: false`) el perfil no llega al reloj: el velo tapaba una franja debajo del encabezado.
         .scrimBarraEstado(visible: conTitulo)
         .safeAreaInset(edge: .top, spacing: 0) { encabezado }
