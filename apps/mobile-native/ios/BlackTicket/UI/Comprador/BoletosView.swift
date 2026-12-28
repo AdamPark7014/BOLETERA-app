@@ -462,8 +462,9 @@ extension BoletosView {
         }
         .scrollIndicators(.hidden)
         .refreshable { await cargar(abrirOrden: false) }
-        .background(c.bg.ignoresSafeArea())
+        .v4Fondo()
         .v4ScrimBarraEstado()
+        .v4Modulo("boletos")
         .environment(\.v4Tinte, V4Tinte(oscuro: c.oscuro))
     }
 

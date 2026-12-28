@@ -25,7 +25,7 @@ struct V4PromotorEntradasContenido: View {
                 sinVentas
             } else if dosColumnas {
                 HStack(alignment: .top, spacing: V4Espacio.s4) {
-                    V4PromotorEntradasAnillo(conteo: conteoPuerta, tableta: tableta)
+                    V4PromotorEntradasAnillo(conteo: conteoPuerta, tableta: tableta).v4SobreColor("puerta")
                         .frame(maxWidth: .infinity)
                     VStack(spacing: V4Espacio.s4) {
                         cifrasSueltas
@@ -34,7 +34,7 @@ struct V4PromotorEntradasContenido: View {
                     .frame(maxWidth: .infinity)
                 }
             } else {
-                V4PromotorEntradasAnillo(conteo: conteoPuerta, tableta: tableta)
+                V4PromotorEntradasAnillo(conteo: conteoPuerta, tableta: tableta).v4SobreColor("puerta")
                 cifrasSueltas
                 notaAlPie
             }

@@ -312,7 +312,7 @@ struct EventoContenido: View {
         .onChange(of: heroeFuera, initial: true) { _, fuera in alPlegar(fuera) }
         // Con el arte arriba, la hora y la batería van CLARAS (el arte es oscuro); al plegarse la franja es del color de la pantalla y
         // vuelven a la tinta. En Noche ya son claras. Con el mapa a pantalla completa abierto no se fuerza nada.
-        .preferredColorScheme((usaHeroe && !heroeFuera && !mapaCompleto && !piel.oscura) ? ColorScheme.dark : nil)
+        .horaSobreArte(usaHeroe && !heroeFuera && !mapaCompleto)
         // Con el 3D de portada, la ficha lo abre ella (el mapa de abajo ya no está en la ficha para hacerlo).
         .task(id: conEscena3D && modelo.puedeVer3D) {
             guard conEscena3D, modelo.puedeVer3D else { return }

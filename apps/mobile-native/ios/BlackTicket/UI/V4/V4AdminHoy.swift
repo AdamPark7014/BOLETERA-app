@@ -264,7 +264,7 @@ struct V4AdminHoyView: View {
         }
         if llevaCuentas, let verCuentas = salidas.verCuentas {
             cargado(decisiones.cuentas, alto: 170, reintentar: { Task { await recargar() } }) { (pagos: [NegPagoLiquidacion]) in
-                V4AdminPorPagar(pagos: pagos, alVer: verCuentas)
+                V4AdminPorPagar(pagos: pagos, alVer: verCuentas).v4SobreColor("transferencias")
             }
         }
         if modo == .horizontal {
@@ -1282,7 +1282,7 @@ private struct V4AdminFilaDeEvento: View {
         case .aviso: return c.warn
         case .malo: return c.bad
         case .info: return c.info
-        default: return c.tx3
+        default: return V4Degradado.acento("eventos", oscuro: c.oscuro)
         }
     }
 

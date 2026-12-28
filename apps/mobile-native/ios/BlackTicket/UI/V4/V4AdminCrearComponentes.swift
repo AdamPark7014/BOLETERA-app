@@ -853,12 +853,14 @@ struct V4AdminListaDeRecintos: View {
 /// Las once categorías como chips que se acomodan en renglones. La elegida va en tinta (negro con letra champaña).
 struct V4AdminChipsCategoria: View {
     @Environment(\.piel) private var piel
+    @Environment(\.v4Modulo) private var modulo
     let elegida: String
     var origen: String? = nil
     var alElegir: (String) -> Void
 
     var body: some View {
         let c: V4Colores = piel.v4
+        let lleno: LinearGradient = V4Degradado.de(modulo ?? "eventos")
         VStack(alignment: .leading, spacing: V4Espacio.s3) {
             V4AdminEtiquetaDeCampo(titulo: "Categoría", origen: origen)
             AdminFlujoChips(espacio: V4Espacio.s2) {
@@ -870,12 +872,12 @@ struct V4AdminChipsCategoria: View {
                     } label: {
                         Text(cat.etiqueta)
                             .font(V4Rol.fuerte.font)
-                            .foregroundStyle(activa ? c.onInk : c.tx)
+                            .foregroundStyle(activa ? Color.white : c.tx)
                             .lineLimit(1)
                             .padding(.horizontal, V4Espacio.s4)
                             .frame(minHeight: V4Espacio.toqueMinimo)
-                            .background(Capsule(style: .continuous).fill(activa ? c.ink : c.bg))
-                            .overlay(Capsule(style: .continuous).strokeBorder(activa ? c.ink : c.line2, lineWidth: 1))
+                            .background(Capsule(style: .continuous).fill(activa ? AnyShapeStyle(lleno) : AnyShapeStyle(c.bg)))
+                            .overlay(Capsule(style: .continuous).strokeBorder(activa ? Color.clear : c.line2, lineWidth: 1))
                             .contentShape(Capsule(style: .continuous))
                     }
                     .buttonStyle(V4EstiloPulsado())
@@ -920,9 +922,10 @@ struct V4AdminChipQuitable: View {
 
 // MARK: Pasos
 
-/// Las cuatro rayas del paso a paso: champaña las que ya van, hueco las que faltan.
+/// Las cuatro rayas del paso a paso: en el color del módulo las que ya van, hueco las que faltan.
 struct V4AdminRayasDePasos: View {
     @Environment(\.piel) private var piel
+    @Environment(\.v4Modulo) private var modulo
     let actual: Int
     let total: Int
 
@@ -931,7 +934,7 @@ struct V4AdminRayasDePasos: View {
         HStack(spacing: V4Espacio.s2) {
             ForEach(0..<total, id: \.self) { (i: Int) in
                 Capsule(style: .continuous)
-                    .fill(i <= actual ? V4Oro.c500 : c.line2)
+                    .fill(i <= actual ? V4Degradado.acento(modulo ?? "eventos", oscuro: c.oscuro) : c.line2)
                     .frame(height: 4)
             }
         }

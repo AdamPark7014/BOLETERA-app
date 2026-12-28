@@ -115,8 +115,9 @@ struct V4PerfilComprador: View {
             .contenidoCentrado(maximo: Adaptable.anchoPanel)
         }
         .scrollIndicators(.hidden)
-        .background(c.bg.ignoresSafeArea())
+        .v4Fondo()
         .v4ScrimBarraEstado()
+        .v4Modulo("hoy")
         .hojaCerrarSesion($confirmandoSalida, perfil: sesion.perfilActivo, aviso: nil, alConfirmar: { cerrarSesion() })
         .hojaEleccion(
             $eligiendoApariencia,

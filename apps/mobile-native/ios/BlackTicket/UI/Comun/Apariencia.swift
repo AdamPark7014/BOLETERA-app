@@ -59,6 +59,10 @@ final class Apariencia {
     /// ¿La persona ya eligió una apariencia? Sin elegir, el comprador se ve en Noche (la marca) y no sigue al teléfono.
     private(set) var eligio: Bool
 
+    /// Pantallas a la vista con un arte oscuro bajo el reloj: mientras haya una, la hora y la batería van claras.
+    private var artesBajoElReloj: Set<UUID> = []
+    var horaSobreArte: Bool { !artesBajoElReloj.isEmpty }
+
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -71,6 +75,11 @@ final class Apariencia {
         defaults.set(nuevo.rawValue, forKey: Apariencia.clave)
         modo = nuevo
         eligio = true
+    }
+
+    func arteBajoElReloj(_ id: UUID, _ activo: Bool) {
+        guard artesBajoElReloj.contains(id) != activo else { return }
+        if activo { artesBajoElReloj.insert(id) } else { artesBajoElReloj.remove(id) }
     }
 
     /// El modo que cuenta para un perfil: el elegido; y, si nadie eligió, Noche para el comprador (`.oscuro`) y
@@ -90,12 +99,47 @@ struct ModificadorPiel: ViewModifier {
     func body(content: Content) -> some View {
         let variantes = Pieles.tieneVariantes(perfil)
         let modo = Apariencia.compartida.modoEfectivo(para: perfil)
-        let oscuro = variantes ? modo.resolverOscuro(sistemaOscuro: esquemaDelSistema == .dark) : Pieles.de(perfil).oscura
+        // Con la hora clara forzada, el entorno ya no dice cómo está el teléfono: el comprador lo lee de la pantalla.
+        let delTelefono: Bool = perfil == .comprador
+            ? UIScreen.main.traitCollection.userInterfaceStyle == .dark : esquemaDelSistema == .dark
+        let oscuro = variantes ? modo.resolverOscuro(sistemaOscuro: delTelefono) : Pieles.de(perfil).oscura
         let piel = Pieles.de(perfil, oscuro: oscuro)
-        let forzado: ColorScheme? = variantes ? modo.esquemaForzado : piel.esquema
+        // Manda la raíz: un `preferredColorScheme` de más adentro se pierde cuando la persona eligió «Clara».
+        let horaClara: Bool = perfil == .comprador && !oscuro && Apariencia.compartida.horaSobreArte
+        let forzado: ColorScheme? = horaClara ? .dark : (variantes ? modo.esquemaForzado : piel.esquema)
         content
             .environment(\.piel, piel)
             .tint(piel.acento)
+            .transformEnvironment(\.colorScheme) { (esquema: inout ColorScheme) in
+                // La ventana puede ir en oscuro solo por el reloj; lo de adentro sigue con la piel elegida.
+                if perfil == .comprador { esquema = oscuro ? .dark : .light }
+            }
             .preferredColorScheme(forzado)
     }
+}
+
+/// Avisa a la raíz que hay un arte oscuro bajo el reloj mientras la pantalla está a la vista.
+private struct HoraSobreArte: ViewModifier {
+    let activo: Bool
+    @State private var id = UUID()
+    @State private var aLaVista = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                aLaVista = true
+                Apariencia.compartida.arteBajoElReloj(id, activo)
+            }
+            .onDisappear {
+                aLaVista = false
+                Apariencia.compartida.arteBajoElReloj(id, false)
+            }
+            .onChange(of: activo) { (_: Bool, nuevo: Bool) in
+                if aLaVista { Apariencia.compartida.arteBajoElReloj(id, nuevo) }
+            }
+    }
+}
+
+extension View {
+    func horaSobreArte(_ activo: Bool) -> some View { modifier(HoraSobreArte(activo: activo)) }
 }

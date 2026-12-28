@@ -185,6 +185,7 @@ struct V4PromotorTitulo: View {
 /// El anillo de avance: pista del lavado del evento y arco del acento, con algo en el centro. `fraccion` va de 0 a 1.
 struct V4PromotorAnillo<Centro: View>: View {
     @Environment(\.v4Tinte) private var tinte
+    @Environment(\.piel) private var piel
     let fraccion: Double
     var lado: CGFloat = 118
     var grosor: CGFloat = 12
@@ -194,11 +195,11 @@ struct V4PromotorAnillo<Centro: View>: View {
         let f: CGFloat = CGFloat(min(1, max(0, fraccion)))
         ZStack {
             Circle()
-                .stroke(tinte.evSoft, lineWidth: grosor)
+                .stroke(piel.sobre == nil ? tinte.evSoft : piel.v4.bg2, lineWidth: grosor)
             if f > 0 {
                 Circle()
                     .trim(from: 0, to: f)
-                    .stroke(tinte.ev, style: StrokeStyle(lineWidth: grosor, lineCap: .round))
+                    .stroke(piel.sobre == nil ? tinte.ev : V4Degradado.brillo, style: StrokeStyle(lineWidth: grosor, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .animation(V4Mov.suave, value: f)
             }

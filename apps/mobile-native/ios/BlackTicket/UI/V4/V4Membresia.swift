@@ -21,8 +21,9 @@ struct V4MembresiaView: View {
 
     var body: some View {
         principal
-            .background(piel.v4.bg.ignoresSafeArea())
-            .scrimBarraEstado(visible: true)
+            .v4Fondo()
+            .v4ScrimBarraEstado()
+            .v4Modulo("hoy")
             .ocultaBarraInferior()
             .toolbar(.hidden, for: .navigationBar)
             .background { if !enPago { HabilitarGestoDeVolver() } }
@@ -440,8 +441,9 @@ struct V4MembresiaPagoView: View {
         }
         .scrollIndicators(.hidden)
         .refreshable { await revisar() }
-        .background(piel.v4.bg.ignoresSafeArea())
+        .v4Fondo()
         .v4ScrimBarraEstado()
+        .v4Modulo("hoy")
         .ocultaBarraInferior()
         .toolbar(.hidden, for: .navigationBar)
         .background { HabilitarGestoDeVolver() }

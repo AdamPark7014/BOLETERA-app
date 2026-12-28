@@ -556,13 +556,44 @@ enum CompradorLogica {
         return Int(digitos) ?? Int.max
     }
 
+    private static let lados: Set<String> = [
+        "central", "centro", "derecha", "derecho", "izquierda", "izquierdo", "norte", "sur", "oriente", "poniente",
+    ]
+
+    /// «Luneta Derecha» → («Luneta», «Derecha»); `nil` si el nombre no termina en un lado.
+    static func partirLado(_ nivel: String) -> (base: String, lado: String)? {
+        guard let corte = nivel.lastIndex(of: " ") else { return nil }
+        let base: String = String(nivel[nivel.startIndex..<corte]).trimmingCharacters(in: .whitespacesAndNewlines)
+        let lado: String = String(nivel[nivel.index(after: corte)...])
+        guard !base.isEmpty, lados.contains(lado.lowercased()) else { return nil }
+        return (base, lado)
+    }
+
+    /// Junta los lados de una misma zona cuando cuestan lo mismo, como en la web (`juntarLados`): «Luneta Central, Derecha e
+    /// Izquierda» a un solo precio es un nivel, «Luneta», y el lado se elige adentro. Con otro precio, o si el lado ya trae secciones,
+    /// se quedan separadas.
+    private static func juntarLados(_ zonas: [CompradorZona]) -> [CompradorZona] {
+        var porBase: [String: [CompradorZona]] = [:]
+        for z in zonas { porBase[partirLado(z.nivel)?.base ?? z.nivel, default: []].append(z) }
+        return zonas.map { (z: CompradorZona) -> CompradorZona in
+            guard let partes = partirLado(z.nivel), let suyas = porBase[partes.base], suyas.count > 1 else { return z }
+            let nombres = Set(suyas.map { (s: CompradorZona) -> String in s.nivel })
+            let precios = Set(suyas.map { (s: CompradorZona) -> Double in s.oferta.allInPrice })
+            let sinSecciones: Bool = suyas.allSatisfy { (s: CompradorZona) -> Bool in s.detalle.isEmpty }
+            guard nombres.count == suyas.count, precios.count == 1, sinSecciones else { return z }
+            return CompradorZona(
+                oferta: z.oferta, nivel: partes.base, detalle: partes.lado, visibilidadLimitada: z.visibilidadLimitada
+            )
+        }
+    }
+
     /// Niveles del más barato al más caro (los agotados al final); dentro de cada uno, las zonas por precio y
-    /// luego por número.
-    static func agruparZonas(_ ofertas: [Oferta]) -> [CompradorNivel] {
+    /// luego por número. `juntandoLados: false` donde tocar el nivel elige una zona sin preguntar cuál (el recinto sin plano).
+    static func agruparZonas(_ ofertas: [Oferta], juntandoLados: Bool = true) -> [CompradorNivel] {
         var orden: [String] = []
         var porNivel: [String: [CompradorZona]] = [:]
-        for oferta in ofertas {
-            let zona: CompradorZona = interpretarZona(oferta)
+        let leidas: [CompradorZona] = ofertas.map { (o: Oferta) -> CompradorZona in interpretarZona(o) }
+        for zona in juntandoLados ? juntarLados(leidas) : leidas {
             if porNivel[zona.nivel] == nil { orden.append(zona.nivel) }
             porNivel[zona.nivel, default: []].append(zona)
         }

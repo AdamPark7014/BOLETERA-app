@@ -26,6 +26,7 @@ extension View {
             .v4Fondo()
             .v4ScrimBarraEstado()
             .modifier(V4CuentaBarraFija())
+            .v4Modulo("hoy")
             .ocultaBarraInferior()
             .toolbar(.hidden, for: .navigationBar)
             .background { HabilitarGestoDeVolver() }

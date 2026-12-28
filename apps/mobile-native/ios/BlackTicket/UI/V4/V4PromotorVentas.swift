@@ -60,7 +60,7 @@ struct V4PromotorVentasContenido: View {
     }
 
     private var avance: some View {
-        V4PromotorAvance(totales: datos.totales)
+        V4PromotorAvance(totales: datos.totales).v4SobreColor("promotor")
     }
 
     @ViewBuilder

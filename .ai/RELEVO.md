@@ -1,5 +1,6 @@
 # RELEVO
 > **28-12-2026 02:39 UTC (impresión):** imprimir boletos desde Android y iPhone en térmicas del mismo Wi-Fi (`apps/api/src/modules/impresion`, con README). Migración aditiva `20261228010000_pos_impresion` sin publicar: espera el sí de Adam y va antes que la API. Sigue: ver capturas y probar en una impresora real. Detalle en BITACORA.md.
+> **28-12 04:57 UTC · app móvil:** iPhone igualado con Android: color por módulo, zonas por lados juntas y reloj legible sobre la foto. Sigue: capturas de iPhone por perfil, calificar y TestFlight.
 > **28-12 04:19 UTC · app móvil:** Android con color por módulo también en promotor, recintos, crear evento y comprador; zonas por lados juntas. iPhone: lo mismo está escrito en disco y compilándose. Sigue: capturas por perfil, calificar y TestFlight.
 > **28-12 03:48 UTC · app móvil:** el promotor de iPhone ya cruza zonas por canal, tipo o día y ve lo que queda por vender. Sigue: capturas por perfil, calificar y TestFlight.
 > **28-12 03:20 UTC (caja):** Cobrar en iPhone con letra máxima sin palabras partidas; en `main`, sin publicar. Falta que la prueba de capturas desplace antes de «Exacto». Detalle en BITACORA.md.

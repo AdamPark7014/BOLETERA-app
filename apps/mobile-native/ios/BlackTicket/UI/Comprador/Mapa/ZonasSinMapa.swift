@@ -12,7 +12,7 @@ struct ZonasSinMapaView: View {
 
     /// Los niveles como se ven de arriba abajo: los que se pueden comprar, del más caro (junto al escenario) al más barato, y al
     /// final los agotados.
-    var niveles: [CompradorNivel] { Self.ordenarParaElPlano(CompradorLogica.agruparZonas(evento.offers)) }
+    var niveles: [CompradorNivel] { Self.ordenarParaElPlano(CompradorLogica.agruparZonas(evento.offers, juntandoLados: false)) }
 
     /// «ESCENARIO», o «CANCHA» en deportes.
     var rotuloDelFrente: String {

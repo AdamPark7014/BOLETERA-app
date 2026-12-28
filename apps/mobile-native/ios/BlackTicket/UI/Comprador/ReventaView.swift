@@ -101,8 +101,9 @@ struct ReventaView: View {
         }
         .scrollIndicators(.hidden)
         .refreshable { await recargar(pestana) }
-        .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
+        .background { if usaV4 { V4FondoLavado().ignoresSafeArea() } else { piel.fondo.ignoresSafeArea() } }
         .v4ScrimBarraEstado(activo: usaV4)
+        .v4Modulo("reportes")
         .ocultaBarraInferior()
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)

@@ -39,15 +39,15 @@ struct PromotorRaizView: View {
         case .ventas:
             return V4DestinoEquipo(
                 id: destino.rawValue, titulo: "Ventas", glifo: "trend-up", simbolo: "chart.line.uptrend.xyaxis",
-                colorRiel: V4Modulos.esmeralda)
+                colorRiel: V4Modulos.orquidea, modulo: "promotor")
         case .entradas:
             return V4DestinoEquipo(
                 id: destino.rawValue, titulo: "Entradas", glifo: "ticket", simbolo: "ticket.fill",
-                colorRiel: V4Modulos.violeta)
+                colorRiel: V4Modulos.azul, modulo: "puerta")
         case .perfil:
             return V4DestinoEquipo(
                 id: destino.rawValue, titulo: "Perfil", glifo: "user-circle", simbolo: "person.crop.circle.fill",
-                colorRiel: V4Modulos.pizarra)
+                colorRiel: V4Modulos.pizarra, modulo: "equipo")
         }
     }
 
@@ -163,6 +163,7 @@ struct PromotorRaizView: View {
                     PromotorVentasView(evento: evento, eventos: eventos, resumen: resumen, cabecera: cabecera)
                 }
             }
+            .v4Modulo("promotor")
         case .entradas:
             NavigationStack {
                 PromotorMarcoEventos(
@@ -173,6 +174,8 @@ struct PromotorRaizView: View {
                     PromotorEntradasView(evento: evento, eventos: eventos, resumen: resumen, cabecera: cabecera)
                 }
             }
+            .v4Modulo("puerta")
+            .conMatizDePromotor(V4PromotorMatiz.entradas)
         case .perfil:
             NavigationStack {
                 // Las cifras dicen que suman todos sus eventos. El título va en una cabecera propia sobre el perfil común, que ya no

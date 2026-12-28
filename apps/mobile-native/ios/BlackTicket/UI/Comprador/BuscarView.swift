@@ -672,10 +672,11 @@ extension BuscarView {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .background(c.bg.ignoresSafeArea())
+        .v4Fondo()
         // El título, el campo y los filtros quedan fijos arriba: lo que se desliza no pasa por debajo del reloj.
         .safeAreaInset(edge: .top, spacing: 0) { cabeceraV4(c) }
         .v4ScrimBarraEstado()
+        .v4Modulo("hoy")
         .environment(\.v4Tinte, V4Tinte(oscuro: c.oscuro))
     }
 
@@ -710,7 +711,7 @@ extension BuscarView {
         .padding(.bottom, V4Espacio.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .compradorAnchoLegible()
-        .background(c.bg)
+        .background(V4FondoLavado())
         .animation(.easeOut(duration: 0.15), value: campoEnfocado)
     }
 

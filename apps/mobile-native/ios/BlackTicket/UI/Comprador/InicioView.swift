@@ -78,10 +78,9 @@ struct InicioView: View {
 
     init() {}
 
-    /// Con la foto bajo el reloj la hora va en blanco. Con Apariencia automática y el teléfono en claro no se puede pedir la hora en
-    /// blanco sin cambiar el tema de toda la app: ahí se queda el velo de siempre.
+    /// Con la foto bajo el reloj la hora va en blanco, con cualquier Apariencia (`horaSobreArte`).
     private var horaSobreLaFoto: Bool {
-        fotoBajoElReloj && (piel.oscura || Apariencia.compartida.modoEfectivo(para: .comprador) == .claro)
+        fotoBajoElReloj
     }
 
     var body: some View {
@@ -101,7 +100,7 @@ struct InicioView: View {
                     CarteleraDestinoVista(destino: destino)
                 }
         }
-        .preferredColorScheme((aLaVista && horaSobreLaFoto && !piel.oscura) ? ColorScheme.dark : nil)
+        .horaSobreArte(aLaVista && horaSobreLaFoto)
         .task { await modelo.cargarSiHaceFalta(api: sesion.comprador) }
         .task(id: sesion.usuario?.id) {
             GustosModelo.compartido.abrir(usuarioId: sesion.usuario?.id)

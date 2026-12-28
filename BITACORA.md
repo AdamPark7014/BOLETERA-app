@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 04:57 UTC · claude-code (hilo de la app móvil) · iPhone: el mismo color por módulo, zonas por lados juntas y el reloj legible sobre la foto
+
+- **Color:** promotor, crear evento, «Por pagar a promotores», Reventa, Transferencias, Abonos, Buscar, Boletos, Perfil y Membresía, igual que en Android (4445d100).
+- **Reloj:** con Apariencia «Clara» la hora y la batería salían negras sobre la portada. La raíz forzaba el esquema claro y anulaba lo que pedía la pantalla; ahora la pantalla avisa (`horaSobreArte`) y decide la raíz (`ModificadorPiel`).
+- **Zonas:** los lados a un solo precio se juntan; en el recinto sin plano no, porque ahí tocar el nivel elegiría un lado sin preguntar.
+- **Verificación:** compila y pasa pruebas en GitHub (52222359505). Falta verlo en capturas.
+- **Paridad:** Web hecho · API no cambia · Android hecho · iOS hecho.
+
 ## 28-12-2026 04:47 UTC · claude-code (hilo de la tienda y el panel) · Segunda tanda de correcciones de los revisores
 
 - **Tienda nueva (apagada), `d695784f`:** «Comprar» visible en cada tarjeta; calendario de cuatro semanas (`conPrimerMes` trae también el mes siguiente); ficha en dos columnas con foto del recinto; 404 nueva; ancho máximo 1760 px; `/recintos` y `/calendario` redirigen.

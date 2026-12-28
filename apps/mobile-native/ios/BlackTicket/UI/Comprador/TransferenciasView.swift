@@ -71,8 +71,9 @@ struct TransferenciasView: View {
         }
         .scrollIndicators(.hidden)
         .refreshable { await modelo.cargar(sesion.cuenta) }
-        .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
+        .background { if usaV4 { V4FondoLavado().ignoresSafeArea() } else { piel.fondo.ignoresSafeArea() } }
         .v4ScrimBarraEstado(activo: usaV4)
+        .v4Modulo("transferencias")
         .ocultaBarraInferior()
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)

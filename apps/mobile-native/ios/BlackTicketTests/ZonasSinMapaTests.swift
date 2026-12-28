@@ -26,6 +26,23 @@ final class ZonasSinMapaTests: XCTestCase {
         XCTAssertEqual(orden, ["VIP", "Platea", "General", "Palcos"])
     }
 
+    func testLosLadosDeUnaZonaSeJuntanSoloSiCuestanLoMismo() {
+        let iguales: [Oferta] = [
+            ofertaSinMapa("1", "Luneta Central", 900), ofertaSinMapa("2", "Luneta Derecha", 900),
+            ofertaSinMapa("3", "Luneta Izquierda", 900), ofertaSinMapa("4", "Balcón", 500),
+        ]
+        let juntas = CompradorLogica.agruparZonas(iguales)
+        XCTAssertEqual(juntas.map { $0.nombre }, ["Balcón", "Luneta"])
+        XCTAssertEqual(juntas[1].zonas.map { $0.detalle }, ["Central", "Derecha", "Izquierda"])
+        XCTAssertEqual(CompradorLogica.agruparZonas(iguales, juntandoLados: false).count, 4, "Sin plano no se elige un lado por la persona")
+
+        let otroPrecio = CompradorLogica.agruparZonas([ofertaSinMapa("1", "Luneta Central", 1200), ofertaSinMapa("2", "Luneta Derecha", 900)])
+        XCTAssertEqual(otroPrecio.map { $0.nombre }, ["Luneta Derecha", "Luneta Central"])
+
+        let conSecciones = CompradorLogica.agruparZonas([ofertaSinMapa("1", "Grada Norte · 101", 900), ofertaSinMapa("2", "Grada Sur · 201", 900)])
+        XCTAssertEqual(conSecciones.map { $0.nombre }, ["Grada Norte", "Grada Sur"], "Con secciones, cada lado conserva sus números")
+    }
+
     func testAlTocarUnNivelSeEligeLaZonaMasBarataQueQueda() {
         let n = CompradorLogica.agruparZonas([
             ofertaSinMapa("a", "Platea 101", 1200),

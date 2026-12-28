@@ -17,9 +17,11 @@ struct V4DestinoEquipo: Identifiable, Equatable {
     var insignia: Int = 0
     var punto: Bool = false
     var valorAccesible: String = ""
+    /// Clave del módulo que pinta el destino elegido; sin ella, la tinta de siempre.
+    var modulo: String? = nil
 
     var itemBarra: V4ItemBarra {
-        V4ItemBarra(id: id, titulo: titulo, glifo: glifo, insignia: insignia, punto: punto, valorAccesible: valorAccesible)
+        V4ItemBarra(id: id, titulo: titulo, glifo: glifo, insignia: insignia, punto: punto, valorAccesible: valorAccesible, modulo: modulo)
     }
 
     var itemRiel: ItemPestana {
@@ -94,6 +96,8 @@ struct V4RielEquipo: View {
         let activa: Bool = seleccion == item.id
         let lado: CGFloat = V4RielMedidas.alturaDeItem(acostado: acostado)
         let forma = RoundedRectangle(cornerRadius: lado * 0.3, style: .continuous)
+        let fondo: AnyShapeStyle = item.modulo.map { (m: String) -> AnyShapeStyle in AnyShapeStyle(V4Degradado.de(m)) } ?? AnyShapeStyle(c.ink)
+        let letra: Color = item.modulo == nil ? c.onInk : Color.white
         return Button {
             guard !activa else { return }
             Haptica.toque(.light)
@@ -106,12 +110,12 @@ struct V4RielEquipo: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(activa ? c.onInk : c.tx3)
+            .foregroundStyle(activa ? letra : c.tx3)
             .frame(width: lado, height: lado)
             .background {
                 if activa {
                     forma
-                        .fill(c.ink)
+                        .fill(fondo)
                         .matchedGeometryEffect(id: "activa", in: espacio)
                 }
             }

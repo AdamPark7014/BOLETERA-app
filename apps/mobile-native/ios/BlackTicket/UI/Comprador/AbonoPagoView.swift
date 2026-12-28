@@ -40,8 +40,9 @@ struct AbonoPagoView: View {
         }
         .scrollIndicators(.hidden)
         .refreshable { await modelo.refrescarPago(api: sesion.comprador, publicId: publicId) }
-        .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
+        .background { if usaV4 { V4FondoLavado().ignoresSafeArea() } else { piel.fondo.ignoresSafeArea() } }
         .v4ScrimBarraEstado(activo: usaV4)
+        .v4Modulo("abonos")
         .ocultaBarraInferior()
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)

@@ -34,8 +34,9 @@ struct AbonosView: View {
 
     var body: some View {
         contenidoPrincipal
-            .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
-            .scrimBarraEstado(visible: usaV4)
+            .background { if usaV4 { V4FondoLavado().ignoresSafeArea() } else { piel.fondo.ignoresSafeArea() } }
+            .v4ScrimBarraEstado(activo: usaV4)
+            .v4Modulo("abonos")
             .ocultaBarraInferior()
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
