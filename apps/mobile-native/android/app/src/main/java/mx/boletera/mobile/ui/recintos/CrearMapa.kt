@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.recintos
 
+import mx.boletera.mobile.ui.v4.V4IconoModulo
 import mx.boletera.mobile.ui.v4.v4FondoDeModulo
 import mx.boletera.mobile.data.Aparato
 import androidx.compose.animation.core.LinearEasing
@@ -153,9 +154,17 @@ fun CrearMapaMenu(
 private const val AVISO_VISTA_PREVIA = "Verás el mapa nuevo como propuesta. No se guarda hasta que lo confirmes."
 private const val AVISO_VISTA_PREVIA_REEMPLAZA = "Verás el mapa nuevo como propuesta. El mapa de hoy no cambia hasta que lo confirmes."
 
+/** El ícono a color de cada plantilla: los mismos de las categorías de la cartelera. */
+private fun iconoDePlantilla(p: PlantillaMapa): String = when (p) {
+    PlantillaMapa.ARENA -> "musica"
+    PlantillaMapa.TEATRO -> "teatro"
+    PlantillaMapa.ESTADIO -> "deportes"
+    PlantillaMapa.FESTIVAL -> "festivales"
+}
+
 /** Una opción a elegir (radio) en forma de tarjeta: elegida = filo y baño champaña. */
 @Composable
-fun OpcionTarjeta(titulo: String, detalle: String?, elegida: Boolean, onClick: () -> Unit) {
+fun OpcionTarjeta(titulo: String, detalle: String?, elegida: Boolean, icono: String? = null, onClick: () -> Unit) {
     val c = LocalV4.current
     val forma = RoundedCornerShape(V4Dim.RLg)
     Row(
@@ -172,6 +181,7 @@ fun OpcionTarjeta(titulo: String, detalle: String?, elegida: Boolean, onClick: (
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icono != null) V4IconoModulo(icono, tam = 44.dp)
         Column(Modifier.weight(1f)) {
             Text(titulo, style = V4Letra.Strong, color = c.tx)
             if (detalle != null) Text(detalle, style = V4Letra.Label, color = c.tx2)
@@ -199,7 +209,7 @@ fun CrearMapaPlantilla(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             PlantillaMapa.entries.forEach { p ->
-                OpcionTarjeta(p.nombre, p.detalle, p.clave == elegida) {
+                OpcionTarjeta(p.nombre, p.detalle, p.clave == elegida, icono = iconoDePlantilla(p)) {
                     elegida = p.clave
                     aforo = FormatoEquipo.entero(p.aforoSugerido)
                     error = null

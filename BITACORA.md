@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 16:41 UTC · claude-code (hilo de la app móvil) · Iconos a color en las plantillas de mapa y botón de compra corto con letra grande
+
+- **Crear recinto (iPhone y Android):** arena, teatro, estadio y festival llevan su icono 3D a color en lugar del glifo gris.
+- **iPhone, letra muy grande:** el botón de la ficha del evento dice «Comprar · $X» y ya no ocupa media pantalla. Android ya lo hacía.
+- **Verificación:** compilan y pasan pruebas de Android (52318028657) y iPhone (52318078697). Falta retratarlo.
+- **Paridad:** Web no aplica · API no cambia · Android hecho · iOS hecho.
+
 ## 28-12-2026 16:30 UTC · claude-code (hilo de caja) · versión única 6bd3dc0a revisada, sin publicar
 
 - **Candidata:** 6bd3dc0a sustituye a 87f6ad78. Lleva «Mejor lugar» sin tapar el pago y el estado de cuenta del promotor (127eeeb3). CI 52332185297 y Táctil 52332185301 en verde; imagen armada en 52332907767 (se guarda 3 días). Sin cambios de base, infraestructura ni dependencias.

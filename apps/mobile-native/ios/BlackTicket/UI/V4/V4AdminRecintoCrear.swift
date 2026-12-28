@@ -230,7 +230,7 @@ struct V4AdminRecintoCrear: View {
                             paso = .plantilla
                         } label: {
                             HStack(spacing: V4Espacio.s2) {
-                                V4Glifo(glifoDe(p), .relleno, tam: 20).foregroundStyle(c.goldText)
+                                V4IconoModulo(iconoDe(p), lado: 32)
                                 Text(p.titulo).font(V4Rol.fuerte.font).foregroundStyle(c.tx).lineLimit(1)
                                 Spacer(minLength: 0)
                             }
@@ -248,12 +248,13 @@ struct V4AdminRecintoCrear: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func glifoDe(_ p: PlantillaRecinto) -> String {
+    /// El ícono a color de cada plantilla: los mismos de las categorías de la cartelera.
+    private func iconoDe(_ p: PlantillaRecinto) -> String {
         switch p {
-        case .arena: return "microphone-stage"
-        case .theater: return "mask-happy"
-        case .stadium: return "soccer-ball"
-        case .festival: return "tent"
+        case .arena: return "musica"
+        case .theater: return "teatro"
+        case .stadium: return "deportes"
+        case .festival: return "festivales"
         }
     }
 
@@ -431,7 +432,7 @@ struct V4AdminRecintoCrear: View {
                         capacidad = String(p.capacidadSugerida)
                     } label: {
                         VStack(alignment: .leading, spacing: V4Espacio.s2) {
-                            V4Glifo(glifoDe(p), .relleno, tam: 28).foregroundStyle(elegida ? c.onInk : c.goldText)
+                            V4IconoModulo(iconoDe(p), lado: 44)
                             Text(p.titulo).font(V4Rol.fuerte.font).foregroundStyle(elegida ? c.onInk : c.tx)
                             Text(p.detalle)
                                 .font(V4Rol.meta.font)

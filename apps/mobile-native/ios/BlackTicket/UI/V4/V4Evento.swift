@@ -939,7 +939,12 @@ struct V4EventoBarraAccion: View {
                         botonDesglose(c)
                     }
                 }
-                comprar(ancho: true, titulo: "Comprar · " + CompraTextos.boletos(cantidad) + " · " + PrecioFicha.texto(total))
+                // Con letra grande el botón no repite cuántos boletos (ya lo dice el resumen de arriba): en tres renglones tapaba media ficha.
+                comprar(
+                    ancho: true,
+                    titulo: Adaptable.esLetraGrande(tamanoDeLetra)
+                        ? "Comprar · " + PrecioFicha.texto(total)
+                        : "Comprar · " + CompraTextos.boletos(cantidad) + " · " + PrecioFicha.texto(total))
             }
             .animation(V4Mov.suave, value: desgloseAbierto)
         }
