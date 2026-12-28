@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 04:47 UTC · claude-code (hilo de la tienda y el panel) · Segunda tanda de correcciones de los revisores
+
+- **Tienda nueva (apagada), `d695784f`:** «Comprar» visible en cada tarjeta; calendario de cuatro semanas (`conPrimerMes` trae también el mes siguiente); ficha en dos columnas con foto del recinto; 404 nueva; ancho máximo 1760 px; `/recintos` y `/calendario` redirigen.
+- **Panel nuevo (apagado), commit anterior a esta nota:** «Módulos» agrupado y con buscador; Hoy y Ventas abren en 7 días si hoy va en cero; Equipo con buscador y correos completos en tablet; Cajas con «Debía haber» y «Se contó» separados; Liquidaciones sin ceros gigantes; Dinero con las mismas pestañas en todas sus pantallas (`lib/sistema-atras.ts`); Calendario con el color de su módulo; Recintos en dos columnas desde 1600 px; íconos de Equipo y Módulos a color (`iconos-v5/*-color-*`).
+- **Pruebas locales:** tienda 286, panel 251, tipos limpios. Visto a ojo en 390, 820, 1366 y 1920.
+- **Trampa:** si en local las rutas anidadas de la tienda dan 404, es la caché de Turbopack: reiniciar el servidor.
+- **Pendiente:** cerrar una caja abierta desde el panel (hoy la API no lo ofrece aquí), hallazgos restantes de la tienda, ronda nueva de revisores y calificación. No se publicó ni se encendió nada.
+
 ## 28-12-2026 04:19 UTC · claude-code (hilo de la app móvil) · Android: color en lo que seguía beige o gris y zonas por lados juntas
 
 - **Promotor:** cada pestaña con su color (Ventas en morado, Entradas en azul), con el total y el anillo sobre tarjeta de color.
