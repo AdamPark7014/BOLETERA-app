@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 12:35 UTC · claude-code (hilo de la tienda y el panel) · segunda tanda de los revisores
+
+- **Tienda nueva** (`db8a35f5` y la subida de este bloque): cada color del recinto dice su precio; la zona con vista limitada lo avisa al elegir y al pagar, y «Mejor lugar» ya no la propone; al pagar, evento, fecha y asientos van arriba en teléfono y tableta, y el total con «Pagar» se ve sin bajar en laptop. Portada: destacados en orden de fecha (si no hay `TIENDA_PORTADA`), calendario con el mes siguiente completo y la preventa dice de qué función es.
+- **Panel nuevo** (`8bd7521d`, `eb1cbe7d`): escanear solo en el perfil de puerta; Ventas con periodo junto al buscador y ventas de mostrador por folio; Eventos escribe lo esperado y marca «Cobrado sin boletos»; Cajas rotula lo vendido y avisa si una caja tiene dos turnos; mismo corte de canales en Hoy, Ventas y Reportes (`CANALES_VISIBLES`); Calendario pinta los días vecinos.
+- **Pruebas:** tienda 288, panel 260, tipos limpios; fotos en 390, 820, 1366 y 1920 de la copia local.
+- **Pendiente:** otra ronda de revisores. No se publicó nada; los dos diseños siguen apagados.
+
 ## 28-12-2026 12:12 UTC · claude-code (hilo de la app móvil) · Cabeceras de cuenta en iPhone y captura de Corte más estricta
 
 - **Capataz a ojo:** 246 capturas de iPhone (52266504483: administración, promotor, comprador y taquilla) y las de taquilla con letra normal y grande (52268166992, 52268127100).
