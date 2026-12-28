@@ -7,6 +7,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import mx.boletera.mobile.data.ApiException
+import mx.boletera.mobile.data.CargaPersonal
 import mx.boletera.mobile.data.Impresora
 import mx.boletera.mobile.data.ImpresoraRed
 import mx.boletera.mobile.data.ResultadoDeImpresion
@@ -49,9 +51,12 @@ class ImpresionEstadoTest {
         var puerto = 0
         var sinSenal = false
         var yaSalio: String? = null
+        var falla: Exception? = null
 
-        override suspend fun impresoras() =
-            listOf(Impresora("i1", "Caja 1", null, "127.0.0.1", 9100, "generica-80", true, true, null))
+        override suspend fun impresoras(): List<Impresora> {
+            falla?.let { throw it }
+            return listOf(Impresora("i1", "Caja 1", null, "127.0.0.1", 9100, "generica-80", true, true, null))
+        }
         override suspend fun tipos() = emptyList<TipoDeImpresora>()
         override suspend fun guardar(id: String?, nombre: String, host: String, puerto: Int, perfil: String) = impresoras().first()
         override suspend fun hacerPredeterminada(id: String) = Unit
@@ -88,6 +93,19 @@ class ImpresionEstadoTest {
                 runCatching { while (true) s.accept().use { it.getInputStream().readBytes() } }
             }
         }
+    }
+
+    @Test
+    fun `si el servidor todavia no sabe imprimir solo se avisa, y otra falla si deja reintentar`() {
+        servidor.falla = ApiException(404, "x", body = """{"message":"Cannot GET /api/v1/taquilla/impresion","statusCode":404}""")
+        estado.abrir(OrdenParaImprimir("o1", 1))
+        esperar { estado.impresoras is CargaPersonal.Falla }
+        assertTrue(estado.faltaEnServidor)
+
+        servidor.falla = IOException("sin red")
+        estado.cargar()
+        esperar { !estado.faltaEnServidor }
+        assertTrue(estado.impresoras is CargaPersonal.Falla || estado.impresoras is CargaPersonal.Cargando)
     }
 
     @Test

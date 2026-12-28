@@ -19,6 +19,7 @@ import mx.boletera.mobile.data.TipoDeImpresion
 import mx.boletera.mobile.data.TipoDeImpresora
 import mx.boletera.mobile.data.TipoErrorPersonal
 import mx.boletera.mobile.data.errorParaPersonal
+import mx.boletera.mobile.data.rutaInexistente
 import java.util.UUID
 
 /** En qué va la impresión que se pidió. */
@@ -50,6 +51,9 @@ class ImpresionEstado(
     var impresoras by mutableStateOf<CargaPersonal<List<Impresora>>>(CargaPersonal.Cargando)
         private set
     var tipos by mutableStateOf<List<TipoDeImpresora>>(emptyList())
+        private set
+    /** El servidor instalado todavía no sabe imprimir: solo se avisa, sin «Reintentar» ni «Agregar impresora». */
+    var faltaEnServidor by mutableStateOf(false)
         private set
     var elegidaId by mutableStateOf<String?>(null)
         private set
@@ -95,10 +99,12 @@ class ImpresionEstado(
             impresoras = try {
                 val lista = servidor.impresoras()
                 elegidaId = elegidaId?.takeIf { id -> lista.any { it.id == id } } ?: recordada()
+                faltaEnServidor = false
                 CargaPersonal.Listo(lista)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                faltaEnServidor = rutaInexistente(e)
                 CargaPersonal.Falla(errorDe(e, "No pudimos cargar las impresoras."))
             }
         }

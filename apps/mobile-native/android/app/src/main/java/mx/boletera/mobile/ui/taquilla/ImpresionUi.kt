@@ -67,7 +67,9 @@ internal fun HojaImprimir(estado: ImpresionEstado, rol: String?, onCerrar: () ->
         Texto("Imprimir boletos", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
         when (val lista = estado.impresoras) {
             CargaPersonal.Cargando -> EstadoCargando(texto = "Buscando tus impresoras…")
-            is CargaPersonal.Falla -> EstadoError(lista.error.mensaje, lista.error.sinSenal, estado::cargar)
+            is CargaPersonal.Falla ->
+                if (estado.faltaEnServidor) Texto(lista.error.mensaje, color = piel.tintaSuave)
+                else EstadoError(lista.error.mensaje, lista.error.sinSenal, estado::cargar)
             is CargaPersonal.Listo -> {
                 if (!hayImpresora) {
                     Texto(
@@ -115,15 +117,19 @@ internal fun HojaImpresoras(estado: ImpresionEstado, onCerrar: () -> Unit) {
     HojaInferior(
         onCerrar = onCerrar,
         pie = {
-            BotonGrande("Agregar impresora", onClick = { editando = "" }, icono = Ph.Plus, alto = AlturaBotonPrincipal)
-            Spacer(Modifier.height(8.dp))
+            if (!estado.faltaEnServidor) {
+                BotonGrande("Agregar impresora", onClick = { editando = "" }, icono = Ph.Plus, alto = AlturaBotonPrincipal)
+                Spacer(Modifier.height(8.dp))
+            }
             BotonContorno("Cerrar", onCerrar)
         },
     ) {
         Texto("Impresoras", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
         when (val carga = estado.impresoras) {
             CargaPersonal.Cargando -> EstadoCargando(texto = "Buscando tus impresoras…")
-            is CargaPersonal.Falla -> EstadoError(carga.error.mensaje, carga.error.sinSenal, estado::cargar)
+            is CargaPersonal.Falla ->
+                if (estado.faltaEnServidor) Texto(carga.error.mensaje, color = piel.tintaSuave)
+                else EstadoError(carga.error.mensaje, carga.error.sinSenal, estado::cargar)
             is CargaPersonal.Listo -> {
                 if (lista.isEmpty()) {
                     Texto("Conecta la impresora al mismo Wi-Fi que los teléfonos y agrégala con su dirección.", color = piel.tintaSuave)
