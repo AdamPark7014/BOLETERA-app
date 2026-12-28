@@ -745,7 +745,10 @@ export function SeatMapViewer({
   /** Firma del último pintado de la capa de secciones (para no repetirlo). */
   const sectionSigRef = useRef('');
 
-  const rowEnds = useMemo(() => computeRowEnds(seats, seatPitch), [seats, seatPitch]);
+  const rowEnds = useMemo(
+    () => computeRowEnds(seats, seatPitch, grande ? 1 : undefined),
+    [seats, seatPitch, grande]
+  );
 
   /** Todo lo que necesita el frame, en un ref: el rAF no debe cerrar sobre el render. */
   const drawRef = useRef({
@@ -823,6 +826,7 @@ export function SeatMapViewer({
         // apagada sigue teniendo su color, muy por encima de una butaca ocupada.
         fadedAlpha: 0.36,
         dimFactor: 0.8,
+        rotuloImpreso: Boolean(st.aro),
       });
     }
 
@@ -1486,12 +1490,13 @@ export function SeatMapViewer({
           <button
             type="button"
             className={levelFilter === 'ALL' ? styles.secActive : styles.sec}
+            aria-label="Todos los niveles"
             onClick={() => {
               setLevelFilter('ALL');
               selectSection('ALL');
             }}
           >
-            Todos los niveles
+            {grande ? 'Todos' : 'Todos los niveles'}
           </button>
           {levels.map((lv) => (
             <button

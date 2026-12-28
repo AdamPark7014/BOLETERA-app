@@ -42,7 +42,8 @@ export function detectarEntornoVisor(): EntornoVisor {
   let tieneWebgl = false;
   try {
     const canvas = document.createElement('canvas');
-    const gl = (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) as WebGLRenderingContext | null;
+    const gl = (canvas.getContext('webgl2') ??
+      canvas.getContext('webgl')) as WebGLRenderingContext | null;
     tieneWebgl = Boolean(gl);
     // La prueba no se queda con un contexto: Safari de iPhone admite pocos y el visor necesita el suyo.
     gl?.getExtension('WEBGL_lose_context')?.loseContext();

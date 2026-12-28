@@ -23,8 +23,8 @@ export interface Venue3DCameraCommand {
   /** `zone`: los asientos de la zona (ids) y/o sus pistas de pie (ids de `gaZones`). */
   seatIds?: string[];
   gaZoneIds?: string[];
-  /** `zone`: `oblique` (por omisión, desde el lado del escenario, en diagonal) o `top` (cenital). */
-  angle?: 'oblique' | 'top';
+  /** `zone`: `oblique` (por omisión, desde el lado del escenario, en diagonal), `top` (cenital) o `stage` (desde atrás de esos lugares, con el escenario al fondo). */
+  angle?: 'oblique' | 'top' | 'stage';
   /** Duración del vuelo en ms (por omisión 900; con movimiento reducido siempre 0). */
   durationMs?: number;
   /** Cuánto subir el motivo en el cuadro, 0–0.4 (fracción del alto): deja sitio a la hoja de abajo. Por omisión 0. */
@@ -61,7 +61,7 @@ export function zoneFrame(
     stage: { x: number; z: number };
     aspect: number;
     fov: number;
-    angle?: 'oblique' | 'top';
+    angle?: 'oblique' | 'top' | 'stage';
     unit?: number;
     /** Lado mayor del recinto: la cámara nunca se aleja más de ~1.6 veces esto. */
     span?: number;
@@ -93,6 +93,18 @@ export function zoneFrame(
   const span = o.span && o.span > 0 ? o.span : 40;
   const d = Math.min(Math.max(needed, 5 * unit), Math.max(span * 1.6, 8 * unit));
   const [ux, uz] = norm2(o.stage.x - cx, o.stage.z - cz);
+  if (o.angle === 'stage') {
+    // Lugares abajo al centro y escenario arriba: se entiende de un vistazo dónde quedas y qué tan lejos. En un cuadro
+    // angosto (teléfono) la cámara se aleja un poco para que el escenario quepa a lo ancho.
+    const lejos = Math.max(Math.hypot(o.stage.x - cx, o.stage.z - cz), span * 0.22, 5 * unit);
+    const atras = lejos * (o.aspect < 0.8 ? 0.75 : 0.6);
+    return {
+      eye: { x: cx - ux * atras, y: cy + atras, z: cz - uz * atras },
+      lookAt: { x: cx + ux * lejos * 0.32, y: cy * 0.75, z: cz + uz * lejos * 0.32 },
+      fov: 44,
+      look: 'orbit',
+    };
+  }
   const lookAt: P3 = { x: cx, y: cy + 0.2 * unit, z: cz };
   if (top) {
     // Un pequeño corrimiento hacia el lado contrario al escenario: así «arriba del cuadro» queda hacia el escenario y no hay un

@@ -103,6 +103,17 @@ export function withAlpha(color: string, alpha: number): string {
   return `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
 }
 
+/** Negro o blanco, el que más contrasta con ese relleno. */
+export function tintaSobre(relleno: string): '#0b0b0e' | '#ffffff' {
+  const c = parseColor(relleno);
+  if (!c) return '#ffffff';
+  const [r, g, b] = c.map((v) => {
+    const n = v / 255;
+    return n <= 0.03928 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? '#0b0b0e' : '#ffffff';
+}
+
 // ---------------------------------------------------------------------------
 // Capa de secciones (zoom bajo = esto ES el mapa)
 // ---------------------------------------------------------------------------
@@ -155,6 +166,8 @@ export function drawSectionLayer(
     fadedAlpha?: number;
     /** Qué fracción de la opacidad conserva una zona apagada (0.3 por omisión). */
     dimFactor?: number;
+    /** Tienda en grande: el nombre va impreso sobre su zona, sin placa negra. */
+    rotuloImpreso?: boolean;
   }
 ): void {
   ctx.clearRect(0, 0, size.width, size.height);
@@ -170,7 +183,16 @@ export function drawSectionLayer(
     const bandas = paint.shape.bandas;
     if (bandas) {
       const trazo = new Path2D();
-      for (const linea of bandas.lineas) {
+      const entera = opts.faded ? undefined : bandas.contorno;
+      if (entera) {
+        entera.forEach(([x, y], i) =>
+          i
+            ? trazo.lineTo(x * scale + tx, y * scale + ty)
+            : trazo.moveTo(x * scale + tx, y * scale + ty)
+        );
+        trazo.closePath();
+      }
+      for (const linea of entera ? [] : bandas.lineas) {
         const [x0, y0] = linea[0]!;
         trazo.moveTo(x0 * scale + tx, y0 * scale + ty);
         if (linea.length === 1) trazo.lineTo(x0 * scale + tx + 0.01, y0 * scale + ty);
@@ -189,14 +211,24 @@ export function drawSectionLayer(
         ctx.lineWidth = grueso + 3;
         ctx.stroke(trazo);
       }
-      ctx.globalAlpha = paint.dimmed ? baseAlpha * dimFactor : baseAlpha;
+      // Con la zona de una pieza el color va opaco: relleno y filo se enciman y con transparencia se vería el doble.
+      const alfa = paint.dimmed ? baseAlpha * dimFactor : baseAlpha;
+      ctx.globalAlpha = entera && !paint.dimmed ? 1 : alfa;
       ctx.strokeStyle = paint.fill;
       ctx.lineWidth = grueso;
       ctx.stroke(trazo);
+      if (entera) {
+        ctx.fillStyle = paint.fill;
+        ctx.fill(trazo);
+      }
       const trama = paint.hatched && !opts.faded ? getHatch(ctx) : null;
       if (trama) {
         ctx.strokeStyle = trama;
         ctx.stroke(trazo);
+        if (entera) {
+          ctx.fillStyle = trama;
+          ctx.fill(trazo);
+        }
       }
       ctx.restore();
       continue;
@@ -267,7 +299,7 @@ export function drawSectionLayer(
     .sort((a, b) => b.w * b.h - a.w * a.h);
 
   for (const { paint, w, h, area } of order) {
-    if (w < 28 || h < 14) continue;
+    if (opts.rotuloImpreso ? w < 18 || h < 12 : w < 28 || h < 14) continue;
     let cx = paint.shape.centroid[0] * scale + tx;
     let cy = paint.shape.centroid[1] * scale + ty;
     if (cx < -120 || cy < -60 || cx > size.width + 120 || cy > size.height + 60) continue;
@@ -277,12 +309,13 @@ export function drawSectionLayer(
     // Nunca se corta un nombre con puntos: si no cabe a este acercamiento, aparece al acercar.
     const title = paint.title;
     const titleWidth = ctx.measureText(title).width;
-    if (titleWidth + 16 > room) continue;
+    const impreso = opts.rotuloImpreso && !paint.hatched;
+    if (impreso ? titleWidth > w || titleWidth * 13 > area : titleWidth + 16 > room) continue;
     ctx.font = SUB_FONT;
     const subWidth = ctx.measureText(paint.subtitle).width;
     const withSub = h >= 34 && subWidth + 16 <= Math.min(room, area / Math.max(h, 1));
-    const boxW = Math.max(titleWidth, withSub ? subWidth : 0) + 16;
-    const boxH = withSub ? 32 : 20;
+    const boxW = Math.max(titleWidth, withSub ? subWidth : 0) + (impreso ? 4 : 16);
+    const boxH = withSub ? 32 : impreso ? 14 : 20;
 
     cx = Math.min(Math.max(cx, boxW / 2 + 4), size.width - boxW / 2 - 4);
     cy = Math.min(Math.max(cy, boxH / 2 + 4), size.height - boxH / 2 - 4);
@@ -291,6 +324,18 @@ export function drawSectionLayer(
       continue;
     }
     drawn.push(rect);
+
+    if (impreso) {
+      const tinta = tintaSobre(paint.fill);
+      ctx.fillStyle = tinta;
+      ctx.font = TITLE_FONT.replace('600', '700');
+      ctx.fillText(title, cx, withSub ? cy - 7 : cy + 0.5);
+      if (withSub) {
+        ctx.font = SUB_FONT.replace('500 10px', '600 11px');
+        ctx.fillText(paint.subtitle, cx, cy + 8);
+      }
+      continue;
+    }
 
     // Placa opaca detrás del texto: sobre el relleno de zona el contraste no
     // llegaría a 4.5:1 en las zonas claras.
@@ -363,7 +408,12 @@ export type RowEnd = { x: number; y: number; label: string };
  * Extremos de cada fila (por sección y fila), un paso de butaca hacia afuera, para rotular la
  * fila como lo hacen Ticketmaster o SeatGeek: la letra a los lados y el número en el detalle.
  */
-export function computeRowEnds(seats: readonly RenderSeat[], seatPitch: number): RowEnd[] {
+export function computeRowEnds(
+  seats: readonly RenderSeat[],
+  seatPitch: number,
+  /** Pasos de butaca que debe haber hasta la zona vecina para poner la letra. */
+  holgura = 1.8
+): RowEnd[] {
   const rows = new Map<string, number[]>();
   seats.forEach((seat, i) => {
     if (!seat.row) return;
@@ -390,7 +440,7 @@ export function computeRowEnds(seats: readonly RenderSeat[], seatPitch: number):
         for (const i of occupied.get(`${gx}:${gy}`) ?? []) {
           const other = seats[i];
           // Junto a un pasillo entre zonas la letra estorba: solo en las orillas libres.
-          const near = Math.hypot(other.x - x, other.y - y) < seatPitch * 1.8;
+          const near = Math.hypot(other.x - x, other.y - y) < seatPitch * holgura;
           if (near && other.sectionId !== sectionId) return true;
         }
       }
@@ -552,8 +602,8 @@ export function drawSeatLayer(
   }
 
   if (input.showLabels && input.rowEnds?.length) {
-    ctx.fillStyle = 'rgba(250,250,250,0.55)';
-    ctx.font = `500 ${Math.max(9, Math.min(12, seatPx * 0.55))}px Roboto, system-ui, sans-serif`;
+    ctx.fillStyle = input.aro ? 'rgba(250,250,250,0.86)' : 'rgba(250,250,250,0.55)';
+    ctx.font = `${input.aro ? 600 : 500} ${Math.max(9, Math.min(12, seatPx * 0.55))}px Roboto, system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const end of input.rowEnds) {

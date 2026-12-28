@@ -47,3 +47,26 @@ test('el pasillo corta todas las filas por igual, aunque en unas sea de dos paso
     [4, 4, 4, 4]
   );
 });
+
+test('la orilla de la zona es de una pieza: lados rectos aunque las filas no terminen parejas', () => {
+  const butacas = [0, 1, 2, 3].flatMap((f) =>
+    [0, 1, 2, 3, 4, 5].map((n) => ({
+      id: `${f}-${n}`,
+      row: 'ABCD'[f],
+      x: n * 28 + (f % 2) * 14,
+      y: f * 30,
+    }))
+  );
+  // La fila C viene escrita al revés: las orillas no se deben cruzar.
+  const mezcla = [
+    ...butacas.filter((b) => b.row !== 'C'),
+    ...butacas.filter((b) => b.row === 'C').reverse(),
+  ];
+  const { contorno } = bandasDeFilas(mezcla as never, 28);
+  assert.equal(contorno?.length, 12);
+  const area = contorno!.reduce((s, [x, y], i) => {
+    const [x2, y2] = contorno![(i + 1) % contorno!.length]!;
+    return s + x * y2 - x2 * y;
+  }, 0);
+  assert.ok(Math.abs(Math.abs(area) / 2 - 140 * 90) < 1500);
+});

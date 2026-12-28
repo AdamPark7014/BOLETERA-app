@@ -2228,7 +2228,7 @@ button.inmCtl,
 
   // Teléfono: en renglones, bajo los controles del plano y sin tapar el recinto.
   @media (max-width: 760px) {
-    top: 250px;
+    top: 258px;
     right: 12px;
     bottom: auto;
     left: 12px;
@@ -2289,11 +2289,16 @@ button.inmCtl,
       display: none;
     }
 
+    // Ya con lugares, los niveles sobran: ese renglón es para el plano.
+    .inm:has(.inmTotal) .escena[data-vista='plano'] :global([class*='__sections']) {
+      display: none;
+    }
+
     // La lista de zonas y precios va arriba del plano, no encima.
     .inm:has(.inmPrecios:not([data-total]))
       .escena[data-vista='plano']
       :global([class*='__viewport']) {
-      margin-top: 112px;
+      margin-top: 124px;
     }
 
     .escena[data-vista='plano'] {

@@ -226,6 +226,8 @@ export interface Venue3DViewerProps {
    * orden lleva su `token`; sin ella la cámara es la de siempre.
    */
   cameraCommand?: Venue3DCameraCommand | null;
+  /** `false`: el recinto abre quieto y de frente al escenario. Por omisión gira despacio hasta que la persona lo toca. */
+  giroInicial?: boolean;
   /** La cámara ya llegó a donde la mandó `cameraCommand` (también cuando salta por movimiento reducido). */
   onCameraArrive?: (info: {
     token: number;
@@ -2237,6 +2239,7 @@ export function Venue3DViewer({
   quality: qualityProp,
   phoneFraming = false,
   cameraCommand = null,
+  giroInicial = true,
   onCameraArrive,
   focus = null,
   hide,
@@ -2281,7 +2284,7 @@ export function Venue3DViewer({
     avisoEjemplo.current.antes = vistaEjemplo;
     avisoEjemplo.current.fn?.(vistaEjemplo);
   }, [vistaEjemplo]);
-  const [autoOrbit, setAutoOrbit] = useState(true);
+  const [autoOrbit, setAutoOrbit] = useState(giroInicial);
   const [quality, setQuality] = useState<RenderQuality>('medium');
   const [animate, setAnimate] = useState(true);
   const theme = sceneTheme ?? SCENE_THEME_NIGHT;

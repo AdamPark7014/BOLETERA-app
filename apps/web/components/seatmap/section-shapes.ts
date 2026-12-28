@@ -26,7 +26,14 @@ export type SectionShape = {
   /** Índices dentro del array plano de butacas (para contar sin buscar por id). */
   seatIndexes: number[];
   /** Tienda en grande: la mancha sigue las filas (una línea por tramo, de este ancho) y no se encima con la vecina. */
-  bandas?: { lineas: [number, number][][]; ancho: number };
+  bandas?: Bandas;
+};
+
+export type Bandas = {
+  lineas: [number, number][][];
+  ancho: number;
+  /** De lejos: la orilla de la zona de una sola pieza. Las puntas redondas de cada fila la dejaban en sierra. */
+  contorno?: [number, number][];
 };
 
 type SectionInput = {
@@ -89,10 +96,7 @@ function inflate(
  * Las filas de una zona como líneas. El casco convexo de un graderío curvo tapa las butacas de la zona de enfrente;
  * trazar cada fila con grosor deja cada butaca dentro de la banda de su zona y el pasillo entre zonas a la vista.
  */
-export function bandasDeFilas(
-  seats: readonly RenderSeat[],
-  seatPitch: number
-): { lineas: [number, number][][]; ancho: number } {
+export function bandasDeFilas(seats: readonly RenderSeat[], seatPitch: number): Bandas {
   const filas = new Map<string, RenderSeat[]>();
   for (const s of seats) {
     const fila = filas.get(s.row ?? '');
@@ -118,6 +122,7 @@ export function bandasDeFilas(
   const ancho = Math.max(seatPitch * 1.25, entreFilas * 1.12);
 
   const lineas: [number, number][][] = [];
+  const enteras: [number, number][][] = [];
   for (const fila of filas.values()) {
     // Orden a lo largo de la fila: proyectada sobre la recta entre sus dos butacas más separadas.
     const lejos = (de: RenderSeat) =>
@@ -127,6 +132,7 @@ export function bandasDeFilas(
     const a = lejos(fila[0]!);
     const b = lejos(a);
     const orden = [...fila].sort((p, q) => (p.x - q.x) * (b.x - a.x) + (p.y - q.y) * (b.y - a.y));
+    enteras.push(orden.map((s) => [s.x, s.y]));
     let tramo: [number, number][] = [];
     for (const s of orden) {
       const previa = tramo[tramo.length - 1];
@@ -140,7 +146,52 @@ export function bandasDeFilas(
     }
     if (tramo.length) lineas.push(tramo);
   }
-  return { lineas, ancho };
+  return { lineas, ancho, contorno: contornoDeFilas(enteras, seatPitch) };
+}
+
+/** Primera fila, una orilla, última fila y la otra orilla; las orillas van rectas si las filas casi se alinean. */
+function contornoDeFilas(
+  filas: readonly [number, number][][],
+  seatPitch: number
+): [number, number][] | undefined {
+  if (filas.length < 2) return undefined;
+  const medio = (f: [number, number][]) => f[Math.floor(f.length / 2)]!;
+  const dist = (p: [number, number], q: [number, number]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const lejos = (de: [number, number]) =>
+    filas.map(medio).reduce((m, p) => (dist(p, de) > dist(m, de) ? p : m));
+  const a = lejos(medio(filas[0]!));
+  const b = lejos(a);
+  if (dist(a, b) < 1) return undefined;
+  const avance = (p: [number, number]) =>
+    (p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1]);
+  const orden = [...filas].sort((p, q) => avance(medio(p)) - avance(medio(q)));
+  const larga = orden.reduce((m, f) => (f.length > m.length ? f : m));
+  const rumbo = [
+    larga[larga.length - 1]![0] - larga[0]![0],
+    larga[larga.length - 1]![1] - larga[0]![1],
+  ];
+  // Todas las filas corren hacia el mismo lado; si no, las dos orillas se cruzarían.
+  const lados = orden.map((f) => {
+    const u = f[f.length - 1]!;
+    const giro = (u[0] - f[0]![0]) * rumbo[0]! + (u[1] - f[0]![1]) * rumbo[1]!;
+    return giro < 0 ? [...f].reverse() : f;
+  });
+  const orilla = (puntos: [number, number][]) => {
+    const p = puntos[0]!;
+    const q = puntos[puntos.length - 1]!;
+    const largo = dist(p, q) || 1;
+    const recta = puntos.every(
+      ([x, y]) =>
+        Math.abs((q[0] - p[0]) * (p[1] - y) - (p[0] - x) * (q[1] - p[1])) / largo <= seatPitch * 1.2
+    );
+    return recta ? [] : puntos.slice(1, -1);
+  };
+  return [
+    ...lados[0]!,
+    ...orilla(lados.map((f) => f[f.length - 1]!)),
+    ...[...lados[lados.length - 1]!].reverse(),
+    ...orilla(lados.map((f) => f[0]!)).reverse(),
+  ];
 }
 
 export function buildSectionShapes(

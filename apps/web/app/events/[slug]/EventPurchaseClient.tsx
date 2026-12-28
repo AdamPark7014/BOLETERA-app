@@ -1119,6 +1119,26 @@ export function EventPurchaseClient({
 
   // --- puerta de la sala de espera -------------------------------------------
   // Todo lo de arriba son hooks y se ejecuta siempre; sólo el render se corta.
+  // «Mejor lugar» en 3D: la cámara va atrás de esos lugares, con el escenario al fondo; al quitarlos, regresa a todo el recinto. Sumar un
+  // boleto en la misma sección no mueve la vista.
+  const seccionPropuesta =
+    grande && propuesta?.ids.length && selected.length
+      ? (seats2d.find((s) => s.id === propuesta.ids[0])?.sectionId ?? null)
+      : null;
+  const [ordenCamara, setOrdenCamara] = useState<Venue3DViewerProps['cameraCommand']>(null);
+  useEffect(() => {
+    setOrdenCamara((antes) => {
+      if (!seccionPropuesta) return antes ? { token: antes.token + 1, kind: 'venue' } : antes;
+      return {
+        token: (antes?.token ?? 0) + 1,
+        kind: 'zone',
+        angle: 'stage',
+        seatIds: propuesta?.ids,
+      };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seccionPropuesta]);
+
   if (room.phase === 'checking') {
     // Con plano, el «Un momento…» ya ocupa el mismo marco a pantalla completa: la página no brinca al abrir la compra.
     if (hasSeatMap && !isGaOffer) {
@@ -1282,6 +1302,8 @@ export function EventPurchaseClient({
         onListo={grande ? () => setVisorListo(true) : undefined}
         etiquetasSobreButacas={grande}
         zonasDeColor={grande}
+        giroInicial={!grande}
+        cameraCommand={ordenCamara}
         aireLibre={grande && esAireLibre(venueName)}
         pantalla={pantalla}
         height={inmAlto ?? (estrecho ? 400 : 560)}
@@ -1759,7 +1781,16 @@ export function EventPurchaseClient({
         ).join(', ')
       : buyMode === 'map'
         ? tituloSel
-        : unirConPunto([tituloSel, buyMode === 'best' ? 'mejor lugar de la zona' : null]);
+        : unirConPunto([
+            tituloSel,
+            buyMode !== 'best'
+              ? null
+              : !grande
+                ? 'mejor lugar de la zona'
+                : proponiendo
+                  ? 'buscando lugares…'
+                  : 'el mejor lugar libre, al continuar',
+          ]);
     const ofertaPropuesta = propuesta
       ? (offers.find((o) => o.id === propuesta.offerId) ?? null)
       : null;
