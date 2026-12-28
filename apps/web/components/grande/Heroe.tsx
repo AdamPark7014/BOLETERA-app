@@ -16,6 +16,8 @@ export type Diapositiva = {
   linea: string;
   kicker: string;
   icono: NombreIcono;
+  /** Clase del color de su categoría. */
+  color: string;
   fechas: string;
   lugar: string;
   corto: string;
@@ -90,7 +92,7 @@ export function Heroe({ diapositivas }: { diapositivas: Diapositiva[] }) {
         return (
           <div
             key={d.id}
-            className={i === actual ? 'slide activa' : 'slide'}
+            className={`slide ${d.color}${i === actual ? ' activa' : ''}`}
             role="group"
             aria-roledescription="diapositiva"
             aria-label={`${i + 1} de ${n}`}

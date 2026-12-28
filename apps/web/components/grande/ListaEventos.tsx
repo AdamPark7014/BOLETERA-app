@@ -12,7 +12,7 @@ import {
 import { paginas } from '@/lib/tienda/busqueda';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
-import { categoriaDe, ciudadCorta } from './nombres';
+import { categoriaDe, ciudadCorta, colorDe } from './nombres';
 import { Nombre } from './comunes';
 
 export function Migas({ partes }: { partes: { texto: string; href?: string }[] }) {
@@ -47,7 +47,7 @@ function Tarjeta({ e, ahora }: { e: EventoApi; ahora: Date }) {
           : null;
   return (
     <Link
-      className="l-card"
+      className={`l-card ${colorDe(t.clave)}`}
       href={t.href}
       prefetch={false}
       data-agotado={t.agotado ? '' : undefined}
@@ -121,7 +121,7 @@ export function Filas({ eventos, dos = false }: { eventos: Datos[]; dos?: boolea
       {eventos.map((e) => (
         <li key={e.id}>
           <Link
-            className="l-fila"
+            className={`l-fila ${colorDe(e.clave)}`}
             href={e.href}
             prefetch={false}
             data-agotado={e.agotado ? '' : undefined}

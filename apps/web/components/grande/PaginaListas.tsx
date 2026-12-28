@@ -37,7 +37,7 @@ import {
   Rejilla,
   type ArtistaDeLista,
 } from './ListaEventos';
-import { categoriaDe, ciudadCorta } from './nombres';
+import { categoriaDe, ciudadCorta, colorDe } from './nombres';
 import { Pestanas } from './Pestanas';
 import { Nombre } from './comunes';
 
@@ -54,6 +54,7 @@ export function Cabecera({
   lado,
   claseLado = 'l-hero-foto',
   baja = false,
+  color = '',
   children,
 }: {
   ruta: { texto: string; href?: string }[];
@@ -65,10 +66,12 @@ export function Cabecera({
   claseLado?: string;
   /** Categoría y ciudad: foto baja, para que los eventos se vean desde la primera pantalla. */
   baja?: boolean;
+  /** Clase del color de la categoría. */
+  color?: string;
   children: ReactNode;
 }) {
   return (
-    <section className={baja ? 'l-hero l-baja' : 'l-hero'}>
+    <section className={`l-hero${baja ? ' l-baja' : ''}${color ? ` ${color}` : ''}`}>
       <div className="l-hero-in w">
         <div className="l-hero-txt">
           <Migas partes={ruta} />
@@ -270,6 +273,7 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
         bajada={`${cuantos(todo.total)}${ciudades.length > 1 ? ` en ${ciudades.length} ciudades` : ''}.`}
         lado={fija(FOTO_CATEGORIA[clave])}
         baja
+        color={colorDe(clave)}
       >
         {generos.length ? (
           <div className="l-chips" data-scroll-x>

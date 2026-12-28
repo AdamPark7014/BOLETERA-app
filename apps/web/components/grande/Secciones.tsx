@@ -5,7 +5,7 @@ import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 import { numero } from '@/lib/inicio/fechas';
 import { precioCorto } from '@/lib/tienda/precio';
-import { aptoAlFrente, fotoDeAnuncio } from '@/lib/tienda/portada-curar';
+import { fotoDeAnuncio } from '@/lib/tienda/portada-curar';
 import {
   plegar,
   type Artista,
@@ -22,7 +22,7 @@ import { Flechas } from './Flechas';
 import { Fija, Foto } from './Foto';
 import { FOTO_CATEGORIA, FOTO_CIUDAD, claveCiudad } from './fotos';
 import { Ico } from './iconos';
-import { categoriaDe, hrefBuscar, hrefCategoria } from './nombres';
+import { categoriaDe, colorDe, hrefBuscar, hrefCategoria } from './nombres';
 import { Nombre } from './comunes';
 
 const corto = (ciudad: string) => (ciudad === 'Ciudad de México' ? 'CDMX' : ciudad);
@@ -88,7 +88,7 @@ export function Categorias({ lista, ciudad }: { lista: Categoria[]; ciudad: stri
           return (
             <Link
               key={c.clave}
-              className={`cat cat-${d.clase}`}
+              className={`cat cat-${d.clase} ${colorDe(c.clave)}`}
               // Con ciudad elegida la cuenta es de esa ciudad: el enlace lleva a la misma búsqueda.
               href={
                 ciudad ? hrefBuscar({ category: c.clave, city: ciudad }) : hrefCategoria(c.clave)
@@ -428,7 +428,12 @@ export function Teatro({ lista }: { lista: Tarjeta[] }) {
     >
       <div className="carril cartelera" data-scroll-x>
         {lista.slice(0, 7).map((e) => (
-          <Link key={e.id} className="cartel hov" href={e.href} prefetch={false}>
+          <Link
+            key={e.id}
+            className={`cartel hov ${colorDe(e.clave)}`}
+            href={e.href}
+            prefetch={false}
+          >
             <div className="arte">
               <Foto
                 foto={e.foto}
@@ -465,80 +470,13 @@ export function Teatro({ lista }: { lista: Tarjeta[] }) {
   );
 }
 
-export function Familia({ lista }: { lista: Tarjeta[] }) {
-  const [primero, ...otros] = aptoAlFrente(lista);
-  if (!primero) return null;
-  // Ninguna foto da para ir en grande: la tarjeta lleva a la categoría con su foto fija, no un cartel vacío, y los
-  // eventos van completos en la lista.
-  const fija = primero.foto.tipo === 'ninguna' ? FOTO_CATEGORIA.FAMILY : undefined;
-  const resto = fija ? lista : otros;
-  return (
-    <section className="sec w" id="familia" aria-labelledby="familia-t">
-      <div className="familia">
-        <div className="fam-gr hov">
-          {fija ? (
-            <Fija foto={fija} sizes="(max-width: 699px) 160vw, (max-width: 1099px) 100vw, 70vw" />
-          ) : (
-            <Foto
-              foto={primero.foto}
-              titulo={primero.titulo}
-              hue={primero.hue}
-              sizes="(max-width: 1099px) 100vw, 56vw"
-              ancho={1200}
-            />
-          )}
-          <h2 id="familia-t">Planes para toda la familia</h2>
-          <p>
-            {fija
-              ? 'Circo, títeres y espectáculos para ir con niños.'
-              : `${primero.titulo} en ${[primero.recinto, primero.ciudad].filter(Boolean).join(', ')}. ${primero.cuando}.`}
-          </p>
-          <div className="acciones">
-            <Link
-              className="btn btn-oro btn-gr"
-              href={fija ? hrefCategoria('FAMILY') : primero.href}
-              prefetch={false}
-            >
-              {fija
-                ? 'Ver todo lo familiar'
-                : primero.precio !== null && !primero.agotado
-                  ? `Comprar desde ${precioCorto(primero.precio, primero.moneda)}`
-                  : 'Ver evento'}
-            </Link>
-          </div>
-        </div>
-        <div className="fam-lista">
-          {resto.slice(0, 3).map((e) => (
-            <Link key={e.id} className="fam-it hov" href={e.href} prefetch={false}>
-              <Foto
-                foto={e.foto}
-                titulo={e.titulo}
-                hue={e.hue}
-                sizes="(max-width: 699px) 200px, 420px"
-                ancho={420}
-              />
-              <div>
-                <h3>
-                  <Nombre titulo={e.titulo} />
-                </h3>
-                <p>{juntar(e.cuando, [e.recinto, corto(e.ciudad)].filter(Boolean).join(', '))}</p>
-                <p>{juntar(e.genero, desde(e))}</p>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export function Ultimos({ lista }: { lista: Ultimo[] }) {
   return (
     <Seccion id="ultimos" titulo="Últimos lugares" sub="Eventos con muy pocos boletos libres.">
       <ul className="ult">
         {lista.slice(0, 12).map((e) => (
           <li key={e.id}>
-            <Link className="ul hov" href={e.href} prefetch={false}>
+            <Link className={`ul hov ${colorDe(e.clave)}`} href={e.href} prefetch={false}>
               <Foto foto={e.foto} titulo={e.titulo} hue={e.hue} sizes="90px" ancho={200} />
               <div>
                 <h3>

@@ -9,7 +9,7 @@ import { Calendario } from './Calendario';
 import { opcionesDeFecha } from './fechas-opciones';
 import { Heroe, type Diapositiva } from './Heroe';
 import type { NombreIcono } from './iconos';
-import { categoriaDe, hrefBuscar, hrefCategoria, enOrdenDeMenu } from './nombres';
+import { categoriaDe, colorDe, hrefBuscar, hrefCategoria, enOrdenDeMenu } from './nombres';
 import { Pie } from './Pie';
 import { columnasDePie } from './pie-columnas';
 import { Preventas } from './Preventas';
@@ -19,7 +19,6 @@ import {
   Ayuda,
   Categorias,
   Ciudades,
-  Familia,
   Giras,
   MasComprados,
   Recintos,
@@ -39,6 +38,7 @@ function diapositiva(d: Destacada): Diapositiva {
     linea: d.titulo.sub || d.genero,
     kicker: d.preventa ? `${cat.uno} · preventa` : cat.uno,
     icono: cat.icono,
+    color: colorDe(d.clave),
     fechas: d.cuando,
     lugar: d.lugar,
     corto: [cat.uno, d.fecha.dia + ' ' + d.fecha.mes].join(' · '),
@@ -108,7 +108,7 @@ export function PortadaGrande({
     ] as [string, string, NombreIcono][]
   )
     .filter(([id]) => hay(id))
-    // Estas dos secciones no salen en el teléfono: su atajo va a la página completa.
+    // Lo familiar tiene su página (aquí repetía los mismos eventos) y los recintos no salen en el teléfono.
     .map(([id, texto, icono]) => ({
       id,
       texto,
@@ -193,7 +193,6 @@ export function PortadaGrande({
         {giras ? <Giras destacada={p.destacada} otras={p.giras} /> : null}
         <div className="solo-ancho solo-escritorio">
           {p.teatro.length ? <Teatro lista={p.teatro} /> : null}
-          {p.familia.length ? <Familia lista={p.familia} /> : null}
         </div>
         {p.ultimos.length ? <Ultimos lista={p.ultimos} /> : null}
         {/* `App` (Secciones) entra aquí cuando la app esté en las tiendas: anunciar «Próximamente» no ayuda a comprar. */}

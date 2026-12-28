@@ -7,6 +7,7 @@ import { precioCorto } from '@/lib/tienda/precio';
 import type { Preventa } from '@/lib/tienda/portada';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
+import { colorDe } from './nombres';
 import { Nombre } from './comunes';
 
 const dos = (n: number) => String(n).padStart(2, '0');
@@ -50,7 +51,7 @@ export function Preventas({ lista, ahora }: { lista: Preventa[]; ahora: string }
         </div>
         <div className="pre" data-scroll-x>
           {lista.map((e) => (
-            <article key={e.id} className="pre-c hov">
+            <article key={e.id} className={`pre-c hov ${colorDe(e.clave)}`}>
               <Foto
                 foto={e.foto}
                 titulo={e.titulo}

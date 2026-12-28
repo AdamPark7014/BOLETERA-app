@@ -90,6 +90,10 @@ const PAR_IMPAR: NombreIcono[] = [
   'comida',
 ];
 
+/** Oro por omisión; donde manda el color de la categoría, `color.css` pone estas dos variables. */
+const CARA = { fill: 'var(--ic-cara, url(#btCara))' };
+const CANTO = { fill: 'var(--ic-canto, #6b4c17)' };
+
 export function Sprite() {
   return (
     <svg
@@ -109,8 +113,8 @@ export function Sprite() {
         const regla = PAR_IMPAR.includes(id) ? 'evenodd' : undefined;
         return (
           <symbol key={id} id={`i-${id}`} viewBox="0 0 24 24">
-            <path d={d} fillRule={regla} fill="#6b4c17" transform="translate(0 1.15)" />
-            <path d={d} fillRule={regla} fill="url(#btCara)" />
+            <path d={d} fillRule={regla} style={CANTO} transform="translate(0 1.15)" />
+            <path d={d} fillRule={regla} style={CARA} />
           </symbol>
         );
       })}

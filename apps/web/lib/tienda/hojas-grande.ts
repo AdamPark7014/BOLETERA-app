@@ -2,7 +2,7 @@
 // no viaja ni un byte suyo. Por eso sus nombres de clase van fijos, con prefijo, en lugar de salir de un módulo SCSS.
 
 /** En este orden se enlazan. */
-export const HOJAS_GRANDE = ['maqueta', 'listas', 'extra', 'ficha'] as const;
+export const HOJAS_GRANDE = ['maqueta', 'listas', 'extra', 'ficha', 'color'] as const;
 
 /** Tarjetas y piezas compartidas. */
 export const clasesComunes = {

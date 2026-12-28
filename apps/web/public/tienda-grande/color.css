@@ -1,0 +1,168 @@
+/* Un color por categoría, para que la tienda no sea solo negro y oro. El oro queda para comprar; el color dice qué
+   clase de evento es, igual en la portada, las listas, el calendario y la ficha.
+   --k: letra y dibujo sobre negro (7:1 o más) · --k1 → --k2: relleno, siempre con letra blanca (4.5:1 o más). */
+.btg .k-conciertos {
+  --k: #8fb8ff;
+  --k1: #1d4ed8;
+  --k2: #10276f;
+}
+.btg .k-teatro {
+  --k: #ff9db0;
+  --k1: #be123c;
+  --k2: #5b0b22;
+}
+.btg .k-deportes {
+  --k: #7fe0a4;
+  --k1: #15803d;
+  --k2: #0a4021;
+}
+.btg .k-comedia {
+  --k: #ffd05c;
+  --k1: #a15c07;
+  --k2: #4f2c04;
+}
+.btg .k-familiar {
+  --k: #5fdbe0;
+  --k1: #0e7490;
+  --k2: #07394a;
+}
+.btg .k-festivales {
+  --k: #ffa776;
+  --k1: #c2410c;
+  --k2: #5e1f08;
+}
+.btg .k-otras {
+  --k: #e2bd70;
+  --k1: #6b4c17;
+  --k2: #33240b;
+}
+
+/* Los puntos del calendario y su leyenda. */
+.btg .d-conciertos {
+  background: #8fb8ff;
+}
+.btg .d-teatro {
+  background: #ff7d97;
+}
+.btg .d-deportes {
+  background: #7fe0a4;
+}
+.btg .d-comedia {
+  background: #ffd05c;
+}
+.btg .d-familiar {
+  background: #5fdbe0;
+}
+.btg .d-festivales {
+  background: #ff8f52;
+}
+
+/* ------------------------------------------------------------ fichas de categoría: llenas de su color */
+.btg .cat[class*='k-'] {
+  border-color: color-mix(in srgb, var(--k) 38%, transparent);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / 16%), transparent 58%),
+    linear-gradient(150deg, var(--k1), var(--k2));
+}
+.btg .cat[class*='k-'] p {
+  color: rgb(255 255 255 / 92%);
+}
+.btg .cat[class*='k-'] .subs span {
+  border-color: rgb(255 255 255 / 42%);
+  background: rgb(0 0 0 / 22%);
+  color: #fff;
+}
+.btg .cat[class*='k-'] > .ic {
+  --ic-cara: #fff;
+  --ic-canto: rgb(0 0 0 / 45%);
+  border-color: rgb(255 255 255 / 34%);
+  background: linear-gradient(150deg, var(--k1), var(--k2));
+}
+
+/* ------------------------------------------------------------ tarjetas de evento */
+.btg :is(.l-card, .pre-c, .cartel)[class*='k-'] {
+  border-color: color-mix(in srgb, var(--k1) 62%, var(--line));
+  background: linear-gradient(180deg, var(--bg1) 30%, color-mix(in srgb, var(--k1) 34%, #0d0d10));
+}
+.btg :is(.fila, .ul, .l-fila)[class*='k-'] {
+  border-color: color-mix(in srgb, var(--k1) 50%, var(--line));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--k1) 30%, #0d0d10), var(--bg1) 62%);
+}
+.btg [class*='k-'] .l-cat,
+.btg .cartel[class*='k-'] .arte > span:not(.foto) {
+  color: var(--k);
+}
+.btg [class*='k-'] :is(.l-cat, .kicker, .ev-ruta) .ic {
+  --ic-cara: var(--k);
+  --ic-canto: var(--k2);
+}
+.btg [class*='k-'] > .slide-txt .kicker,
+.btg .l-hero[class*='k-'] .kicker {
+  color: var(--k);
+}
+/* El día, en una placa del color de la categoría. */
+.btg [class*='k-'] :is(.l-dia, .fecha-b) {
+  border-color: rgb(255 255 255 / 30%);
+  background: linear-gradient(150deg, var(--k1), var(--k2));
+  color: #fff;
+}
+.btg [class*='k-'] :is(.l-dia, .fecha-b) small {
+  color: #fff;
+}
+@media (hover: hover) {
+  .btg :is(.l-card, .pre-c, .cartel, .fila, .ul, .cat)[class*='k-']:hover {
+    border-color: var(--k);
+    box-shadow: 0 18px 40px -22px var(--k1);
+  }
+}
+
+/* ------------------------------------------------------------ encabezados: la luz del color cae sobre la página */
+.btg .l-hero[class*='k-'] {
+  background:
+    radial-gradient(
+      90% 140% at 100% 0%,
+      color-mix(in srgb, var(--k) 26%, transparent),
+      transparent 56%
+    ),
+    linear-gradient(115deg, var(--k1), var(--k2) 58%, #0b0b0e);
+  border-bottom-color: color-mix(in srgb, var(--k) 34%, transparent);
+}
+.btg .l-hero[class*='k-'] :is(.l-bajada, .l-migas, .l-migas a) {
+  color: rgb(255 255 255 / 92%);
+}
+.btg .l-hero[class*='k-'] .kicker {
+  color: #fff;
+}
+.btg .l-hero[class*='k-'] .kicker .ic {
+  --ic-cara: #fff;
+}
+.btg .l-hero[class*='k-'] .l-chip {
+  border-color: rgb(255 255 255 / 42%);
+  background: rgb(0 0 0 / 24%);
+}
+.btg .l-hero[class*='k-'] .l-chip small {
+  color: #fff;
+}
+.btg .l-hero[class*='k-'] .foto {
+  border: 1px solid rgb(255 255 255 / 26%);
+}
+
+/* La cartelera de teatro va sobre su telón. */
+.btg #teatro {
+  position: relative;
+}
+.btg #teatro::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-image: linear-gradient(180deg, transparent, rgb(190 18 60 / 26%) 45%, transparent) fill 0 /
+    0 / 0 100vw;
+  pointer-events: none;
+}
+
+@media (prefers-contrast: more) {
+  .btg :is(.l-card, .pre-c, .cartel, .fila, .ul)[class*='k-'] {
+    border-color: var(--k);
+  }
+}

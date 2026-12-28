@@ -3,6 +3,7 @@ import { textoFechas } from '@/lib/tienda/funciones';
 import { precioCorto } from '@/lib/tienda/precio';
 import { fuentesInicio } from '@/components/inicio/fuentes';
 import { Ico } from '../iconos';
+import { colorDe } from '../nombres';
 import { Ruta } from './Ruta';
 import type { FichaGrande } from './tipos';
 
@@ -72,7 +73,11 @@ export function HeroeFicha({
   const desde = aLaVenta.length ? precioCorto(Math.min(...aLaVenta), moneda) : null;
   return (
     <div className={`btg btg-trozo ${fuentesInicio}`}>
-      <section className="ev-hero" aria-labelledby="evento-title" data-bt-portada="">
+      <section
+        className={`ev-hero ${colorDe(category ?? '')}`}
+        aria-labelledby="evento-title"
+        data-bt-portada=""
+      >
         <div className="foto">{foto}</div>
         <div className="ev-in w">
           <div className="ev-txt">

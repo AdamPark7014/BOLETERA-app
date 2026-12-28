@@ -9,7 +9,7 @@ import { enFinDeSemana, type Portada } from '@/lib/tienda/portada';
 import { unirConPunto } from '@/lib/tienda/separadores';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
-import { hrefBuscar } from './nombres';
+import { colorDe, hrefBuscar } from './nombres';
 import { Nombre } from './comunes';
 
 /** «Esta semana cerca de ti»: ciudad y día arriba, un destacado de foto alta y la lista a un lado. */
@@ -135,7 +135,7 @@ export function Semana({
             <ul className="lista">
               {resto.slice(0, 12).map((e) => (
                 <li key={e.id}>
-                  <Link className="fila" href={e.href} prefetch={false}>
+                  <Link className={`fila ${colorDe(e.clave)}`} href={e.href} prefetch={false}>
                     <Foto
                       foto={e.foto}
                       titulo={e.titulo}

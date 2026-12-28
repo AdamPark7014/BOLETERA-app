@@ -27,6 +27,9 @@ const OTRA: DeCategoria = { clase: 'otras', nombre: 'Más eventos', uno: 'Evento
 
 export const categoriaDe = (clave: string): DeCategoria => CATEGORIAS[clave] ?? OTRA;
 
+/** La clase que pinta una pieza con el color de su categoría (`color.css`). */
+export const colorDe = (clave: string) => `k-${categoriaDe(clave).clase}`;
+
 /** El orden de la maqueta en el menú y en el pie (la tienda de hoy conserva el suyo). */
 const ORDEN_MENU = ['MUSIC', 'THEATER', 'SPORTS', 'COMEDY', 'FAMILY', 'FESTIVAL'];
 const puesto = (clave: string) => {
