@@ -237,3 +237,44 @@
     }
   }
 }
+
+// Panel nuevo: cuánto lleva vendido cada evento, para no entrar uno por uno.
+.avance {
+  display: grid;
+  justify-items: end;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  b {
+    color: var(--text);
+    font-size: 16px;
+  }
+}
+
+:global([data-marco-unico]) {
+  @media (max-width: 560px) {
+    .avance {
+      grid-row: 2;
+      grid-column: 1;
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+      justify-self: start;
+    }
+
+    .avance + .link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+  }
+}
+
+// Tableta: «Ver embudo» cabe en el mismo renglón; la tabla compartida lo bajaba.
+@media (min-width: 561px) {
+  .vivo.vivo {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+}

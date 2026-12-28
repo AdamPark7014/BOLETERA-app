@@ -634,8 +634,16 @@ function ReportesBody() {
                       className={s.mas}
                       onClick={() => setTodosLosCanales(true)}
                     >
-                      Otros {resto.length}{' '}
-                      {resto.length === 1 ? vistaActual.columna.toLowerCase() : vistaActual.varios}
+                      {nuevo && vistaActual.value === 'canal' ? (
+                        'Otros canales'
+                      ) : (
+                        <>
+                          Otros {resto.length}{' '}
+                          {resto.length === 1
+                            ? vistaActual.columna.toLowerCase()
+                            : vistaActual.varios}
+                        </>
+                      )}
                       <V4Icon name="caret-right" size={14} />
                     </button>
                   }

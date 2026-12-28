@@ -187,7 +187,7 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
           titulo="Plano del recinto"
           sub={
             imagen?.tresD
-              ? 'Capturas de nuestro visor 3D y su plano 2D.'
+              ? 'Míralo de frente, desde arriba o gíralo.'
               : 'El plano visto desde arriba y la vista desde cada zona.'
           }
         >

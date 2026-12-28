@@ -61,11 +61,16 @@ export function PlanoRecinto({
       const { asientosVisor } = await import('../ficha/asientos-visor');
       const normal = motor.normalizeSeatMap(mapa as Parameters<typeof motor.normalizeSeatMap>[0]);
       // Los colores de la tienda en grande (negro y dorado), no los que traiga el mapa.
+      // Del lugar más caro al más barato, como en la ficha y al comprar: la misma zona lleva el mismo color en todos lados.
+      const rangos = [...new Set(normal.sections.flatMap((s) => s.priceRank ?? []))].sort(
+        (a, b) => a - b
+      );
       const zonas = new Map<string, ZonaVista>();
       for (const s of normal.sections) {
         const zona = zonaDeNombre(s.name);
         if (!zonas.has(zona)) {
-          const color = SOBRIOS[zonas.size % SOBRIOS.length]!;
+          const puesto = rangos.indexOf(s.priceRank ?? -1);
+          const color = SOBRIOS[(puesto >= 0 ? puesto : zonas.size) % SOBRIOS.length]!;
           zonas.set(zona, { clave: zona, nombre: zona, color });
         }
       }

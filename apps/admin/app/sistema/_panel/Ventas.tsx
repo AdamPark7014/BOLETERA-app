@@ -66,7 +66,9 @@ const PILL = { ok: 'ok', warn: 'warn', bad: 'bad', muted: '' } as const;
 const ENTERO = new Intl.NumberFormat('es-MX');
 /** «App móvil», como en Hoy y Reportes. */
 const channelWord = (c: string) => (c.toUpperCase() === 'MOBILE' ? 'App móvil' : palabraCanal(c));
-const nombreDe = (f: Fila) => f.buyerName || f.buyerEmail || 'Sin nombre';
+/** La caja guarda «Comp · house» en una cortesía sin nombre: aquí se dice como se llama. */
+const nombreDe = (f: Fila) =>
+  (/^comp ·/i.test(f.buyerName ?? '') ? 'Cortesía' : f.buyerName) || f.buyerEmail || 'Sin nombre';
 const inicialesDe = (nombre: string) =>
   nombre
     .split(/[\s@._-]+/)
@@ -684,7 +686,7 @@ function Cifras({
             {resto.length ? (
               <button type="button" className="fig" onClick={() => setTodos(true)}>
                 <span>
-                  Otros {resto.length} canales
+                  Otros canales
                   <Glifo nombre="caret-down" peso="bold" tam={16} />
                 </span>
                 <b>{dinero(resto.reduce((s, c) => s + c.revenue, 0))}</b>

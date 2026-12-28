@@ -85,6 +85,19 @@ function diaCorto(value: string): string {
   return clave ? diaMesAnio(clave) : '—';
 }
 
+function proximosPrimero(eventos: readonly EventRow[]): EventRow[] {
+  const ahora = Date.now();
+  const cuando = (e: EventRow) => Date.parse(e.startsAt) || 0;
+  const pasado = (e: EventRow) => cuando(e) < ahora;
+  return [...eventos].sort((a, b) =>
+    pasado(a) !== pasado(b)
+      ? Number(pasado(a)) - Number(pasado(b))
+      : pasado(a)
+        ? cuando(b) - cuando(a)
+        : cuando(a) - cuando(b)
+  );
+}
+
 export default function AnalyticsPage() {
   return (
     <Suspense fallback={null}>
@@ -155,6 +168,9 @@ function AnaliticaBody() {
     );
   }
 
+  // Panel nuevo: primero lo que viene; lo que ya pasó queda al final.
+  const tope = nuevo ? 8 : 20;
+  const lista = nuevo ? proximosPrimero(events) : events;
   const phrase = periodos.find((item) => item.value === period)?.phrase ?? '';
 
   return (
@@ -203,8 +219,8 @@ function AnaliticaBody() {
               <p className={styles.quiet}>No hay eventos todavía.</p>
             ) : (
               <div className={styles.rows}>
-                {events.slice(0, 20).map((event) => (
-                  <div key={event.id} className={styles.row}>
+                {lista.slice(0, tope).map((event) => (
+                  <div key={event.id} className={nuevo ? `${styles.row} ${own.vivo}` : styles.row}>
                     <div className={styles.rowMain}>
                       <p className={styles.rowTitle}>{event.title}</p>
                       {/* Varios eventos llevan el mismo título (gira, residencia): la fecha y la sala los distinguen. */}
@@ -214,15 +230,25 @@ function AnaliticaBody() {
                           .join(' · ')}
                       </p>
                     </div>
-                    <span />
+                    {nuevo && event.totalCapacity > 0 ? (
+                      <span className={own.avance}>
+                        <b>{share(event.soldQuantity ?? 0, event.totalCapacity)}</b>
+                        <span>
+                          {formatCount(event.soldQuantity ?? 0)} de{' '}
+                          {formatCount(event.totalCapacity)} boletos
+                        </span>
+                      </span>
+                    ) : (
+                      <span />
+                    )}
                     <Link className={own.link} href={`/events/${event.id}/analytics`}>
                       {nuevo ? 'Ver embudo' : 'Ver embudo y enlaces'}
                     </Link>
                   </div>
                 ))}
-                {events.length > 20 ? (
+                {lista.length > tope ? (
                   <p className={styles.quiet}>
-                    Se muestran 20 de {formatCount(events.length)} eventos.{' '}
+                    Se muestran {tope} de {formatCount(lista.length)} eventos.{' '}
                     <Link className={own.link} href="/events">
                       Ver todos
                     </Link>

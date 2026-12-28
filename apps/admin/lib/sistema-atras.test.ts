@@ -41,13 +41,12 @@ test('un módulo no repite como pestaña lo que ya es botón de la barra', () =>
     pestanasPropias([p('/orders?estado=1'), p('/resale')], otros, '/orders').map((x) => x.href),
     ['/orders?estado=1', '/resale']
   );
-  // Dinero lleva las mismas pestañas en Liquidaciones y en Reportes.
-  for (const ruta of ['/payouts', '/reports']) {
-    assert.deepEqual(
-      pestanasPropias([p('/payouts'), p('/reports')], [...otros, '/reports'], ruta).map(
-        (x) => x.href
-      ),
-      ['/payouts', '/reports']
-    );
-  }
+  // Dinero y Reportes son dos módulos aunque el catálogo los agrupe: ninguno lleva las pestañas del otro.
+  const familia = [p('/payouts'), p('/reports'), p('/dinero/iva')];
+  const con = [...otros, '/reports'];
+  assert.deepEqual(
+    pestanasPropias(familia, con, '/payouts').map((x) => x.href),
+    ['/payouts', '/dinero/iva']
+  );
+  assert.deepEqual(pestanasPropias(familia, con, '/reports'), []);
 });

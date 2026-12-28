@@ -34,6 +34,7 @@ const LATERAL: readonly { href: string; texto: string; glifo: ItemNav['glifo']; 
     { href: '/crm', texto: 'Clientes', glifo: 'users-three', modulo: 'admin.compradores' },
     { href: '/calendar', texto: 'Calendario', glifo: 'calendar-blank', modulo: 'admin.calendario' },
     { href: '/venues', texto: 'Recintos', glifo: 'map-pin', modulo: 'admin.recintos' },
+    { href: '/payouts', texto: 'Dinero', glifo: 'calculator', modulo: 'admin.liquidaciones' },
     { href: '/reports', texto: 'Reportes', glifo: 'chart-bar', modulo: 'admin.reportes' },
   ];
 

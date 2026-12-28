@@ -590,6 +590,13 @@ html:has(.bts.panel[data-tema='oscuro']) body {
         flex: 1 1 150px;
         min-width: 0;
       }
+
+      // Tableta: tres por renglón; con cinco, «Reportes» y «Recintos» se partían a media palabra.
+      @media (max-width: 999px) {
+        > * {
+          flex-basis: 200px;
+        }
+      }
     }
 
     // El título va junto al ícono y la cifra debajo: la ficha mide lo que dice, sin hueco.

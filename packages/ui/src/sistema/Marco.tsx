@@ -14,8 +14,6 @@ export type ItemNav = {
   activo?: boolean;
   /** Barra lateral y riel alto (tableta de pie): ahí hay lugar; en el teléfono se llega por «Más». */
   soloLateral?: boolean;
-  /** En la barra del teléfono, cuando ahí se enciende otra que en la lateral. */
-  activoCorto?: boolean;
   /** Ícono 3D del módulo (`iconos-v5`) en vez del trazo; añade la clase `m-<ícono>` para su color. */
   icono?: string;
 };
@@ -96,9 +94,7 @@ export function Marco({
   pie?: ReactNode;
   children: ReactNode;
 }) {
-  const cortos = items
-    .filter((item) => !item.soloLateral)
-    .map((item) => (item.activoCorto == null ? item : { ...item, activo: item.activoCorto }));
+  const cortos = items.filter((item) => !item.soloLateral);
   // Con la sección propia a la vista, «Más» ya no se marca: una sola encendida.
   const enLateral = items.some((item) => item.soloLateral && item.activo);
   const largos = enLateral

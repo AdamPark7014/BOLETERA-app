@@ -378,3 +378,61 @@
     display: none;
   }
 }
+
+// Tienda en grande: una sola foto a lo ancho en teléfono y tableta (tres recortes inclinados y el logo repetido se veían
+// sueltos) y «Entrar» en el mismo dorado que «Comprar».
+:global(html[data-tienda='grande']) {
+  .lgFm button[type='submit']:not(:disabled) {
+    background: linear-gradient(180deg, #f8e3aa 0%, #dcb86c 46%, #b88b3b 100%);
+    color: #1a1205;
+  }
+
+  @media (max-width: 1100px) {
+    .lgn {
+      align-content: start;
+    }
+
+    .lgLg {
+      display: none;
+    }
+
+    .lgArt:not([data-vacio]) {
+      height: 260px;
+
+      &::after {
+        height: 60%;
+      }
+    }
+
+    .lgCol .c2,
+    .lgCol .c3 {
+      display: none;
+    }
+
+    .lgCol .c1.c1,
+    .lgCol img.hor.c1 {
+      inset: 0;
+      translate: none;
+      rotate: none;
+      width: 100%;
+      height: 100%;
+      aspect-ratio: auto;
+      border-radius: 0;
+      object-position: 50% 35%;
+    }
+
+    .lgF {
+      padding-block: 32px 48px;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .lgArt:not([data-vacio]) {
+      height: var(--art-h);
+    }
+
+    .lgF {
+      padding-block: 16px 40px;
+    }
+  }
+}

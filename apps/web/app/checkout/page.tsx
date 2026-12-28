@@ -1639,6 +1639,10 @@ function CheckoutForm() {
                   >
                     {loading ? 'Procesando…' : payLabel}
                   </button>
+                  <p className={`${p.terminos} ${p.terminosLado}`}>
+                    Al pagar aceptas los <Link href="/terminos">términos de compra</Link> y la{' '}
+                    <Link href="/terminos#reembolsos">política de reembolso</Link>.
+                  </p>
                 </div>
               </div>
             </aside>
@@ -1660,6 +1664,9 @@ function CheckoutForm() {
             >
               {loading ? 'Procesando…' : deferred ? 'Generar referencia' : 'Pagar'}
             </button>
+            <p className={p.terminosBarra}>
+              Al pagar aceptas los <Link href="/terminos">términos y reembolsos</Link>.
+            </p>
           </div>
         </main>
       </TiendaRaiz>

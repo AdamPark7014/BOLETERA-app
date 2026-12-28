@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { tabBarShown } from '@/components/TabBar';
+import { getStoredUser } from '@/lib/auth';
 import type { Foto as FotoDeEvento } from '@/lib/inicio/tipos';
 import { Foto } from './Foto';
 import { Ico, type NombreIcono } from './iconos';
@@ -64,11 +65,14 @@ export function Barra({
   const [verSugerencias, setVerSugerencias] = useState(false);
   const sugeridos = useSugerencias(texto);
   const [cajon, setCajon] = useState(false);
+  const [conSesion, setConSesion] = useState(false);
   const reloj = useRef<number>(0);
   const cabeza = useRef<HTMLElement>(null);
   const campo = useRef<HTMLInputElement>(null);
   const cerrarCajon = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => setConSesion(Boolean(getStoredUser())), [ruta]);
 
   useEffect(() => {
     const pintar = () => {
@@ -275,6 +279,14 @@ export function Barra({
               <Ico id="boleto" />
               <span className="txt">Mis boletos</span>
             </Link>
+            <Link
+              className="hdr-ic mi-cuenta"
+              href={conSesion ? '/cuenta?tab=datos' : '/login'}
+              aria-label={conSesion ? 'Mi cuenta' : 'Entrar'}
+            >
+              <Ico id="persona" />
+              <span className="txt">{conSesion ? 'Mi cuenta' : 'Entrar'}</span>
+            </Link>
             <button
               ref={menu}
               type="button"
@@ -420,6 +432,10 @@ export function Barra({
           <Link href="/cuenta" prefetch={false}>
             <Ico id="boleto" />
             <span>Mis boletos</span>
+          </Link>
+          <Link href={conSesion ? '/cuenta?tab=datos' : '/login'} prefetch={false}>
+            <Ico id="persona" />
+            <span>{conSesion ? 'Mi cuenta' : 'Entrar o crear cuenta'}</span>
           </Link>
           <Link href="/ayuda" prefetch={false}>
             <Ico id="ayuda" />

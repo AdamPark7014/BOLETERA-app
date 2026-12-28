@@ -253,6 +253,37 @@
   visibility: hidden;
 }
 
+// Y en teléfono esa fila no lleva solo la lupa: Buscar sube junto al título.
+@media (max-width: 599px) {
+  .barra[data-en-barra] {
+    padding-bottom: 0;
+  }
+}
+
+// Tableta de pie: las pestañas que no caben bajan a otro renglón, en vez de quedar cortadas bajo Buscar.
+@media (min-width: 600px) and (max-width: 1099px) and (min-height: 501px) {
+  .barra[data-pestanas] {
+    align-items: flex-start;
+  }
+
+  .hermanas {
+    flex-wrap: wrap;
+    gap: 4px;
+    overflow: visible;
+    padding-block: 0;
+
+    &[data-izq],
+    &[data-der] {
+      mask-image: none;
+    }
+
+    a {
+      min-height: 48px;
+      padding: 0 14px;
+    }
+  }
+}
+
 // Tableta acostada: las ocho pestañas de Reportes caben sin deslizar.
 @media (min-width: 1100px) and (max-width: 1199px) {
   .hermanas a {

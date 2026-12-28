@@ -785,7 +785,7 @@ function Canales({ datos, clave }: { datos: Datos; clave: DashboardRangeKey }) {
           ...todas.slice(0, CANALES_VISIBLES),
           {
             key: 'OTROS',
-            label: `Otros ${demas.length} canales`,
+            label: 'Otros canales',
             revenue: demas.reduce((s, f) => s + f.revenue, 0),
           },
         ]

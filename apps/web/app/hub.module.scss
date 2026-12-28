@@ -653,7 +653,7 @@
 /* Tienda en grande: estos listados llevan el mismo título, la misma ruta y el mismo aire que Buscar y Categoría. */
 :global(html[data-tienda='grande']) {
   .page {
-    max-width: 2360px;
+    max-width: 1760px;
     padding-inline: clamp(16px, 3.6vw, 96px);
     padding-top: 24px;
   }

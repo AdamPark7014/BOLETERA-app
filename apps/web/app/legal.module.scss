@@ -348,7 +348,7 @@
 /* Tienda en grande: arranca en la misma orilla y con el mismo título que las demás páginas. */
 :global(html[data-tienda='grande']) {
   .page {
-    max-width: 2360px;
+    max-width: 1760px;
     padding-inline: clamp(16px, 3.6vw, 96px);
     padding-top: 24px;
   }
