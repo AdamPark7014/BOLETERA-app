@@ -1735,6 +1735,23 @@ def admin(p: Pantalla) -> None:
         p.atras()
         time.sleep(1)
 
+    # Pagos a organizadores y a quien revendió. Solo se mira: no se marca ninguno.
+    with Paso(p, "pagos", rec):
+        abrir_modulo(p, "Pagos")
+        p.captura("pagos", ["Ya pagado", "Nada por pagar"], t=30, extra_espera=1.5)
+        if p.tocar_si_hay("Pendiente", exacto=True):
+            p.captura("pagos-detalle", ["Se le paga"], t=10, extra_espera=1)
+            p.atras()
+            time.sleep(1)
+        if p.tocar_si_hay("Reventa", exacto=True):
+            p.captura("pagos-reventa", ["Por depositar", "Nada por pagar"], t=20, extra_espera=1.5)
+            if p.tocar_si_hay("Por pagar", exacto=True, ymin=0.45):
+                p.captura("pagos-reventa-detalle", ["Se le deposita"], t=10, extra_espera=1)
+                p.atras()
+                time.sleep(1)
+        p.atras()
+        time.sleep(1)
+
     # Cajas: las abiertas, las ventas sin red, un corte y las reglas. Solo se mira: no se atiende ni se guarda nada.
     with Paso(p, "cajas", rec):
         abrir_modulo(p, "Cajas")

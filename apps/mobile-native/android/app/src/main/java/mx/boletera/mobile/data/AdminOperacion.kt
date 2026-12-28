@@ -517,6 +517,9 @@ data class Cupon(
     val descuento: String
         get() = if (porcentaje) "${valor.toInt()} %" else FormatoEquipo.pesos(valor)
 
+    /** Los códigos de una preventa, uno por renglón, para abrirlos en una hoja de cálculo o pegarlos en un correo. */
+    val csvDeCodigos: String get() = (listOf("codigo") + codigos.map { filaCsv(it) }).joinToString("\n") + "\n"
+
     val usosRestantes: Int
         get() = (usosMaximos - usados).coerceAtLeast(0)
 

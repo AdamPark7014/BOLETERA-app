@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 00:02 UTC · claude-code (hilo de la app móvil) · Pagos en Android, códigos de preventa y textos claros
+
+- **Android, «Más › Pagos» (nuevo, lo tenía solo iPhone):** lo que se debe a organizadores y a quien revendió. Administración pone en proceso y marca pagado; Finanzas consulta los de organizadores y marca los depósitos de reventa. La app no mueve dinero; cada marca es un solo intento, sin reintento automático. Reglas en `data/PagosAdmin.kt`, pantalla en `ui/v4/V4AdminPagos.kt`.
+- **Android, preventa:** «Compartir los códigos» en el cupón (antes decía que se repartían desde la web).
+- **iPhone:** Finanzas ya ve los pagos a organizadores (el API se lo permite desde el 25-12); marcar sigue siendo de administración.
+- **Los dos:** Conciliación sin textos técnicos, con explicación solo donde hay algo que revisar; en iPhone, un cambio de ventas arriba de 500 % dice «Antes: $6,150».
+- **iPhone con letra máxima:** «Elegir lugares» ya no se sale del ancho; «Cerrar sesión» con la misma forma que «Cancelar».
+- **Siembra de CI:** tres pagos a organizadores y dos boletos revendidos, todos de prueba.
+- **Verificación:** compila y pasa pruebas en los dos con `probar-parche.yml`. Faltan las capturas de Pagos.
+- **Paridad:** Web no aplica (ya lo tiene) · API no aplica · Android hecho · iOS hecho.
+
 ## 27-12-2026 23:30 UTC · claude-code (hilo de la tienda y el panel) · Precios, Hoy, Ventas y Clientes más claros; tienda con precio y fecha en todo
 
 - **Panel nuevo (apagado), `a911c92e`, `3ff4362e`, `86b88e8d`:** Hoy ya no brinca al cargar los pendientes; Precios tiene una sola acción principal y las recomendaciones arriba; Hoy y Ventas no enseñan gráficas vacías ni ceros; Clientes abre con el buscador y los segmentos como filtro.

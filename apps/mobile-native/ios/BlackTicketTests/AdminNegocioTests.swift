@@ -500,6 +500,12 @@ final class AdminNegocioReportesTests: XCTestCase {
         XCTAssertEqual(NegDescuadreTexto.motivo(""), "")
     }
 
+    func testLasRevisionesNoEnsenanEstadosDelSistema() {
+        XCTAssertEqual(
+            NegDescuadreTexto.revision("orders_without_payment"), "Se marcaron como completadas, pero no tienen un pago confirmado.")
+        XCTAssertNil(NegDescuadreTexto.revision("una_revision_nueva"))
+    }
+
     func testEtiquetaDeDiaYNombreDeArchivo() {
         XCTAssertEqual(NegPeriodoLogica.etiquetaDeDia("2026-12-07"), "7 dic")
         XCTAssertEqual(NegPeriodoLogica.etiquetaDeDia("2026-01-31T10:00:00Z"), "31 ene")

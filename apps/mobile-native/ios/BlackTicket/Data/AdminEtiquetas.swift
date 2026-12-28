@@ -277,6 +277,14 @@ enum AdminFormato {
         return (porcentaje >= 0 ? "▲ " : "▼ ") + variacion(porcentaje)
     }
 
+    /// Contra una base mínima el porcentaje no informa: se dice lo que había antes («Antes: $6,150» o «Antes: 6»). `nil` si el cambio sí
+    /// se puede decir con su cifra o no hubo nada antes. Igual que Android (`textoDeCambio`).
+    static func antesSiElCambioEsAbsurdo(_ kpi: AdminKpi) -> String? {
+        guard let p = kpi.deltaPorcentaje, p.isFinite, abs(p) > variacionTope,
+              let antes = kpi.anterior, antes.isFinite, antes > 0 else { return nil }
+        return "Antes: " + (kpi.unidad == .mxn ? Formato.pesos(antes) : Formato.entero(Int(antes.rounded())))
+    }
+
     /// «hoy», «mañana», «en 5 días».
     static func cuandoEmpieza(dias: Int) -> String {
         if dias <= 0 { return "hoy" }

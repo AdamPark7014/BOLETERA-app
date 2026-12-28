@@ -1,4 +1,5 @@
 # RELEVO
+> **27-12 00:02 UTC · app móvil:** Pagos y códigos de preventa en Android, Finanzas ve pagos en iPhone, textos claros. TestFlight 1.1.0 build 13 salió de 0f7eec54 (corrida 52183584870), sin revisión. Sigue: ver las capturas de Pagos y calificar pantalla por pantalla.
 > **27-12 21:53 UTC (publicación):** en vivo `fccfdd4a` en los seis servicios, sin migraciones e interruptores apagados; regreso `BT_TAG=5549e2c3`. Detalle en BITACORA.md.
 > **27-12 21:38 UTC · app móvil:** Android lee `admin/events` (antes le faltaban los próximos con más de 200 eventos) y carteles en Promotores y puerta. Sigue: ver las capturas de iPhone 52170571571, repetir las de Android y, con eso bien, lanzar `ios-testflight.yml` 1.1.0 (build 13, sí de Adam del 27-12), sin revisión.
 > **27-12 21:22 UTC (publicación):** Adam pidió publicar; sale la versión con estos dos arreglos en cuanto esté en verde, con interruptores apagados. Detalle en BITACORA.md.

@@ -62,6 +62,8 @@ class AdminCapturasAndroidTest {
         assertEquals("El importe cobrado no coincide con el total de la orden.", textoDeDescuadre("importe liquidado ≠ total de la orden"))
         assertEquals("El pago está en USD y la orden en MXN.", textoDeDescuadre("moneda liquidada USD ≠ moneda de la orden MXN"))
         assertEquals("Algo raro con el pago.", textoDeDescuadre("algo raro con el Payment"))
+        assertEquals("Se marcaron como completadas, pero no tienen un pago confirmado.", explicacionDeRevision("orders_without_payment"))
+        assertEquals(null, explicacionDeRevision("una_revision_nueva"))
     }
 
     // ── El total no sale dos veces ──

@@ -24,6 +24,16 @@ final class AdminCoherenciaTests: XCTestCase {
         XCTAssertEqual(AdminFormato.variacionConFlecha(836), "▲ 500 % o más")
     }
 
+    func testContraUnaBaseMinimaSeDiceLoQueHabiaAntes() {
+        func kpi(_ anterior: Double?, _ pct: Double?, _ unidad: AdminUnidad) -> AdminKpi {
+            AdminKpi(clave: "x", etiqueta: "x", valor: 58920, anterior: anterior, delta: nil, deltaPorcentaje: pct, unidad: unidad)
+        }
+        XCTAssertEqual(AdminFormato.antesSiElCambioEsAbsurdo(kpi(6150, 858, .mxn)), "Antes: $6,150")
+        XCTAssertEqual(AdminFormato.antesSiElCambioEsAbsurdo(kpi(6, 1366, .conteo)), "Antes: 6")
+        XCTAssertNil(AdminFormato.antesSiElCambioEsAbsurdo(kpi(500, 12, .mxn)))
+        XCTAssertNil(AdminFormato.antesSiElCambioEsAbsurdo(kpi(0, nil, .mxn)))
+    }
+
     func testSinCifraONoNumeroNoSeInventaNada() {
         XCTAssertNil(AdminFormato.variacionConFlecha(nil))
         XCTAssertNil(AdminFormato.variacionConFlecha(Double.nan))

@@ -1475,6 +1475,68 @@ async function main() {
     skipDuplicates: true,
   });
 
+  // «Pagos» del panel y de las apps: uno por pagar, uno en proceso y uno pagado a organizadores, y dos boletos revendidos (uno por
+  // depositar y uno ya depositado). Los boletos salen del evento agotado: son vendidos y no son de ninguna cuenta de prueba.
+  await prisma.promoterPayout.createMany({
+    data: (
+      [
+        ['PENDING', 14, 7, 18_400, null],
+        ['PROCESSING', 21, 14, 9_600, 'SPEI-PRUEBA-0021'],
+        ['COMPLETED', 28, 21, 12_300, 'SPEI-PRUEBA-0014'],
+      ] as const
+    ).map(([status, desde, hasta, bruto, referenceId]) => ({
+      organizationId: org.id,
+      periodStart: haceDias(desde),
+      periodEnd: haceDias(hasta),
+      grossRevenue: bruto,
+      commission: bruto * 0.15,
+      netAmount: bruto * 0.85,
+      status,
+      referenceId,
+      createdAt: haceDias(hasta - 1),
+      processedAt: status === 'COMPLETED' ? haceDias(hasta - 3) : null,
+    })),
+  });
+  const revendidos = await prisma.ticket.findMany({
+    where: { event: { slug: 'clasico-de-prueba' }, status: TicketStatus.SOLD },
+    orderBy: { code: 'asc' },
+    take: 2,
+    select: { id: true },
+  });
+  for (const [i, boleto] of revendidos.entries()) {
+    const pagado = i === 1;
+    await prisma.resaleListing.create({
+      data: {
+        ticketId: boleto.id,
+        sellerId: `ci-vendedor-${i + 1}`,
+        sellerName: 'Vendedor de Prueba',
+        askingPrice: 700,
+        fee: 70,
+        status: 'SOLD',
+        soldAt: haceDias(2 + i),
+        checkouts: {
+          create: {
+            publicId: `CI-REV-${i + 1}`,
+            organizationId: org.id,
+            buyerId: `ci-comprador-reventa-${i + 1}`,
+            buyerEmail: `reventa.${i + 1}@${DOMINIO}`,
+            buyerName: 'Comprador de Prueba',
+            status: OrderStatus.COMPLETED,
+            amount: 770,
+            fee: 70,
+            sellerPayout: 700,
+            payoutStatus: pagado ? 'PAID' : 'PENDING',
+            sellerClabe: '000000000000000000',
+            payoutReference: pagado ? 'SPEI-PRUEBA-0002' : null,
+            payoutPaidAt: pagado ? haceDias(1) : null,
+            expiresAt: haceDias(2 + i),
+            completedAt: haceDias(2 + i),
+          },
+        },
+      },
+    });
+  }
+
   const eventos = await prisma.event.count();
   const ordenes = await prisma.order.count();
   const boletos = await prisma.ticket.count({ where: { status: TicketStatus.SOLD } });

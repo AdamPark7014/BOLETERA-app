@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -106,6 +107,7 @@ internal fun HojaCupones(
                     } else {
                         DetalleDeCupon(
                             c = c,
+                            alSinSesion = alSinSesion,
                             accion = accion,
                             onVolver = { accion.limpiar(); vista = VistaDeCupones.Lista },
                             onEditar = { accion.limpiar(); vista = VistaDeCupones.Editar(c.id) },
@@ -197,6 +199,7 @@ private fun DetalleDeCupon(
     onPausar: () -> Unit,
     onActivar: () -> Unit,
     onTerminar: () -> Unit,
+    alSinSesion: () -> Unit,
 ) {
     val piel = LocalPiel.current
     val portapapeles = LocalClipboardManager.current
@@ -235,7 +238,17 @@ private fun DetalleDeCupon(
             }
         }
     } else if (c.codigos.isNotEmpty()) {
-        Texto("${FormatoEquipo.entero(c.codigos.size)} códigos únicos de preventa. Se reparten desde la web.", tam = 14.sp, color = piel.tintaSuave)
+        Carta {
+            Texto(if (c.codigos.size == 1) "1 código de preventa" else "${FormatoEquipo.entero(c.codigos.size)} códigos de preventa", peso = FontWeight.SemiBold)
+            Texto("Cada uno sirve para una persona.", tam = 14.sp, color = piel.tintaSuave)
+            BotonDeArchivo(
+                texto = "Compartir los códigos",
+                nombre = { "codigos-de-preventa-${FormatoEquipo.fechaIsoDelDiaMx(it)}.csv" },
+                csv = { c.csvDeCodigos },
+                alSinSesion = alSinSesion,
+                modifier = Modifier.padding(top = Esp.S),
+            )
+        }
     }
     MensajesDeAccion(accion)
     when {

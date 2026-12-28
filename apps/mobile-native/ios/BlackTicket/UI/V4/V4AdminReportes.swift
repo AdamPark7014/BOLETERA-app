@@ -469,7 +469,11 @@ struct V4AdminVentasContenido: View {
                     // Sin ventas no se pintan cuatro ceros ni «▼ 100 %»: se dice qué pasó y cuánto iba antes.
                     sinVentas(r)
                 } else {
-                    if let delta {
+                    if periodo != .hoy, let antes = AdminFormato.antesSiElCambioEsAbsurdo(r.ingresosBrutos) {
+                        Text(antes)
+                            .font(V4Rol.etiqueta.font)
+                            .foregroundStyle(c.tx2)
+                    } else if let delta {
                         V4AdminVariacion(sentido: delta.sentido, texto: delta.texto, comparacion: periodo.comparacion)
                     }
                     if dias.count > 1 {
@@ -511,9 +515,9 @@ struct V4AdminVentasContenido: View {
         return VStack(spacing: 0) {
             Rectangle().fill(c.line).frame(height: 1)
             HStack(alignment: .top, spacing: 0) {
-                celda("Boletos", icono: "boletos", Formato.entero(Int(r.boletos.valor)), nota: notaDeCambio(r.boletos.deltaPorcentaje))
+                celda("Boletos", icono: "boletos", Formato.entero(Int(r.boletos.valor)), nota: notaDeCambio(r.boletos))
                 Rectangle().fill(c.line).frame(width: 1)
-                celda("Ventas", icono: "ordenes", Formato.entero(Int(r.ordenes.valor)), nota: notaDeCambio(r.ordenes.deltaPorcentaje), margen: true)
+                celda("Ventas", icono: "ordenes", Formato.entero(Int(r.ordenes.valor)), nota: notaDeCambio(r.ordenes), margen: true)
             }
             Rectangle().fill(c.line).frame(height: 1)
             HStack(alignment: .top, spacing: 0) {
@@ -551,8 +555,10 @@ struct V4AdminVentasContenido: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func notaDeCambio(_ pct: Double?) -> String? {
-        guard periodo != .hoy, let t = AdminFormato.variacionConFlecha(pct) else { return nil }
+    private func notaDeCambio(_ kpi: AdminKpi) -> String? {
+        guard periodo != .hoy else { return nil }
+        if let antes = AdminFormato.antesSiElCambioEsAbsurdo(kpi) { return antes }
+        guard let t = AdminFormato.variacionConFlecha(kpi.deltaPorcentaje) else { return nil }
         return t + " vs. antes"
     }
 

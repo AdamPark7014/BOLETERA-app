@@ -147,7 +147,6 @@ private fun LiquidacionesContenido(l: Liquidaciones, periodo: PeriodoReporte, or
             }
         }
     }
-    Texto("Solo lectura: las liquidaciones se procesan y se cierran en el panel web.", tam = 14.sp, color = piel.tintaSuave)
     BotonDeArchivo(
         texto = "Exportar CSV",
         nombre = { nombreDeArchivoDeReporte("liquidaciones", periodo, it) },
@@ -257,7 +256,10 @@ private fun ConciliacionContenido(c: Conciliacion, periodo: PeriodoReporte, orgN
             c.revisiones.forEachIndexed { i, r ->
                 if (i > 0) Divisor(Modifier.padding(vertical = Esp.S))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Texto(r.etiqueta, Modifier.weight(1f).padding(end = Esp.S), maxLineas = 3)
+                    Column(Modifier.weight(1f).padding(end = Esp.S)) {
+                        Texto(r.etiqueta, maxLineas = 3)
+                        if (r.cantidad > 0) explicacionDeRevision(r.id)?.let { Texto(it, tam = 14.sp, color = piel.tintaSuave, maxLineas = 4) }
+                    }
                     val (texto, color) = when (r.estado) {
                         "ok" -> "Bien" to piel.exito
                         "warn" -> "${r.cantidad}" to piel.aviso
@@ -291,6 +293,26 @@ internal fun textoDeDescuadre(motivo: String): String {
         else -> m.replace(Regex("payment", RegexOption.IGNORE_CASE), "pago").replaceFirstChar { it.uppercase() }
             .let { if (it.endsWith(".")) it else "$it." }
     }
+}
+
+/**
+ * Qué significa una revisión con pendientes. La descripción del API habla de estados y columnas («COMPLETED sin paymentId») y no se
+ * enseña; una revisión nueva que aún no está aquí sale solo con su nombre. Igual que iPhone (`NegDescuadreTexto.revision`).
+ */
+internal fun explicacionDeRevision(id: String): String? = when (id) {
+    "orders_without_payment" -> "Se marcaron como completadas, pero no tienen un pago confirmado."
+    "payment_without_order" -> "Se cobró, pero el cobro no está ligado a ninguna orden."
+    "orphan_tickets" -> "Están vendidos o apartados sin una orden vigente."
+    "expired_active_holds" -> "El tiempo del apartado ya terminó y los lugares siguen ocupados."
+    "sold_tickets_open_order" -> "El boleto dice vendido, pero su orden no está completada."
+    "available_ticket_order_link" -> "Están a la venta, pero siguen ligados a una orden."
+    "hold_on_sold_seat" -> "Hay un apartado activo en un lugar que ya se vendió."
+    "refunded_order_no_refund" -> "La orden dice reembolsada, pero no hay una devolución terminada."
+    "refund_completed_order_open" -> "El dinero ya se devolvió y la orden sigue como completada."
+    "payment_refunded_order_open" -> "El pago dice reembolsado, pero la orden no."
+    "closed_order_with_money" -> "La orden se canceló o falló y el cobro no se ha devuelto completo."
+    "refund_amount_mismatch" -> "Lo devuelto no coincide con el total de la orden."
+    else -> null
 }
 
 @Composable

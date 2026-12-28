@@ -252,18 +252,18 @@ struct NegConciliacionContenido: View {
             }
         }
         if !c.revisiones.isEmpty {
-            NegTitulo(texto: "Comprobaciones automáticas")
+            NegTitulo(texto: "Revisiones automáticas")
             NegTarjeta {
                 ForEach(c.revisiones) { (r: NegRevisionConciliacion) in
                     HStack(alignment: .top, spacing: Esp.s) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(r.etiqueta).btRol(BtLetra.body).foregroundStyle(piel.bt.text1)
-                            if !r.descripcion.isEmpty {
-                                Text(r.descripcion).btRol(BtLetra.caption).foregroundStyle(piel.bt.text2)
+                            if r.cantidad > 0, let que = NegDescuadreTexto.revision(r.id) {
+                                Text(que).btRol(BtLetra.caption).foregroundStyle(piel.bt.text2)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        NegEtiqueta(texto: r.cantidad == 0 ? "Sin pendientes" : "\(r.cantidad)", tono: tonoDeRevision(r))
+                        NegEtiqueta(texto: r.cantidad == 0 ? "Bien" : "\(r.cantidad)", tono: tonoDeRevision(r))
                     }
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
@@ -313,5 +313,25 @@ enum NegDescuadreTexto {
         if bajo.hasPrefix("importe liquidado") { return "El importe cobrado no coincide con el total de la orden." }
         let resto: String = (primera.uppercased() + m.dropFirst()).replacingOccurrences(of: "payment", with: "pago", options: .caseInsensitive)
         return resto.hasSuffix(".") ? resto : resto + "."
+    }
+
+    /// Qué significa una revisión con pendientes. La descripción del API habla de estados y columnas («COMPLETED sin paymentId») y
+    /// no se enseña; una revisión nueva que aún no está aquí sale solo con su nombre. Igual que Android (`explicacionDeRevision`).
+    static func revision(_ id: String) -> String? {
+        switch id {
+        case "orders_without_payment": return "Se marcaron como completadas, pero no tienen un pago confirmado."
+        case "payment_without_order": return "Se cobró, pero el cobro no está ligado a ninguna orden."
+        case "orphan_tickets": return "Están vendidos o apartados sin una orden vigente."
+        case "expired_active_holds": return "El tiempo del apartado ya terminó y los lugares siguen ocupados."
+        case "sold_tickets_open_order": return "El boleto dice vendido, pero su orden no está completada."
+        case "available_ticket_order_link": return "Están a la venta, pero siguen ligados a una orden."
+        case "hold_on_sold_seat": return "Hay un apartado activo en un lugar que ya se vendió."
+        case "refunded_order_no_refund": return "La orden dice reembolsada, pero no hay una devolución terminada."
+        case "refund_completed_order_open": return "El dinero ya se devolvió y la orden sigue como completada."
+        case "payment_refunded_order_open": return "El pago dice reembolsado, pero la orden no."
+        case "closed_order_with_money": return "La orden se canceló o falló y el cobro no se ha devuelto completo."
+        case "refund_amount_mismatch": return "Lo devuelto no coincide con el total de la orden."
+        default: return nil
+        }
     }
 }

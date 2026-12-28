@@ -330,6 +330,9 @@ class AdminApi(
     /** Cajas abiertas, cortes, ventas sin red y reglas del corte. */
     val cajas: CajasApi by lazy { CajasApi(api) }
 
+    /** Lo que se le paga a los organizadores y a quien revende. */
+    val pagos: PagosApi by lazy { PagosApi(api) }
+
     /** Datos fiscales, comprobantes y timbrado. */
     val facturacion: FacturacionApi by lazy { FacturacionApi(api) }
 

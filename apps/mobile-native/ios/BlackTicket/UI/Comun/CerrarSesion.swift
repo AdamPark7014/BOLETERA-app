@@ -66,6 +66,13 @@ struct BotonCancelar: View {
     }
 }
 
+/// La misma forma que el «Cancelar» de al lado: píldora en el diseño v4. Uno cuadrado junto a otro redondo parecían de dos apps.
+private enum FormaDeCierre {
+    static func para(_ piel: Piel) -> AnyShape {
+        piel.v2 ? AnyShape(Capsule(style: .continuous)) : AnyShape(RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+    }
+}
+
 // MARK: Botón de la página
 
 /// «Cerrar sesión» en la página de Perfil: borde rojo de 2 pt, ícono rojo y letra de tinta (el rojo solo no basta para
@@ -103,7 +110,7 @@ struct BotonCerrarSesion: View {
             .frame(maxWidth: .infinity, minHeight: alto)
             .background {
                 // El rojo queda en el ícono y en la confirmación; el borde grueso es solo para taquilla y puerta, por contraste.
-                RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
+                FormaDeCierre.para(piel)
                     .stroke(piel.esQuiosco ? piel.rojoCierre : piel.borde, lineWidth: piel.esQuiosco ? 2 : 1)
             }
             .contentShape(Rectangle())
@@ -133,10 +140,10 @@ struct BotonConfirmarCierre: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, Esp.m)
                 .frame(maxWidth: .infinity, minHeight: Alto.boton)
-                .background(piel.rellenoCierre, in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
+                .background(piel.rellenoCierre, in: FormaDeCierre.para(piel))
                 .overlay {
                     if piel.esQuiosco {
-                        RoundedRectangle(cornerRadius: Radio.boton, style: .continuous)
+                        FormaDeCierre.para(piel)
                             .stroke(piel.rojoCierre, lineWidth: 2)
                     }
                 }

@@ -201,6 +201,8 @@ struct V4MapaCapas: View {
             }
             .padding(.horizontal, V4Espacio.margen)
             .padding(.bottom, V4Espacio.s2)
+            // Con la letra más grande estas píldoras medían más que el teléfono y ensanchaban toda la pantalla, sin márgenes.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
     }
 

@@ -23,8 +23,8 @@ enum AdminOperacionPermisos {
     /// «Pagos y liquidaciones» del Perfil: quien administra o lleva las finanzas.
     static func puedeVerPagos(_ rol: String?) -> Bool { es(rol, ["ADMIN", "SUPER_ADMIN", "FINANCE"]) }
 
-    /// `admin/payouts` lo lee y lo cambia solo quien administra (Finanzas recibe un 403).
-    static func puedeVerLiquidaciones(_ rol: String?) -> Bool { es(rol, ["ADMIN", "SUPER_ADMIN"]) }
+    /// `admin/payouts`: lo leen administración y Finanzas; marcarlo es solo de administración (`puedeLiquidar`).
+    static func puedeVerLiquidaciones(_ rol: String?) -> Bool { es(rol, ["ADMIN", "SUPER_ADMIN", "FINANCE"]) }
 
     /// Marcar una liquidación en proceso o pagada.
     static func puedeLiquidar(_ rol: String?) -> Bool { es(rol, ["ADMIN", "SUPER_ADMIN"]) }

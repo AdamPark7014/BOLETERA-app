@@ -16,7 +16,7 @@ final class AdminPagosOperacionTests: XCTestCase {
         XCTAssertTrue(AdminOperacionPermisos.puedeLiquidar("admin"))
         XCTAssertTrue(AdminOperacionPermisos.puedeLiquidar("SUPER_ADMIN"))
         XCTAssertFalse(AdminOperacionPermisos.puedeLiquidar("FINANCE"))
-        XCTAssertFalse(AdminOperacionPermisos.puedeVerLiquidaciones("FINANCE"))
+        XCTAssertTrue(AdminOperacionPermisos.puedeVerLiquidaciones("FINANCE"))
         XCTAssertTrue(AdminOperacionPermisos.puedeMarcarReventa("FINANCE"))
         XCTAssertTrue(AdminOperacionPermisos.puedeVerPagos("FINANCE"))
         XCTAssertFalse(AdminOperacionPermisos.puedeVerPagos("PROMOTER"))
