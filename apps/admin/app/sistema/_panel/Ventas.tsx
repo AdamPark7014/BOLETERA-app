@@ -18,7 +18,7 @@ import { channelRows } from '../../(platform)/dashboard/_lib/derive';
 import { useDashboardData } from '../../(platform)/dashboard/_lib/use-dashboard-data';
 import { buildDashboardRange, type DashboardRangeKey } from '../../(platform)/dashboard/range';
 import { ListaRoot } from '../../(platform)/_listas/ListaRoot';
-import { channelWord } from '../../(platform)/orders/_bt/read';
+import { channelWord as palabraCanal } from '../../(platform)/orders/_bt/read';
 import { orderStatusMeta } from '../../(platform)/orders/_ui/orderModel';
 import { OrdenDetalle } from '../../(platform)/orders/_v4/OrdenDetalle';
 import {
@@ -29,6 +29,8 @@ import {
   type Fila,
 } from '../../(platform)/orders/_v4/ordenes';
 import type { ContextoPanel } from './Armazon';
+import { CANALES_VISIBLES } from '../../(platform)/dashboard/format';
+import { partirNombre } from '@/lib/partir-nombre';
 import { dinero, fechaLarga, horaCorta } from './formatos';
 
 const PERIODOS: readonly { clave: DashboardRangeKey; texto: string }[] = [
@@ -62,6 +64,8 @@ const ESTADOS = [
 ] as const;
 const PILL = { ok: 'ok', warn: 'warn', bad: 'bad', muted: '' } as const;
 const ENTERO = new Intl.NumberFormat('es-MX');
+/** «App móvil», como en Hoy y Reportes. */
+const channelWord = (c: string) => (c.toUpperCase() === 'MOBILE' ? 'App móvil' : palabraCanal(c));
 const nombreDe = (f: Fila) => f.buyerName || f.buyerEmail || 'Sin nombre';
 const inicialesDe = (nombre: string) =>
   nombre
@@ -75,7 +79,7 @@ const nombreEstado = (e: string) => {
   return m.corta ?? m.label;
 };
 
-/** Venta de mostrador sin comprador: lo que la distingue es el evento, no «Taquilla» repetido en cada renglón. */
+/** Venta de mostrador sin comprador: se llama por su canal y el final de su folio; el evento va aparte. */
 const sinComprador = (f: Fila) =>
   !f.buyerName ||
   /^(taquilla|mostrador|venta en taquilla|público en general)$/i.test(f.buyerName.trim());
@@ -529,7 +533,11 @@ function Renglon({
   const tono = PILL[tonoV4(meta.tone)];
   const palabra = 'corta' in meta && meta.corta ? meta.corta : meta.label;
   const mostrador = sinComprador(f) && Boolean(f.eventTitle);
-  const nombre = mostrador ? f.eventTitle : nombreDe(f);
+  const nombre = mostrador
+    ? `${channelWord(f.channel)} · ${f.publicId.split('-').at(-1)}`
+    : nombreDe(f);
+  // El título completo se lee al abrir la venta; en la lista basta el nombre, sin la gira.
+  const evento = f.eventTitle ? partirNombre(f.eventTitle).nombre : '';
   // El día ya va en el encabezado del grupo.
   const hora = f.createdAt ? horaCorta(f.createdAt) : '';
   const total = f.currency === 'MXN' ? dinero(f.total) : `${dinero(f.total)} ${f.currency}`;
@@ -545,17 +553,15 @@ function Renglon({
             <span className="folio">{f.publicId} · </span>
             {channelWord(f.channel)} · {hora}
           </span>
-          {mostrador ? null : <span className="corto">{f.eventTitle}</span>}
+          <span className="corto">{evento}</span>
           <span className="corto">
             {[lugares?.split(' · ')[0], channelWord(f.channel), hora].filter(Boolean).join(' · ')}
           </span>
-          <span className="lugm">
-            {[lugares, mostrador ? '' : f.eventTitle].filter(Boolean).join(' · ')}
-          </span>
+          <span className="lugm">{[lugares, evento].filter(Boolean).join(' · ')}</span>
         </span>
         <span className="lug">
           {lugares ? <span>{lugares}</span> : null}
-          {mostrador ? null : <small>{f.eventTitle}</small>}
+          {evento ? <small>{evento}</small> : null}
         </span>
         <span className="q">
           <b>{total}</b>
@@ -586,7 +592,8 @@ function Cifras({
   const canales = channelRows(datos.executive.data?.revenueByChannel).filter((c) => c.revenue > 0);
   // Los canales chicos se suman en uno; «Otros» los abre.
   const [todos, setTodos] = useState(false);
-  const resto = canales.length > 6 && !todos ? canales.slice(5) : [];
+  const resto =
+    canales.length > CANALES_VISIBLES + 1 && !todos ? canales.slice(CANALES_VISIBLES) : [];
   const visibles = canales.filter((c) => !resto.includes(c) || c.key.toUpperCase() === canal);
   const titulo =
     periodo === 'today'

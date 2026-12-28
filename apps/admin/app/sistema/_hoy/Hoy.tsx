@@ -29,7 +29,7 @@ import {
 import { eventosPorVenir, type EventoProximo } from '../../(platform)/dashboard/_v5/eventos';
 import { channelRows, fillBuckets } from '../../(platform)/dashboard/_lib/derive';
 import { useDashboardData } from '../../(platform)/dashboard/_lib/use-dashboard-data';
-import { alertHref } from '../../(platform)/dashboard/format';
+import { alertHref, CANALES_VISIBLES } from '../../(platform)/dashboard/format';
 import { buildDashboardRange, type DashboardRangeKey } from '../../(platform)/dashboard/range';
 import { useAvisos } from '../../(platform)/events/_ticket/NotificationBell';
 import { EventoArte } from '../../(platform)/_listas/EventoArte';
@@ -60,8 +60,6 @@ const COLOR_CANAL: Record<string, string> = {
   PHONE: '#d6336c',
   OTROS: '#c9a227',
 };
-/** Los canales que se enseñan por nombre; los demás se suman en «Otros». */
-const CANALES_VISIBLES = 4;
 
 const CUANDO = new Intl.DateTimeFormat('es-MX', {
   timeZone: 'America/Mexico_City',
@@ -549,7 +547,7 @@ function Ventas({
       antes > 0 && !hoy ? (
         <span className="pill ok">
           <Glifo nombre="trend-up" peso="bold" tam={16} />
-          Antes {dinero(antes)}
+          Antes {dinero(antes)} <span className="contra">en el mismo lapso</span>
         </span>
       ) : null
     ) : (

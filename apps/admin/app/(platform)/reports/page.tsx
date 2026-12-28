@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { usePanelNuevo } from '../../sistema/_panel/contexto';
+import { CANALES_VISIBLES } from '../dashboard/format';
 import {
   V4Button,
   V4Card,
@@ -327,8 +328,11 @@ function ReportesBody() {
   const ordenes = cifra?.ordenes ?? 0;
   const principal = filas[0];
   const hayVenta = venta > 0 || ordenes > 0;
-  const visibles = todosLosCanales ? filasTabla : filasTabla.slice(0, tope);
-  const resto = todosLosCanales ? [] : filasTabla.slice(tope);
+  // Panel nuevo: el mismo corte que Hoy y Ventas, para que «Otros» sume lo mismo en las tres.
+  const corte = nuevo ? CANALES_VISIBLES : tope;
+  const completa = todosLosCanales || (nuevo && filasTabla.length <= corte + 1);
+  const visibles = completa ? filasTabla : filasTabla.slice(0, corte);
+  const resto = completa ? [] : filasTabla.slice(corte);
   const restoTotal = resto.reduce((suma, f) => suma + f.total, 0);
   const restoOrdenes = resto.reduce((suma, f) => suma + f.orders, 0);
   const netoTexto =

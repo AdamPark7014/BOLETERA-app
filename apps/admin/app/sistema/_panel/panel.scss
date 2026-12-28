@@ -1754,7 +1754,7 @@ html:has(.bts.panel[data-tema='oscuro']) body {
   color: var(--tx);
 }
 
-// Lo esperado a hoy: una raya dentro de la barra. Más ancha y salida parecía una perilla que se arrastra.
+// Lo esperado a hoy: solo una marca dentro de la barra. Rellena hasta ahí, un evento sin ventas parecía vendido.
 .bts .chip .sin-elegir {
   font-style: normal;
 }
@@ -1764,12 +1764,9 @@ html:has(.bts.panel[data-tema='oscuro']) body {
   bottom: 0;
   left: 0;
   margin: 0;
-  border-radius: 999px;
-  background: repeating-linear-gradient(
-    -45deg,
-    color-mix(in srgb, var(--tx) 34%, transparent) 0 2px,
-    transparent 2px 5px
-  );
+  border-right: 3px solid var(--tx-2);
+  border-radius: 0;
+  background: none;
   box-shadow: none;
 }
 
@@ -1862,5 +1859,35 @@ html:has(.bts.panel[data-tema='oscuro']) body {
 
   svg {
     opacity: 0.92;
+  }
+}
+
+// Laptop y monitor: buscador y periodo en un renglón y cifras en una franja, para ver ventas sin bajar.
+@media (min-width: 1000px) and (min-height: 501px) {
+  .bts.p-ventas {
+    .busca {
+      margin-right: 376px;
+    }
+
+    .busca + .seg {
+      width: 360px;
+      margin-top: -64px;
+      margin-left: auto;
+    }
+
+    .vg {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+
+    .can .figs {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}
+
+// Tableta: los canales en tres columnas; la lista sube.
+@media (min-width: 600px) and (max-width: 999px) {
+  .bts.p-ventas .can .figs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

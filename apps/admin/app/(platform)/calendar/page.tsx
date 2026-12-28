@@ -369,7 +369,16 @@ function CalendarContent() {
   }, [allEvents]);
 
   const eventsByDay = new Map<string, CalendarItem[]>();
-  visibleEvents.forEach((event) => {
+  // Panel nuevo: los días vecinos que se ven en la hoja también pintan sus eventos (el 1 de enero salía vacío).
+  const porPintar =
+    nuevo && view === 'month'
+      ? allEvents.filter(
+          (e) =>
+            (!statusFilter || e.status === statusFilter) &&
+            (!venueFilter || e.venue === venueFilter)
+        )
+      : visibleEvents;
+  porPintar.forEach((event) => {
     const events = eventsByDay.get(event.date) ?? [];
     events.push(event);
     eventsByDay.set(event.date, events);
@@ -402,7 +411,9 @@ function CalendarContent() {
   const today = todayKey();
   const perCell = nuevo || density === 'compact' ? 2 : 4;
   // Panel nuevo: siempre hay un día abierto (el tocado, hoy o el primero con eventos).
-  const conEventos = Array.from(eventsByDay.keys()).sort();
+  const conEventos = Array.from(eventsByDay.keys())
+    .filter((d) => d >= monthStart && d <= monthEnd)
+    .sort();
   const selectedDate =
     tocado ??
     (nuevo && view === 'month'
@@ -643,7 +654,11 @@ function CalendarContent() {
                 {nuevo ? (
                   <ul className={local.leyenda} aria-label="Colores por estado">
                     {Array.from(
-                      new Map(visibleEvents.map((e) => [estadoDe(e).clave, estadoDe(e).texto]))
+                      new Map(
+                        monthCells
+                          .flatMap((d) => eventsByDay.get(localIso(d)) ?? [])
+                          .map((e) => [estadoDe(e).clave, estadoDe(e).texto])
+                      )
                     ).map(([clave, texto]) => (
                       <li key={clave} data-estado={clave}>
                         {texto}

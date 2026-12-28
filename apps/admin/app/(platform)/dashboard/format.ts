@@ -242,3 +242,6 @@ export function formatKpiShort(unit: MetricsKpi['unit'], value: number): string 
   const short = COMPACT.format(value).replace(/ /g, '\u00a0');
   return unit === 'mxn' ? `$${short}` : short;
 }
+
+/** Canales que se enseñan por nombre; los demás se suman en «Otros». El mismo corte en Hoy, Ventas y Reportes. */
+export const CANALES_VISIBLES = 4;

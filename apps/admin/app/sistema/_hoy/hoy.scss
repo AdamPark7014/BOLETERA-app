@@ -394,14 +394,9 @@
   }
 
   .marca-l i {
-    width: 20px;
-    height: 8px;
-    border-radius: 999px;
-    background: repeating-linear-gradient(
-      -45deg,
-      color-mix(in srgb, var(--tx) 34%, transparent) 0 2px,
-      transparent 2px 5px
-    );
+    width: 3px;
+    height: 12px;
+    background: var(--tx-2);
   }
 
   .fevs {
@@ -529,16 +524,11 @@
 
   .fev .pista s {
     position: absolute;
-    // Lo esperado a hoy: un tramo tenue debajo de lo vendido, no una raya suelta.
+    // Lo esperado a hoy: solo una marca. Rellena hasta ahí, un evento sin ventas parecía vendido.
     top: 0;
     bottom: 0;
     left: 0;
-    border-radius: 999px;
-    background: repeating-linear-gradient(
-      -45deg,
-      color-mix(in srgb, var(--tx) 34%, transparent) 0 2px,
-      transparent 2px 5px
-    );
+    border-right: 3px solid var(--tx-2);
     text-decoration: none;
   }
 

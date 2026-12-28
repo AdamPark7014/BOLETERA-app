@@ -373,6 +373,9 @@ function Abiertas({ orgId, cierra }: { orgId: string | null; cierra: boolean }) 
               ? (Date.now() - new Date(c.startedAt).getTime()) / 3_600_000
               : 0;
             const vieja = horas > 16;
+            const repetida = Boolean(
+              c.terminalName && cajas.some((o) => o !== c && o.terminalName === c.terminalName)
+            );
             return (
               <li key={c.sessionId} className={s.caja} data-vieja={vieja || undefined}>
                 <span className={s.punto} aria-hidden="true" />
@@ -394,8 +397,12 @@ function Abiertas({ orgId, cierra }: { orgId: string | null; cierra: boolean }) 
                       {horas >= 48 ? `${Math.floor(horas / 24)} días` : `${Math.floor(horas)} h`}
                     </span>
                   ) : null}
+                  {nuevo && repetida ? (
+                    <span className={s.aviso}>{c.terminalName} tiene más de un turno abierto</span>
+                  ) : null}
                 </div>
                 <div className={`${s.cifra} ${s.der}`}>
+                  {nuevo ? <span>Vendido en el turno</span> : null}
                   <b>{dinero(c.salesTotal)}</b>
                   <span>
                     {entero(c.salesCount)} {c.salesCount === 1 ? 'venta' : 'ventas'} · fondo{' '}

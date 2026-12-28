@@ -99,6 +99,14 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
       ahora,
       etiqueta: statusLabel,
     });
+    // Hay dinero y ningún boleto: decir «Sin ventas» sería mentira; se revisa.
+    if (
+      est.clave === 'en-venta' &&
+      e.vendidas <= 0 &&
+      (ritmoPorId.get(e.id)?.grossRevenue ?? 0) > 0
+    ) {
+      return { texto: 'Cobrado sin boletos', tono: 'bad', esperado: null };
+    }
     if (est.clave === 'en-venta') {
       const r = ritmoDe(
         ritmoPorId.get(e.id),
@@ -505,7 +513,11 @@ function Tarjeta({
               </span>
               <span className="va">
                 <b>{pct}</b>
-                {o.vendidas < o.cupo ? ` · faltan ${ENTERO.format(o.cupo - o.vendidas)}` : ''}
+                {pintado.esperado != null
+                  ? ` · se esperaba ${pintado.esperado} %`
+                  : o.vendidas < o.cupo
+                    ? ` · faltan ${ENTERO.format(o.cupo - o.vendidas)}`
+                    : ''}
               </span>
             </p>
             <div
