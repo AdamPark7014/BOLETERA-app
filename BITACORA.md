@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026, segunda vuelta de la ronda 8 (tienda y panel nuevos, apagados)
+
+- Commit 510b27d8. Sin publicar. Notas de la ronda 8: tienda 7.5 en teléfono y 7 en laptop; panel 7 y 6.5.
+- Tienda nueva: la butaca elegida lleva un alfiler dorado plano en 3D (antes un foco blanco); la ficha enseña los mismos
+  precios y colores por zona que la leyenda del plano, siempre con centavos (precioCorto); en tableta, total y «Pagar»
+  fijos abajo; portada de tableta parada al 60 % de alto; el aviso de carga no asoma detrás de la tarjeta de lo elegido.
+- Panel nuevo: evento sin foto con el dibujo de su categoría; Módulos con fichas más bajas; en Equipo el rol se lee como
+  texto; en oscuro, Hoy y Módulos sin tono caqui; en teléfono, Hoy abre con la placa de Black Ticket.
+- Verificado: tipos y pruebas de web (295) y panel (267); fotos a 390, 820 y 1366. Para que el panel local enseñe las
+  fotos de los eventos, la tienda local tiene que estar prendida.
+- Pendiente: huecos de la ficha, Reembolsos y Ventas en teléfono, navegación de dinero, y nueva ronda de revisores.
 ## 28-12-2026 20:27 UTC · claude-code (hilo de la app móvil) · iPhone: «Mapa en 3D» en el Resumen del evento y letra al máximo
 
 - **TestFlight:** Adam: «Si sube». La versión 1.1.0 (15), con administración sin perfil de comprador, quedó entregada a App Store Connect (52358451547). No trae este botón; la siguiente subida necesita otro sí.
