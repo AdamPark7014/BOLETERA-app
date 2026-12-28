@@ -636,3 +636,17 @@
     display: none;
   }
 }
+
+// La escala de la gráfica: cuánto vale la línea de arriba.
+.bts .graf {
+  position: relative;
+
+  .eje {
+    position: absolute;
+    top: 8px;
+    left: 4px;
+    color: var(--tx-3);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -7,6 +7,8 @@ import {
   cuandoCorto,
   enlaceOrden,
   hayCambios,
+  pendientesPrimero,
+  plazoDe,
   resumirDevoluciones,
   tonoDevolucion,
   tonoTransferencia,
@@ -70,4 +72,26 @@ test('un plazo se acota entre 1 y 90 días', () => {
   assert.equal(acotarPlazo(91), 90);
   assert.equal(acotarPlazo(4.6), 5);
   assert.equal(acotarPlazo(Number.NaN), 1);
+});
+
+test('lo pendiente va primero, de lo más viejo a lo más nuevo', () => {
+  const f = (id: string, status: string, requestedAt: string) => ({ id, status, requestedAt });
+  const orden = pendientesPrimero([
+    f('a', 'COMPLETED', '2026-12-20'),
+    f('b', 'PENDING', '2026-12-18'),
+    f('c', 'PENDING', '2026-12-09'),
+  ]).map((x) => x.id);
+  assert.deepEqual(orden, ['c', 'b', 'a']);
+});
+
+test('el plazo cuenta días hábiles y avisa cuando se venció', () => {
+  const pendiente = { status: 'PENDING', requestedAt: '2026-12-09T18:00:00Z' }; // miércoles
+  // Del miércoles 9 al miércoles 16 hay cinco días hábiles.
+  assert.deepEqual(plazoDe(pendiente, 5, Date.parse('2026-12-16T18:00:00Z')), {
+    vencida: false,
+    texto: 'Vence hoy',
+  });
+  assert.equal(plazoDe(pendiente, 5, Date.parse('2026-12-17T18:00:00Z'))?.vencida, true);
+  assert.equal(plazoDe(pendiente, 5, Date.parse('2026-12-14T18:00:00Z'))?.texto, 'Quedan 2 días');
+  assert.equal(plazoDe({ ...pendiente, status: 'COMPLETED' }, 5), null);
 });

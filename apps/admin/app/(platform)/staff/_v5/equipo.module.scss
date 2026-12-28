@@ -94,8 +94,11 @@
       }
     }
 
+    // El correo entero manda: el selector se queda con lo que mide su texto más largo.
     .celdaRol select {
-      width: 216px;
+      width: 184px;
+      padding-inline: 10px 26px;
+      font-size: 13px;
     }
 
     .celdaAcceso {

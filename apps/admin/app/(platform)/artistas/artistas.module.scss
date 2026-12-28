@@ -345,3 +345,161 @@
     display: inline;
   }
 }
+
+.subir {
+  margin-top: 12px;
+
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 999px;
+    background: var(--mod);
+    color: #fff;
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  input:focus-visible + label {
+    outline: 2px solid var(--mod);
+    outline-offset: 2px;
+  }
+
+  input:disabled + label {
+    opacity: 0.6;
+    cursor: progress;
+  }
+}
+
+// Panel nuevo, tablet y computadora: el elenco como carteles. La foto manda y la tarjeta entera abre su ficha; borrar
+// vive en la ficha, igual que en el teléfono.
+@media (min-width: 641px) {
+  :global([data-marco-unico]) {
+    .status:empty {
+      display: none;
+    }
+
+    .search label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 16px;
+    }
+
+    .itemForm {
+      grid-column: 1 / -1;
+    }
+
+    .item {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+      padding: 0;
+      overflow: hidden;
+      border-radius: 20px;
+      box-shadow:
+        0 0 0 1px var(--line),
+        0 12px 28px -22px rgba(0, 0, 0, 0.5);
+      transition:
+        transform 0.2s,
+        box-shadow 0.2s;
+
+      &:hover {
+        transform: translateY(-2px);
+        box-shadow:
+          0 0 0 1px var(--mod),
+          0 18px 32px -20px var(--mod);
+      }
+
+      &:active {
+        transform: scale(0.985);
+      }
+
+      > :first-child {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 4 / 3;
+        border-radius: 0;
+      }
+    }
+
+    .main {
+      gap: 2px;
+      padding: 12px 16px 16px;
+    }
+
+    .bio,
+    .slugLine,
+    .links,
+    .deleteButton,
+    .nameRow .genre {
+      display: none;
+    }
+
+    .genreInline {
+      display: inline;
+    }
+
+    .item .actions {
+      position: absolute;
+      inset: 0;
+      display: block;
+    }
+
+    .item .actions .editButton {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      max-width: none;
+      height: 100%;
+      border: 0;
+      border-radius: 20px;
+      background: transparent;
+      box-shadow: none;
+      color: transparent;
+    }
+
+    .confirm {
+      position: relative;
+      z-index: 1;
+      margin: 0 12px 12px;
+    }
+  }
+}
+
+// En el teléfono la foto mide 48: las iniciales también se achican.
+@media (max-width: 640px) {
+  :global([data-marco-unico]) .item > :first-child {
+    --thumb-size: 48px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global([data-marco-unico]) .item {
+    transition: none;
+
+    &:hover,
+    &:active {
+      transform: none;
+    }
+  }
+}

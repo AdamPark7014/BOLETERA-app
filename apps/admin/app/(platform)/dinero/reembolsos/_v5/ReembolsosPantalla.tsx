@@ -10,6 +10,7 @@ import { AdminFrame } from '../../../events/_ticket/AdminFrame';
 import { pesos } from '../../../_listas/dinero';
 import { fechaHoraMx } from '../../../_listas/fechas';
 import { ListaCabecera } from '../../../_listas/ListaCabecera';
+import { usePanelNuevo } from '../../../../sistema/_panel/contexto';
 import { Pantalla, useCarga } from '../../../_listas/Pantalla';
 import { MenuFila, type AccionMenu } from '../../../_listas/MenuFila';
 import { Aviso, Tarjeta, panel } from '../../../_listas/Panel';
@@ -34,6 +35,8 @@ import {
   cuandoCorto,
   enlaceOrden,
   hayCambios,
+  pendientesPrimero,
+  plazoDe,
   resumirDevoluciones,
   tonoDevolucion,
   tonoTransferencia,
@@ -139,6 +142,7 @@ function Contenido({
   onRecargar: () => void;
   onPolitica: (p: RefundPolicy) => void;
 }) {
+  const nuevo = usePanelNuevo();
   const resumen = resumirDevoluciones(datos.devoluciones);
   return (
     <div className={panel.pila}>
@@ -170,7 +174,7 @@ function Contenido({
             Cuando alguien pida que le regresen su dinero, la devolución aparecerá aquí.
           </V4State>
         ) : (
-          <table className={panel.tabla}>
+          <table className={`${panel.tabla} ${s.tablaDevoluciones}`}>
             <thead>
               <tr>
                 <th scope="col">Orden</th>
@@ -186,8 +190,9 @@ function Contenido({
               </tr>
             </thead>
             <tbody>
-              {datos.devoluciones.map((d) => (
+              {(nuevo ? pendientesPrimero(datos.devoluciones) : datos.devoluciones).map((d) => (
                 <Devolucion
+                  plazo={nuevo ? plazoDe(d, datos.politica.settlementBusinessDays) : null}
                   key={d.id}
                   d={d}
                   token={token}
@@ -264,11 +269,13 @@ function Contenido({
 
 function Devolucion({
   d,
+  plazo,
   token,
   puedeReembolsar,
   onCompleta,
 }: {
   d: RefundRow;
+  plazo: { vencida: boolean; texto: string } | null;
   token: string;
   puedeReembolsar: boolean;
   onCompleta: () => void;
@@ -360,7 +367,10 @@ function Devolucion({
         </div>
       </td>
       <td className={`${s.celdaMeta} ${s.celdaEstado}`} data-etiqueta="Estado">
-        <V4Tag tone={tonoDevolucion(d.status) as V4Tone}>{refundStatusLabel(d.status)}</V4Tag>
+        <V4Tag tone={plazo?.vencida ? 'bad' : (tonoDevolucion(d.status) as V4Tone)}>
+          {plazo?.vencida ? plazo.texto : refundStatusLabel(d.status)}
+        </V4Tag>
+        {plazo && !plazo.vencida ? <span className={s.plazo}>{plazo.texto}</span> : null}
       </td>
       <td className={`${panel.num} ${panel.fuerte} ${s.celdaMonto}`}>−{pesos(d.amount)}</td>
       <td className={s.accion}>

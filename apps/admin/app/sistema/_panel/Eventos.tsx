@@ -486,7 +486,7 @@ function Tarjeta({
               </span>
               <span className="va">
                 <b>{pct}</b>
-                {pintado.esperado != null ? ` · esperado ${pintado.esperado} %` : ''}
+                {o.vendidas < o.cupo ? ` · faltan ${ENTERO.format(o.cupo - o.vendidas)}` : ''}
               </span>
             </p>
             <div

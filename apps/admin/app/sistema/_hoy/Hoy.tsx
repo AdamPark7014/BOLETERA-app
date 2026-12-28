@@ -480,6 +480,8 @@ function Ventas({
     return antes > 0 ? ((total - antes) / antes) * 100 : null;
   }, [hoy, k, actual, ayerAEstaHora.data]);
 
+  // Contra una base casi vacía el porcentaje no dice nada («+1,940 %»): se enseña cuánto fue.
+  const antes = previa.at(-1) ?? 0;
   const n = hoy ? 24 : Math.max(actual.length, previa.length);
   const tope = Math.max(actual.at(-1) ?? 0, previa.at(-1) ?? 0, 1);
   const vendido = k ? dinero(k.grossRevenue.value) : '—';
@@ -487,7 +489,14 @@ function Ventas({
     ? 'Ventas de hoy'
     : `Ventas ·\u00a0${PERIODOS.find((p) => p.clave === clave)!.texto}`;
   const pildora =
-    delta == null ? null : (
+    delta == null ? null : Math.abs(delta) > 300 ? (
+      antes > 0 && !hoy ? (
+        <span className="pill ok">
+          <Glifo nombre="trend-up" peso="bold" tam={16} />
+          Antes {dinero(antes)}
+        </span>
+      ) : null
+    ) : (
       <span className={delta < 0 ? 'pill bad' : 'pill ok'}>
         <Glifo nombre={delta < 0 ? 'trend-down' : 'trend-up'} peso="bold" tam={16} />
         {delta < 0 ? '−' : '+'}
@@ -516,7 +525,9 @@ function Ventas({
 
   // Sin una sola venta hoy, los ejes vacíos y los ceros repetidos no dicen nada: se cuenta en una línea.
   const vacio = hoy && k != null && k.grossRevenue.value <= 0 && k.ordersCompleted.value === 0;
-  const ayer = previa.at(-1) ?? 0;
+  const ayer = antes;
+  // Sin comisión ni reembolsos el neto es lo mismo que lo vendido: repetirlo parece un error.
+  const conNeto = k != null && Math.abs(k.netRevenue.value - k.grossRevenue.value) >= 0.01;
 
   const chica = trazo(actual, n, tope, 120, 36, 4);
   const grande = trazo(actual, n, tope, 540, 140, 8);
@@ -561,9 +572,11 @@ function Ventas({
           <span>
             <b>{k ? ENTERO.format(k.ordersCompleted.value) : '—'}</b> ventas
           </span>
-          <span>
-            Neto <b>{k ? dinero(k.netRevenue.value) : '—'}</b>
-          </span>
+          {conNeto ? (
+            <span>
+              Neto <b>{dinero(k.netRevenue.value)}</b>
+            </span>
+          ) : null}
         </div>
         {sinHoy ? <p className="sub">Hoy todavía no hay ventas.</p> : null}
       </section>
@@ -601,6 +614,7 @@ function Ventas({
           </p>
         ) : (
           <div className="graf">
+            <span className="eje">{tope >= 1000 ? CORTO.format(tope) : dinero(tope)}</span>
             <svg
               viewBox="0 0 540 140"
               role="img"
@@ -665,16 +679,25 @@ function Ventas({
               <span>Ventas</span>
               <b>{k ? ENTERO.format(k.ordersCompleted.value) : '—'}</b>
             </div>
-            <div>
-              <span>Neto</span>
-              <b>{k ? dinero(k.netRevenue.value) : '—'}</b>
-            </div>
+            {conNeto ? (
+              <div>
+                <span>Neto, sin comisión ni reembolsos</span>
+                <b>{dinero(k.netRevenue.value)}</b>
+              </div>
+            ) : null}
           </div>
         )}
       </section>
     </>
   );
 }
+
+const CORTO = new Intl.NumberFormat('es-MX', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+  style: 'currency',
+  currency: 'MXN',
+});
 
 function Canales({ datos, clave }: { datos: Datos; clave: DashboardRangeKey }) {
   const filas = channelRows(datos.executive.data?.revenueByChannel).filter((f) => f.revenue > 0);

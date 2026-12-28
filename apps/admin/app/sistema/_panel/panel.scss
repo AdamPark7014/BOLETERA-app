@@ -1811,3 +1811,22 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     }
   }
 }
+
+// Ventas por día: el encabezado lleva la fecha y cada renglón solo la hora. «Completada» es lo normal: en el teléfono
+// solo se marca lo que se sale de eso.
+.bts .lista .dia {
+  padding: 16px 0 6px;
+  color: var(--tx-3);
+  font-size: 13px;
+  font-weight: 650;
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+@media (max-width: 999px) {
+  .bts .fila .pill.normal {
+    display: none;
+  }
+}

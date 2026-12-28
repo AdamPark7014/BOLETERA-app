@@ -230,3 +230,12 @@
   cursor: pointer;
   @include foco;
 }
+
+.liga {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

@@ -59,6 +59,12 @@ export default function MarcoUnico({
     base.filter((b) => !b.soloLateral).map((b) => b.href),
     ruta
   );
+  // La pestaña en la que se está siempre a la vista, no cortada al borde de la tira.
+  useEffect(() => {
+    const el = tira.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (el && tira.current)
+      tira.current.scrollLeft = el.offsetLeft - (tira.current.clientWidth - el.offsetWidth) / 2;
+  }, [ruta, pestanas.length]);
   const bordes = useBordesDeTira(tira, `${ruta}-${pestanas.length}`);
   // Dentro de un evento u otra ficha ya hay pestañas propias: las del módulo solo salen en sus listas.
   const conPestanas = pestanas.length > 1 && pestanas.some((h) => h.href.split('?')[0] === ruta);

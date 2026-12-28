@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { Fragment, Suspense, useState } from 'react';
+import { Fragment, Suspense, useEffect, useState } from 'react';
 import { V4Button, V4Card, V4Icon, V4State, V4Tag, type V4Tone } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
+import { leerFaltaCuenta } from '@/lib/sistema-hoy';
 import { useSession } from '../../events/_shared/api-state';
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { importe, pesos } from '../../_listas/dinero';
@@ -108,6 +109,18 @@ function Contenido({
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [generada, setGenerada] = useState<Generada | null>(null);
   const r = resumir(lista);
+  const [faltaCuenta, setFaltaCuenta] = useState(false);
+  useEffect(() => {
+    if (!nuevo || !puedeLiquidar || !orgId) return;
+    let vivo = true;
+    adminApi<unknown>(`/organization/${orgId}`, token, { silent: true })
+      .then((org) => vivo && setFaltaCuenta(leerFaltaCuenta(org)))
+      // Sin saberlo no se avisa.
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [nuevo, puedeLiquidar, orgId, token]);
 
   async function accion(l: Liquidacion, tipo: 'process' | 'complete') {
     if (ocupada) return;
@@ -172,6 +185,15 @@ function Contenido({
         </Aviso>
       ) : null}
 
+      {nuevo && faltaCuenta ? (
+        <Aviso tono="atencion" titulo="Falta la cuenta de depósito">
+          Puedes generar la liquidación, pero no hay a dónde transferirla.{' '}
+          <Link href="/settings/payments" className={s.liga}>
+            Agregar la cuenta
+          </Link>
+        </Aviso>
+      ) : null}
+
       {/* Sin liquidaciones, dos ceros gigantes no dicen nada. */}
       {nuevo && lista.length === 0 ? null : (
         <div className={s.kpis}>
@@ -224,7 +246,7 @@ function Contenido({
               </select>
             </label>
             <V4Button
-              variant="secondary"
+              variant={nuevo ? 'primary' : 'secondary'}
               disabled={ocupada === 'generar'}
               onClick={() => void generar()}
             >

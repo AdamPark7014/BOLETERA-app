@@ -7,7 +7,7 @@
  */
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Cabecera, Estado, Glifo } from '@boletera/ui/src/sistema';
 import { adminApi } from '@/lib/api';
@@ -75,13 +75,11 @@ const nombreEstado = (e: string) => {
   return m.corta ?? m.label;
 };
 
-function cuandoOrden(iso: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const hoy = fechaLarga(new Date());
-  if (fechaLarga(d) === hoy) return horaCorta(iso);
-  return `${d.toLocaleDateString('es-MX', { timeZone: 'America/Mexico_City', day: 'numeric', month: 'short' }).replace('.', '')} ${horaCorta(iso)}`;
-}
+/** Venta de mostrador sin comprador: lo que la distingue es el evento, no «Taquilla» repetido en cada renglón. */
+const sinComprador = (f: Fila) =>
+  !f.buyerName ||
+  /^(taquilla|mostrador|venta en taquilla|público en general)$/i.test(f.buyerName.trim());
+const diaDe = (iso: string | null) => (iso ? fechaLarga(new Date(iso)) : '');
 
 /** `evento`: las ventas de una función dentro de su ficha (sin cabecera propia y sin salir de ella). */
 export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: string }) {
@@ -213,19 +211,21 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
 
   const acciones = (
     <>
-      <button
-        type="button"
-        className="circ"
-        aria-label="Buscar venta"
-        aria-expanded={buscando}
-        onClick={() => {
-          setBuscando((v) => !v);
-          setTexto('');
-          setFolio('');
-        }}
-      >
-        <Glifo nombre={buscando ? 'x' : 'magnifying-glass'} tam={20} />
-      </button>
+      {evento ? (
+        <button
+          type="button"
+          className="circ"
+          aria-label="Buscar venta"
+          aria-expanded={buscando}
+          onClick={() => {
+            setBuscando((v) => !v);
+            setTexto('');
+            setFolio('');
+          }}
+        >
+          <Glifo nombre={buscando ? 'x' : 'magnifying-glass'} tam={20} />
+        </button>
+      ) : null}
       {puedeExportarVentas(role) ? (
         <Link href="/reports" className="circ" aria-label="Exportar ventas">
           <Glifo nombre="download-simple" tam={20} />
@@ -257,7 +257,7 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
         />
       )}
       {panel.sinRed}
-      {buscando ? (
+      {buscando || !evento ? (
         <label className="busca">
           <Glifo nombre="magnifying-glass" tam={20} />
           <span className="vh">Buscar por folio, correo, comprador o evento</span>
@@ -444,19 +444,25 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
                 <span>Total</span>
               </div>
               <ul>
-                {filas.map((f) => (
-                  <Renglon
-                    key={f.id}
-                    f={f}
-                    lugares={lugares.get(f.id)}
-                    onAbrir={() => elegir(f.id)}
-                  />
-                ))}
+                {filas.map((f, i) => {
+                  const dia = diaDe(f.createdAt);
+                  return (
+                    <Fragment key={f.id}>
+                      {dia && dia !== diaDe(filas[i - 1]?.createdAt ?? null) ? (
+                        <li className="dia">
+                          {dia === diaDe(new Date().toISOString()) ? 'Hoy' : dia}
+                        </li>
+                      ) : null}
+                      <Renglon f={f} lugares={lugares.get(f.id)} onAbrir={() => elegir(f.id)} />
+                    </Fragment>
+                  );
+                })}
               </ul>
               <div className="mas-ventas">
                 <span className="sub" role="status">
                   {ENTERO.format(filas.length)}
-                  {total != null ? ` de ${ENTERO.format(total)}` : ''} ventas
+                  {total != null ? ` de ${ENTERO.format(total)}` : ''}
+                  {estado ? '' : ' · con pendientes, canceladas y devueltas'}
                 </span>
                 {ventas.hasNextPage ? (
                   <button
@@ -522,33 +528,40 @@ function Renglon({
   const meta = f.devolucion ? { ...DEVUELTA, corta: 'Devuelta' } : orderStatusMeta(f.status);
   const tono = PILL[tonoV4(meta.tone)];
   const palabra = 'corta' in meta && meta.corta ? meta.corta : meta.label;
-  const nombre = nombreDe(f);
+  const mostrador = sinComprador(f) && Boolean(f.eventTitle);
+  const nombre = mostrador ? f.eventTitle : nombreDe(f);
+  // El día ya va en el encabezado del grupo.
+  const hora = f.createdAt ? horaCorta(f.createdAt) : '';
   const total = f.currency === 'MXN' ? dinero(f.total) : `${dinero(f.total)} ${f.currency}`;
   return (
     <li>
       <button type="button" className="fila" onClick={onAbrir}>
         <span className="av" aria-hidden="true">
-          {inicialesDe(nombre) || '—'}
+          {mostrador ? <Glifo nombre="ticket" tam={20} /> : inicialesDe(nombre) || '—'}
         </span>
         <span className="tx">
           <b className="tt">{nombre}</b>
           <span className="linea">
             <span className="folio">{f.publicId} · </span>
-            {channelWord(f.channel)} · {cuandoOrden(f.createdAt)}
+            {channelWord(f.channel)} · {hora}
           </span>
-          <span className="corto">{f.eventTitle}</span>
+          {mostrador ? null : <span className="corto">{f.eventTitle}</span>}
           <span className="corto">
-            {[lugares?.split(' · ')[0], cuandoOrden(f.createdAt)].filter(Boolean).join(' · ')}
+            {[lugares?.split(' · ')[0], channelWord(f.channel), hora].filter(Boolean).join(' · ')}
           </span>
-          <span className="lugm">{[lugares, f.eventTitle].filter(Boolean).join(' · ')}</span>
+          <span className="lugm">
+            {[lugares, mostrador ? '' : f.eventTitle].filter(Boolean).join(' · ')}
+          </span>
         </span>
         <span className="lug">
           {lugares ? <span>{lugares}</span> : null}
-          <small>{f.eventTitle}</small>
+          {mostrador ? null : <small>{f.eventTitle}</small>}
         </span>
         <span className="q">
           <b>{total}</b>
-          <span className={tono ? `pill ${tono}` : 'pill'}>{palabra}</span>
+          <span className={tono === 'ok' ? 'pill ok normal' : tono ? `pill ${tono}` : 'pill'}>
+            {palabra}
+          </span>
         </span>
       </button>
     </li>

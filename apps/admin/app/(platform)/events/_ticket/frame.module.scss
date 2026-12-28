@@ -53,7 +53,7 @@
 
 /* ---------- Claro, dentro del marco del sistema único ----------
    Las pantallas que aún no tienen dibujo nuevo conservan su contenido; solo cambian los colores, a los mismos del
-   sistema (`packages/ui/src/sistema`). La acción principal es negra con letra champaña, como en Hoy y Ventas. */
+   sistema (`packages/ui/src/sistema`). La acción principal lleva el color del módulo. */
 .root.root.claro {
   color-scheme: light;
   min-height: 0;
@@ -89,13 +89,13 @@
   --bt-pro-text-2: #464650;
   --bt-pro-text-3: #5f5f6b;
   --bt-pro-on-light: #ffffff;
-  --bt-pro-on-gold: #e0cfb8;
+  --bt-pro-on-gold: #ffffff;
   --bt-pro-gold: #6e563c;
   --bt-pro-gold-soft: #6e563c;
   --bt-pro-gold-deep: #6e563c;
-  --bt-pro-gold-press: #2a2a31;
-  --bt-pro-gold-fill: #0b0b0d;
-  --bt-pro-gold-fill-hover: #232329;
+  --bt-pro-gold-press: var(--mod, #2a2a31);
+  --bt-pro-gold-fill: var(--mod-deg, #0b0b0d);
+  --bt-pro-gold-fill-hover: var(--mod, #232329);
   --bt-pro-control-line: #85858f;
   --bt-pro-bar-fill: #0b0b0d;
   --ink-sunken: #e9e9ee;

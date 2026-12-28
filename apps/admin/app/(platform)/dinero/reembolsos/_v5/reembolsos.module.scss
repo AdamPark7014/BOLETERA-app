@@ -379,3 +379,76 @@
     padding: 0 16px 16px;
   }
 }
+
+// Panel nuevo en tablet: quién lo pidió y el botón ya no empujan la tabla fuera de su tarjeta.
+@media (min-width: 721px) and (max-width: 1100px) {
+  :global([data-marco-unico]) {
+    .colOrden {
+      width: 44%;
+      min-width: 0;
+    }
+
+    // La fecha va junto al motivo, como en el teléfono: seis columnas no caben en 700 px.
+    .celdaPedido,
+    .tablaDevoluciones th:nth-child(3) {
+      display: none;
+    }
+
+    .cuandoTel {
+      display: inline;
+    }
+
+    .celdaMeta,
+    .colOrden,
+    .celdaMonto,
+    .accion {
+      padding-inline: 8px;
+    }
+
+    .colOrden {
+      padding-left: 20px;
+    }
+
+    .accion {
+      padding-right: 16px;
+    }
+
+    .celdaMonto {
+      white-space: nowrap;
+    }
+
+    .pedido {
+      min-width: 0;
+
+      span:last-child:not(:first-child) {
+        display: none;
+      }
+    }
+  }
+}
+
+.plazo {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--v4-tx-3);
+}
+
+:global([data-marco-unico]) {
+  @media (min-width: 721px) {
+    .celdaMotivo {
+      min-width: 176px;
+    }
+
+    .motivo summary {
+      white-space: nowrap;
+    }
+  }
+
+  // Teléfono: primero de qué evento es; el folio acompaña.
+  @media (max-width: 720px) {
+    .celdaOrden .evento {
+      display: block;
+    }
+  }
+}

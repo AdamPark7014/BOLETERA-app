@@ -12,6 +12,45 @@ export function resumirDevoluciones(filas: readonly DevolucionBase[]): ResumenDe
   return { pendientes: abiertas.length, porDevolver: abiertas.reduce((t, f) => t + f.amount, 0) };
 }
 
+/** Lo pendiente primero, de lo más viejo a lo más nuevo; lo cerrado queda como llegó. */
+export function pendientesPrimero<T extends { status: string; requestedAt: string | null }>(
+  filas: readonly T[]
+): T[] {
+  const abierta = (f: T) => f.status === 'PENDING';
+  return [
+    ...filas
+      .filter(abierta)
+      .sort((a, b) => Date.parse(a.requestedAt ?? '') - Date.parse(b.requestedAt ?? '')),
+    ...filas.filter((f) => !abierta(f)),
+  ];
+}
+
+const DIA = 86_400_000;
+
+/** Días hábiles (lunes a viernes) entre dos instantes, contados desde el día siguiente. */
+export function diasHabiles(desde: number, hasta: number): number {
+  let n = 0;
+  for (let t = desde + DIA; t <= hasta; t += DIA) {
+    const dia = new Date(t).getUTCDay();
+    if (dia !== 0 && dia !== 6) n += 1;
+  }
+  return n;
+}
+
+/** Cuánto le queda a una devolución pendiente contra el plazo de la casa; `null` si no aplica. */
+export function plazoDe(
+  f: { status: string; requestedAt: string | null },
+  habiles: number,
+  ahora = Date.now()
+): { vencida: boolean; texto: string } | null {
+  const pedido = Date.parse(f.requestedAt ?? '');
+  if (f.status !== 'PENDING' || !Number.isFinite(pedido) || habiles <= 0) return null;
+  const quedan = habiles - diasHabiles(pedido, ahora);
+  if (quedan < 0) return { vencida: true, texto: 'Vencida' };
+  if (quedan === 0) return { vencida: false, texto: 'Vence hoy' };
+  return { vencida: false, texto: `Quedan ${quedan} ${quedan === 1 ? 'día' : 'días'}` };
+}
+
 export type Accion = 'completar' | 'orden' | null;
 
 /**
