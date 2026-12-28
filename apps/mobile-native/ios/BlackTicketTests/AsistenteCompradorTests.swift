@@ -125,6 +125,14 @@ final class AsistenteLogicaTests: XCTestCase {
         XCTAssertFalse(causa.sinSenal)
     }
 
+    func testUnaRutaQueElServidorNoTieneSeExplica() {
+        let falta = ApiError.desde(codigo: 404, cuerpo: Data(#"{"message":"Cannot POST /api/v1/admin/media/images","statusCode":404}"#.utf8))
+        XCTAssertEqual(falta.mensaje, ApiError.funcionQueFalta)
+        XCTAssertEqual(TaquillaErrores.aviso(falta, porOmision: "x"), ApiError.funcionQueFalta)
+        let otro = ApiError.desde(codigo: 404, cuerpo: Data(#"{"message":"Cannot void order"}"#.utf8))
+        XCTAssertNotEqual(otro.mensaje, ApiError.funcionQueFalta)
+    }
+
     func testSinSenalSeDiceYSePermiteReintentar() {
         let causa = AsistenteLogica.mensajeParaError(ApiError.sinConexion)
         XCTAssertTrue(causa.sinSenal)

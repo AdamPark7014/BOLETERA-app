@@ -76,7 +76,7 @@ struct MisComprasView: View {
             .compradorAnchoLegible(Adaptable.anchoForma)
         }
         .refreshable { await modelo.cargar(sesion.cuenta) }
-        .paginaDeCuentaV4()
+        .paginaDeCuentaV4("eventos")
         .task { await modelo.cargar(sesion.cuenta) }
         .navigationDestination(item: $abierta) { (folio: String) in
             CompraDetalleView(modelo: modelo, folio: folio, alVerBoletos: alVerBoletos)

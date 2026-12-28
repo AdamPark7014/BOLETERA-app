@@ -36,7 +36,7 @@ struct CompraDetalleView: View {
                 noEncontrada
             }
         }
-        .paginaDeCuentaV4()
+        .paginaDeCuentaV4("eventos")
     }
 
     private var noEncontrada: some View {

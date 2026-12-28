@@ -54,6 +54,7 @@ fun clasificarError(e: Throwable): ErrorEquipo = when (e) {
         e.code == 400 && e.message.contains("organizationId", ignoreCase = true) ->
             ErrorEquipo.Otro("Tu cuenta no tiene una organización asignada.")
         // El texto del servidor en 404 y 5xx suele ser técnico y en inglés: se cambia por uno claro.
+        rutaInexistente(e) -> ErrorEquipo.Otro(FUNCION_QUE_FALTA)
         e.code == 404 -> ErrorEquipo.Otro("No encontramos eso. Puede que ya no exista.")
         e.code in 500..599 -> ErrorEquipo.Otro("El servidor no responde. Inténtalo en un momento.")
         else -> ErrorEquipo.Otro(e.message)

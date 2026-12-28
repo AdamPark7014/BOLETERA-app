@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 07:14 UTC · claude-code (hilo de la app móvil) · Las funciones que el servidor aún no tiene se explican, y color en la cuenta de iPhone
+
+- **Adam (28-12):** «Si súbela», para la siguiente versión en su TestFlight. No incluye tiendas ni el servidor.
+- **Rutas que faltan:** si la app trae algo que el servidor instalado no tiene (hoy, imprimir y subir fotos), dice «Esta función todavía no está disponible. Llega con la próxima actualización.». En iPhone podía salir el texto en inglés del servidor. `ApiError.esRutaQueFalta` y `esRutaQueFalta` en `FallasDeRed.kt`.
+- **iPhone:** color en Mis compras, Mis gustos, Guardados, Datos y seguridad y Recordatorios; «Paso a paso» con ícono 3D; recintos sin mapa ya no salen grises.
+- **Verificación:** compila y pasa pruebas (52232764059 iPhone, 52232739608 Android). Android visto en capturas de siete perfiles (52231836221).
+- **Paridad:** Web no aplica · API no cambia · Android hecho · iOS hecho, falta verlo en capturas.
+
 ## 28-12-2026 05:39 UTC · claude-code (hilo de la tienda y el panel) · Tercera tanda del panel
 
 - **Revisores nuevos sobre 56 capturas:** teléfono 5.5, tablet 4, laptop 6, monitor 6.5. Lo corregido, en el commit anterior a esta nota (panel nuevo, apagado).

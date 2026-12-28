@@ -130,6 +130,7 @@ struct ApiError: Error, LocalizedError, Equatable {
         case 403: return "Tu cuenta no tiene permiso para esto."
         default: break
         }
+        if codigo == 404, esRutaQueFalta(servidor) { return funcionQueFalta }
         // Un mensaje genérico de Nest («Internal server error», «Bad Gateway»…) no le dice nada a la persona: se
         // cae a la frase en español del código (COMP-R6: nunca «Internal server error» en pantalla).
         if let servidor, !servidor.isEmpty, !esMensajeGenerico(servidor) {
@@ -144,6 +145,13 @@ struct ApiError: Error, LocalizedError, Equatable {
         case 500...599: return "El servidor no responde. Inténtalo en un momento."
         default: return "No se pudo completar (error \(codigo))."
         }
+    }
+
+    static let funcionQueFalta = "Esta función todavía no está disponible. Llega con la próxima actualización."
+
+    /// «Cannot POST /api/v1/…»: la app trae algo que el servidor instalado todavía no tiene.
+    static func esRutaQueFalta(_ mensaje: String?) -> Bool {
+        mensaje?.range(of: "^Cannot (GET|POST|PUT|PATCH|DELETE) /", options: .regularExpression) != nil
     }
 
     /// Los textos genéricos en inglés que pone el servidor cuando no hay un mensaje propio (el nombre del código HTTP).

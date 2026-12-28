@@ -19,14 +19,14 @@ enum V4CuentaLetra {
 
 extension View {
     /// El marco de una pantalla de la cuenta: fondo v4, sin barra del sistema (el volver va en el encabezado) y con el gesto de
-    /// volver deslizando.
-    func paginaDeCuentaV4() -> some View {
+    /// volver deslizando. Cada una lleva el color de su módulo.
+    func paginaDeCuentaV4(_ modulo: String) -> some View {
         self
             .scrollIndicators(.hidden)
             .v4Fondo()
             .v4ScrimBarraEstado()
             .modifier(V4CuentaBarraFija())
-            .v4Modulo("hoy")
+            .v4Modulo(modulo)
             .ocultaBarraInferior()
             .toolbar(.hidden, for: .navigationBar)
             .background { HabilitarGestoDeVolver() }

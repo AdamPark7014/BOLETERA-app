@@ -97,6 +97,13 @@ fun pareceInglesTecnico(mensaje: String): Boolean {
 fun detalleDeError(error: String?, porOmision: String = "Inténtalo de nuevo en un momento."): String =
     if (esTextoTecnico(error)) porOmision else conPunto(error.orEmpty())
 
+const val FUNCION_QUE_FALTA = "Esta función todavía no está disponible. Llega con la próxima actualización."
+
+private val RUTA_QUE_FALTA = Regex("^Cannot (GET|POST|PUT|PATCH|DELETE) /")
+
+/** «Cannot POST /api/v1/…»: la app trae algo que el servidor instalado todavía no tiene. */
+fun esRutaQueFalta(codigo: Int, mensaje: String?): Boolean = codigo == 404 && RUTA_QUE_FALTA.containsMatchIn(mensaje.orEmpty())
+
 /** El texto en español para un código HTTP cuando el servidor no mandó uno propio (o mandó uno técnico). */
 fun mensajePorCodigo(codigo: Int): String = when (codigo) {
     0 -> "Sin conexión. Revisa tu señal e inténtalo de nuevo."

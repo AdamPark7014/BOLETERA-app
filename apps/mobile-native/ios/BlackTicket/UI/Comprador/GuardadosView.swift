@@ -116,7 +116,7 @@ struct GuardadosView: View {
             await sincronizar()
             ventas.refrescar()
         }
-        .paginaDeCuentaV4()
+        .paginaDeCuentaV4("compradores")
         .task { await sincronizar() }
         // Cuando cambia la lista (o se jala para actualizar) se pregunta por la venta de lo que se ve.
         .task(id: claveDeVentas) { await ventas.cargar(modelo.lista.items, api: sesion.comprador) }

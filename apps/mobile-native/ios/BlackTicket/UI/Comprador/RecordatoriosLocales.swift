@@ -170,7 +170,7 @@ struct AjustesDeRecordatoriosView: View {
             .padding(.bottom, Esp.xl)
             .compradorAnchoLegible(Adaptable.anchoForma)
         }
-        .paginaDeCuentaV4()
+        .paginaDeCuentaV4("equipo")
         .task { estado = await RecordatoriosLocales.permiso() }
         // Al volver de Ajustes del sistema se vuelve a leer el permiso y se ponen los avisos al día.
         .onChange(of: escena) { _, nueva in

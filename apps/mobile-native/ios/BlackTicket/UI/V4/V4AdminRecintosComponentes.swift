@@ -201,15 +201,15 @@ struct V4RecMiniatura: View {
     var body: some View {
         let c: V4Colores = piel.v4
         ZStack {
-            RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).fill(imagen == nil ? c.bg2 : c.card2)
+            RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).fill(imagen == nil ? V4Degradado.acento("recintos", oscuro: piel.oscura).opacity(0.14) : c.card2)
             if let imagen {
                 Image(uiImage: imagen)
                     .resizable()
                     .scaledToFit()
                     .padding(V4Espacio.s2)
             } else {
-                V4Glifo(recinto.tieneMapa ? "map-trifold" : "map-trifold", .regular, tam: 34)
-                    .foregroundStyle(c.tx3)
+                V4Glifo("map-trifold", .regular, tam: 34)
+                    .foregroundStyle(V4Degradado.acento("recintos", oscuro: piel.oscura))
             }
         }
         .frame(width: ancho, height: alto)

@@ -275,7 +275,11 @@ class ApiClient(
             // Un 5xx NUNCA enseña el cuerpo del servidor («Internal server error»): siempre el texto en español de la app
             // (COMP-A4-03). En los demás códigos se usa el mensaje propio del servidor salvo que sea uno técnico.
             val propio = o?.optString("message")?.takeIf { !esTextoTecnico(it) }
-            val message = if (code in 500..599) mensajePorCodigo(code) else propio ?: mensajePorCodigo(code)
+            val message = when {
+                code in 500..599 -> mensajePorCodigo(code)
+                esRutaQueFalta(code, o?.optString("message")) -> FUNCION_QUE_FALTA
+                else -> propio ?: mensajePorCodigo(code)
+            }
             val errorCode = o?.optString("error")?.takeIf { it.isNotBlank() }
                 ?: o?.optString("errorCode")?.takeIf { it.isNotBlank() }
                 ?: o?.optString("code")?.takeIf { it.isNotBlank() }

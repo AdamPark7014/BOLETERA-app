@@ -97,6 +97,14 @@ class FallasDeRedTest {
         assertEquals(403, ApiClient.parseError(403, candado).code)
     }
 
+    @Test fun unaRutaQueElServidorNoTieneSeExplica() {
+        val falta = ApiClient.parseError(404, """{"statusCode":404,"message":"Cannot POST /api/v1/admin/media/images","error":"Not Found"}""")
+        assertEquals(FUNCION_QUE_FALTA, falta.message)
+        assertEquals(FUNCION_QUE_FALTA, errorParaPersonal(falta).mensaje)
+        assertEquals(FUNCION_QUE_FALTA, clasificarError(falta).mensaje)
+        assertEquals("No encontramos eso.", ApiClient.parseError(404, """{"message":"Cannot void order"}""").message)
+    }
+
     @Test fun alEntrarConCodigoElCandadoDiceNoPudimosConectar() {
         val e = ApiClient.parseError(401, candado)
         assertEquals(MENSAJE_SIN_CONEXION_CON_BT, errorDeCodigo(e).mensaje)

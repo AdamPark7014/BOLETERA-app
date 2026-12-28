@@ -223,7 +223,7 @@ struct V4MisGustosView: View {
             .padding(.bottom, V4Espacio.s8)
             .compradorAnchoLegible(Adaptable.anchoForma)
         }
-        .paginaDeCuentaV4()
+        .paginaDeCuentaV4("musica")
         .task { await modelo.cargarSeguidos(api: sesion.comprador) }
         .fullScreenCover(isPresented: $agregando) {
             V4PrimeraVezView(gustos: modelo.ofrecidos, yaElegidos: modelo.gustos?.mas ?? [])

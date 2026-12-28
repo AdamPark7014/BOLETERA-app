@@ -49,7 +49,7 @@ struct DatosYSeguridadView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) { barraDeGuardar }
-        .paginaDeCuentaV4()
+        .paginaDeCuentaV4("equipo")
         .onAppear { rellenarSiHaceFalta() }
         // La cuenta puede llegar después (recién leída): se rellena sin pisar lo que ya se escribió.
         .onChange(of: sesion.usuario) { _, _ in rellenarSiHaceFalta() }
