@@ -5,13 +5,16 @@ import type { ReactNode } from 'react';
 
 import { partesFecha } from '@/lib/inicio/fechas';
 import { facetasDeBusqueda, recintosDelPie } from '@/lib/tienda/grande-cargar';
-import { hrefCiudad, ordenarCategorias } from '@/lib/tienda/portada';
-import { ciudadPropia } from '@/lib/tienda/portada-armar';
+import { hrefCiudad, ordenarCategorias, plegar } from '@/lib/tienda/portada';
 import { opcionesDeFecha } from './fechas-opciones';
 import { Barra } from './Barra';
 import { Pie } from './Pie';
 import { columnasDePie } from './pie-columnas';
 import { RaizGrande, TrozoGrande } from './RaizGrande';
+
+/** La ciudad que la persona eligió, escrita como en el catálogo. Sin elegir, el encabezado dice «México». */
+const elegida = (ciudad: string | null, ciudades: { nombre: string }[]) =>
+  ciudad ? (ciudades.find((c) => plegar(c.nombre) === plegar(ciudad))?.nombre ?? ciudad) : null;
 
 async function leerFacetas() {
   const f = await facetasDeBusqueda();
@@ -50,10 +53,7 @@ export async function CabezaGrande({ ciudad = null }: { ciudad?: string | null }
         pagina="interior"
         categorias={categorias.map((c) => ({ clave: c.clave, generos: [], destacado: null }))}
         ciudades={ciudades}
-        ciudad={ciudadPropia(
-          ciudad,
-          ciudades.map((c) => c.nombre)
-        )}
+        ciudad={elegida(ciudad, ciudades)}
         secciones={[]}
       />
     </TrozoGrande>
@@ -78,10 +78,7 @@ export async function PaginaGrande({
         pagina="interior"
         categorias={categorias.map((c) => ({ clave: c.clave, generos: [], destacado: null }))}
         ciudades={ciudades}
-        ciudad={ciudadPropia(
-          ciudad,
-          ciudades.map((c) => c.nombre)
-        )}
+        ciudad={elegida(ciudad, ciudades)}
         secciones={[]}
         tira
       />

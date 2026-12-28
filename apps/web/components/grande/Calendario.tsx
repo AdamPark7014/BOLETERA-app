@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { partirTitulo } from '@/lib/inicio/datos';
 import { partesFecha } from '@/lib/inicio/fechas';
 import { precioCorto } from '@/lib/tienda/precio';
 import {
@@ -19,6 +20,11 @@ import { Nombre } from './comunes';
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const CUANTOS = 5;
+/** El nombre sin la gira ni la sede: en la casilla del día solo cabe eso. */
+const nombreCorto = (titulo: string) => {
+  const t = partirTitulo(titulo);
+  return [t.primero, t.grande].filter(Boolean).join(' ');
+};
 
 const claveDe = (mes: string, dia: number) => `${mes}-${String(dia).padStart(2, '0')}`;
 
@@ -35,7 +41,7 @@ const mesCorto = (clave: string) =>
 /** El primer día con funciones de un mes, de hoy en adelante. */
 function primerDia(porDia: Record<string, DiaCalendario>, mes: string, hoy: string): string {
   const dias = Object.keys(porDia)
-    .filter((k) => k.startsWith(mes) && k >= hoy)
+    .filter((k) => k.startsWith(mes) && k >= hoy && porDia[k]!.total)
     .sort();
   return dias[0] ?? `${mes}-01`;
 }
@@ -76,9 +82,8 @@ export function Calendario({
     ]),
   ]);
   const [fallo, setFallo] = useState(false);
-  const [dia, setDia] = useState(() =>
-    primerDia(datos.porDia, datos.meses[0]?.clave ?? '', datos.hoy)
-  );
+  /** El día que tocó la persona; sin tocar ninguno, el primero de la hoja que tenga funciones. */
+  const [tocado, setTocado] = useState<string | null>(null);
   const [todos, setTodos] = useState(false);
   const mes = datos.meses[indice]!;
   // La hoja de este mes empieza en la semana de la primera función: las que ya pasaron no se dibujan.
@@ -106,7 +111,6 @@ export function Calendario({
         setFallo(false);
         setPorDia((antes) => ({ ...antes, ...nuevos }));
         setPedidos((antes) => [...antes, pedir]);
-        if (pedir === mes.clave) setDia(primerDia(nuevos, mes.clave, datos.hoy));
       })
       .catch(() => {
         if (!vigente) return;
@@ -117,28 +121,29 @@ export function Calendario({
     return () => {
       vigente = false;
     };
-  }, [pedir, mes.clave, ciudad, datos.hoy]);
+  }, [pedir, mes.clave, ciudad]);
 
   const cambiar = (d: number) => {
     const i = Math.max(0, Math.min(datos.meses.length - 1, indice + d));
     setIndice(i);
     setTodos(false);
     setFallo(false);
-    setDia(primerDia(porDia, datos.meses[i]!.clave, datos.hoy));
+    setTocado(null);
   };
 
-  const elegido = porDia[dia];
-  const lista = elegido?.eventos ?? [];
-  const visibles = lista.slice(0, todos ? lista.length : CUANTOS);
-  const vistos = new Set(lista.map((e) => e.titulo));
   const dias = [
     ...Array.from({ length: mes.dias }, (_, i) => claveDe(mes.clave, i + 1)),
     ...Array.from({ length: extra }, (_, i) => claveDe(sigue!.clave, i + 1)),
   ];
+  const dia = tocado ?? dias.find((k) => k >= datos.hoy && porDia[k]?.total) ?? null;
+  const elegido = dia ? porDia[dia] : undefined;
+  const lista = elegido?.eventos ?? [];
+  const visibles = lista.slice(0, todos ? lista.length : CUANTOS);
+  const vistos = new Set(lista.map((e) => e.titulo));
   const ultimo = dias[dias.length - 1]!;
   const siguientes: { clave: string; e: FilaCalendario }[] = [];
   for (const clave of Object.keys(porDia)
-    .filter((k) => k > dia && k <= ultimo)
+    .filter((k) => dia && k > dia && k <= ultimo)
     .sort()) {
     for (const e of porDia[clave]!.eventos) {
       if (siguientes.length >= Math.max(0, CUANTOS - visibles.length)) break;
@@ -168,7 +173,7 @@ export function Calendario({
             </button>
             <strong aria-live="polite">
               {extra && sigue
-                ? `${mes.nombre.split(' ')[0]} y ${sigue.nombre.toLocaleLowerCase('es-MX')}`
+                ? `${mes.clave.slice(0, 4) === sigue.clave.slice(0, 4) ? mes.nombre.split(' ')[0] : mes.nombre} y ${sigue.nombre.toLocaleLowerCase('es-MX')}`
                 : mes.nombre}
             </strong>
             <button
@@ -207,7 +212,7 @@ export function Calendario({
                     disabled={!info?.total}
                     aria-label={`${n} ${info?.total ?? 0} ${info?.total === 1 ? 'evento' : 'eventos'}, ${fechaLarga(k)}`}
                     onClick={() => {
-                      setDia(k);
+                      setTocado(k);
                       setTodos(false);
                     }}
                   >
@@ -228,9 +233,13 @@ export function Calendario({
                               <i key={c} className={`d-${categoriaDe(c).clase}`} />
                             ))}
                           </span>
-                          <em>
-                            {info.total} {info.total === 1 ? 'evento' : 'eventos'}
-                          </em>
+                          {info.total === 1 && info.eventos[0] ? (
+                            <span>{nombreCorto(info.eventos[0].titulo)}</span>
+                          ) : (
+                            <em>
+                              {info.total} {info.total === 1 ? 'evento' : 'eventos'}
+                            </em>
+                          )}
                         </span>
                       </>
                     ) : null}
@@ -248,7 +257,7 @@ export function Calendario({
             </ul>
           </div>
           <div className="cal-dia" aria-live="polite">
-            <h3>{fechaLarga(dia)}</h3>
+            <h3>{dia ? fechaLarga(dia) : mes.nombre}</h3>
             {fallo ? (
               <p className="cargando-dia">
                 No pudimos cargar este mes. Cambia de mes para reintentar.
@@ -257,9 +266,11 @@ export function Calendario({
               <p className="cargando-dia">Cargando el mes…</p>
             ) : (
               <>
-                <p>
-                  {total} {total === 1 ? 'función' : 'funciones'}
-                </p>
+                {dia ? (
+                  <p>
+                    {total} {total === 1 ? 'función' : 'funciones'}
+                  </p>
+                ) : null}
                 <ul>
                   {visibles.length ? (
                     visibles.map((e) => (
@@ -269,7 +280,11 @@ export function Calendario({
                     ))
                   ) : (
                     <li>
-                      <p style={{ padding: '1rem 0' }}>Sin funciones este día.</p>
+                      <p style={{ padding: '1rem 0' }}>
+                        {dia
+                          ? 'Sin funciones este día.'
+                          : 'Este mes no tiene funciones. Mira el que sigue.'}
+                      </p>
                     </li>
                   )}
                 </ul>

@@ -13,6 +13,7 @@ import {
   destacadaDe,
   diasDeApi,
   fechasDeGira,
+  hrefCiudad,
   type DiaApi,
   type EventoApi,
   type FuncionDeGira,
@@ -40,6 +41,10 @@ export type DatosGrande = {
   ahora: Date;
   /** Columna «Recintos» del pie, la misma en todas las pantallas. */
   recintosPie: { slug: string; nombre: string }[];
+  /** Columna «Ciudades» del pie: todas, aunque la portada esté en una. */
+  ciudadesPie: { nombre: string; cuenta: number; href: string }[];
+  /** Los que siguen por fecha, para cuando esta semana no hay nada. */
+  proximos: EventoApi[];
 };
 
 const DURA_MS = 30_000;
@@ -239,6 +244,18 @@ export async function recintosDelPie(): Promise<{ slug: string; nombre: string }
     .map((r) => ({ slug: r.slug, nombre: r.name }));
 }
 
+/** Los próximos espectáculos, uno por gira y por fecha. */
+async function losQueSiguen(ciudad: string | null): Promise<EventoApi[]> {
+  const q = new URLSearchParams({
+    limit: '8',
+    sort: 'date',
+    ...(ciudad ? { city: ciudad } : {}),
+  });
+  return lista<EventoApi>(
+    (await intentar<{ items?: EventoApi[] }>(`/discovery/search?${q}`))?.items
+  );
+}
+
 export async function cargarGrande(opciones: { city?: string }): Promise<DatosGrande> {
   const ahora = new Date();
   const ciudad = opciones.city?.trim() || null;
@@ -254,10 +271,20 @@ export async function cargarGrande(opciones: { city?: string }): Promise<DatosGr
   const facetas = (await facetasDeBusqueda(ciudad)) ?? null;
   portada = conConteos(portada, facetas, Boolean(ciudad));
   portada = await curar(portada, ciudad, ahora, facetas);
+  const [completa, recintosPie, pais, proximos] = await Promise.all([
+    conGiraGrande(portada, ahora),
+    recintosDelPie(),
+    ciudad ? facetasDeBusqueda() : facetas,
+    portada.semana ? [] : losQueSiguen(ciudad),
+  ]);
   return {
-    portada: sinFotosRepetidas(await conGiraGrande(portada, ahora)),
+    portada: sinFotosRepetidas(completa),
     ciudad,
     ahora,
-    recintosPie: await recintosDelPie(),
+    recintosPie,
+    ciudadesPie: (pais?.cities ?? [])
+      .filter((c) => c.count > 0)
+      .map((c) => ({ nombre: c.name, cuenta: c.count, href: hrefCiudad(c.name) })),
+    proximos,
   };
 }

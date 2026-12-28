@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { partesFecha } from '@/lib/inicio/fechas';
 import type { DatosGrande } from '@/lib/tienda/grande-cargar';
 import type { Destacada, Portada, Tarjeta } from '@/lib/tienda/portada';
@@ -10,6 +11,7 @@ import { opcionesDeFecha } from './fechas-opciones';
 import { Heroe, type Diapositiva } from './Heroe';
 import type { NombreIcono } from './iconos';
 import { categoriaDe, colorDe, hrefBuscar, hrefCategoria, enOrdenDeMenu } from './nombres';
+import { Rejilla } from './ListaEventos';
 import { Pie } from './Pie';
 import { columnasDePie } from './pie-columnas';
 import { Preventas } from './Preventas';
@@ -22,6 +24,7 @@ import {
   Giras,
   MasComprados,
   Recintos,
+  Seccion,
   Ultimos,
 } from './Secciones';
 import { Semana } from './Semana';
@@ -130,7 +133,7 @@ export function PortadaGrande({
         pagina="portada"
         categorias={categoriasDeBarra(p)}
         ciudades={p.ciudades.map((c) => ({ nombre: c.nombre, cuenta: c.cuenta }))}
-        ciudad={p.ciudadPropia}
+        ciudad={ciudad}
         secciones={secciones}
       />
       <main data-grande id="contenido" tabIndex={-1}>
@@ -159,6 +162,24 @@ export function PortadaGrande({
           categorias={p.categorias.map((c) => c.clave)}
           atajos={atajos}
         />
+        {!p.semana && datos.proximos.length >= 4 ? (
+          <Seccion
+            id="proximos"
+            titulo="Próximos eventos"
+            sub={`Lo que viene ${ciudad ? `en ${ciudad}` : 'en todo México'}. Los precios ya incluyen cargos.`}
+            lado={
+              <Link
+                className="ver"
+                href={ciudad ? hrefBuscar({ city: ciudad }) : '/buscar'}
+                prefetch={false}
+              >
+                Ver todos
+              </Link>
+            }
+          >
+            <Rejilla eventos={datos.proximos} ahora={ahora} cuatro />
+          </Seccion>
+        ) : null}
         {p.categorias.length ? <Categorias lista={p.categorias} ciudad={ciudad} /> : null}
         {p.semana ? (
           <Semana
@@ -197,7 +218,7 @@ export function PortadaGrande({
       <Pie
         columnas={columnasDePie({
           categorias: p.categorias,
-          ciudades: p.ciudades,
+          ciudades: datos.ciudadesPie,
           recintos: datos.recintosPie,
           finde: fechas[0],
         })}

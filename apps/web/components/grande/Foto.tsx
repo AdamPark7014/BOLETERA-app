@@ -12,10 +12,23 @@ export function matizDe(texto: string): number {
   return h;
 }
 
+const VACIAS = new Set(['el', 'la', 'los', 'las', 'de', 'del', 'y', 'the']);
+
+/** «Mateo Alborada» → «MA»: el monograma de un artista sin foto. */
+export function inicialesDe(nombre: string): string {
+  const palabras = nombre.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const buenas = palabras.filter((p) => !VACIAS.has(p.toLocaleLowerCase('es-MX')));
+  return (buenas.length ? buenas : palabras)
+    .slice(0, 2)
+    .map((p) => p.charAt(0).toLocaleUpperCase('es-MX'))
+    .join('');
+}
+
 /** Cartel con el nombre, para un evento o un nombre sin foto: nunca una tarjeta vacía. */
 function Cartel({ titulo, hue }: { titulo: string; hue: number }) {
   return (
     <span className="cartel-t" style={{ '--h': hue } as Vars} aria-hidden="true">
+      <i>{inicialesDe(titulo)}</i>
       <span>★ Black Ticket ★</span>
       <b>{titulo}</b>
     </span>

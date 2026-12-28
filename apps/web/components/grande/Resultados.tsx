@@ -421,6 +421,7 @@ export async function Resultados({ filtros: f }: { filtros: Filtros }) {
                 {r.total.toLocaleString('es-MX')} {r.total === 1 ? 'evento' : 'eventos'}
               </b>
               {r.pages > 1 ? ` · página ${r.page} de ${r.pages}` : ''}
+              {r.total ? ' · precios con cargos incluidos' : ''}
             </p>
             {r.items.length ? <Orden filtros={f} actual={r.sort} opciones={r.sortOptions} /> : null}
             <Vistas f={f} puesta={vista} />

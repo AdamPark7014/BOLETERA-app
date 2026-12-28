@@ -45,6 +45,7 @@ export function PanelFiltros({
       <aside
         className={abierto ? 'l-filtros abierto' : 'l-filtros'}
         id="filtros"
+        data-activos={activos}
         aria-label="Filtros"
       >
         <div className="l-f-top">

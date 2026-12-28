@@ -1871,15 +1871,6 @@ html:has(.btg) body {
   }
 }
 
-/* Buscar: la última tarjeta sola en su renglón lo ocupa entero, con la foto a un lado. */
-@media (min-width: 1100px) and (max-width: 1699px) {
-  .btg .l-salida .l-rejilla > .l-card:last-child:nth-child(3n + 1) {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  }
-}
-
 @media (min-width: 700px) and (max-width: 1099px) {
   .btg .giras-mas {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2816,4 +2807,130 @@ main[data-vacio]:has(~ .bgc-sigue) {
 .btg .ult .zonas em {
   flex-basis: 100%;
   margin-left: 0;
+}
+
+/* Una sola preventa: foto a un lado y datos al otro; a lo ancho medía más que la pantalla. */
+@media (min-width: 700px) {
+  .btg .pre > .pre-c:only-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    min-height: 320px;
+  }
+  .btg .pre > .pre-c:only-child > .foto {
+    flex: 1.2;
+    aspect-ratio: auto;
+  }
+  .btg .pre > .pre-c:only-child .cuerpo {
+    justify-content: center;
+    padding: 1.75rem;
+  }
+  .btg .pre > .pre-c:only-child .cuerpo > p:has(+ .regresiva) {
+    margin-top: 0.75rem;
+  }
+  .btg .pre > .pre-c:only-child h3 {
+    font-size: 1.875rem;
+  }
+}
+@media (max-width: 699px) {
+  .btg .pre > .pre-c:only-child {
+    flex-basis: 100%;
+  }
+}
+
+/* Artista sin foto: su monograma en grande. En las demás tarjetas el cartel ya dice el nombre. */
+.btg .cartel-t i {
+  display: none;
+}
+.btg .l-ar .cartel-t > :not(i) {
+  display: none;
+}
+.btg .l-ar .cartel-t i {
+  display: block;
+  font-family: var(--d);
+  font-stretch: 118%;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 46cqmin;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  background: linear-gradient(180deg, #fff3d0, #d9b25f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Precio del calendario con la letra de los demás precios. */
+.btg .cal-dia .h {
+  font-family: var(--d);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Con menos de seis categorías todas pesan lo mismo. */
+.btg .cats:not(.seis) .cat-conciertos {
+  padding: 0;
+}
+.btg .cats:not(.seis) .cat h3 {
+  font-size: 1.375rem;
+}
+
+/* El nombre del héroe en tres renglones como mucho: baja la letra cuando es largo. */
+@media (min-width: 1100px) {
+  .btg .slide h1.largo,
+  .btg .slide h2.largo {
+    font-size: calc(clamp(3rem, 3.9vw, 5.4rem) * var(--ajuste, 1));
+    max-width: calc(15ch / var(--ajuste, 1));
+  }
+}
+
+/* «Comprar» se toca con el dedo. */
+@media (pointer: coarse), (max-width: 699px) {
+  .btg .acc {
+    min-height: 44px;
+  }
+}
+
+/* Los filtros que siguen abajo se difuminan: un título partido por la mitad parecía un error. */
+@media (min-width: 1100px) and (min-height: 560px) {
+  .btg .l-res > .l-filtros .l-f-cuerpo {
+    padding-bottom: 28px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent);
+  }
+}
+
+/* El nombre del evento en su día se lee entero. */
+@media (min-width: 1100px) {
+  .btg .cal-rej button .noms span:not(.cats-d) {
+    white-space: normal;
+    overflow: visible;
+    text-align: left;
+    line-height: 1.15;
+    hyphens: manual;
+    overflow-wrap: break-word;
+  }
+}
+
+/* Recintos: nombre y datos arrancan a la misma altura aunque un nombre ocupe dos renglones. */
+@media (min-width: 700px) {
+  .btg .rc .cuerpo {
+    align-items: flex-start;
+  }
+  .btg .rc .cuerpo h3 {
+    min-height: 2.2em;
+  }
+}
+
+/* «Limpiar» sale cuando hay algo que limpiar. */
+@media (min-width: 1100px) {
+  .btg .l-filtros[data-activos='0'] .l-f-pie {
+    display: none;
+  }
+}
+
+/* Sin géneros que enseñar no se aparta su renglón: las fotos de las categorías quedan del mismo alto. */
+.btg .cat .subs:empty {
+  display: none;
+}
+.btg .cal-rej button[aria-pressed='true'] b small {
+  color: inherit;
 }
