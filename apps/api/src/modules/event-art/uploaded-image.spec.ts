@@ -50,6 +50,14 @@ describe('foto de artista y logo subidos desde el teléfono', () => {
     expect(await resolveArtFile(set, 'web-clean.jpg', undefined)).toBeNull();
   });
 
+  it('una imagen del sitio la sube un administrador y nadie más', async () => {
+    await expect(
+      controller.uploadImage('PROMOTER', await cuerpo('sitio', 600))
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    const { url } = await controller.uploadImage('ADMIN', await cuerpo('sitio', 600));
+    expect(url).toMatch(/^\/media\/art\/externa-[0-9a-f]{12}\/web-clean\.jpg$/);
+  });
+
   it('el logo solo lo cambia un administrador', async () => {
     await expect(
       controller.uploadImage('PROMOTER', await cuerpo('logo', 600))

@@ -1350,6 +1350,99 @@ export class AdminService {
   }
 
   /**
+   * Venta del periodo por evento, recinto y forma de pago (`GET admin/reports/sales-breakdown`). Misma cuenta y mismo
+   * rango que `salesReport`: cada reparto suma ese total. Importes en centavos enteros.
+   */
+  async salesBreakdown(orgId: string, from?: string, to?: string) {
+    if (!orgId) {
+      throw new BadRequestException('Elige una organización para ver su venta.');
+    }
+    const start = from
+      ? mexicoBound(from, 'start')
+      : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const end = to ? mexicoBound(to, 'end') : new Date();
+    const where = {
+      organizationId: orgId,
+      status: SOLD_ORDERS,
+      event: REAL_EVENT,
+      ...soldAtWhere({ gte: start, lte: end }),
+    };
+    const [porEvento, porMetodo] = await Promise.all([
+      this.prisma.order.groupBy({
+        by: ['eventId'],
+        where,
+        _sum: { totalAmount: true },
+        _count: true,
+      }),
+      this.prisma.order.groupBy({
+        by: ['paymentMethod'],
+        where,
+        _sum: { totalAmount: true },
+        _count: true,
+      }),
+    ]);
+    const eventos = porEvento.length
+      ? await this.prisma.event.findMany({
+          where: { id: { in: porEvento.map((f) => f.eventId) }, organizationId: orgId },
+          select: {
+            id: true,
+            title: true,
+            startsAt: true,
+            venue: { select: { id: true, name: true } },
+          },
+        })
+      : [];
+    const ficha = new Map(eventos.map((e) => [e.id, e]));
+    const cents = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+    const mayorPrimero = (a: { totalCents: number }, b: { totalCents: number }) =>
+      b.totalCents - a.totalCents;
+
+    const events = porEvento
+      .map((f) => {
+        const e = ficha.get(f.eventId);
+        return {
+          id: f.eventId,
+          name: e?.title ?? 'Evento sin nombre',
+          startsAt: e?.startsAt ?? null,
+          venueId: e?.venue?.id ?? null,
+          venueName: e?.venue?.name ?? null,
+          orders: f._count,
+          totalCents: cents(f._sum.totalAmount),
+        };
+      })
+      .sort(mayorPrimero);
+
+    const recintos = new Map<
+      string,
+      { id: string | null; name: string; orders: number; totalCents: number }
+    >();
+    for (const e of events) {
+      const clave = e.venueId ?? '';
+      const fila = recintos.get(clave) ?? {
+        id: e.venueId,
+        name: e.venueName ?? 'Sin recinto',
+        orders: 0,
+        totalCents: 0,
+      };
+      fila.orders += e.orders;
+      fila.totalCents += e.totalCents;
+      recintos.set(clave, fila);
+    }
+
+    return {
+      events,
+      venues: [...recintos.values()].sort(mayorPrimero),
+      methods: porMetodo
+        .map((f) => ({
+          method: f.paymentMethod,
+          orders: f._count,
+          totalCents: cents(f._sum.totalAmount),
+        }))
+        .sort(mayorPrimero),
+    };
+  }
+
+  /**
    * Venta por día de México para las barras de Reportes (`GET admin/reports/sales-daily`).
    *
    * Misma cuenta que `salesReport`: órdenes COMPLETED o PARTIALLY_REFUNDED por la fecha del pago (la de creación solo si

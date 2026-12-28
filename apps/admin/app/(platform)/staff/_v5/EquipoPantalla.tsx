@@ -114,6 +114,7 @@ function Contenido({
   const [aviso, setAviso] = useState<string | null>(null);
   const [errorGuardar, setErrorGuardar] = useState<string | null>(null);
   const [invitando, setInvitando] = useState(false);
+  const [confirmaRoles, setConfirmaRoles] = useState(false);
   const [abrirInvitar, setAbrirInvitar] = useState(false);
   const [baja, setBaja] = useState<{ persona: Persona; activar: boolean } | null>(null);
   const [bajaOcupada, setBajaOcupada] = useState(false);
@@ -141,6 +142,7 @@ function Contenido({
       );
     } finally {
       setGuardando(false);
+      setConfirmaRoles(false);
       onRecargar();
     }
   }
@@ -340,7 +342,7 @@ function Contenido({
                 <V4Button
                   variant="primary"
                   disabled={cambios.length === 0 || guardando}
-                  onClick={() => void guardar()}
+                  onClick={() => (nuevo ? setConfirmaRoles(true) : void guardar())}
                 >
                   {guardando ? 'Guardando' : 'Guardar cambios'}
                 </V4Button>
@@ -394,6 +396,35 @@ function Contenido({
         onCerrar={() => setAbrirInvitar(false)}
         onEnviar={invitar}
       />
+
+      <Dialogo
+        abierto={confirmaRoles && cambios.length > 0}
+        ocupado={guardando}
+        onCerrar={() => setConfirmaRoles(false)}
+        titulo={cambios.length === 1 ? 'Cambiar el rol' : `Cambiar ${cambios.length} roles`}
+        descripcion="Lo que cada persona puede ver y hacer cambia en cuanto guardes."
+        pie={
+          <>
+            <V4Button variant="ghost" disabled={guardando} onClick={() => setConfirmaRoles(false)}>
+              Cancelar
+            </V4Button>
+            <V4Button variant="primary" disabled={guardando} onClick={() => void guardar()}>
+              {guardando ? 'Guardando' : 'Cambiar rol'}
+            </V4Button>
+          </>
+        }
+      >
+        <ul className={s.cambios}>
+          {cambios.map((p) => (
+            <li key={p.id}>
+              <strong>{nombreCompleto(p)}</strong>
+              <span>
+                {nombreRol(p.rol)} → {nombreRol(borrador[p.id] ?? '')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Dialogo>
 
       <Dialogo
         abierto={baja !== null}

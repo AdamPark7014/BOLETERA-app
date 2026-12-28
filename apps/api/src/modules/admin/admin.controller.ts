@@ -331,6 +331,18 @@ export class AdminController {
     return this.admin.salesReport(scopeOf(req), from, to);
   }
 
+  /** El mismo total de `reports/sales`, repartido por evento, recinto y forma de pago. Sin compradores. */
+  @Get('reports/sales-breakdown')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'FINANCE', 'VENUE_MANAGER')
+  @ApiOperation({ summary: 'Venta del periodo por evento, recinto y forma de pago' })
+  salesBreakdown(
+    @Request() req: { user: { organizationId?: string } },
+    @Query('from') from?: string,
+    @Query('to') to?: string
+  ) {
+    return this.admin.salesBreakdown(scopeOf(req), from, to);
+  }
+
   /**
    * Venta por día de México (barras de Reportes). Mismos roles y misma organización que `reports/sales`: la suma de
    * los días es ese total. `?days=7|30|90` (30 por omisión) o `?from=&to=` como en `reports/sales` (máximo 92 días).

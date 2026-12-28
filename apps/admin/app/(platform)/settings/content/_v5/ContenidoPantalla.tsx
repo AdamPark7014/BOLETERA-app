@@ -10,6 +10,8 @@ import { AdminFrame } from '../../../events/_ticket/AdminFrame';
 import { ListaCabecera } from '../../../_listas/ListaCabecera';
 import { Pantalla, useCarga } from '../../../_listas/Pantalla';
 import { Aviso, Tarjeta, panel } from '../../../_listas/Panel';
+import { SubirImagen } from '../../../_listas/SubirImagen';
+import { usePanelNuevo } from '../../../../sistema/_panel/contexto';
 import {
   cuerpoDe,
   huella,
@@ -36,6 +38,7 @@ export function ContenidoPantalla() {
 }
 
 function Cuerpo() {
+  const nuevo = usePanelNuevo();
   const sesion = useSession();
   const permiso = hasCapability(sesion.role, 'settings.branding');
   const { datos, error, cargando, reintentar } = useCarga<Contenido>(
@@ -226,25 +229,28 @@ function Cuerpo() {
             </aside>
           </div>
 
-          <V4Card className={s.guarda}>
-            <div className={panel.guardaBarra}>
-              <p
-                aria-live="polite"
-                className={fallo || (intento && primerProblema(problemas)) ? s.mal : undefined}
-              >
-                {fallo ??
-                  (intento ? primerProblema(problemas) : null) ??
-                  (sucio ? 'Sin guardar' : (aviso ?? 'No hay cambios'))}
-              </p>
-              <V4Button
-                variant="primary"
-                disabled={!sucio || guardando}
-                onClick={() => void guardar()}
-              >
-                {guardando ? 'Guardando' : 'Guardar cambios'}
-              </V4Button>
-            </div>
-          </V4Card>
+          {/* Panel nuevo: la barra de guardar sale cuando hay algo que guardar o que contar. */}
+          {!nuevo || sucio || guardando || fallo || aviso ? (
+            <V4Card className={s.guarda}>
+              <div className={panel.guardaBarra}>
+                <p
+                  aria-live="polite"
+                  className={fallo || (intento && primerProblema(problemas)) ? s.mal : undefined}
+                >
+                  {fallo ??
+                    (intento ? primerProblema(problemas) : null) ??
+                    (sucio ? 'Sin guardar' : (aviso ?? 'No hay cambios'))}
+                </p>
+                <V4Button
+                  variant="primary"
+                  disabled={!sucio || guardando}
+                  onClick={() => void guardar()}
+                >
+                  {guardando ? 'Guardando' : 'Guardar cambios'}
+                </V4Button>
+              </div>
+            </V4Card>
+          ) : null}
         </div>
       ) : null}
     </Pantalla>
@@ -351,24 +357,35 @@ function ImagenEditable({
   className?: string;
   children?: ReactNode;
 }) {
+  const nuevo = usePanelNuevo();
   const [abierto, setAbierto] = useState(false);
   const [noCarga, setNoCarga] = useState(false);
-  const visible = abierto || Boolean(error) || noCarga;
+  // Panel nuevo: una imagen que no carga se arregla subiendo otra; el enlace solo sale si se pide.
+  const visible = abierto || Boolean(error) || (noCarga && !nuevo);
   return (
     <div className={`${s.imagen} ${className ?? ''}`}>
       <Miniatura url={url} numero={numero} ancha={ancha} onFallo={setNoCarga} />
       <div className={s.campos}>
         {children}
+        {nuevo ? (
+          <SubirImagen
+            para="sitio"
+            etiqueta={`Subir foto: ${numero ? `imagen ${numero}` : etiqueta}`}
+            onLista={onUrl}
+          />
+        ) : null}
         {visible ? (
           <Campo etiqueta={etiqueta} mono valor={url} error={error} onCambio={onUrl} />
         ) : (
           <V4Button variant="ghost" onClick={() => setAbierto(true)}>
             <V4Icon name="pencil-simple" size={16} />
-            Cambiar imagen
+            {nuevo ? 'Usar un enlace' : 'Cambiar imagen'}
           </V4Button>
         )}
         {noCarga && !error ? (
-          <small className={s.mal}>La imagen no carga. Revisa el enlace.</small>
+          <small className={s.mal}>
+            {nuevo ? 'Esta imagen no carga. Sube otra.' : 'La imagen no carga. Revisa el enlace.'}
+          </small>
         ) : null}
       </div>
     </div>

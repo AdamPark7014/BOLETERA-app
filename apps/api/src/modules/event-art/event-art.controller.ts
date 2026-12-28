@@ -59,17 +59,22 @@ export class EventArtController {
   @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiOperation({
-    summary: 'Subir la foto de un artista o el logo: devuelve la ruta que se guarda en su ficha',
+    summary:
+      'Subir la foto de un artista, el logo o una imagen del sitio: devuelve la ruta que se guarda',
   })
   async uploadImage(
     @CurrentUser('role') role: string,
     @Body() body?: { use?: string; mediaType?: string; data?: string }
   ) {
     const use = body?.use;
-    if (use !== 'artista' && use !== 'logo')
-      throw new BadRequestException('Indica si es la foto de un artista o el logo.');
-    if (use === 'logo' && role !== 'ADMIN' && role !== 'SUPER_ADMIN')
-      throw new ForbiddenException('Solo un administrador cambia el logo.');
+    if (use !== 'artista' && use !== 'logo' && use !== 'sitio')
+      throw new BadRequestException(
+        'Indica si es la foto de un artista, el logo o una imagen del sitio.'
+      );
+    if (use !== 'artista' && role !== 'ADMIN' && role !== 'SUPER_ADMIN')
+      throw new ForbiddenException(
+        'Solo un administrador cambia el logo y las imágenes del sitio.'
+      );
     const buffer =
       typeof body?.data === 'string'
         ? decodeUpload({ mediaType: String(body.mediaType ?? ''), data: body.data } as ArtUpload)

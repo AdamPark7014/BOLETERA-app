@@ -60,9 +60,7 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
   const puedeCrear = hasCapability(role, 'events.manage');
   const puedeOrdenes = hasCapability(role, 'orders.view');
   const [filtros, setFiltros] = useState<FiltrosEvento>(SIN_FILTROS);
-  const [buscando, setBuscando] = useState(false);
   const [acciones, setAcciones] = useState<Evento | null>(null);
-  const caja = useRef<HTMLInputElement>(null);
 
   const eventos = useQuery({
     queryKey: ['sistema-eventos', organizationId],
@@ -124,10 +122,6 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
     if (params.get('pagina')) router.replace(href(ver), { scroll: false });
   };
 
-  useEffect(() => {
-    if (buscando) caja.current?.focus();
-  }, [buscando]);
-
   const borrador = clasif.borradores.find((e) => Date.parse(e.empieza) >= ahora);
   // Una función de hoy o mañana sin un solo boleto va antes que cualquier borrador.
   const sinVender = clasif.proximos.filter(
@@ -148,44 +142,20 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
 
   return (
     <>
-      <Cabecera
-        titulo="Eventos"
-        sub={sub}
-        acciones={
-          <>
-            <button
-              type="button"
-              className="circ"
-              aria-label="Buscar evento"
-              aria-expanded={buscando}
-              onClick={() => {
-                setBuscando((v) => !v);
-                filtrar({ q: '' });
-              }}
-            >
-              <Glifo nombre={buscando ? 'x' : 'magnifying-glass'} tam={20} />
-            </button>
-            {crear}
-          </>
-        }
-      />
+      <Cabecera titulo="Eventos" sub={sub} acciones={crear} />
       {panel.sinRed}
-      {buscando ? (
+      {eventos.data && eventos.data.length > 0 ? (
         <label className="busca">
           <Glifo nombre="magnifying-glass" tam={20} />
           <span className="vh">Buscar evento</span>
           <input
-            ref={caja}
             type="search"
             value={filtros.q}
             placeholder="Nombre, recinto o ciudad"
             autoComplete="off"
             onChange={(e) => filtrar({ q: e.target.value })}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                setBuscando(false);
-                filtrar({ q: '' });
-              }
+              if (e.key === 'Escape') filtrar({ q: '' });
             }}
           />
         </label>
@@ -251,9 +221,15 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
                     : ''}
                 </p>
               </div>
-              <Link href={`/events/${sinVender[0].id}?seccion=canales`} className="btn pri">
-                Ver canales de venta
-              </Link>
+              {hasCapability(role, 'marketing.manage') ? (
+                <Link href="/campaigns" className="btn pri">
+                  Preparar campaña
+                </Link>
+              ) : (
+                <Link href={`/events/${sinVender[0].id}`} className="btn pri">
+                  Abrir evento
+                </Link>
+              )}
             </section>
           ) : ver === 'proximos' && borrador && !filtrando ? (
             <section className="card sig">
@@ -362,6 +338,7 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
                   pintado={pintar(e, ver)}
                   cobrado={ritmoPorId.get(e.id)?.grossRevenue ?? null}
                   puedeOrdenes={puedeOrdenes}
+                  puedeEditar={puedeCrear}
                   onAcciones={() => setAcciones(e)}
                 />
               ))}
@@ -370,23 +347,33 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
 
           {paginas > 1 ? (
             <nav className="paginas" aria-label="Páginas">
-              {pagina > 1 ? (
-                <Link href={href(ver, pagina - 1)} className="btn lin">
-                  Anteriores
-                </Link>
-              ) : (
-                <span />
-              )}
+              <span className="pasos">
+                {pagina > 2 ? (
+                  <Link href={href(ver, 1)} className="btn lin">
+                    Primera
+                  </Link>
+                ) : null}
+                {pagina > 1 ? (
+                  <Link href={href(ver, pagina - 1)} className="btn lin">
+                    Anteriores
+                  </Link>
+                ) : null}
+              </span>
               <span className="sub" role="status">
                 {desde}–{hasta} de {lista.length}
               </span>
-              {pagina < paginas ? (
-                <Link href={href(ver, pagina + 1)} className="btn lin">
-                  Siguientes
-                </Link>
-              ) : (
-                <span />
-              )}
+              <span className="pasos">
+                {pagina < paginas ? (
+                  <Link href={href(ver, pagina + 1)} className="btn lin">
+                    Siguientes
+                  </Link>
+                ) : null}
+                {pagina < paginas - 1 ? (
+                  <Link href={href(ver, paginas)} className="btn lin">
+                    Última
+                  </Link>
+                ) : null}
+              </span>
             </nav>
           ) : null}
         </>
@@ -437,17 +424,30 @@ function Filtro({
   );
 }
 
+/** Un evento sin foto lleva el color de su categoría, el mismo de la tienda. */
+const MATIZ: Readonly<Record<string, number>> = {
+  MUSIC: 224,
+  THEATER: 345,
+  SPORTS: 145,
+  COMEDY: 296,
+  STANDUP: 296,
+  FAMILY: 188,
+  FESTIVAL: 20,
+};
+
 function Tarjeta({
   e,
   pintado,
   cobrado,
   puedeOrdenes,
+  puedeEditar,
   onAcciones,
 }: {
   e: Evento;
   pintado: Pintado;
   cobrado: number | null;
   puedeOrdenes: boolean;
+  puedeEditar: boolean;
   onAcciones: () => void;
 }) {
   const o = ocupacion(e);
@@ -455,7 +455,10 @@ function Tarjeta({
   return (
     <li className="card ev">
       <Link href={`/events/${e.id}`} className="abre">
-        <span className="arte">
+        <span
+          className="arte"
+          style={{ ['--matiz' as string]: MATIZ[e.categoria?.toUpperCase() ?? ''] ?? 262 }}
+        >
           <EventoArte
             artwork={e.artwork}
             imagen={e.imagen}
@@ -474,7 +477,13 @@ function Tarjeta({
         </span>
       </Link>
       <div className="av2">
-        {o.pct == null ? (
+        {e.estado === 'DRAFT' ? (
+          <p>
+            <span>
+              {o.cupo > 0 ? `${ENTERO.format(o.cupo)} lugares` : 'Falta definir los lugares'}
+            </span>
+          </p>
+        ) : o.pct == null ? (
           <p>
             <span>{ENTERO.format(o.vendidas)} boletos vendidos</span>
           </p>
@@ -500,7 +509,15 @@ function Tarjeta({
           </>
         )}
       </div>
-      {puedeOrdenes && (cobrado == null || cobrado > 0) ? (
+      {e.estado === 'DRAFT' && puedeEditar ? (
+        <Link href={`/events/${e.id}/edit`} className="fig">
+          <span>Sin publicar</span>
+          <b>
+            Terminar
+            <Glifo nombre="caret-right" peso="bold" tam={16} />
+          </b>
+        </Link>
+      ) : puedeOrdenes && (cobrado == null || cobrado > 0) ? (
         <Link href={`/orders?evento=${encodeURIComponent(e.id)}`} className="fig">
           <span>
             {cobrado != null ? 'Cobrado' : 'Ventas'}

@@ -1,0 +1,40 @@
+.subir {
+  position: relative;
+
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 999px;
+    // Suave: en una pantalla con muchas fotos no compite con «Guardar».
+    background: color-mix(in srgb, var(--mod, var(--v4-ink)) 12%, transparent);
+    color: var(--mod, var(--v4-ink));
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  input:focus-visible + label {
+    outline: 2px solid var(--mod, var(--v4-ink));
+    outline-offset: 2px;
+  }
+
+  input:disabled + label {
+    opacity: 0.6;
+    cursor: progress;
+  }
+
+  p {
+    margin: 8px 0 0;
+    font-size: 14px;
+    color: var(--v4-bad);
+  }
+}

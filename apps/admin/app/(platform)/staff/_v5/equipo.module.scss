@@ -148,3 +148,22 @@
   line-height: 1.4;
   color: var(--v4-tx-3);
 }
+
+// Confirmar un cambio de rol: quién y de qué a qué.
+.cambios {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    gap: 2px;
+  }
+
+  span {
+    font-size: 14px;
+    color: var(--v4-tx-2);
+  }
+}

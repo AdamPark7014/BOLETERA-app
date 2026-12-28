@@ -348,36 +348,6 @@
 
 .subir {
   margin-top: 12px;
-
-  input {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
-  }
-
-  label {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 20px;
-    border-radius: 999px;
-    background: var(--mod);
-    color: #fff;
-    font-weight: 600;
-    font-size: 15px;
-    cursor: pointer;
-  }
-
-  input:focus-visible + label {
-    outline: 2px solid var(--mod);
-    outline-offset: 2px;
-  }
-
-  input:disabled + label {
-    opacity: 0.6;
-    cursor: progress;
-  }
 }
 
 // Panel nuevo, tablet y computadora: el elenco como carteles. La foto manda y la tarjeta entera abre su ficha; borrar

@@ -105,12 +105,12 @@ const LOGO_MIN_SIDE = 96;
 const LOGO_MAX_SIDE = 1024;
 
 /**
- * Guarda la foto que alguien subió desde su teléfono (la de un artista o el logo). Mismo trato que una copia de fuera: se vuelve a
+ * Guarda la foto que alguien subió desde su teléfono (la de un artista, el logo o una del sitio). Mismo trato que una copia de fuera: se vuelve a
  * codificar, sin metadatos ni GPS, y nadie la pisa sola. Un logo con transparencia la conserva (WebP).
  */
 export async function saveUploadedImage(
   buffer: Buffer,
-  use: 'artista' | 'logo',
+  use: 'artista' | 'logo' | 'sitio',
   dir = artDir()
 ): Promise<string> {
   const logo = use === 'logo';

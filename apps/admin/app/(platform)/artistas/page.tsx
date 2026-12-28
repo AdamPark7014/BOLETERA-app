@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useId, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Field, TicketButton, TicketState } from '@boletera/ui';
 import { ArtistThumb } from '@/components/ArtistThumb';
 import { adminApi } from '@/lib/api';
@@ -17,10 +17,10 @@ import {
   type ArtistDraft,
   type ArtistDraftKey,
 } from '@/lib/artists';
-import { posterToBase64 } from '@/lib/event-ai-api';
 import { hasCapability } from '@/lib/permissions';
 import { actionMessage } from '@/lib/user-message';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
+import { SubirImagen } from '../_listas/SubirImagen';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { TextAreaField } from '../events/_ticket/fields';
 import { NoAccess } from '../events/_ticket/NoAccess';
@@ -487,52 +487,6 @@ function ArtistLinks({ artist }: { artist: Artist }) {
   );
 }
 
-/** Elegir la foto del teléfono o la computadora: se sube y su dirección queda en el campo. */
-function SubirFoto({ onLista }: { onLista: (url: string) => void }) {
-  const { token } = useSession();
-  const id = useId();
-  const [subiendo, setSubiendo] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  async function subir(archivo: File) {
-    if (!token || subiendo) return;
-    setSubiendo(true);
-    setError(null);
-    try {
-      const { data, mediaType } = await posterToBase64(archivo);
-      const { url } = await adminApi<{ url: string }>('/admin/media/images', token, {
-        method: 'POST',
-        body: JSON.stringify({ use: 'artista', mediaType, data }),
-      });
-      onLista(url);
-    } catch (causa) {
-      setError(actionMessage(causa, 'No se subió la foto. Prueba con otra, en JPG o PNG.'));
-    } finally {
-      setSubiendo(false);
-    }
-  }
-  return (
-    <div className={own.subir}>
-      <input
-        id={id}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        disabled={subiendo}
-        onChange={(e) => {
-          const archivo = e.target.files?.[0];
-          e.target.value = '';
-          if (archivo) void subir(archivo);
-        }}
-      />
-      <label htmlFor={id}>{subiendo ? 'Subiendo la foto' : 'Subir foto'}</label>
-      {error ? (
-        <p className={styles.danger} role="alert">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
 function ImagePreview({ url }: { url: string }) {
   const [broken, setBroken] = useState(false);
   if (broken) {
@@ -627,12 +581,15 @@ function ArtistForm({
               onBlur={() => setPreviewUrl(draft.image.trim())}
             />
             {nuevo ? (
-              <SubirFoto
-                onLista={(url) => {
-                  onChange('image', url);
-                  setPreviewUrl(url);
-                }}
-              />
+              <div className={own.subir}>
+                <SubirImagen
+                  para="artista"
+                  onLista={(url) => {
+                    onChange('image', url);
+                    setPreviewUrl(url);
+                  }}
+                />
+              </div>
             ) : null}
           </div>
           {showPreview ? <ImagePreview key={previewUrl} url={previewUrl} /> : null}

@@ -40,11 +40,19 @@ import {
 } from '../_listas/ListaEstados';
 import { ListaRoot } from '../_listas/ListaRoot';
 import { BarrasDia } from './_v4/BarrasDia';
+import { leerReparto, type FilaReparto, type Reparto, type VistaReparto } from './_v4/reparto';
 import s from './_v4/reportes.module.scss';
 
 const PERIODO = { '7d': '7 días', '30d': '30 días', '90d': '90 días' } as const;
 type Periodo = Exclude<DashboardRangeKey, 'today'>;
 const DIAS: Record<Periodo, 7 | 30 | 90> = { '7d': 7, '30d': 30, '90d': 90 };
+
+const VISTAS: readonly { value: VistaReparto; label: string; columna: string; varios: string }[] = [
+  { value: 'canal', label: 'Canal', columna: 'Canal', varios: 'canales' },
+  { value: 'evento', label: 'Evento', columna: 'Evento', varios: 'eventos' },
+  { value: 'recinto', label: 'Recinto', columna: 'Recinto', varios: 'recintos' },
+  { value: 'pago', label: 'Pago', columna: 'Forma de pago', varios: 'formas de pago' },
+];
 
 type FilaCanal = { channel: string; orders: number; total: number };
 
@@ -132,6 +140,8 @@ function ReportesBody() {
   );
   const [canales, setCanales] = useState<FilaCanal[] | null>(null);
   const [antes, setAntes] = useState<Totales | null>(null);
+  const [reparto, setReparto] = useState<Reparto | null>(null);
+  const [vista, setVista] = useState<VistaReparto>('canal');
   const [notaVenta, setNotaVenta] = useState<string | null>(null);
   const [diario, setDiario] = useState<VentaPorDia | null>(null);
   const [notaGrafica, setNotaGrafica] = useState<string | null>(null);
@@ -175,7 +185,7 @@ function ReportesBody() {
       let notaSerie: string | null = null;
       const rango = buildDashboardRange(periodo);
       const previo = rangoAnterior(rango, DIAS[periodo]);
-      const [canalesRes, diarioRes, antesRes] = await Promise.allSettled([
+      const [canalesRes, diarioRes, antesRes, repartoRes] = await Promise.allSettled([
         adminApi<unknown>(
           `/admin/reports/sales?from=${encodeURIComponent(rango.from)}&to=${encodeURIComponent(rango.to)}`,
           bearer
@@ -185,6 +195,12 @@ function ReportesBody() {
         nuevo
           ? adminApi<unknown>(
               `/admin/reports/sales?from=${encodeURIComponent(previo.from)}&to=${encodeURIComponent(previo.to)}`,
+              bearer
+            )
+          : Promise.resolve(null),
+        nuevo
+          ? adminApi<unknown>(
+              `/admin/reports/sales-breakdown?from=${encodeURIComponent(rango.from)}&to=${encodeURIComponent(rango.to)}`,
               bearer
             )
           : Promise.resolve(null),
@@ -208,6 +224,7 @@ function ReportesBody() {
           ? sumar(leerCanales(antesRes.value))
           : null
       );
+      setReparto(repartoRes.status === 'fulfilled' ? leerReparto(repartoRes.value) : null);
       setNotaVenta(nota);
       setDiario(serie);
       setNotaGrafica(notaSerie);
@@ -257,7 +274,22 @@ function ReportesBody() {
 
   const filas = useMemo(() => [...(canales ?? [])].sort((a, b) => b.total - a.total), [canales]);
   const totalCanales = filas.reduce((suma, f) => suma + f.total, 0);
-  const ordenesCanales = filas.reduce((suma, f) => suma + f.orders, 0);
+  // Panel nuevo: la misma tabla reparte la venta por canal, evento, recinto o forma de pago.
+  const vistaActual = VISTAS.find((v) => v.value === (reparto ? vista : 'canal')) ?? VISTAS[0];
+  const filasTabla = useMemo<FilaReparto[]>(
+    () =>
+      reparto && vista !== 'canal'
+        ? reparto[vista]
+        : filas.map((f) => ({
+            clave: f.channel,
+            nombre: channelLabel(f.channel),
+            orders: f.orders,
+            total: f.total,
+          })),
+    [reparto, vista, filas]
+  );
+  const totalTabla = filasTabla.reduce((suma, f) => suma + f.total, 0);
+  const ordenesTabla = filasTabla.reduce((suma, f) => suma + f.orders, 0);
   const barras = useMemo(
     () => (diario ? prepararBarras(diario, claveDiaMx(new Date()) ?? '') : null),
     [diario]
@@ -295,8 +327,8 @@ function ReportesBody() {
   const ordenes = cifra?.ordenes ?? 0;
   const principal = filas[0];
   const hayVenta = venta > 0 || ordenes > 0;
-  const visibles = todosLosCanales ? filas : filas.slice(0, tope);
-  const resto = todosLosCanales ? [] : filas.slice(tope);
+  const visibles = todosLosCanales ? filasTabla : filasTabla.slice(0, tope);
+  const resto = todosLosCanales ? [] : filasTabla.slice(tope);
   const restoTotal = resto.reduce((suma, f) => suma + f.total, 0);
   const restoOrdenes = resto.reduce((suma, f) => suma + f.orders, 0);
   const netoTexto =
@@ -480,19 +512,39 @@ function ReportesBody() {
         <V4Card className={s.tarjeta} aria-labelledby="rp-canales">
           <header className={`${s.tarjetaCabeza} ${s.cabezaCompacta}`}>
             <h2 className={s.tarjetaTitulo} id="rp-canales">
-              Corte de venta por canal
+              {reparto ? 'Venta repartida' : 'Corte de venta por canal'}
             </h2>
+            {reparto ? (
+              <V4Segmented
+                className={s.reparto}
+                label="Repartir la venta por"
+                value={vista}
+                options={VISTAS.map((v) => ({
+                  value: v.value,
+                  label: v.label,
+                  ariaLabel: v.columna,
+                }))}
+                onChange={(v) => {
+                  setVista(v);
+                  setTodosLosCanales(false);
+                }}
+              />
+            ) : null}
             {notaVenta ? <p className={s.nota}>{notaVenta}</p> : null}
           </header>
-          {canales && filas.length === 0 ? (
+          {canales && filasTabla.length === 0 ? (
             <p className={s.vacioTexto}>
               No hubo órdenes cobradas en los últimos {PERIODO[periodo]}.
             </p>
           ) : null}
-          {filas.length > 0 ? (
-            <div className={s.tabla} role="table" aria-label="Venta por canal">
+          {filasTabla.length > 0 ? (
+            <div
+              className={reparto ? `${s.tabla} ${s.conReparto}` : s.tabla}
+              role="table"
+              aria-label={`Venta por ${vistaActual.columna.toLowerCase()}`}
+            >
               <div className={`${s.fila4} ${s.encabezadoTabla}`} role="row">
-                <span role="columnheader">Canal</span>
+                <span role="columnheader">{vistaActual.columna}</span>
                 <span role="columnheader">Participación</span>
                 <span role="columnheader" className={s.der}>
                   Órdenes
@@ -503,12 +555,21 @@ function ReportesBody() {
               </div>
               {visibles.map((f) => (
                 <FilaTabla
-                  key={f.channel}
-                  nombre={channelLabel(f.channel)}
-                  dorado={f.channel === 'TAQUILLA'}
+                  key={f.clave}
+                  nombre={
+                    f.href ? (
+                      <Link href={f.href} className={s.eventoFila}>
+                        <b>{f.nombre}</b>
+                        {f.detalle ? <small>{f.detalle}</small> : null}
+                      </Link>
+                    ) : (
+                      f.nombre
+                    )
+                  }
+                  dorado={f.clave === 'TAQUILLA'}
                   total={f.total}
                   ordenes={f.orders}
-                  base={totalCanales}
+                  base={totalTabla}
                 />
               ))}
               {resto.length > 0 ? (
@@ -519,20 +580,21 @@ function ReportesBody() {
                       className={s.mas}
                       onClick={() => setTodosLosCanales(true)}
                     >
-                      Otros {resto.length} {resto.length === 1 ? 'canal' : 'canales'}
+                      Otros {resto.length}{' '}
+                      {resto.length === 1 ? vistaActual.columna.toLowerCase() : vistaActual.varios}
                       <V4Icon name="caret-right" size={14} />
                     </button>
                   }
                   total={restoTotal}
                   ordenes={restoOrdenes}
-                  base={totalCanales}
+                  base={totalTabla}
                 />
               ) : null}
               <FilaTabla
                 nombre="Total"
-                total={totalCanales}
-                ordenes={ordenesCanales}
-                base={totalCanales}
+                total={totalTabla}
+                ordenes={ordenesTabla}
+                base={totalTabla}
                 esTotal
               />
             </div>

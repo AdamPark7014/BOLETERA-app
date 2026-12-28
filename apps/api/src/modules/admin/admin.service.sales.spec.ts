@@ -101,4 +101,45 @@ describe('AdminService · hoy en hora de México y fecha de venta única', () =>
     };
     expect(where.OR).toEqual([{ completedAt: range }, { completedAt: null, createdAt: range }]);
   });
+
+  it('el reparto por evento, recinto y forma de pago usa el mismo corte y suma lo mismo', async () => {
+    const { prisma, service } = build();
+    prisma.order.groupBy
+      .mockResolvedValueOnce([
+        { eventId: 'a', _count: 2, _sum: { totalAmount: '100.10' } },
+        { eventId: 'b', _count: 1, _sum: { totalAmount: '300.00' } },
+        { eventId: 'c', _count: 1, _sum: { totalAmount: '50.00' } },
+      ] as never)
+      .mockResolvedValueOnce([
+        { paymentMethod: 'CASH', _count: 1, _sum: { totalAmount: '50.00' } },
+        { paymentMethod: 'CARD', _count: 3, _sum: { totalAmount: '400.10' } },
+      ] as never);
+    const venue = { id: 'v1', name: 'Foro Uno' };
+    (prisma.event as any).findMany = jest.fn().mockResolvedValue([
+      { id: 'a', title: 'A', startsAt: null, venue },
+      { id: 'b', title: 'B', startsAt: null, venue },
+      { id: 'c', title: 'C', startsAt: null, venue: { id: 'v2', name: 'Foro Dos' } },
+    ]);
+    const r = await service.salesBreakdown('org', '2026-12-01', '2026-12-31');
+    await service.salesReport('org', '2026-12-01', '2026-12-31');
+    const [eventos, metodos, canales] = prisma.order.groupBy.mock.calls.map((c) => c[0].where);
+    expect(eventos).toEqual(canales);
+    expect(metodos).toEqual(canales);
+    expect((prisma.event as any).findMany.mock.calls[0][0].where.organizationId).toBe('org');
+    expect(r.events.map((e) => [e.name, e.totalCents])).toEqual([
+      ['B', 30000],
+      ['A', 10010],
+      ['C', 5000],
+    ]);
+    expect(r.venues.map((v) => [v.name, v.orders, v.totalCents])).toEqual([
+      ['Foro Uno', 3, 40010],
+      ['Foro Dos', 1, 5000],
+    ]);
+    expect(r.methods.map((m) => m.method)).toEqual(['CARD', 'CASH']);
+  });
+
+  it('sin organización el reparto no adivina de quién es la venta', async () => {
+    const { service } = build();
+    await expect(service.salesBreakdown(undefined as never)).rejects.toThrow('organización');
+  });
 });
