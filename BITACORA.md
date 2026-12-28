@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 09:25 UTC · claude-code (hilo de la tienda y el panel) · Panel nuevo, cuarta tanda
+
+- **`28758d0e`** (panel nuevo, apagado para el público). Reportes: una sola tabla repartida por canal, evento, recinto o forma de pago; usa la ruta nueva de solo lectura `GET admin/reports/sales-breakdown` y, si el servidor no la tiene, deja solo el canal.
+- **Eventos:** búsqueda siempre visible, primera y última página, borradores con sus lugares y «Terminar»; sin foto, el color de su categoría.
+- **Módulos:** las fichas llenan cada renglón en tablet, laptop y monitor. **Contenido del sitio:** se sube la foto (`use: 'sitio'`, solo administradores) y el enlace queda opcional. **Equipo:** confirmar antes de cambiar un rol.
+- **Pruebas:** panel 256, ventas del API 8, imágenes 5, tipos limpios; subida de foto y confirmación de rol probadas en el navegador local.
+- **Pendiente:** no hay ruta en el API para cerrar una caja desde el panel; revisores nuevos de tienda y panel. No se publicó ni se encendió nada.
+
 ## 28-12 08:26 UTC 2026 · claude-code (hilo de caja) · iPhone con letra grande: teclado del cobro entero y nada bajo el reloj
 
 - **Capturas revisadas a ojo:** corridas 52221582448 (letra máxima, 11 de taquilla) y 52221596716 (letra grande, 15 de taquilla).
