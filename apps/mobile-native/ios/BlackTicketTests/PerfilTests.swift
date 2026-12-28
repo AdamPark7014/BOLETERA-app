@@ -11,7 +11,7 @@ final class PerfilTests: XCTestCase {
 
     func testLaListaDelServidorMandaSobreLaCopiaDeLaApp() {
         ModulosDelServidor.poner(rol: "finance", modulos: ["admin.reportes", "puerta.escanear", "modulo.que.esta.app.no.conoce"])
-        XCTAssertEqual(perfilesDisponibles("FINANCE"), [.admin, .puerta, .comprador])
+        XCTAssertEqual(perfilesDisponibles("FINANCE"), [.admin, .puerta])
         XCTAssertTrue(NegPermisos.puedeVerReportes("FINANCE"))
         XCTAssertFalse(NegPermisos.puedeVerOrdenes("FINANCE"))
         // La lista es de ese rol: a otro no se le aplica.

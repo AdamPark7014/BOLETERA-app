@@ -127,14 +127,16 @@ func perfilDe(_ rol: String?) -> Perfil {
 /// Regla de Adam (20-12-2026): solo se ofrece un modo al que la cuenta SÍ puede entrar, y ninguno termina en error.
 /// Los de trabajo (Admin, Promotor, Taquilla, Puerta) siguen los permisos del API (`@Roles` de `taquilla/*` y de
 /// `access/*`, que usa la Puerta): admin y súper admin venden y escanean; el gerente de recinto vende pero no escanea;
-/// solo el cajero de taquilla también escanea (`GATE_ROLES` de `access`: SCANNER, TAQUILLA, ADMIN, SUPER_ADMIN). La
-/// cartelera y los boletos propios no piden rol, así que Comprador lo tiene cualquier cuenta y va siempre al final.
+/// solo el cajero de taquilla también escanea (`GATE_ROLES` de `access`: SCANNER, TAQUILLA, ADMIN, SUPER_ADMIN).
+/// Comprador va al final y lo tienen todas menos las de administración: «Una cuenta admin no debería tener perfil de
+/// comprador» (Adam, 28-12-2026). Quien lo traía guardado abre en Admin al actualizar.
 func perfilesDisponibles(_ rol: String?) -> [Perfil] {
     let modulos = modulosDe(rol)
     let deTrabajo = [Perfil.admin, .promotor, .taquilla, .puerta].filter { (modo: Perfil) -> Bool in
         modulos.contains { $0.hasPrefix("\(modo.rawValue.lowercased()).") }
     }
-    return deTrabajo + [.comprador]
+    guard perfilDe(rol) == .admin else { return deTrabajo + [.comprador] }
+    return deTrabajo.isEmpty ? [.admin] : deTrabajo
 }
 
 /// ¿Puede esta cuenta darse de baja sola desde la app del comprador? Solo la que es de comprador de verdad. Las del

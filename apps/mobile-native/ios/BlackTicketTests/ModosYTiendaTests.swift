@@ -10,12 +10,17 @@ final class ModosDeLaCuentaTests: XCTestCase {
         "TAQUILLA_ADMIN", "SCANNER", "FINANCE", "MARKETING", "SUPPORT", "AUDITOR", "AFFILIATE",
     ]
 
-    func testCualquierCuentaPuedeUsarComprador_ySiempreVaAlFinal() {
+    /// «Una cuenta admin no debería tener perfil de comprador» (Adam, 28-12-2026).
+    func testCompradorVaAlFinalYLasCuentasDeAdministracionNoLoTienen() {
         for rol in todos + ["ROL_NUEVO", ""] {
-            XCTAssertEqual(perfilesDisponibles(rol).last, .comprador, rol)
+            if perfilDe(rol) == .admin {
+                XCTAssertFalse(perfilesDisponibles(rol).contains(.comprador), rol)
+            } else {
+                XCTAssertEqual(perfilesDisponibles(rol).last, .comprador, rol)
+            }
         }
         XCTAssertEqual(perfilesDisponibles(nil), [.comprador])
-        XCTAssertEqual(perfilesDisponibles("SUPER_ADMIN"), [.admin, .taquilla, .puerta, .comprador])
+        XCTAssertEqual(perfilesDisponibles("SUPER_ADMIN"), [.admin, .taquilla, .puerta])
     }
 
     /// `access/*` (la Puerta) solo deja entrar a SCANNER, TAQUILLA, ADMIN y SUPER_ADMIN; `taquilla/*`, a TAQUILLA,

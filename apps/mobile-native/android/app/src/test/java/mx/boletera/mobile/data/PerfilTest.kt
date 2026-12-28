@@ -13,7 +13,7 @@ class PerfilTest {
     @Test
     fun laListaDelServidorMandaSobreLaCopiaDeLaApp() {
         ModulosDelServidor.poner("finance", listOf("admin.reportes", "puerta.escanear", "modulo.que.esta.app.no.conoce"))
-        assertEquals(listOf(Perfil.ADMIN, Perfil.PUERTA, Perfil.COMPRADOR), perfilesDisponibles("FINANCE"))
+        assertEquals(listOf(Perfil.ADMIN, Perfil.PUERTA), perfilesDisponibles("FINANCE"))
         assertTrue(puedeVerReportes("FINANCE"))
         assertFalse(puedeVerOrdenes("FINANCE"))
         // La lista es de ese rol: a otro no se le aplica.
@@ -70,7 +70,7 @@ class PerfilTest {
     }
 
     @Test
-    fun cualquierCuentaPuedeEntrarAComprador_siempreAlFinal() {
+    fun compradorVaAlFinalYLasCuentasDeAdministracionNoLoTienen() {
         val roles = listOf(
             "CUSTOMER", "PROMOTER", "VENUE_MANAGER", "ARTIST", "ADMIN", "SUPER_ADMIN", "TAQUILLA",
             "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN", "SCANNER", "FINANCE", "MARKETING", "SUPPORT",
@@ -78,7 +78,11 @@ class PerfilTest {
         )
         for (r in roles) {
             val lista = perfilesDisponibles(r)
-            assertEquals("$r: Comprador al final", Perfil.COMPRADOR, lista.last())
+            if (perfilDe(r) == Perfil.ADMIN) {
+                assertFalse("$r: sin Comprador", Perfil.COMPRADOR in lista)
+            } else {
+                assertEquals("$r: Comprador al final", Perfil.COMPRADOR, lista.last())
+            }
             assertEquals("$r: sin modos repetidos", lista.size, lista.toSet().size)
         }
     }
@@ -91,8 +95,8 @@ class PerfilTest {
 
     @Test
     fun losModosDeTrabajoSiguenSoloALosPermisosDelApi() {
-        assertEquals(listOf(Perfil.ADMIN, Perfil.TAQUILLA, Perfil.PUERTA, Perfil.COMPRADOR), perfilesDisponibles("SUPER_ADMIN"))
-        assertEquals(listOf(Perfil.ADMIN, Perfil.COMPRADOR), perfilesDisponibles("FINANCE"))
+        assertEquals(listOf(Perfil.ADMIN, Perfil.TAQUILLA, Perfil.PUERTA), perfilesDisponibles("SUPER_ADMIN"))
+        assertEquals(listOf(Perfil.ADMIN), perfilesDisponibles("FINANCE"))
         assertEquals(listOf(Perfil.PROMOTOR, Perfil.COMPRADOR), perfilesDisponibles("PROMOTER"))
         assertEquals(listOf(Perfil.TAQUILLA, Perfil.PUERTA, Perfil.COMPRADOR), perfilesDisponibles("TAQUILLA"))
         assertEquals(listOf(Perfil.PUERTA, Perfil.COMPRADOR), perfilesDisponibles("SCANNER"))
@@ -116,7 +120,11 @@ class PerfilTest {
         val elegido = Perfil.TAQUILLA
         val vigente = elegido.takeIf { it in perfilesDisponibles("FINANCE") } ?: perfilDe("FINANCE")
         assertEquals(Perfil.ADMIN, vigente)
-        val comprador = Perfil.COMPRADOR.takeIf { it in perfilesDisponibles("FINANCE") } ?: perfilDe("FINANCE")
-        assertEquals(Perfil.COMPRADOR, comprador)
+        // Quien administra y traía guardado el perfil de comprador de una versión anterior abre en Admin, sin preguntarle nada.
+        val comprador = Perfil.COMPRADOR.takeIf { it in perfilesDisponibles("ADMIN") } ?: perfilDe("ADMIN")
+        assertEquals(Perfil.ADMIN, comprador)
+        assertFalse(debeElegirPerfil("ADMIN", Perfil.COMPRADOR))
+        assertTrue(debeElegirPerfil("ADMIN", null))
+        assertFalse(debeElegirPerfil("FINANCE", null))
     }
 }

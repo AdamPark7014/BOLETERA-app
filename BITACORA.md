@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 18:29 UTC · claude-code (hilo de la app móvil) · Las cuentas de administración ya no tienen perfil de comprador
+
+- **Adam:** «Una cuenta admin no debería tener perfil de comprador». Aplica a admin, súper admin, gerente, finanzas, mercadotecnia, soporte y auditoría. Promotor, taquilla y puerta lo conservan.
+- **iPhone y Android:** `perfilesDisponibles` ya no lo ofrece. Quien traía guardado el de comprador abre en Administración al actualizar. Quien además vende o escanea sigue eligiendo al entrar entre Administración, Taquilla y Puerta.
+- **Capturas revisadas (52317018839 y 52317086300):** el teclado al cancelar un evento, el evento recién creado, «Anular venta» y la columna fija de iPad quedaron bien.
+- **Verificación:** compila y pasa pruebas de Android (52349285806) y iPhone (52349276600).
+- **TestFlight:** Adam dijo «Si sube» a esta versión, solo para su TestFlight.
+- **Paridad:** Web no aplica (la tienda y el panel son sitios aparte) · API no cambia · Android hecho · iOS hecho.
+
 ## 28-12-2026 18:16 UTC · claude-code (hilo de la tienda y el panel) · dos detalles de la compra y periodos iguales en el panel
 
 - **Compra, también en la tienda actual** (`7620f119`): en teléfono el nombre de la zona se lee completo y la cantidad baja junto al total; el aviso «Lugares apartados» tiene su propio renglón y ya no tapa volver, evento ni Plano/3D. Visto en pantalla a 390 y 1366, apartando y regresando al mapa.

@@ -86,13 +86,14 @@ private let accesoAdmin = """
 final class SesionTests: XCTestCase {
 
     /// Una sesión nueva con su almacén en memoria y su propio UserDefaults vacío.
-    private func crear(almacen: AlmacenMemoria = AlmacenMemoria()) -> (SessionStore, AlmacenMemoria) {
+    private func crear(almacen: AlmacenMemoria = AlmacenMemoria(), perfilGuardado: String? = nil) -> (SessionStore, AlmacenMemoria) {
         ProtocoloFalso.reiniciar()
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [ProtocoloFalso.self]
         let nombre = "BlackTicketPruebas"
         let defaults = UserDefaults(suiteName: nombre) ?? .standard
         defaults.removePersistentDomain(forName: nombre)
+        if let perfilGuardado { defaults.set(perfilGuardado, forKey: "perfilElegido") }
         let sesion = SessionStore(
             almacen: almacen,
             defaults: defaults,
@@ -250,6 +251,23 @@ final class SesionTests: XCTestCase {
 
         sesion.elegirPerfil(.promotor)
         XCTAssertEqual(sesion.perfilActivo, .taquilla, "un admin no puede abrir la interfaz de promotor")
+
+        sesion.elegirPerfil(.comprador)
+        XCTAssertEqual(sesion.perfilActivo, .taquilla, "ni la de comprador")
+    }
+
+    /// Quien administra y traía guardado el perfil de comprador de una versión anterior abre en Admin, sin preguntarle nada.
+    func testElPerfilDeCompradorGuardadoPorUnAdminVuelveAAdmin() throws {
+        let almacen = AlmacenMemoria()
+        almacen.guardarTexto("tok-1", clave: "accessToken")
+        let u = Usuario(id: "u1", email: "jefe@ejemplo.com", role: "ADMIN")
+        almacen.guardar(try JSONEncoder().encode(u), clave: "usuario")
+
+        let (sesion, _) = crear(almacen: almacen, perfilGuardado: "COMPRADOR")
+
+        XCTAssertEqual(sesion.perfilElegido, .comprador)
+        XCTAssertEqual(sesion.perfilActivo, .admin)
+        XCTAssertFalse(sesion.debeElegirPerfil)
     }
 
     func testUnCompradorNoPuedeAbrirOtraInterfaz() async throws {

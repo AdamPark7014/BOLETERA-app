@@ -93,15 +93,14 @@ fun perfilDe(role: String?): Perfil = when (role?.uppercase()) {
  * que el menú. Regla de Adam (20-12-2026): solo se ofrece un modo al que la cuenta SÍ puede entrar, y ninguno
  * termina en error. Los de trabajo (Admin, Promotor, Taquilla, Puerta) siguen los permisos del API: admin y
  * súper admin venden y escanean; el gerente de recinto vende; solo el cajero de taquilla también escanea
- * (access GATE_ROLES). Comprador lo tiene cualquier cuenta: la cartelera y los boletos propios no piden rol
- * (probado con las siete cuentas de la demo: `orders/mine`, `tickets/transfer/mine`, `season/mine`,
- * `resale/mine`, `discovery/events` y `me/favorites` responden 200 a todas), y va siempre al final.
+ * (access GATE_ROLES). Comprador va al final y lo tienen todas menos las de administración: «Una cuenta admin no
+ * debería tener perfil de comprador» (Adam, 28-12-2026). Quien lo traía guardado abre en Admin al actualizar.
  */
 fun perfilesDisponibles(role: String?): List<Perfil> {
     val modulos = modulosDe(role)
     val deTrabajo = listOf(Perfil.ADMIN, Perfil.PROMOTOR, Perfil.TAQUILLA, Perfil.PUERTA)
         .filter { modo -> modulos.any { it.startsWith("${modo.name.lowercase()}.") } }
-    return deTrabajo + Perfil.COMPRADOR
+    return if (perfilDe(role) == Perfil.ADMIN) deTrabajo.ifEmpty { listOf(Perfil.ADMIN) } else deTrabajo + Perfil.COMPRADOR
 }
 
 /**
@@ -109,7 +108,7 @@ fun perfilesDisponibles(role: String?): List<Perfil> {
  * promotor o quien solo escanea entran directo a lo suyo. `elegido` = el perfil que ya había escogido.
  */
 fun debeElegirPerfil(role: String?, elegido: Perfil?): Boolean =
-    elegido == null && perfilDe(role) == Perfil.ADMIN && perfilesDisponibles(role).count { it != Perfil.COMPRADOR } > 1
+    elegido == null && perfilDe(role) == Perfil.ADMIN && perfilesDisponibles(role).size > 1
 
 /**
  * ¿Puede esta cuenta borrarse sola desde la app del comprador? Solo la que es de comprador de verdad. Las del

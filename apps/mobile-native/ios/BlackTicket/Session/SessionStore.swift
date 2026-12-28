@@ -198,7 +198,7 @@ final class SessionStore {
     /// un promotor o quien solo escanea entran directo a lo suyo.
     var debeElegirPerfil: Bool {
         guard estaAutenticado, perfilElegido == nil, perfilDe(rol) == .admin else { return false }
-        return perfilesAlcanzables.filter { (p: Perfil) -> Bool in p != .comprador }.count > 1
+        return perfilesAlcanzables.count > 1
     }
 
     /// Rutas del comprador (cartelera, compra, reventa, cartera) ya atadas a esta sesión.
