@@ -159,7 +159,7 @@ internal fun HojaEnviarBoletos(vm: TaquillaViewModel, envio: EnvioDeBoletos) {
         onCerrar = vm::cerrarEnvio,
         pie = { BotonContorno("Cerrar", vm::cerrarEnvio) },
     ) {
-        Texto("Enviar boletos", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
+        Texto("Enviar o imprimir", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
         if (envio.folio.isNotBlank()) Folio(envio.folio, Modifier.fillMaxWidth(), color = piel.tintaSuave, peso = FontWeight.Normal)
         Spacer(Modifier.height(10.dp))
         when (val r = envio.recibo) {
@@ -176,7 +176,16 @@ internal fun HojaEnviarBoletos(vm: TaquillaViewModel, envio: EnvioDeBoletos) {
                         color = piel.tintaSuave,
                         maxLineas = 2,
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(12.dp))
+                    BotonContorno(
+                        "Imprimir",
+                        onClick = {
+                            vm.impresion.abrir(OrdenParaImprimir(envio.orderId, recibo.boletos.size))
+                            imprimir = true
+                        },
+                        icono = Ph.Ticket,
+                    )
+                    Spacer(Modifier.height(16.dp))
                     // Una línea que dice qué lleva el mensaje y por qué (el código de 6 dígitos va al correo de la venta).
                     Texto(notaDelEnlace(correoDeLaOrden, enlace != null), color = piel.tintaSuave)
                     if (!tieneCorreo) {
@@ -243,15 +252,6 @@ internal fun HojaEnviarBoletos(vm: TaquillaViewModel, envio: EnvioDeBoletos) {
                             fallo = if (ok) null else "No hay una app para compartir."
                         },
                         icono = Ph.Export,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    BotonContorno(
-                        "Imprimir",
-                        onClick = {
-                            vm.impresion.abrir(OrdenParaImprimir(envio.orderId, recibo.boletos.size))
-                            imprimir = true
-                        },
-                        icono = Ph.Ticket,
                     )
                     fallo?.let { Texto(it, color = piel.peligro, modifier = Modifier.padding(top = 10.dp)) }
                 }

@@ -2321,7 +2321,7 @@ def taquilla(p: Pantalla) -> None:
             p.omitir("cobro-mixto-a-efectivo", f"el total tardó {time.time() - desde:.0f} s en volver al pasar de Mixto a Efectivo", foto)
         p.captura("taquilla-exito", ["COBRADO", "Nueva venta", "Cobrado", "Folio"], t=60, extra_espera=1)
         p.bajar(0.5)
-        p.captura("taquilla-exito-abajo", ["Nueva venta", "Enviar boletos al cliente", "Entregar boletos", "Folio"], t=10)
+        p.captura("taquilla-exito-abajo", ["Nueva venta", "Enviar o imprimir boletos", "Entregar boletos", "Folio"], t=10)
         imprimir_desde_el_exito(p)
         p.tocar_si_hay("Nueva venta")
         time.sleep(2)
@@ -2578,7 +2578,7 @@ def taquilla(p: Pantalla) -> None:
 
     with Paso(p, "entrar-gerente"):
         entrar(p, "gerente", modo="Taquilla")
-    impresoras(p, lambda: pestana(p, "Perfil", ["Tu turno", "Mi cuenta", "Cerrar sesión"], t=20))
+    impresoras(p, lambda: p.tocar_nodo(avatar(p)))  # sin turno no hay barra: el Perfil se abre con el avatar
 
 
 # ---------------------------------------------------------------------------------------------------------------------

@@ -4,6 +4,7 @@ La siembra da de alta «Caja 1» en 10.0.2.2:9100, que desde el emulador es esta
 """
 from __future__ import annotations
 
+import re
 import socket
 import threading
 import time
@@ -46,13 +47,13 @@ class Impresora:
 
 
 def imprimir_desde_el_exito(p: Pantalla) -> None:
-    """Desde la pantalla de éxito: «Enviar boletos al cliente» → «Imprimir». Sale en papel y después falla con la impresora apagada."""
+    """Desde la pantalla de éxito: «Enviar o imprimir boletos» → «Imprimir». Sale en papel y después falla con la impresora apagada."""
     with Paso(p, "imprimir"):
         impresora = Impresora()
         try:
-            n = p.buscar_bajando("Enviar boletos al cliente", ymin=0.1, ymax=0.9)
+            n = p.buscar_bajando("Enviar o imprimir boletos", ymin=0.1, ymax=0.9)
             if n is None:
-                raise RuntimeError("no vi «Enviar boletos al cliente»")
+                raise RuntimeError("no vi «Enviar o imprimir boletos»")
             p.tocar_nodo(n)
             p.esperar(["Otra app", "Enviar por correo"], t=30)
             p.captura("enviar-boletos", ["Otra app", "Enviar por correo"], t=10, extra_espera=1)
@@ -61,7 +62,7 @@ def imprimir_desde_el_exito(p: Pantalla) -> None:
                 raise RuntimeError("no vi «Imprimir» en la hoja de enviar")
             p.tocar_nodo(n)
             p.captura("imprimir", ["Caja 1"], t=30, extra_espera=1)
-            p.tocar("Imprimir 1 boleto", t=10)
+            p.tocar(re.compile(r"^Imprimir \d+ boletos?$"), t=10)
             p.captura("imprimir-listo", ["Ya salió de la impresora"], t=40, extra_espera=1)
             if len(impresora.papeles) != 1:
                 p.omitir("imprimir-papel", f"llegaron {len(impresora.papeles)} papeles a la impresora de mentira", p.pantallazo())

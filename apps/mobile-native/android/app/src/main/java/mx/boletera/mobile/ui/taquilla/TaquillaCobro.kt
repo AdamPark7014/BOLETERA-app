@@ -863,7 +863,7 @@ private fun AccionesDeExito(onNueva: () -> Unit, onEntregar: (() -> Unit)?, onEn
     BotonGrande("Nueva venta", onClick = onNueva, alto = AlturaBotonPrincipal)
     if (onEnviar != null) {
         Spacer(Modifier.height(8.dp))
-        BotonContorno("Enviar boletos al cliente", onEnviar, color = piel.acento, icono = Ph.Export)
+        BotonContorno("Enviar o imprimir boletos", onEnviar, color = piel.acento, icono = Ph.Export)
     }
     if (onEntregar != null || onAnular != null) {
         Spacer(Modifier.height(8.dp))
