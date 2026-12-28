@@ -1049,6 +1049,7 @@ function CheckoutForm() {
 
   const showMsi = method === 'CARD' && msiConfig != null && payAmount >= msiConfig.minTotal;
   const msiPlans = msiConfig?.plans ?? [];
+  const correoListo = !validate('-', email, '').email;
   const zonasTexto = [
     ...seatInfo.groups.map((group) => group.zone),
     ...zoneLabels.map((z) => z.replace(/ ×\d+$/, '')),
@@ -1144,10 +1145,7 @@ function CheckoutForm() {
                 />
               </svg>
               <span>
-                <small>
-                  <span className={p.relojLargo}>Tiempo para pagar</span>
-                  <span className={p.relojCorto}>Apartado</span>
-                </small>
+                <small>Te quedan</small>
                 <b>{expired ? '00:00' : formatCountdown(remain)}</b>
               </span>
             </div>
@@ -1300,11 +1298,21 @@ function CheckoutForm() {
                     />
                   </div>
                 ) : null}
-                <p className={p.destino}>
-                  <Icono nombre="paloma" tam={18} />
-                  {cuenta
-                    ? 'Tus boletos aparecerán en Mis boletos.'
-                    : 'Tu orden queda ligada a este correo.'}
+                {/* La paloma verde solo cuando ya hay un correo bien escrito: con el campo vacío no confirma nada. */}
+                <p className={p.destino} data-listo={cuenta || correoListo ? '' : undefined}>
+                  <Icono nombre={cuenta || correoListo ? 'paloma' : 'correo'} tam={18} />
+                  <span>
+                    {cuenta ? (
+                      'Tus boletos aparecerán en Mis boletos.'
+                    ) : correoListo ? (
+                      <>
+                        Tu orden queda ligada a {email.trim().split('@')[0]}
+                        <wbr />@{email.trim().split('@')[1]}
+                      </>
+                    ) : (
+                      'Tu orden queda ligada al correo que escribas.'
+                    )}
+                  </span>
                 </p>
               </section>
 

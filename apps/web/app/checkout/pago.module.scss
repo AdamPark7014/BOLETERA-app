@@ -338,8 +338,17 @@
   color: var(--tv-t2);
   font-size: 16px;
 
+  span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   svg {
     flex: none;
+    color: var(--tv-t2);
+  }
+
+  &[data-listo] svg {
     color: var(--tv-ok);
   }
 }
@@ -1243,12 +1252,16 @@
 
 // Desglose a la vista, paso y reloj con nombre: solo en la tienda en grande.
 .boletoLineas,
-.pasoCorto,
-.relojCorto.relojCorto {
+.pasoCorto {
   display: none;
 }
 
 :global(html[data-tienda='grande']) {
+  // Con cinco planes, el pago de contado va a todo lo ancho y los meses en renglones parejos.
+  .msiPlan:first-child:nth-last-child(odd) {
+    flex-basis: 100%;
+  }
+
   .resumen {
     display: none;
   }
@@ -1316,19 +1329,6 @@
   :global(html[data-tienda='grande']) {
     .reloj small {
       display: block;
-    }
-
-    .relojLargo.relojLargo {
-      display: none;
-    }
-
-    .relojCorto.relojCorto {
-      display: inline;
-    }
-
-    // Con cinco planes, el pago de contado va a todo lo ancho y los meses en parejas.
-    .msiPlan:first-child:nth-last-child(odd) {
-      flex-basis: 100%;
     }
   }
 }
