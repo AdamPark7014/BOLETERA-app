@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 27-12-2026 00:14 UTC · claude-code (hilo de caja) · Taquilla de iPhone con letra muy grande y acceso a la caja en teléfono
+
+- **Permiso de Adam:** «continúa mejorando todo visualmente y en funciones» (27-12, 21:05 UTC). En `main`, sin publicar ni mandar a tiendas.
+- **iPhone, letra máxima:** la hoja de Cobrar se salía por los dos lados. El tope de 235 % de la app no llegaba a las hojas; ahora se repite en la taquilla, y la pastilla «Caja abierta · hora» cede en vez de ensanchar la hoja.
+- **iPhone, al desplazar:** en Cobrar y en «Retomaste el turno» el texto pasaba por debajo del reloj; ahora se desvanece antes.
+- **Prueba de capturas:** con letra grande los toques del plano caían en «Ver el lugar en 3D», que se quedaba abierto; por eso salía «Cobrar no se puede pulsar». Era la prueba, no la app. Los toques ya se quedan dentro del plano.
+- **Caja de hoy en teléfono:** en la entrada, «En línea» queda en un renglón (medido a 320, 360, 375, 390, 430 y 820 sobre la página en vivo, sin desborde). Hasta 379 de ancho se quita la palabra «Taquilla» de la barra.
+- **Pruebas:** compila y pasan las pruebas de iPhone en GitHub (corrida 52178503048). Faltan las capturas nuevas de iPhone.
+- **Android, letra al doble:** 34 capturas de la taquilla revisadas a ojo (corrida 52178949473). Se corrigen dos palabras partidas: «Cortesías» en Corte (va en un renglón propio) y «Actualizar» en Por entregar (con letra grande va el ícono). Compila y pasan las pruebas de Android (corrida 52181106197).
+
 ## 28-12-2026 00:20 UTC · claude-code (hilo de la tienda y el panel) · Segundo bloque: Reportes, Calendario, Eventos y ficha del panel; Artistas, ciudad y categoría de la tienda
 
 - **Panel nuevo (apagado), `8b636169`, `47b8b789`, `62a4fe7b`, `5e1b42d7`:** Calendario con el estado de cada evento en color; Reportes compara venta, órdenes y promedio contra el periodo anterior; Eventos dice «Urge vender» en vez de «Atrasado» y enseña los tres filtros en teléfono; la ficha dice cuántos boletos va arriba o abajo de lo esperado; en teléfono se enciende «Más» en Clientes, Calendario, Recintos y Reportes.

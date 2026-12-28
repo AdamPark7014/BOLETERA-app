@@ -324,6 +324,7 @@ struct V4TaqAvatar: View {
 /// «Caja abierta · 18:00»: el verde de las maquetas, con la hora en que se abrió el turno.
 struct V4TaqPildoraCaja: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
     let hora: String
 
     var body: some View {
@@ -339,7 +340,8 @@ struct V4TaqPildoraCaja: View {
         .padding(.horizontal, V4Espacio.s4)
         .frame(minHeight: 40)
         .background(Capsule(style: .continuous).fill(c.okBg))
-        .fixedSize(horizontal: true, vertical: false)
+        // Con letra muy grande cede y se encoge: fija, ensanchaba la hoja y la cortaba por los dos lados.
+        .fixedSize(horizontal: !tamanoLetra.isAccessibilitySize, vertical: false)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("taquilla.caja.abierta")
     }

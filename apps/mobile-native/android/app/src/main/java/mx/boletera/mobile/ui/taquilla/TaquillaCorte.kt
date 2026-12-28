@@ -226,7 +226,8 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
                 // con menos de 320 dp van uno sobre otro, cada uno a todo el ancho.
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val colorEnviar = if (vm.pendientes > 0) c.warn else c.tx
-                    if (maxWidth >= 320.dp) {
+                    // El mínimo crece con la letra: con la del sistema al doble, en teléfono también se partía.
+                    if (maxWidth >= 320.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             ConteoConIcono("cortesia", "Cortesías", r.cortesias.toString(), c.tx, Modifier.weight(1f))
                             ConteoConIcono("entregar", "Por enviar", vm.pendientes.toString(), colorEnviar, Modifier.weight(1f))

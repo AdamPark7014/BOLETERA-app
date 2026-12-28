@@ -234,6 +234,8 @@ struct TaquillaCobroHoja: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) { barraConfirmar }
+        // Al desplazar, el total no debe quedar debajo del reloj.
+        .scrimBarraEstado()
     }
 
     /// Maqueta 08: «Cobrar» a la izquierda y, a la derecha, la caja abierta con la hora en que se abrió el turno. «Volver a la venta»

@@ -37,6 +37,8 @@
 }
 
 .chip {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -48,6 +50,24 @@
   font-size: 16px;
   line-height: 20px;
   letter-spacing: 0.02em;
+}
+
+// Teléfono: logo, «Taquilla», hora y «En línea» en un renglón sin partirse.
+@media (max-width: 430px) {
+  .bar {
+    gap: 10px;
+    padding-inline: 16px;
+  }
+
+  .chip {
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width: 379px) {
+  .barLabel {
+    display: none;
+  }
 }
 
 .dotOn,

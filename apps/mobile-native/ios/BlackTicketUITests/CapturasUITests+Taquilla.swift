@@ -279,7 +279,15 @@ extension CapturasUITests {
                 capturarSiCambio("asientos-plano-acercado", motivo: "el plano no se acercó al tocar la zona", nota: "acercado a los asientos de la zona tocada")
             }
             for (x, y) in puntos {
-                app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
+                // Solo dentro del plano: con letra grande el plano empieza más abajo y el toque caía en «Ver el lugar en 3D», que se
+                // quedaba abierto y dejaba sin probar los cobros (corrida 52158854818).
+                let ventana: CGRect = app.windows.firstMatch.frame
+                let punto = CGPoint(x: ventana.width * x, y: ventana.height * y)
+                if lienzo.exists, !lienzo.frame.insetBy(dx: 4, dy: 4).contains(punto) {
+                    lienzo.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y + 0.08)).tap()
+                } else {
+                    app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
+                }
                 pausa(0.9)
                 if usar.exists && usar.isEnabled { elegido = true; break }
             }

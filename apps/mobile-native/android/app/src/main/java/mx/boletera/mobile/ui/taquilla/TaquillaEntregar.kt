@@ -247,7 +247,12 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                                         Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).tocable("Actualizar la lista") { vm.cargarPorEntregar() },
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Text("Actualizar", color = c.goldText, style = V4Letra.Strong, modifier = Modifier.padding(horizontal = 8.dp))
+                                        // Con letra grande la palabra no cabe junto al título y se partía («Actuali / zar»): va el ícono.
+                                        if (LocalDensity.current.fontScale >= 1.3f) {
+                                            V4Icono(V4GlEquipo.ArrowClockwiseBold, c.goldText, tam = 24.dp)
+                                        } else {
+                                            Text("Actualizar", color = c.goldText, style = V4Letra.Strong, modifier = Modifier.padding(horizontal = 8.dp))
+                                        }
                                     }
                                 }
                             }

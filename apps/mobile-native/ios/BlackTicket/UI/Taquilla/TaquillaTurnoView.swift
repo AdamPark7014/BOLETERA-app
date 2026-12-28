@@ -71,6 +71,7 @@ struct TaquillaRetomadoHoja: View {
         }
         .background(piel.fondo.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) { barra }
+        .scrimBarraEstado()
         .presentationDetents([.large])
         .taquillaHojaAlta()
         .presentationDragIndicator(.visible)

@@ -51,7 +51,8 @@ private struct TaquillaLetraQuiosco: ViewModifier {
     func body(content: Content) -> some View {
         // «Tableta» = un iPad con ancho regular. Un iPhone Max acostado también es «regular» de ancho: no cuenta.
         let tableta: Bool = UIDevice.current.userInterfaceIdiom == .pad && claseHorizontal == .regular
-        content.dynamicTypeSize(TaquillaQuiosco.letraMinimaDinamica(tableta: tableta)...DynamicTypeSize.accessibility5)
+        // El tope de 235 % de `BlackTicketApp` no llega a las hojas (toman la letra del sistema): aquí se repite.
+        content.dynamicTypeSize(TaquillaQuiosco.letraMinimaDinamica(tableta: tableta)...DynamicTypeSize.accessibility3)
     }
 }
 
