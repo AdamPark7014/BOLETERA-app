@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 18:36 UTC · claude-code (hilo de caja) · 2c93a22f visto en fotos
+
+- Corrida 52356080952 en verde. Vistas las fotos en claro a 1180 y en oscuro a 820: las filas A y B se ven completas sin bajar (la C asoma) y el folio de la venta va en un renglón. No se revisaron a ojo los demás tamaños de esta corrida.
+- El CI de 2c93a22f se canceló por el push siguiente; el de 473bce49 (52356264230), que lo incluye, terminó en verde.
+- **Web:** hecho, con la caja nueva apagada. **Android e iOS:** no aplica, son ajustes de la pantalla web.
+- **Falta:** el sí de Adam para publicar lo que hay en main después de 6bd3dc0a, con los dos arreglos de la compra de 7620f119.
+
 ## 28-12-2026 18:29 UTC · claude-code (hilo de la app móvil) · Las cuentas de administración ya no tienen perfil de comprador
 
 - **Adam:** «Una cuenta admin no debería tener perfil de comprador». Aplica a admin, súper admin, gerente, finanzas, mercadotecnia, soporte y auditoría. Promotor, taquilla y puerta lo conservan.
