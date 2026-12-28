@@ -1710,3 +1710,47 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     }
   }
 }
+
+.bts .ritmo-c .lectura {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  b {
+    font: 700 18px/24px var(--f-display);
+  }
+
+  span {
+    color: var(--tx-3);
+  }
+}
+
+// La portada de la ficha en el teléfono: el nombre a lo ancho y más bajo, para que la venta quepa en la primera pantalla.
+@media (max-width: 599px) {
+  .bts .ficha .hero {
+    min-height: 208px;
+
+    // El nombre pasa por encima de la foto: se desvanece más para que siempre se lea.
+    .foto {
+      opacity: 0.8;
+      -webkit-mask-image: linear-gradient(90deg, transparent 15%, #000 110%);
+      mask-image: linear-gradient(90deg, transparent 15%, #000 110%);
+    }
+
+    .tx {
+      max-width: 92%;
+      padding-top: 64px;
+    }
+
+    h1,
+    h1.largo {
+      font-size: 24px;
+      line-height: 28px;
+    }
+
+    h1.muy-largo {
+      font-size: 20px;
+      line-height: 25px;
+    }
+  }
+}

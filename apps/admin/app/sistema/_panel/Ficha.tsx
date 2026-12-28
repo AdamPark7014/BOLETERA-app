@@ -1078,6 +1078,12 @@ function Ritmo({
     .join('');
   const ult = { x: x(dias.at(-1)!), y: y(curva.at(-1) ?? 0) };
   const sinEsperado = !creado;
+  // La lectura en palabras: cuánto se lleva contra la línea punteada, a hoy.
+  const llevados = curva.at(-1) ?? 0;
+  const deberia = Math.round(
+    Math.min(1, Math.max(0, (ms(dias.at(-1)!) - desde) / (hasta - desde))) * total
+  );
+  const dif = llevados - deberia;
   return (
     <section className="card ritmo-c">
       <div className="r1">
@@ -1093,6 +1099,20 @@ function Ritmo({
           )}
         </span>
       </div>
+      <p className="lectura">
+        <b>
+          {sinEsperado
+            ? `${ENTERO.format(llevados)} de ${ENTERO.format(total)} boletos`
+            : dif === 0
+              ? 'Al ritmo esperado'
+              : `${ENTERO.format(Math.abs(dif))} ${Math.abs(dif) === 1 ? 'boleto' : 'boletos'} ${dif > 0 ? 'arriba' : 'abajo'} de lo esperado`}
+        </b>
+        {sinEsperado ? null : (
+          <span>
+            Llevas {ENTERO.format(llevados)}; a hoy se esperaban {ENTERO.format(deberia)}.
+          </span>
+        )}
+      </p>
       <svg
         viewBox={`0 0 ${ancho} ${alto}`}
         role="img"

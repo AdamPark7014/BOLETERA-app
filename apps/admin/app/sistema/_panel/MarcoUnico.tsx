@@ -66,7 +66,13 @@ export default function MarcoUnico({
     (conPestanas
       ? base.find((b) => b.soloLateral && pestanas.some((h) => h.href.split('?')[0] === b.href))
       : undefined);
-  const barra = modulo ? base.map((b) => ({ ...b, activo: b === modulo })) : base;
+  // En el teléfono esos módulos viven en «Más»: ahí se enciende «Más» (con barra lateral, <Marco> deja solo el módulo).
+  const barra = modulo
+    ? base.map((b) => ({
+        ...b,
+        activo: b === modulo || (!!modulo.soloLateral && b.glifo === 'squares-four'),
+      }))
+    : base;
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
