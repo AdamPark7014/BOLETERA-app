@@ -1894,6 +1894,16 @@
     height: var(--ctl);
   }
 
+  // Monitor: una zona de pocas filas usa el lugar que le sobra; tocar una butaca de 56 falla menos.
+  @media (min-width: 1366px) and (min-height: 800px) {
+    .butacas.amplia .bt {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      font-size: 18px;
+    }
+  }
+
   .lateral a.it {
     height: 48px;
   }

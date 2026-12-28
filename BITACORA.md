@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 17:56 UTC · claude-code (hilo de caja) · caja nueva: tres arreglos vistos en las fotos de 52332771360
+
+- **Vender (monitor desde 1366×800):** si la zona tiene cinco filas o menos y cabe entera, la butaca mide 56. `Butacas` solo pone la clase `amplia`; el tamaño lo da la caja, así que el panel no cambia.
+- **Corte:** piezas y suma van juntas a la derecha; en angosto la suma dice «= $500» para no parecer el billete repetido.
+- **Entregar (tableta):** la lista va sin el círculo de iniciales, para que el folio y «3 boletos» quepan en un renglón.
+- **Buscar:** las cifras del turno van a la izquierda y ocupan menos alto.
+- **Falta:** ver las fotos de esta versión. La caja nueva sigue apagada; nada de esto está publicado.
+
 ## 28-12-2026 17:55 UTC · claude-code (hilo de caja) · publicada 6bd3dc0a
 
 - **Permiso de Adam (28-12, 17:27 UTC):** «Si publícalo y luego continúa mejorando vale», con la excepción de que el panel aún no llega a 10.

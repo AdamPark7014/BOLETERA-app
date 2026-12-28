@@ -66,12 +66,14 @@ export function Butacas({
   const total = columnasDe(filas);
   const caja = useRef<HTMLDivElement>(null);
   const [caben, setCaben] = useState(6);
+  const [ancho, setAncho] = useState(0);
   const [inicio, setInicio] = useState<number | null>(null);
 
   useEffect(() => {
     const el = caja.current;
     if (!el) return undefined;
     const medir = () => {
+      setAncho(el.clientWidth);
       // La butaca ya pintada manda (la caja las agranda a 48); sin ninguna, la medida de la base.
       const lado = el.querySelector<HTMLElement>('.bt')?.offsetWidth || ladoButaca();
       // La letra de la fila (24) y sus dos huecos de 8.
@@ -107,6 +109,8 @@ export function Butacas({
     setInicio(acotarInicio(desde + dir * Math.max(1, ventana - 2), total, ventana));
   const centro = (ventana - 1) / 2;
   const medio = Math.max(1, ventana / 2);
+  // Zona chica con lugar de sobra: quien la monta puede pintar la butaca de 56 (cabe entera, así que no abre ventanas).
+  const amplia = filas.length <= 5 && ancho > 0 && 24 + total * 64 <= ancho;
 
   return (
     <div className="butacas-z">
@@ -141,7 +145,7 @@ export function Butacas({
       <div className="hacia" aria-hidden="true">
         ESCENARIO
       </div>
-      <div className="butacas" ref={caja}>
+      <div className={amplia ? 'butacas amplia' : 'butacas'} ref={caja}>
         {filas.map((f) => (
           <div className="r" key={f.fila}>
             <em>{f.fila}</em>
