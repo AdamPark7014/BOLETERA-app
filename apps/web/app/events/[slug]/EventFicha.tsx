@@ -48,6 +48,7 @@ import {
   type DatosFicha,
 } from '@/components/grande/ficha/Secciones';
 import type { FichaGrande } from '@/components/grande/ficha/tipos';
+import { colorDe } from '@/components/grande/nombres';
 import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 
 export type OfertaFicha = {
@@ -469,7 +470,7 @@ export function EventFicha(p: EventFichaProps) {
   return (
     <TiendaRaiz tono={tono}>
       <div
-        className={f.pagina}
+        className={grande ? `${f.pagina} ${colorDe(category ?? '')}` : f.pagina}
         data-barra={canBuy && barraVisible ? 'si' : undefined}
         data-ficha-grande={grande ? '' : undefined}
       >
@@ -514,7 +515,7 @@ export function EventFicha(p: EventFichaProps) {
             hora={unirConPunto([
               `${horaCorta(startsAt, zona)}\u00a0h`,
               nota,
-              doors && `Puertas ${doors}`,
+              doors && `Puertas\u00a0${doors}`,
             ])}
             lugar={[venueName, venueCity].filter(Boolean).join(', ')}
             edad={edadChip}

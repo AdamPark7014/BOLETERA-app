@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { SiteHeader } from '@/components/SiteHeader';
 import { EventGrid } from '@/components/home/EventGrid';
 import type { CardEvent } from '@/components/home/EventCard';
@@ -7,6 +8,7 @@ import { api } from '@/lib/api';
 import { onePerEvent } from '@/lib/event-dates';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
+import { tiendaGrande } from '@/lib/tienda/interruptor';
 
 export const revalidate = 30;
 
@@ -24,6 +26,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * llevaba a ningún lado (auditoría de procesos, 20-12-2026).
  */
 export default async function EventsPage() {
+  // En la tienda en grande la cartelera completa es el buscador sin filtros.
+  if (await tiendaGrande()) redirect('/buscar');
   let events: CardEvent[] = [];
   let failed = false;
   try {

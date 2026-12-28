@@ -1,40 +1,47 @@
 /* Un color por categoría, para que la tienda no sea solo negro y oro. El oro queda para comprar; el color dice qué
    clase de evento es, igual en la portada, las listas, el calendario y la ficha.
-   --k: letra y dibujo sobre negro (7:1 o más) · --k1 → --k2: relleno, siempre con letra blanca (4.5:1 o más). */
-.btg .k-conciertos {
-  --k: #8fb8ff;
-  --k1: #1d4ed8;
-  --k2: #10276f;
+   --cat: letra y dibujo sobre negro (7:1 o más) · --cat-1 → --cat-2: relleno, siempre con letra blanca (4.5:1 o más). */
+.btg .k-conciertos,
+[data-ficha-grande].k-conciertos {
+  --cat: #8fb8ff;
+  --cat-1: #1d4ed8;
+  --cat-2: #10276f;
 }
-.btg .k-teatro {
-  --k: #ff9db0;
-  --k1: #be123c;
-  --k2: #5b0b22;
+.btg .k-teatro,
+[data-ficha-grande].k-teatro {
+  --cat: #ff9db0;
+  --cat-1: #be123c;
+  --cat-2: #5b0b22;
 }
-.btg .k-deportes {
-  --k: #7fe0a4;
-  --k1: #15803d;
-  --k2: #0a4021;
+.btg .k-deportes,
+[data-ficha-grande].k-deportes {
+  --cat: #7fe0a4;
+  --cat-1: #15803d;
+  --cat-2: #0a4021;
 }
-.btg .k-comedia {
-  --k: #ffd05c;
-  --k1: #a15c07;
-  --k2: #4f2c04;
+.btg .k-comedia,
+[data-ficha-grande].k-comedia {
+  --cat: #f2a6ee;
+  --cat-1: #a21c8f;
+  --cat-2: #4d0b45;
 }
-.btg .k-familiar {
-  --k: #5fdbe0;
-  --k1: #0e7490;
-  --k2: #07394a;
+.btg .k-familiar,
+[data-ficha-grande].k-familiar {
+  --cat: #5fdbe0;
+  --cat-1: #0e7490;
+  --cat-2: #07394a;
 }
-.btg .k-festivales {
-  --k: #ffa776;
-  --k1: #c2410c;
-  --k2: #5e1f08;
+.btg .k-festivales,
+[data-ficha-grande].k-festivales {
+  --cat: #ffa776;
+  --cat-1: #c2410c;
+  --cat-2: #5e1f08;
 }
-.btg .k-otras {
-  --k: #e2bd70;
-  --k1: #6b4c17;
-  --k2: #33240b;
+.btg .k-otras,
+[data-ficha-grande].k-otras {
+  --cat: #e2bd70;
+  --cat-1: #6b4c17;
+  --cat-2: #33240b;
 }
 
 /* Los puntos del calendario y su leyenda. */
@@ -48,7 +55,7 @@
   background: #7fe0a4;
 }
 .btg .d-comedia {
-  background: #ffd05c;
+  background: #e879e0;
 }
 .btg .d-familiar {
   background: #5fdbe0;
@@ -59,10 +66,10 @@
 
 /* ------------------------------------------------------------ fichas de categoría: llenas de su color */
 .btg .cat[class*='k-'] {
-  border-color: color-mix(in srgb, var(--k) 38%, transparent);
+  border-color: color-mix(in srgb, var(--cat) 38%, transparent);
   background:
     radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / 16%), transparent 58%),
-    linear-gradient(150deg, var(--k1), var(--k2));
+    linear-gradient(150deg, var(--cat-1), var(--cat-2));
 }
 .btg .cat[class*='k-'] p {
   color: rgb(255 255 255 / 92%);
@@ -76,34 +83,38 @@
   --ic-cara: #fff;
   --ic-canto: rgb(0 0 0 / 45%);
   border-color: rgb(255 255 255 / 34%);
-  background: linear-gradient(150deg, var(--k1), var(--k2));
+  background: linear-gradient(150deg, var(--cat-1), var(--cat-2));
 }
 
 /* ------------------------------------------------------------ tarjetas de evento */
 .btg :is(.l-card, .pre-c, .cartel)[class*='k-'] {
-  border-color: color-mix(in srgb, var(--k1) 62%, var(--line));
-  background: linear-gradient(180deg, var(--bg1) 30%, color-mix(in srgb, var(--k1) 34%, #0d0d10));
+  border-color: color-mix(in srgb, var(--cat-1) 62%, var(--line));
+  background: linear-gradient(
+    180deg,
+    var(--bg1) 30%,
+    color-mix(in srgb, var(--cat-1) 34%, #0d0d10)
+  );
 }
 .btg :is(.fila, .ul, .l-fila)[class*='k-'] {
-  border-color: color-mix(in srgb, var(--k1) 50%, var(--line));
-  background: linear-gradient(90deg, color-mix(in srgb, var(--k1) 30%, #0d0d10), var(--bg1) 62%);
+  border-color: color-mix(in srgb, var(--cat-1) 50%, var(--line));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cat-1) 30%, #0d0d10), var(--bg1) 62%);
 }
 .btg [class*='k-'] .l-cat,
 .btg .cartel[class*='k-'] .arte > span:not(.foto) {
-  color: var(--k);
+  color: var(--cat);
 }
 .btg [class*='k-'] :is(.l-cat, .kicker, .ev-ruta) .ic {
-  --ic-cara: var(--k);
-  --ic-canto: var(--k2);
+  --ic-cara: var(--cat);
+  --ic-canto: var(--cat-2);
 }
 .btg [class*='k-'] > .slide-txt .kicker,
 .btg .l-hero[class*='k-'] .kicker {
-  color: var(--k);
+  color: var(--cat);
 }
 /* El día, en una placa del color de la categoría. */
 .btg [class*='k-'] :is(.l-dia, .fecha-b) {
   border-color: rgb(255 255 255 / 30%);
-  background: linear-gradient(150deg, var(--k1), var(--k2));
+  background: linear-gradient(150deg, var(--cat-1), var(--cat-2));
   color: #fff;
 }
 .btg [class*='k-'] :is(.l-dia, .fecha-b) small {
@@ -111,21 +122,15 @@
 }
 @media (hover: hover) {
   .btg :is(.l-card, .pre-c, .cartel, .fila, .ul, .cat)[class*='k-']:hover {
-    border-color: var(--k);
-    box-shadow: 0 18px 40px -22px var(--k1);
+    border-color: var(--cat);
+    box-shadow: 0 18px 40px -22px var(--cat-1);
   }
 }
 
 /* ------------------------------------------------------------ encabezados: la luz del color cae sobre la página */
 .btg .l-hero[class*='k-'] {
-  background:
-    radial-gradient(
-      90% 140% at 100% 0%,
-      color-mix(in srgb, var(--k) 26%, transparent),
-      transparent 56%
-    ),
-    linear-gradient(115deg, var(--k1), var(--k2) 58%, #0b0b0e);
-  border-bottom-color: color-mix(in srgb, var(--k) 34%, transparent);
+  background: linear-gradient(115deg, var(--cat-1), var(--cat-2));
+  border-bottom-color: color-mix(in srgb, var(--cat) 34%, transparent);
 }
 .btg .l-hero[class*='k-'] :is(.l-bajada, .l-migas, .l-migas a) {
   color: rgb(255 255 255 / 92%);
@@ -163,6 +168,54 @@
 
 @media (prefers-contrast: more) {
   .btg :is(.l-card, .pre-c, .cartel, .fila, .ul)[class*='k-'] {
-    border-color: var(--k);
+    border-color: var(--cat);
   }
+}
+
+/* La foto que entra se funde sobre la que sale, que sigue entera debajo: la portada no se oscurece a medio cambio. */
+.btg .slide {
+  z-index: 0;
+  transition:
+    opacity 0s 0.9s,
+    visibility 0s 0.9s;
+}
+.btg .slide.activa {
+  z-index: 1;
+  transition: opacity 0.9s ease;
+}
+/* Al cambiar de evento en la portada, el nombre que sale se va antes de que entre el otro: nunca dos encimados. */
+.btg .slide .slide-txt {
+  opacity: 0;
+  transition: opacity 0.18s ease-out;
+}
+.btg .slide.activa .slide-txt {
+  opacity: 1;
+  transition: opacity 0.5s ease-in 0.3s;
+}
+
+/* ------------------------------------------------------------ ficha del evento */
+[data-ficha-grande][class*='k-'] .ev-gira {
+  color: var(--cat);
+}
+[data-ficha-grande][class*='k-'] .ev-hero .meta .ic,
+[data-ficha-grande][class*='k-'] .bgf-hechoIco {
+  --ic-cara: var(--cat);
+  --ic-canto: var(--cat-2);
+}
+[data-ficha-grande][class*='k-'] .bgf-pestanas a[aria-current] {
+  border-bottom-color: var(--cat);
+}
+[data-ficha-grande][class*='k-'] .bgf-hechos {
+  border-color: color-mix(in srgb, var(--cat-1) 60%, var(--line, #2a2a31));
+  background: linear-gradient(120deg, color-mix(in srgb, var(--cat-1) 34%, #0d0d10), #0f0f13);
+}
+[data-ficha-grande][class*='k-'] .bgf-persona {
+  border-color: color-mix(in srgb, var(--cat-1) 60%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--cat-1) 34%, #0d0d10), #0f0f13);
+}
+[data-ficha-grande][class*='k-'] .bgf-hechos > div {
+  background: none;
+}
+[data-ficha-grande][class*='k-'] .bgf-momentos li {
+  border-top-color: var(--cat);
 }

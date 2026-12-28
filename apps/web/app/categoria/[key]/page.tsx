@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { PaginaCategoria } from '@/components/grande/PaginaListas';
 import { Crumbs } from '@/components/Crumbs';
 import { SiteHeader } from '@/components/SiteHeader';
@@ -31,6 +31,23 @@ const CATEGORY_LABEL: Record<string, string> = {
 
 const ALLOWED = new Set(Object.keys(CATEGORY_LABEL));
 
+/** Como lo escribe la gente: `/categoria/conciertos` lleva a la página de la categoría, no a un error. */
+const EN_ESPANOL: Record<string, string> = {
+  CONCIERTO: 'MUSIC',
+  CONCIERTOS: 'MUSIC',
+  MUSICA: 'MUSIC',
+  DEPORTE: 'SPORTS',
+  DEPORTES: 'SPORTS',
+  TEATRO: 'THEATER',
+  COMEDIA: 'COMEDY',
+  FESTIVALES: 'FESTIVAL',
+  FAMILIAR: 'FAMILY',
+  FAMILIARES: 'FAMILY',
+  CONFERENCIAS: 'CONFERENCE',
+  TALLERES: 'WORKSHOP',
+  CINE: 'CINEMA',
+};
+
 export const revalidate = 30;
 
 export async function generateMetadata({
@@ -53,6 +70,8 @@ export async function generateMetadata({
 export default async function CategoriaPage({ params }: { params: Promise<{ key: string }> }) {
   const { key: raw } = await params;
   const key = raw.toUpperCase();
+  const enEspanol = EN_ESPANOL[key];
+  if (enEspanol) permanentRedirect(`/categoria/${enEspanol}`);
   if (!ALLOWED.has(key)) notFound();
   if (await tiendaGrande()) return <PaginaCategoria clave={key} />;
 

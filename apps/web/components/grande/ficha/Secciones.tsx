@@ -30,12 +30,12 @@ export type DatosFicha = {
   artistas: EnEscena[];
 };
 
+/** Lo que la ficha no ha dicho aún: el día, la hora y las puertas ya van en la portada y en «El recinto». */
 function hechosDe(d: DatosFicha, g_: FichaGrande): Hecho[] {
   const duracion = duracionTexto(g_.durationMinutes);
   const hora = `${fechaConAnio(d.startsAt, d.zona)}, ${horaCorta(d.startsAt, d.zona)}\u00a0h`;
   return [
-    { etiqueta: 'Inicio', valor: d.nota ? `${hora}\u00A0· ${d.nota}` : hora },
-    ...(d.puertas ? [{ etiqueta: 'Puertas', valor: d.puertas }] : []),
+    ...(d.nota ? [{ etiqueta: 'Inicio', valor: `${hora}\u00A0· ${d.nota}` }] : []),
     ...(duracion ? [{ etiqueta: 'Duración', valor: duracion }] : []),
     ...(d.genero ? [{ etiqueta: 'Género', valor: d.genero }] : []),
     ...(d.clasificacion ? [{ etiqueta: 'Clasificación', valor: d.clasificacion }] : []),
@@ -43,9 +43,9 @@ function hechosDe(d: DatosFicha, g_: FichaGrande): Hecho[] {
   ];
 }
 
-/** «Sobre el show» sale con descripción o con al menos dos datos además de la hora. */
+/** «Sobre el show» sale con descripción o con al menos dos datos. */
 const conShow = (d: DatosFicha, f: FichaGrande) =>
-  Boolean(d.descripcion) || hechosDe(d, f).length > 2;
+  Boolean(d.descripcion) || hechosDe(d, f).length > 1;
 
 export function PestanasFicha({
   datos,
