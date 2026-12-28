@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 03:40 UTC · claude-code (hilo de la tienda y el panel) · Color en la tienda y el panel, y módulos por perfil
+
+- **Pedido de Adam (28-12):** el perfil de admin «solo debe mostrar temas administrativos»; «todo se ve sin color»; módulos de entrada rápida, ni de más ni de menos, según el perfil.
+- **Panel nuevo (apagado), `dad18055`, `5ceda775` y el commit anterior a esta nota:** un color y un ícono por módulo (`app/sistema/_panel/color.scss`), «Más» ahora es «Módulos», «Vender» salió del panel. Lo que ve cada perfil sale de `packages/shared/src/modulos-por-perfil.ts`; el gerente de recinto consulta Equipo sin cambiarlo (permiso `team.view`).
+- **Tienda nueva (apagada), `2c2a7c88`, `5caab89d`:** un color por categoría (`public/tienda-grande/color.css`, clase `k-*` con `colorDe`), el oro queda para comprar; la portada cambia sin encimar nombres; `/events` lleva al buscador nuevo; `/categoria/conciertos` y demás nombres en español llevan a su página; la ficha no repite horarios.
+- **Pruebas locales:** tienda 284, panel 251, tipos limpios. Visto a ojo en 390 y 1366; el panel también en oscuro.
+- **Para probar en local:** compilar antes `packages/shared` (`pnpm --filter @boletera/shared build`); con la carpeta `dist` vieja fallan las pruebas de módulos.
+- **Pendiente:** ronda nueva de revisores y calificación; subir foto desde Artistas y Marca en la web. No se publicó ni se encendió nada.
+
 ## 28-12-2026 02:38 UTC · claude-code (hilo de la app móvil) · Android: acceso en vivo, apartados y reventa de cada evento
 
 - En «Gestionar» de un evento, Android gana lo que solo tenía iPhone: **Acceso en vivo** (cuántos entraron, por dónde; cada 15 s), **Apartados y cortesías** y **Reventa** (anuncios con su sobreprecio, aviso desde 20 %). Solo se mira, no cambia nada.
