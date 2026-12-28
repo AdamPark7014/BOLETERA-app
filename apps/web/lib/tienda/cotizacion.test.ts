@@ -17,7 +17,7 @@ test('precio base, cargo por servicio e IVA tal como los manda el API', () => {
     [
       ['base', '2 boletos · Platea baja', 3000, false],
       ['cargo', 'Cargo por servicio', 300, false],
-      ['iva', 'IVA', 48, false],
+      ['iva', 'IVA del cargo', 48, false],
     ]
   );
 });

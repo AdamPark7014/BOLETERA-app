@@ -1120,11 +1120,119 @@
 // Tienda en grande: un solo botón principal en toda la tienda, el dorado de la portada.
 :global(html[data-tienda='grande']) {
   .pagar:not(:disabled),
+  .pagarLado:not(:disabled),
   .barraBtn:not(:disabled) {
     background: linear-gradient(180deg, #f8e3aa 0%, #dcb86c 46%, #b88b3b 100%);
     color: #1a1205;
     box-shadow:
       0 14px 30px -14px rgb(220 184 108 / 70%),
       inset 0 1px 0 rgb(255 255 255 / 55%);
+  }
+}
+
+.vista.vista {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #f2c14e;
+  font-weight: 600;
+}
+
+:global(html:not([data-tienda='grande'])) .vista.vista {
+  color: var(--tv-gold-ink);
+}
+
+// La compra corta y el botón junto al total son de la tienda en grande; en la de siempre no se pintan.
+.corto,
+.pagarLado.pagarLado {
+  display: none;
+}
+
+@media (min-width: 1101px) {
+  :global(html[data-tienda='grande']) {
+    .boletoImg {
+      aspect-ratio: 16 / 7;
+    }
+
+    .boletoCuerpo {
+      padding-block: 20px;
+    }
+
+    .boletoPie {
+      padding-block: 20px 24px;
+    }
+
+    .pagarLado.pagarLado {
+      display: flex;
+    }
+
+    .pagar.pagar {
+      display: none;
+    }
+  }
+}
+
+@media (max-width: 1100px) {
+  :global(html[data-tienda='grande']) {
+    .corto {
+      display: grid;
+      gap: 6px;
+      padding: 20px 24px;
+      border: 1px solid var(--tv-line);
+      border-radius: 28px;
+      background: var(--tv-card);
+
+      h2 {
+        font: 800 20px / 1.2 var(--tv-f-d);
+        letter-spacing: -0.03em;
+        overflow-wrap: anywhere;
+      }
+
+      p {
+        color: var(--tv-t2);
+        font-size: 15px;
+        line-height: 1.4;
+      }
+
+      b {
+        font-size: 16px;
+        font-weight: 650;
+      }
+
+      .vista {
+        font-size: 15px;
+      }
+    }
+
+    .boletoCol {
+      display: none;
+    }
+  }
+}
+
+// Laptop baja: sin la nota del QR, el total y «Pagar» caben en la primera pantalla.
+@media (min-width: 1101px) and (max-height: 900px) {
+  :global(html[data-tienda='grande']) {
+    .boletoImg {
+      aspect-ratio: 16 / 5;
+    }
+
+    .boletoCuerpo {
+      padding-block: 16px;
+    }
+
+    .boletoDatos {
+      gap: 10px 20px;
+      margin-top: 12px;
+    }
+
+    .boletoPie {
+      gap: 12px;
+      padding-block: 16px 20px;
+
+      p {
+        display: none;
+      }
+    }
   }
 }

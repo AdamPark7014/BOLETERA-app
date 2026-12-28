@@ -1180,6 +1180,29 @@ function CheckoutForm() {
                 />
               ) : null}
 
+              {/* Teléfono y tableta: qué se compra, antes de pedir datos. En pantalla ancha lo dice el boleto. */}
+              <section className={p.corto} aria-label="Tu compra">
+                <h2>{cartItem?.eventTitle ?? 'Tu apartado'}</h2>
+                <p>
+                  {[fecha, hora ? `${hora} h` : null, cartItem?.venueName]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+                {[
+                  ...seatLines.lines,
+                  ...seatLines.others,
+                  ...(seatLabels.length ? [] : zoneLabels),
+                ].map((linea) => (
+                  <b key={linea}>{linea}</b>
+                ))}
+                {seatInfo.note ? (
+                  <span className={p.vista}>
+                    <Icono nombre="alerta" tam={16} />
+                    {seatInfo.note}
+                  </span>
+                ) : null}
+              </section>
+
               <section className={`${p.tarjeta} ${p.comprador}`} aria-labelledby="datos-title">
                 <h2 className={camposVisibles && !cuenta ? p.titulo : t.srOnly} id="datos-title">
                   Tus datos
@@ -1566,7 +1589,12 @@ function CheckoutForm() {
                       </div>
                     ) : null}
                   </dl>
-                  {seatInfo.note ? <p className={p.boletoNota}>{seatInfo.note}</p> : null}
+                  {seatInfo.note ? (
+                    <p className={`${p.boletoNota} ${p.vista}`}>
+                      <Icono nombre="alerta" tam={16} />
+                      {seatInfo.note}
+                    </p>
+                  ) : null}
                 </div>
                 <div className={p.corte} aria-hidden="true" />
                 <div className={p.boletoPie}>
@@ -1578,6 +1606,14 @@ function CheckoutForm() {
                     <span>Total</span>
                     <b>{pricing ? formatTicketAmount(payAmount) : '…'}</b>
                   </div>
+                  <button
+                    type="submit"
+                    form="form-pago"
+                    className={`${t.btn} ${t.lg} ${t.tinta} ${t.bloque} ${p.pagarLado}`}
+                    disabled={pagarDeshabilitado}
+                  >
+                    {loading ? 'Procesando…' : payLabel}
+                  </button>
                 </div>
               </div>
             </aside>

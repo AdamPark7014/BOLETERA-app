@@ -42,7 +42,15 @@ export function lineasDeCotizacion(
   if (cargo > 0)
     lineas.push({ clave: 'cargo', texto: 'Cargo por servicio', valor: cargo, informativa: false });
   const iva = monto(cotizacion.taxes);
-  if (iva > 0) lineas.push({ clave: 'iva', texto: 'IVA', valor: iva, informativa: false });
+  // Cuando el IVA es solo el del cargo se dice: suelto parecía el de toda la compra, mal calculado.
+  const soloDelCargo = cargo > 0 && Math.abs(iva - cargo * 0.16) < 0.015;
+  if (iva > 0)
+    lineas.push({
+      clave: 'iva',
+      texto: soloDelCargo ? 'IVA del cargo' : 'IVA',
+      valor: iva,
+      informativa: false,
+    });
   const descuento = monto(cotizacion.discount);
   if (descuento > 0)
     lineas.push({ clave: 'desc', texto: textoDescuento, valor: descuento, informativa: true });
