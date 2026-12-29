@@ -214,6 +214,13 @@ export function DateEditor({
         on={!form.hidden}
         onChange={(next) => set('hidden', !next)}
       />
+      {form.hidden ? (
+        <ToggleRow
+          label="Vender solo con el enlace"
+          on={form.linkOnly}
+          onChange={(next) => set('linkOnly', next)}
+        />
+      ) : null}
 
       {rescheduling ? (
         <Field

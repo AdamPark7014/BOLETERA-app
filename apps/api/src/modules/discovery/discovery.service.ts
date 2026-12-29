@@ -1,7 +1,11 @@
 import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { allInPrice, priceBreakdown, ratesFromSettings } from '../../common/pricing-rates';
 import { EventCategory, EventStatus, Prisma } from '@prisma/client';
-import { isPublicCatalogEvent, publicCatalogEventWhere } from '../../common/event-visibility';
+import {
+  isPublicCatalogEvent,
+  isUnlistedEvent,
+  publicCatalogEventWhere,
+} from '../../common/event-visibility';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { CATALOG_TTL_SECONDS, ReadCacheService } from '../../common/read-cache.service';
@@ -602,6 +606,8 @@ export class DiscoveryService {
       presale: presaleOf(event.salePhases, now),
       lowStock: lowStockOf(event.offers, zones, saleState),
       isSample: isSample(event),
+      /** Solo con enlace: la tienda no lo anuncia ni deja que los buscadores lo indexen. */
+      unlisted: isUnlistedEvent(event.metadata),
       /** Todas las fechas próximas de este evento, incluida esta; vacío si es fecha única. */
       dates: dates.length > 1 || dates.some((d) => d.id !== event.id) ? dates : [],
       /** Quién se presenta, en el orden del cartel. */

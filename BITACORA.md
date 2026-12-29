@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026, 15:35 (México) · claude-code (primera venta real) · Eventos «solo con enlace» (en main, sin publicar)
+
+- **Pedido:** Adam (29-12, 15:17): «Bueno continúa con todo porfa», sobre preparar un evento privado de 10 pesos para la primera venta real, que no salga en la cartelera pública.
+- **Lo que había:** una fecha fuera de la cartelera (`metadata.visibility = hidden`) también respondía 404 en su liga, así que no se podía comprar. No existía «privado pero comprable».
+- **Qué hay:** tercer valor `unlisted` en `apps/api/src/common/event-visibility.ts`. No sale en cartelera, buscador, buscador inteligente, «para ti» ni mapa del sitio (todos pasan por `publicCatalogEventWhere` o `isListedEvent`), pero la liga `/events/<slug>` abre y vende. La ficha manda `unlisted` y la tienda pone `noindex` a esa página.
+- **Panel:** en Fechas del evento, al apagar «Mostrar en la cartelera» aparece «Vender solo con el enlace» (`linkOnly` en el parche de la fecha). La fecha se etiqueta «Solo con enlace».
+- **Sin migración:** vive en `Event.metadata`, como `hidden`.
+- **Verificado:** jest de visibilidad, fechas, series y descubrimiento 85 de 85; tsc 0 en api, admin y web; eslint 0 en api y web (admin no tiene lint propio). **No se vio en pantalla**: Adam pidió trabajar sin servidores locales, así que el interruptor nuevo del panel y el `noindex` faltan por mirar antes de publicar (capataz pendiente para esa pantalla).
+- **Notado, no tocado:** `partners/partner-api.controller.ts` lista los eventos de la organización a sus integraciones sin filtro de visibilidad (tampoco respeta `hidden`).
+- **Pendiente:** crear el evento de 10 pesos en el servidor ya con esta versión publicada, y el sí de Adam para encender el cobro real. Receta en `C:\dev\.ai\conversaciones\black-ticket\PRIMERA-VENTA-REAL.md`.
+- **Paridad:** API y Web hechos. Android e iOS no aplica: leen la cartelera del mismo API y el evento ya no llega en sus listas.
 ## 29-12-2026 21:26 UTC · claude-code (hilo de caja) · Caja nueva: renglones enteros y menú con aire (en main, apagada, sin publicar)
 
 - **Adam (29-12 21:17 UTC):** «Bueno continúa con todo porfa». Sin servidor local: se miran fotos hechas en GitHub.

@@ -257,6 +257,26 @@ describe('updateDate', () => {
     expect(tx.offer.update).toHaveBeenCalledTimes(1);
   });
 
+  it('solo con enlace: fuera de la cartelera pero a la venta con su liga, y de vuelta', async () => {
+    const { service, tx } = setup();
+    await service.updateDate('org', 's1', 'ev1', { hidden: true, linkOnly: true });
+    expect(tx.event.update.mock.calls[0][0].data.metadata).toMatchObject({
+      visibility: 'unlisted',
+    });
+
+    // Apagar «solo con enlace» sin tocar la cartelera la deja oculta del todo.
+    const oculta = setup(dateRow({ metadata: { visibility: 'unlisted' } }));
+    await oculta.service.updateDate('org', 's1', 'ev1', { linkOnly: false });
+    expect(oculta.tx.event.update.mock.calls[0][0].data.metadata).toMatchObject({
+      visibility: 'hidden',
+    });
+
+    // Volver a la cartelera quita la marca aunque llegue `linkOnly`.
+    const publica = setup(dateRow({ metadata: { visibility: 'unlisted' } }));
+    await publica.service.updateDate('org', 's1', 'ev1', { hidden: false, linkOnly: true });
+    expect(publica.tx.event.update.mock.calls[0][0].data.metadata).not.toHaveProperty('visibility');
+  });
+
   it('cambiar de recinto conserva la hora de pared y regresa a borrador sin el plano viejo', async () => {
     const { service, tx } = setup();
     await service.updateDate('org', 's1', 'ev1', { venueId: 'v2' });

@@ -156,6 +156,8 @@ export type SeriesDetail = {
     hasSeatMap: boolean;
     mark: EventDateMark | null;
     hidden: boolean;
+    /** Fuera de la cartelera, pero se abre y se compra con su liga. */
+    linkOnly?: boolean;
     artists: { id: string; name: string; role: 'HEADLINER' | 'SUPPORT' }[];
     zones: { id: string; name: string; basePrice: number; total: number; remaining: number }[];
   }[];
@@ -176,6 +178,7 @@ export type DatePatch = {
   zones?: { offerId: string; basePrice: number }[];
   mark?: EventDateMark | null;
   hidden?: boolean;
+  linkOnly?: boolean;
   force?: boolean;
 };
 

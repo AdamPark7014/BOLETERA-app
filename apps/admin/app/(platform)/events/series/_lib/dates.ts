@@ -15,6 +15,8 @@ export type DateForm = {
   venueId: string;
   mark: string;
   hidden: boolean;
+  /** Fuera de la cartelera pero a la venta con su liga. */
+  linkOnly: boolean;
   prices: Record<string, string>;
 };
 
@@ -28,6 +30,7 @@ export function formOf(date: SeriesDate): DateForm {
     venueId: date.venue.id,
     mark: date.mark ?? '',
     hidden: date.hidden,
+    linkOnly: date.hidden && !!date.linkOnly,
     prices: Object.fromEntries(date.zones.map((z) => [z.id, String(z.basePrice)])),
   };
 }
@@ -46,7 +49,11 @@ export function patchOf(date: SeriesDate, form: DateForm): DatePatch {
   if (form.salesEnd !== before.salesEnd) patch.salesEndLocal = form.salesEnd || null;
   if (form.venueId !== before.venueId) patch.venueId = form.venueId;
   if (form.mark !== before.mark) patch.mark = (form.mark || null) as DatePatch['mark'];
-  if (form.hidden !== before.hidden) patch.hidden = form.hidden;
+  const linkOnly = form.hidden && form.linkOnly;
+  if (form.hidden !== before.hidden || linkOnly !== before.linkOnly) {
+    patch.hidden = form.hidden;
+    patch.linkOnly = linkOnly;
+  }
   const zones = date.zones
     .filter((z) => form.prices[z.id] !== before.prices[z.id])
     .map((z) => ({ offerId: z.id, basePrice: Number(form.prices[z.id]) }));
@@ -102,6 +109,7 @@ export function dateState(date: SeriesDate, now = Date.now()): { label: string; 
   if (date.status === 'CANCELLED') return { label: 'Cancelada', tone: 'danger' };
   if (isPast(date, now)) return { label: 'Ya pasó', tone: 'quiet' };
   if (date.status === 'DRAFT') return { label: 'Borrador', tone: 'warn' };
+  if (date.hidden && date.linkOnly) return { label: 'Solo con enlace', tone: 'warn' };
   if (date.hidden) return { label: 'Oculta', tone: 'warn' };
   if (isSoldOut(date)) return { label: 'Agotada', tone: 'danger' };
   return {

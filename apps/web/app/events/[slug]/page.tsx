@@ -97,6 +97,8 @@ type EventDetail = {
     timezone?: string | null;
   };
   organization?: { name: string };
+  /** Solo con enlace: no se anuncia ni se indexa. */
+  unlisted?: boolean;
 };
 
 /*
@@ -150,6 +152,8 @@ export async function generateMetadata({
         images: image ? [image] : undefined,
       },
       alternates: { canonical: url },
+      // Solo con enlace: quien tiene la liga lo abre, pero no se indexa en buscadores.
+      ...(event.unlisted ? { robots: { index: false, follow: false } } : {}),
     };
   } catch {
     const tenant = await fetchTenantCurrent();

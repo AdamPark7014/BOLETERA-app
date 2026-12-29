@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { EventStatus } from '@prisma/client';
-import { isPublicCatalogEvent } from '../../common/event-visibility';
+import { isListedEvent } from '../../common/event-visibility';
 import { PrismaService } from '../prisma/prisma.service';
 
 export const FOLLOW_KINDS = ['ARTIST', 'VENUE', 'ORGANIZER'] as const;
@@ -157,7 +157,7 @@ export class FollowsService {
     const followed = new Set(rows.map((r) => `${r.kind}:${r.targetId}`));
     return {
       items: events
-        .filter((e) => isPublicCatalogEvent(e.metadata))
+        .filter((e) => isListedEvent(e.metadata))
         .slice(0, UPCOMING_LIMIT)
         .map((e) => {
           const because =

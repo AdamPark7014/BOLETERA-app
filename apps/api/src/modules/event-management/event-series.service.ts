@@ -25,7 +25,7 @@ import {
   type ScheduleSlot,
 } from '@boletera/shared';
 import { eventDateMark } from '../../common/event-dates';
-import { isPublicCatalogEvent } from '../../common/event-visibility';
+import { isListedEvent, isUnlistedEvent } from '../../common/event-visibility';
 import { EventArtService } from '../event-art/event-art.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { inheritPromoterAccess } from './promoter-access-inherit';
@@ -479,7 +479,8 @@ export class EventSeriesService {
           venue: event.venue,
           hasSeatMap: !!event.seatMap,
           mark: eventDateMark(event.metadata),
-          hidden: !isPublicCatalogEvent(event.metadata),
+          hidden: !isListedEvent(event.metadata),
+          linkOnly: isUnlistedEvent(event.metadata),
           artists: event.artists.map((a) => ({ ...a.artist, role: a.role })),
           zones: event.offers
             .filter((o) => o.isAvailable)

@@ -23,6 +23,7 @@ import {
   type ScheduleOccurrence,
 } from '@boletera/shared';
 import { AuditService } from '../../common/audit.service';
+import { isListedEvent, isUnlistedEvent } from '../../common/event-visibility';
 import {
   EVENT_DATE_MARKS,
   FREE_CAST_KINDS,
@@ -52,6 +53,8 @@ export type UpdateDateInput = {
   zones?: { offerId?: string; basePrice?: number }[];
   mark?: string | null;
   hidden?: boolean;
+  /** Fuera de la cartelera pero se abre y se compra con su liga. Solo cuenta si queda fuera de la cartelera. */
+  linkOnly?: boolean;
   force?: boolean;
 };
 
@@ -517,9 +520,12 @@ export class EventDatesService {
           `Marca inválida: ${Object.keys(EVENT_DATE_MARKS).join(', ')}.`
         );
     }
-    if (patch.hidden !== undefined) {
-      if (patch.hidden) meta.visibility = 'hidden';
-      else if (meta.visibility === 'hidden') delete meta.visibility;
+    if (patch.hidden !== undefined || patch.linkOnly !== undefined) {
+      const fuera = patch.hidden ?? !isListedEvent(meta);
+      const conLiga = patch.linkOnly ?? isUnlistedEvent(meta);
+      if (fuera) meta.visibility = conLiga ? 'unlisted' : 'hidden';
+      else if (meta.visibility === 'hidden' || meta.visibility === 'unlisted')
+        delete meta.visibility;
     }
 
     const prices = this.readPrices(patch.zones, event.offers);
