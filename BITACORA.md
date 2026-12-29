@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 — Tienda grande y sistema único: décima vuelta (apagados, sin publicar)
+
+- Código en `8e7b675e`. Panel: Analítica pasa a «Por evento», una lista con lo que lleva cada uno (Próximos, Más vendidos, Ya
+  pasaron) y su embudo a un toque; el dinero del periodo queda solo en Reportes. Los plazos de devolución se leen primero y
+  se cambian con «Cambiar». Con el interruptor apagado las dos pantallas quedan igual.
+- Tienda: en Pago, los meses sin intereses van pegados a la tarjeta; fuera de demostración se dice que la tarjeta se
+  escribe en el siguiente paso.
+- Verificado: tipos, panel 274 y tienda 300 pruebas, fotos a 390, 820 y 1366. CI y Táctil de `1a9cb5bb` en verde.
+- Sigue: ritmo de venta legible, renglones de Equipo, artistas y portadas repetidas. Falta volver a calificar.
+
 ## 29-12-2026, 02:45 (México) · claude-code (vigía de operación) · Registro de errores y avisos de fallas (en main, sin publicar, apagado)
 
 - **Pedido:** Adam (29-12, 02:20): «Sube a fable dos a ver que puedes mejorar en el sistema». De la revisión salió que nadie se entera cuando algo falla; el coordinador pidió preparar esto sin publicar, sin servicios externos y sin enviar avisos.
