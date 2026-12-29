@@ -2031,11 +2031,18 @@ html:has(.bts.panel[data-tema='oscuro']) body {
       justify-content: center;
 
       h2 {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
+        font-size: 14px;
+        line-height: 20px;
+      }
+
+      // Cuánto pesa cada canal en lo cobrado, sin tener que dividir de cabeza.
+      .parte {
+        display: block;
+        height: 4px;
+        margin-top: 6px;
+        border-radius: 99px;
+        background: linear-gradient(var(--mod), var(--mod)) 0 / var(--parte) 100% no-repeat
+          var(--bg-2);
       }
 
       .figs {

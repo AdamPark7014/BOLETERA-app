@@ -630,7 +630,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ancho2,
-  .ancho3 {
+  .ancho3,
+  .anchoTablet {
     grid-column: 1 / -1;
   }
   .entrada {

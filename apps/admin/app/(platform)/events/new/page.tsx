@@ -453,7 +453,7 @@ function CreateBody() {
 
           <div className={s.rejilla}>
             <CampoTexto
-              className={s.ancho2}
+              className={porZona ? s.anchoTablet : s.ancho2}
               id="new-event-title"
               etiqueta="Título"
               obligatorio

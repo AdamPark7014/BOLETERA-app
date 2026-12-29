@@ -8,6 +8,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Cabecera, Estado, Glifo } from '@boletera/ui/src/sistema';
 import { adminApi } from '@/lib/api';
@@ -628,6 +629,7 @@ function Cifras({
   const [todos, setTodos] = useState(false);
   const resto =
     canales.length > CANALES_VISIBLES + 1 && !todos ? canales.slice(CANALES_VISIBLES) : [];
+  const sumaCanales = canales.reduce((s, c) => s + c.revenue, 0) || 1;
   const visibles = canales.filter((c) => !resto.includes(c) || c.key.toUpperCase() === canal);
   const titulo =
     periodo === 'today'
@@ -702,6 +704,11 @@ function Cifras({
                     <Glifo nombre={puesto ? 'x' : 'caret-right'} peso="bold" tam={16} />
                   </span>
                   <b>{dinero(c.revenue)}</b>
+                  <i
+                    className="parte"
+                    aria-hidden="true"
+                    style={{ '--parte': `${(100 * c.revenue) / sumaCanales}%` } as CSSProperties}
+                  />
                 </button>
               );
             })}

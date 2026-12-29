@@ -265,8 +265,8 @@ export function BarrasDia({
             Mejor día
           </span>
         ) : null}
-        {/* Panel nuevo: sin ventas hoy no hay barra que explicar. */}
-        {barras.some((b) => b.esHoy && (!nuevo || b.monto > 0)) ? (
+        {/* Panel nuevo: sin ventas hoy, o si hoy es el mejor día, no hay barra de ese color que explicar. */}
+        {barras.some((b) => b.esHoy && (!nuevo || (b.monto > 0 && !b.esMejor))) ? (
           <span>
             <i className={styles.puntoHoy} aria-hidden="true" />
             Hoy, en curso
