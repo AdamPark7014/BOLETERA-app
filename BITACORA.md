@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 06:29 UTC · claude-code (hilo de caja) · iPhone con letra máxima: lo visto y lo que falta
+
+- **«Cobrado», visto en fotos (corrida 52447215332):** «1 boleto», «General» y «Efectivo» salen cada uno en su renglón, sin punto colgado, con y sin cambio.
+- **«Dar el boleto», sin foto:** el robot no abrió la hoja y acabó en «Vender». Hipótesis, sin comprobar: el botón queda debajo de la barra fija y el toque cayó en «Nueva venta». El arreglo de 54d70025 compila y pasa pruebas, pero no se ha visto. La prueba (`hojasDelExito` en `CapturasUITests+Taquilla.swift`) es del hilo de la app: tendría que subir la pantalla antes de tocar.
+- **Correo en Perfil:** se deja partir después de la arroba o antes de un punto; es la regla acordada (`CorreoPerfilR8`).
+- **Caja nueva:** la letra de 15 en tableta (0544fa0a) ya se vio en fotos; folio completo y legible. Sigue apagada.
+- Nada publicado después de 473bce49.
+
 ## 29-12-2026 (00:50 México) — Sexta vuelta de tienda y panel nuevos (claude-code)
 
 - Reportes comparaba contra los 30 días anteriores cortados a la hora actual y «Hoy» contra los días completos: $640 y $1,540
