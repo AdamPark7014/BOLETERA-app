@@ -322,7 +322,7 @@ function FilaRecinto({
         </span>
         {/* Panel nuevo: un recinto con eventos ya vende con su plano; ahí interesa cuántos lleva, no el borrador. */}
         {nuevo && conPlano && eventos > 0 ? (
-          <span className={s.lugar}>{plural(eventos, 'evento', 'eventos')}</span>
+          <span className={s.lugar}>{plural(eventos, 'evento', 'eventos')} en total</span>
         ) : nuevo && estado?.tono === 'ok' ? null : estado ? (
           <span className={s.estado} data-tono={estado.tono}>
             {estado.texto}

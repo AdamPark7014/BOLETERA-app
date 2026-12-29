@@ -1,6 +1,6 @@
 'use client';
 
-// «Plano del recinto» (maqueta recinto.html): la captura del visor, el plano 2D, el recinto para girarlo y la vista
+// «Plano del recinto» (maqueta recinto.html): el plano 2D, el recinto para girarlo y la vista
 // desde cada zona. El mapa pesa (miles de butacas): se baja solo cuando hace falta, y el plano 2D se dibuja como
 // imagen.
 
@@ -13,6 +13,7 @@ import { SOBRIOS } from '@/lib/tienda/plano';
 import { esAireLibre } from '@/lib/tienda/aire-libre';
 import { AL_ACERCARSE, precargarAlVer } from '@/lib/tienda/precarga-3d';
 import { dibujoPlano } from '@/lib/tienda/plano-dibujo';
+import { zonasDeRecinto } from '@/lib/tienda/zonas-recinto';
 import { detectarEntornoVisor, esTelefonoTactil, visorRealistaActivo } from '@/lib/tienda/visor';
 import { Ico } from '../iconos';
 import type { ZonaVista } from '../ficha/VistaPorZona';
@@ -21,28 +22,24 @@ const VistaPorZona = dynamic(() => import('../ficha/VistaPorZona').then((m) => m
   ssr: false,
 });
 
-type Plano = { mapa: SeatMapData; dibujo: string; zonas: ZonaVista[]; asientos: Seat3D[] };
-type Modo = '3d' | '2d' | 'girar';
-
-/** «Nivel 300 · 301», «Platea 103»… las secciones de un mismo nivel son una sola zona: un color y un botón, no cuarenta. */
-const zonaDeNombre = (nombre: string) => {
-  const [zona = nombre, seccion = ''] = nombre.split(' · ');
-  return /^\d/.test(seccion) ? zona : zona.replace(/\s+\d{2,4}$/, '');
+type Plano = {
+  mapa: SeatMapData;
+  dibujo: string;
+  zonas: ZonaVista[];
+  asientos: Seat3D[];
+  zonaDe: (nombre: string) => string;
 };
-const porSeccion = (_slug: string, nombre: string) => zonaDeNombre(nombre);
+type Modo = '2d' | 'girar';
 
 export function PlanoRecinto({
   nombre,
-  imagen,
   eventoId,
 }: {
   nombre: string;
-  /** Captura propia del visor 3D, si el recinto ya la tiene. */
-  imagen: string | null;
   /** Un evento con plano: de él sale el mapa. */
   eventoId: string | null;
 }) {
-  const [modo, setModo] = useState<Modo>(imagen ? '3d' : '2d');
+  const [modo, setModo] = useState<Modo>('2d');
   const [Visor, setVisor] = useState<ComponentType<Venue3DViewerProps> | null>(null);
   const [plano, setPlano] = useState<Plano | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -65,9 +62,13 @@ export function PlanoRecinto({
       const rangos = [...new Set(normal.sections.flatMap((s) => s.priceRank ?? []))].sort(
         (a, b) => a - b
       );
+      const zonaDe = zonasDeRecinto(normal.sections.map((s) => s.name));
       const zonas = new Map<string, ZonaVista>();
-      for (const s of normal.sections) {
-        const zona = zonaDeNombre(s.name);
+      const porPrecio = [...normal.sections].sort(
+        (a, b) => (a.priceRank ?? Infinity) - (b.priceRank ?? Infinity) || 0
+      );
+      for (const s of porPrecio) {
+        const zona = zonaDe(s.name);
         if (!zonas.has(zona)) {
           const puesto = rangos.indexOf(s.priceRank ?? -1);
           const color = SOBRIOS[(puesto >= 0 ? puesto : zonas.size) % SOBRIOS.length]!;
@@ -78,7 +79,7 @@ export function PlanoRecinto({
         ...normal,
         sections: normal.sections.map((s) => ({
           ...s,
-          color: zonas.get(zonaDeNombre(s.name))!.color,
+          color: zonas.get(zonaDe(s.name))!.color,
         })),
       };
       const svg = dibujoPlano(pintado.sections, pintado.venue?.stage);
@@ -88,6 +89,7 @@ export function PlanoRecinto({
         asientos: asientosVisor(pintado, (id) => colores.get(id)),
         dibujo: URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })),
         zonas: [...zonas.values()],
+        zonaDe,
       });
     } catch {
       setFallo(true);
@@ -96,12 +98,13 @@ export function PlanoRecinto({
     }
   }, [eventoId]);
 
-  // En una computadora el mapa se baja solo al llegar a la sección (con sus zonas); en el teléfono se pide: pesa.
+  // El mapa se baja solo al llegar a la sección (con sus zonas); con el ahorro de datos encendido, se pide.
   const caja = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const nodo = caja.current;
     if (!eventoId || !nodo) return;
-    if (!window.matchMedia('(min-width: 1100px) and (pointer: fine)').matches) return;
+    const red = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (red?.saveData) return;
     const vigia = new IntersectionObserver(
       (entradas) => {
         if (!entradas.some((e) => e.isIntersecting)) return;
@@ -126,13 +129,17 @@ export function PlanoRecinto({
   const ver = (m: Modo) => {
     setModo(m);
     setFallo(false);
-    if (m !== '3d' && !plano && !cargando) void cargar();
+    if (!plano && !cargando) void cargar();
     if (m === 'girar' && !Visor) {
       import('@boletera/venue-3d')
         .then((x) => setVisor(() => x.Venue3DViewer))
         .catch(() => setFallo(true));
     }
   };
+  const porZona = useCallback(
+    (_slug: string, nombreSeccion: string) => plano?.zonaDe(nombreSeccion) ?? nombreSeccion,
+    [plano]
+  );
   const sede = plano?.mapa.venue;
   // Sin evento de por medio, la pantalla del escenario lleva el nombre del recinto.
   const pantalla = useMemo(() => ({ titulo: nombre, color: '#16305f' }), [nombre]);
@@ -159,12 +166,6 @@ export function PlanoRecinto({
     <div className="l-plano-caja" ref={caja}>
       {eventoId ? (
         <div className="l-modos" role="group" aria-label="Vista del plano">
-          {imagen ? (
-            <button type="button" aria-pressed={modo === '3d'} onClick={() => ver('3d')}>
-              <Ico id="cubo" />
-              Frente
-            </button>
-          ) : null}
           <button type="button" aria-pressed={modo === '2d'} onClick={() => ver('2d')}>
             <Ico id="cuadros" />
             Plano 2D
@@ -182,15 +183,7 @@ export function PlanoRecinto({
       ) : null}
 
       <figure className="l-lienzo">
-        {modo === '3d' && imagen ? (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element -- captura propia del visor */}
-            <img src={imagen} alt={`Vista en 3D de ${nombre}`} loading="lazy" decoding="async" />
-            <figcaption>
-              <b>3D de frente</b>
-            </figcaption>
-          </>
-        ) : modo === 'girar' && plano && Visor ? (
+        {modo === 'girar' && plano && Visor ? (
           <div style={{ width: '100%' }}>
             <Visor
               mode="orbit"
@@ -219,9 +212,6 @@ export function PlanoRecinto({
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- plano dibujado en el navegador */}
             <img src={plano.dibujo} alt={`Plano 2D de ${nombre}, visto desde arriba`} />
-            <figcaption>
-              <b>Plano 2D</b>
-            </figcaption>
           </>
         ) : (
           <figcaption role="status">
@@ -241,23 +231,7 @@ export function PlanoRecinto({
       </figure>
 
       {plano ? (
-        <VistaPorZona
-          mapData={plano.mapa}
-          zonas={plano.zonas}
-          zonaDe={porSeccion}
-          recinto={nombre}
-        />
-      ) : eventoId && modo === '3d' ? (
-        <div className="l-acciones">
-          <button
-            type="button"
-            className="btn btn-linea btn-gr"
-            disabled={cargando}
-            onClick={() => void cargar()}
-          >
-            {cargando ? 'Cargando…' : 'Ver desde cada zona'}
-          </button>
-        </div>
+        <VistaPorZona mapData={plano.mapa} zonas={plano.zonas} zonaDe={porZona} recinto={nombre} />
       ) : null}
       <p className="l-nota">La distribución cambia en cada evento.</p>
     </div>

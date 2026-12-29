@@ -754,6 +754,10 @@ export function SeatMapViewer({
   const seatCanvasRef = useRef<HTMLCanvasElement>(null);
   const svgBaseGroupRef = useRef<SVGGElement>(null);
   const svgOverlayGroupRef = useRef<SVGGElement>(null);
+  /** Plano chico de orientación (tienda en grande): el recuadro marca lo que se está viendo. */
+  const miniRef = useRef<HTMLButtonElement>(null);
+  const miniVistaRef = useRef<SVGRectElement>(null);
+  const conMini = grande && compact && !vistaPrevia;
   const sizeRef = useRef<CanvasSize>({ width: 0, height: 0, dpr: 1 });
   const sectionCtxRef = useRef<CanvasRenderingContext2D | null>(null);
   const seatCtxRef = useRef<CanvasRenderingContext2D | null>(null);
@@ -782,6 +786,7 @@ export function SeatMapViewer({
     compact,
     paintKey,
     aro: grande ? '#F6DFA4' : undefined,
+    fitBounds,
   });
   drawRef.current = {
     rowEnds,
@@ -799,6 +804,7 @@ export function SeatMapViewer({
     compact,
     paintKey,
     aro: grande ? '#F6DFA4' : undefined,
+    fitBounds,
   };
 
   const gesturesRef = useRef<{ requestFrame: () => void } | null>(null);
@@ -815,6 +821,21 @@ export function SeatMapViewer({
     const transform = `translate(${view.tx} ${view.ty}) scale(${view.scale})`;
     svgBaseGroupRef.current?.setAttribute('transform', transform);
     svgOverlayGroupRef.current?.setAttribute('transform', transform);
+
+    if (miniRef.current && miniVistaRef.current) {
+      // Solo sale cuando ya no cabe el recinto: entonces hace falta saber dónde quedó el escenario.
+      const b = st.fitBounds;
+      const x = Math.max(b.minX, -view.tx / view.scale);
+      const y = Math.max(b.minY, -view.ty / view.scale);
+      const ancho = Math.min(b.minX + b.width, (size.width - view.tx) / view.scale) - x;
+      const alto = Math.min(b.minY + b.height, (size.height - view.ty) / view.scale) - y;
+      const r = miniVistaRef.current;
+      r.setAttribute('x', String(x));
+      r.setAttribute('y', String(y));
+      r.setAttribute('width', String(Math.max(0, ancho)));
+      r.setAttribute('height', String(Math.max(0, alto)));
+      miniRef.current.toggleAttribute('data-visto', ancho * alto < b.width * b.height * 0.45);
+    }
 
     const seatPx = st.seatPitch * view.scale * 0.86;
     const showSeats = seatPx >= MIN_SEAT_PX;
@@ -1642,6 +1663,43 @@ export function SeatMapViewer({
               ) : null}
             </div>
           </div>
+        </div>
+      ) : null}
+
+      {conMini ? (
+        <div className={styles.miniAncla}>
+          <button
+            ref={miniRef}
+            type="button"
+            className={styles.mini}
+            aria-label="Ver todo el recinto"
+            onClick={() => {
+              autoFitRef.current = true;
+              gestures.fitRect(encuadre(), fitPadding(), true);
+            }}
+          >
+            <svg
+              viewBox={`${fitBounds.minX} ${fitBounds.minY} ${fitBounds.width} ${fitBounds.height}`}
+              aria-hidden="true"
+            >
+              {sectionPaints.map((p) => (
+                <polygon
+                  key={p.shape.id}
+                  points={p.shape.points.map((q) => q.join(',')).join(' ')}
+                  fill={p.fill}
+                />
+              ))}
+              <rect
+                className={styles.miniEscenario}
+                x={stage.x}
+                y={stage.y}
+                width={stage.width}
+                height={stageDepth}
+              />
+              <rect ref={miniVistaRef} className={styles.miniVista} />
+            </svg>
+            <span>{stageIsField ? 'Cancha' : 'Escenario'}</span>
+          </button>
         </div>
       ) : null}
 

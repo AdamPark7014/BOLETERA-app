@@ -697,3 +697,22 @@
     }
   }
 }
+
+// Tienda nueva: la ruta mide y pinta igual que en Ayuda, Recintos y las listas.
+:global(html[data-tienda='grande']) .crumb {
+  gap: 0 10px;
+  color: #b8b3ab;
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: 0;
+
+  a {
+    color: #f4f2ee;
+    text-decoration: none;
+  }
+
+  a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}

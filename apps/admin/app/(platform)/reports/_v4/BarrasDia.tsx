@@ -263,7 +263,8 @@ export function BarrasDia({
             Mejor día
           </span>
         ) : null}
-        {barras.some((b) => b.esHoy) ? (
+        {/* Sin ventas hoy no hay barra que explicar. */}
+        {barras.some((b) => b.esHoy && b.monto > 0) ? (
           <span>
             <i className={styles.puntoHoy} aria-hidden="true" />
             Hoy, en curso

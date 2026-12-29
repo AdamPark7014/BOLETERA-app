@@ -3020,3 +3020,21 @@ main[data-vacio]:has(~ .bgc-sigue) {
     text-align: center;
   }
 }
+
+/* ------------------------------------------------------------ un solo encabezado (29-12) */
+
+/* Todas las pantallas miden lo mismo arriba y traen los mismos botones: al pasar de una a otra nada brinca. */
+.btg[data-pagina] {
+  --hh: 69px;
+}
+@media (max-width: 760px) {
+  .btg[data-pagina] {
+    --hh: 61px;
+  }
+}
+@media (max-width: 699px) {
+  .btg.btg-trozo:has(.tabbar.fija) .hdr-ic.cuenta,
+  body:has(.btg-trozo .tabbar.fija) .btg-trozo .hdr-ic.cuenta {
+    display: none;
+  }
+}

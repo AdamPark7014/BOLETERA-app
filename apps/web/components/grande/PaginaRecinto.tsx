@@ -190,17 +190,9 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
         <Bloque
           id="plano"
           titulo="Plano del recinto"
-          sub={
-            imagen?.tresD
-              ? 'Míralo de frente, desde arriba o gíralo.'
-              : 'El plano visto desde arriba y la vista desde cada zona.'
-          }
+          sub="Míralo desde arriba, gíralo en 3D o siéntate en cada zona."
         >
-          <PlanoRecinto
-            nombre={recinto.name}
-            imagen={imagen?.tresD ? imagen.imagen : null}
-            eventoId={eventoConPlano}
-          />
+          <PlanoRecinto nombre={recinto.name} eventoId={eventoConPlano} />
         </Bloque>
       ) : null}
 

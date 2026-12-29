@@ -548,6 +548,24 @@
     .cell {
       padding: 4px;
     }
+
+    // Teléfono: el día con función en venta se reconoce sin buscar el punto.
+    .count {
+      gap: 3px;
+
+      i {
+        width: 7px;
+        height: 7px;
+      }
+    }
+
+    .cell:not([aria-selected='true']):has([data-estado='LIVE'], [data-estado='SCHEDULED'])
+      .dayNumber {
+      border-radius: 50%;
+      background: #d9f2e1;
+      color: #17663a;
+      font-weight: 700;
+    }
   }
   @media (max-width: 640px) {
     .toolbar {

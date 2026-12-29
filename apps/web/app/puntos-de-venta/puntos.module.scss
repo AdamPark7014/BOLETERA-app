@@ -300,3 +300,31 @@
     }
   }
 }
+
+/* Tienda nueva: el mismo fondo, borde y dorado que las demás tarjetas; antes era un gris de otra paleta. */
+:global(html[data-tienda='grande']) {
+  .point {
+    border-color: rgb(255 255 255 / 11%);
+    background: #0e0e12;
+    border-radius: 18px;
+  }
+
+  .links.links a {
+    min-height: 48px;
+    border-color: rgb(255 255 255 / 22%);
+    font-size: 15px;
+  }
+
+  @include bt.phone {
+    .list {
+      border: 1px solid rgb(255 255 255 / 11%);
+      border-radius: 18px;
+      background: #0e0e12;
+    }
+
+    .point {
+      border-radius: 0;
+      background: none;
+    }
+  }
+}

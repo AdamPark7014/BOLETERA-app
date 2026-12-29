@@ -610,6 +610,105 @@
 }
 
 // —— Compra pública: controles flotantes sobre el mapa (maqueta) ——
+// Plano chico: con el dibujo acercado, dice dónde queda el escenario y regresa al recinto entero.
+.miniAncla {
+  position: relative;
+  order: 1;
+  z-index: 3;
+  height: 0;
+  margin-top: calc(-1 * var(--bl-space-2));
+}
+
+.mini {
+  position: absolute;
+  top: calc(12px + var(--mini-baja, 0px));
+  left: 12px;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  width: 104px;
+  padding: 8px 8px 6px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 14px;
+  background: rgb(14 14 18 / 92%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+  color: #f4f2ee;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  cursor: pointer;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.18s ease,
+    visibility 0.18s,
+    border-color 0.15s ease;
+
+  &[data-visto] {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  &:hover {
+    border-color: #dcb86c;
+  }
+
+  &:active {
+    background: #2b2519;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #f6dfa4;
+    outline-offset: 2px;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    max-height: 96px;
+  }
+
+  span {
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  // El color del texto y el del escenario son el mismo: la palabra es su rótulo.
+  span::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 5px;
+    border-radius: 2px;
+    background: #f6dfa4;
+  }
+
+  @media (min-width: 1101px) {
+    width: 148px;
+
+    svg {
+      max-height: 140px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.miniEscenario {
+  fill: #f6dfa4;
+}
+
+.miniVista {
+  fill: #fff;
+  stroke: #0e0e12;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
 .floatAnchor {
   position: relative;
   height: 0;

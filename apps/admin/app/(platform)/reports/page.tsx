@@ -508,7 +508,7 @@ function ReportesBody() {
                 ? `en ${PERIODO[periodo]}`
                 : `Sin ${nuevo ? 'ventas' : 'órdenes'} todavía`}
             </span>
-            {antes ? (
+            {antes && (!nuevo || antes.orders > 0) ? (
               <Cambio
                 ahora={ordenes}
                 antes={antes.orders}
@@ -724,7 +724,7 @@ function Cambio({
   if (parte > 999) {
     return (
       <span className={s.cambio}>
-        {antes === 1 ? 'Era' : 'Eran'} <b>{escribir(antes)}</b> en los {dias} anteriores
+        En los {dias} anteriores: <b>{escribir(antes)}</b>
       </span>
     );
   }

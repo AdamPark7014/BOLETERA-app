@@ -29,6 +29,9 @@ import './panel.scss';
 
 export type Hermana = { id: string; label: string; href: string };
 
+/** En la tira de pestañas, la palabra corta: con la larga, Dinero ocupaba dos renglones en la tableta. */
+const CORTAS: Record<string, string> = { '/dinero/cargos': 'Cargos' };
+
 export default function MarcoUnico({
   titulo,
   hermanas,
@@ -178,7 +181,7 @@ export default function MarcoUnico({
                     href={h.href}
                     aria-current={h.id === actual || h.href === ruta ? 'page' : undefined}
                   >
-                    {h.label}
+                    {CORTAS[h.href] ?? h.label}
                   </Link>
                 ))}
               </nav>

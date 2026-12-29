@@ -30,6 +30,11 @@
   }
 }
 
+// Panel nuevo: la lista respira bajo su título.
+:global([data-marco-unico]) .layout {
+  margin-top: 24px;
+}
+
 .main {
   display: flex;
   flex-direction: column;
