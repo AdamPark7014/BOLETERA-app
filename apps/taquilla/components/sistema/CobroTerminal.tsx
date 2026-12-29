@@ -60,7 +60,7 @@ import {
   type ResultadoDeDevolver,
 } from '@/lib/terminal-aparato';
 import { anotarVenta } from '@/lib/venta-de-caja';
-import { Pasos, type Caja } from './comunes';
+import { Partes, Pasos, type Caja } from './comunes';
 import { ConfirmarSinBoleto } from './ConfirmarSinBoleto';
 import { CamposDeDevolucion, useDevolucion } from './devolver';
 import type { ModeloVenta, RespuestaDeVenta } from './modelo';
@@ -633,7 +633,9 @@ export function CobroTerminal({ t, m, caja }: { t: Terminal; m: ModeloVenta; caj
           <img src={v.cartel} alt="" width={48} height={48} />
         ) : null}
         <span className="tx">
-          <span>{v.evento}</span>
+          <span>
+            <Partes de={v.evento} />
+          </span>
           <b className="tt">{v.lugares}</b>
         </span>
       </section>

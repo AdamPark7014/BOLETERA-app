@@ -6,7 +6,7 @@ import { formatTicketAmount } from '@boletera/ui';
 import { cartelDe, dibujoDeFuncion } from '@/lib/arte-evento';
 import { AVISO_SIN_RED } from '@/lib/forma-de-cobro';
 import type { PayMethod } from '@/components/v5/tipos-venta';
-import { Avisos, Pasos, PildoraCaja, type Caja } from './comunes';
+import { Avisos, Partes, Pasos, PildoraCaja, type Caja } from './comunes';
 import { asientoDe, lineaAsiento, resumenLugares } from './lugares-texto';
 import type { ModeloVenta } from './modelo';
 
@@ -166,7 +166,7 @@ export function Cobrar({ m, caja }: { m: ModeloVenta; caja: Caja }) {
           />
           <span className="tx">
             <span>
-              {m.cuando(m.evento)} · {m.evento.title}
+              <Partes de={`${m.cuando(m.evento)} · ${m.evento.title}`} />
             </span>
             <b className="tt">{lugares}</b>
           </span>

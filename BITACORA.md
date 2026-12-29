@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 21:26 UTC · claude-code (hilo de caja) · Caja nueva: renglones enteros y menú con aire (en main, apagada, sin publicar)
+
+- **Adam (29-12 21:17 UTC):** «Bueno continúa con todo porfa». Sin servidor local: se miran fotos hechas en GitHub.
+- **Renglones:** función, folio, zona y lugares ya no dejan un «·» colgado ni parten una frase; baja la parte entera (`Partes`, ahora en `venta-sistema.scss` porque también lo usa la venta). Aplica a Vender, Cobrar, terminal, Listo, Entregar y Puerta.
+- **Entregar:** la cabecera empieza por lo que falta («11 por entregar») y luego la función.
+- **Menú:** en teléfono cada pestaña mide según su palabra y en el riel hay 8 px más; «Entregar» tocaba el borde.
+- **Teléfono acostado:** los renglones de «Elige la zona» tienen aire arriba y abajo.
+- **Verificado:** tsc de la taquilla 0 y formato. Falta mirar las fotos nuevas.
+- **Paridad:** Web hecho. Android e iOS no aplica (detalles de la caja web). API sin cambio.
+
 ## 29-12-2026 20:51 UTC · claude-code (hilo de la app móvil) · Administración en Android con letra grande: textos que se partían
 
 - **Revisión:** 84 pantallas de Administración con letra 2.0 (capturas 52597485502). La ciudad completa del mapa 3D ya se ve bien.

@@ -3,6 +3,29 @@
 
 .bts {
   // ---------------------------------------------------------------- comunes
+  // Cada parte baja entera al renglón siguiente. Su punto queda en un margen recortado: al empezar renglón no se ve.
+  .partes {
+    display: block;
+    margin-left: -0.6em;
+    clip-path: inset(0 0 0 0.6em);
+
+    // El margen va en la parte, no en el punto: si un dato largo ocupa dos renglones, el segundo tampoco se recorta.
+    > span {
+      display: inline-block;
+      box-sizing: border-box;
+      max-width: 100%;
+      padding-left: 0.6em;
+    }
+
+    i {
+      display: inline-block;
+      width: 0.6em;
+      margin-left: -0.6em;
+      font-style: normal;
+      white-space: nowrap;
+    }
+  }
+
   .campo {
     display: flex;
     align-items: center;
@@ -1605,7 +1628,7 @@
 
     &.p-vender.m-zona .zl {
       min-height: var(--ctl);
-      padding: 0 12px;
+      padding: 6px 12px;
     }
 
     &.p-vender.m-zona .zl .pr,
@@ -1936,6 +1959,20 @@
     line-height: 20px;
   }
 
+  // El ancho según su palabra: a partes iguales, «Entregar» tocaba el borde de su píldora.
+  .tabbar a {
+    flex: 1 0 auto;
+  }
+
+  .riel {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+
+  .riel a.it {
+    width: 80px;
+  }
+
   .campo {
     min-height: calc(var(--ctl) + 2px);
   }
@@ -2164,10 +2201,15 @@
     }
   }
 
-  // Teléfono acostado: el riel con 8 px entre destinos.
+  // Teléfono acostado: el riel con 8 px entre destinos y el mismo ancho que en tableta.
   @media (min-width: 600px) and (max-height: 500px) {
+    &:not(.sin-barra) {
+      padding-left: 104px;
+    }
+
     .riel {
       gap: 8px;
+      width: 88px;
     }
   }
 

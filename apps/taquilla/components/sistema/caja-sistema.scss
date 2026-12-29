@@ -27,29 +27,6 @@
     }
   }
 
-  // Cada parte baja entera al renglón siguiente. Su punto queda en un margen recortado: al empezar renglón no se ve.
-  .partes {
-    display: block;
-    margin-left: -0.6em;
-    clip-path: inset(0 0 0 0.6em);
-
-    // El margen va en la parte, no en el punto: si un dato largo ocupa dos renglones, el segundo tampoco se recorta.
-    > span {
-      display: inline-block;
-      box-sizing: border-box;
-      max-width: 100%;
-      padding-left: 0.6em;
-    }
-
-    i {
-      display: inline-block;
-      width: 0.6em;
-      margin-left: -0.6em;
-      font-style: normal;
-      white-space: nowrap;
-    }
-  }
-
   // La cámara de hoy, con la forma del botón redondo del dibujo.
   .escaner > button {
     width: calc(var(--ctl) + 2px);
@@ -692,7 +669,7 @@
     }
 
     // Con la venta abierta al lado, el folio cabe entero en la lista angosta.
-    .lista .fila .tx > .partes {
+    &.p-buscar .lista .fila .tx > .partes {
       font-size: 15px;
     }
   }

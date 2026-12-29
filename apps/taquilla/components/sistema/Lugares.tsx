@@ -16,7 +16,7 @@ import {
 import { formatTicketAmount } from '@boletera/ui';
 import { armarFamilias, type Familia } from '@/components/v5/venta-helpers';
 import { cartelDe, dibujoDeFuncion } from '@/lib/arte-evento';
-import { Avance, Avisos, Pasos, PildoraCaja, type Caja } from './comunes';
+import { Avance, Avisos, Partes, Pasos, PildoraCaja, type Caja } from './comunes';
 import { seVende, useEstadosButaca } from './estados';
 import { asientoDe, lineaAsiento, resumenLugares } from './lugares-texto';
 import type { ModeloVenta } from './modelo';
@@ -292,9 +292,11 @@ export function Lugares({ m, marco }: { m: ModeloVenta; marco: Marco }) {
       <span className="tx">
         <b className="tt">Mejor disponible</b>
         <span>
-          {m.asignan
-            ? `${m.sugerido ? 'Se sugieren' : 'Se asignan'} ${m.asignan}`
-            : 'Buscando lugares juntos…'}
+          {m.asignan ? (
+            <Partes de={`${m.sugerido ? 'Se sugieren' : 'Se asignan'} ${m.asignan}`} />
+          ) : (
+            'Buscando lugares juntos…'
+          )}
         </span>
       </span>
       {contador}
@@ -642,7 +644,7 @@ export function Lugares({ m, marco }: { m: ModeloVenta; marco: Marco }) {
                   <span className="tx">
                     <b className="tt">{nombreZona}</b>
                     <span>
-                      {dineroCorto(m.precio)} · {libresZona.replace(' ', '\u00a0')}
+                      <Partes de={[dineroCorto(m.precio), libresZona]} />
                     </span>
                   </span>
                   <button

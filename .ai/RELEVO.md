@@ -1,4 +1,5 @@
 # RELEVO
+> **29-12-2026 21:26 UTC (caja):** caja web nueva (apagada): `Partes` en toda la caja y menú con aire en «Entregar». Falta mirar fotos (`tactil.yml -f sistema=1`). Sin publicar.
 > **29-12-2026 20:44 UTC (caja):** taquilla de iPhone con letra máxima (ff29e7a1) vista en fotos y bien. Sin enviar a tiendas.
 > **29-12-2026 19:25 UTC (caja):** iPhone taquilla: folio por parejas en «Dar el boleto» y «Anular», y barra del reloj limpia al cobrar. Probado en iOS, falta foto. Sin enviar a tiendas.
 > **29-12-2026 19:22 UTC (caja):** en el servidor está `eaa33893` (antes 473bce49; volver atrás con ese `BT_TAG`). Cobro real, tienda/panel/caja nuevos y avisos de fallas, apagados. Lo posterior de main, sin publicar.

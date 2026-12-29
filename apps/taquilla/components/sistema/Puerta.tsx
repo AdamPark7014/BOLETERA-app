@@ -13,6 +13,7 @@ import { useLectorUsb } from '@/lib/use-lector-usb';
 import { getTaquillaUser } from '@/lib/auth';
 import { puedeAbrir, useModulos } from '@/lib/modulos';
 import { CajaMarco } from './CajaMarco';
+import { Partes } from './comunes';
 import './caja-sistema.scss';
 
 export type LecturaPuerta = {
@@ -381,7 +382,7 @@ function PuertaAbierta({ m }: { m: ModeloPuerta }) {
         <>
           <Cabecera
             titulo="Puerta"
-            sub={sub}
+            sub={<Partes de={sub} />}
             acciones={
               <>
                 {m.porSubir > 0 ? (
@@ -657,8 +658,13 @@ function PuertaAbierta({ m }: { m: ModeloPuerta }) {
                   </dl>
                 ) : null}
                 <p className="sub">
-                  Tú: {m.turno.pasaron} pasaron · {m.turno.porMinuto} por minuto ·{' '}
-                  {m.turno.rechazos} rechazos
+                  <Partes
+                    de={[
+                      `Tú: ${m.turno.pasaron} pasaron`,
+                      `${m.turno.porMinuto} por minuto`,
+                      `${m.turno.rechazos} rechazos`,
+                    ]}
+                  />
                 </p>
               </section>
 

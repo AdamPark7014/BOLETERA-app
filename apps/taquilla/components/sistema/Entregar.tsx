@@ -91,12 +91,10 @@ export function Entregar({ m }: { m: ModeloEntrega }) {
     : !m.cargado
       ? 'Cargando lo pendiente…'
       : [
+          m.filas.length >= 20 ? '20 o más por entregar' : `${porEntregar ?? 0} por entregar`,
           unSoloEvento ? dia(primera?.eventStartsAt) : '',
           unSoloEvento ? primera?.eventTitle : '',
-          m.filas.length >= 20 ? '20 o más por entregar' : `${porEntregar ?? 0} por entregar`,
-        ]
-          .filter(Boolean)
-          .join(' · ');
+        ];
 
   const abrirCamara = () => escaner.current?.querySelector('button')?.click();
   const elegir = (id: string) => {
@@ -111,7 +109,11 @@ export function Entregar({ m }: { m: ModeloEntrega }) {
     <CajaMarco activo="/willcall" clase="p-entregar">
       {(caja) => (
         <>
-          <Cabecera titulo="Entregar" sub={sub} acciones={<PildoraCaja caja={caja} />} />
+          <Cabecera
+            titulo="Entregar"
+            sub={<Partes de={sub} />}
+            acciones={<PildoraCaja caja={caja} />}
+          />
           <form className="busca" onSubmit={m.onBuscar} role="search">
             <label className="campo">
               <Glifo nombre="magnifying-glass" tam={20} />
@@ -190,10 +192,13 @@ export function Entregar({ m }: { m: ModeloEntrega }) {
                         </span>
                         <span className="tx">
                           <b className="tt">{f.buyerName || 'Sin nombre'}</b>
-                          <span>
-                            {f.publicId} · {boletos(f.tickets.length).replace(' ', '\u00a0')}
-                            {unSoloEvento ? '' : ` · ${f.eventTitle}`}
-                          </span>
+                          <Partes
+                            de={[
+                              f.publicId,
+                              boletos(f.tickets.length),
+                              unSoloEvento ? '' : f.eventTitle,
+                            ]}
+                          />
                           <span>{lugaresDe(f.tickets.map((t) => t.seatInfo))}</span>
                         </span>
                         {f.pickedUpAt ? (

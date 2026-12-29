@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Glifo } from '@boletera/ui/src/sistema';
 import { formatTicketAmount } from '@boletera/ui';
 import { paymentLabel, PrintableReceipt } from '@/components/PrintableReceipt';
-import { Avisos, Pasos, PildoraCaja, type Caja } from './comunes';
+import { Avisos, Partes, Pasos, PildoraCaja, type Caja } from './comunes';
 import type { ModeloVenta } from './modelo';
 
 /** Paso 4: la venta quedó. El cambio en grande, el recibo con su envío, imprimir y la siguiente. */
@@ -24,9 +24,11 @@ export function Hecho({ m, caja }: { m: ModeloVenta; caja: Caja }) {
           <h1>Listo</h1>
           {/* El reparto de un mixto va en el recibo: aquí partía la cabecera en una columna de una palabra. */}
           <p>
-            {r
-              ? `${r.receiptNumber} · ${paymentLabel(r).split(' · ')[0]}`
-              : (m.folio ?? 'Venta registrada')}
+            {r ? (
+              <Partes de={[r.receiptNumber, paymentLabel(r).split(' · ')[0]]} />
+            ) : (
+              (m.folio ?? 'Venta registrada')
+            )}
           </p>
         </div>
         <Pasos paso={4} />

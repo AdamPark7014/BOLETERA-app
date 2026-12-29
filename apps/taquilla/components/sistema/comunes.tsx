@@ -125,12 +125,16 @@ export function Avisos({ m }: { m: ModeloVenta }) {
 
 /**
  * Datos cortos separados por «·». Si no caben en un renglón, baja la parte entera y el punto del corte no se ve
- * (`.partes` en caja-sistema.scss).
+ * (`.partes` en venta-sistema.scss). Un texto ya armado con « · » se reparte igual, sin separar la fila de su butaca.
  */
-export function Partes({ de }: { de: (string | null | undefined)[] }) {
+export function Partes({ de }: { de: string | (string | null | undefined)[] }) {
+  const partes =
+    typeof de === 'string'
+      ? de.replace(/Fila (\S+) · (?=\d)/g, 'Fila\u00a0$1\u00a0·\u00a0').split(' · ')
+      : de.filter(Boolean);
   return (
     <span className="partes">
-      {de.filter(Boolean).map((parte, i) => (
+      {partes.map((parte, i) => (
         <Fragment key={i}>
           {i ? ' ' : ''}
           <span>
