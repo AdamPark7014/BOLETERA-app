@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 19:22 UTC · claude-code (hilo de caja) · Publicada la versión eaa33893
+
+- **Adam (29-12 18:16 UTC):** «Pues ejecuta todo porfa», a revisar y publicar lo nuevo de main con lo nuevo apagado y con otra excepción al 10 para el panel. 18:52 UTC: «Corta tu server y continúa trabajando sin server porfa»: imagen y fotos se hicieron en GitHub, sin servidor local.
+- **Publicado:** `eaa33893` en API, trabajador, tienda, panel, taquilla y portero (antes 473bce49). Sin migraciones. Primero la API; ya sana, el resto. La primera subida de la imagen se cortó por red, sin cambiar nada; la segunda entró.
+- **Sigue apagado:** cobro real (`CENTUMPAY_LIVE=0`), tienda nueva, panel y caja nuevos, y los avisos de fallas por correo (falta que Adam diga a qué correo).
+- **Revisión previa:** 199 archivos leídos entre 473bce49 y eaa33893; CI y Táctil en verde; fotos de las pantallas de hoy a 390, 820 y 1536 comparadas con las del 28-12: solo cambian fechas y ajustes chicos del panel.
+- **En vivo a 390 y 1536:** portada, evento, carrito, recintos, ayuda y entradas de panel y taquilla responden 200, sin desborde lateral ni errores de página. La compra llega a la pantalla de pago a 390 y 1366, sin pagar; los lugares apartados se liberan solos. Boaventura se ve en su plano real y en 3D. Registros sin errores.
+- **No se comprobó en vivo:** el panel con sesión iniciada, ni el 3D de un recinto solo de pie (no se abrió ningún evento así).
+- **Volver atrás:** `BT_TAG=473bce49` en `/opt/blackticket/.env` y `docker compose up -d`. Sin respaldo nuevo (decisión de Adam).
+- **Sin publicar:** lo posterior a eaa33893 (tienda nueva: tramos del 3D, precio por boleto y liga privada; revisión de primera venta).
+- **Paridad:** Web y API hecho. Android e iOS no aplica: nada enviado a tiendas.
+
 ## 29-12-2026, 13:10 (México) · claude-code (recintos reales) · Boaventura en el plano real; Tlaxcala y Apizaco cargados
 
 - **Adam (29-12 18:16 UTC):** «Pues ejecuta todo porfa», en respuesta a cargar los planos de Tlaxcala y Apizaco y a pasar Boaventura al plano real. 18:52 UTC: «Corta tu server y continúa trabajando sin server porfa»: se ensayó con un guion y la base de pruebas de siempre, sin levantar servidores.
