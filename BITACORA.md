@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026, panel nuevo: menos ruido en Ventas, Eventos, Recintos, Reembolsos y Calendario (apagado)
+
+- Commit da13eff2. Sin publicar.
+- Ventas: «Completada» en texto, solo lleva color lo que pide algo; se suma el periodo de 90 días.
+- Eventos: el avance usa el color del módulo y se raya hasta lo esperado a hoy; la cifra larga ya no corre la columna.
+- Recintos con eventos dicen cuántos llevan en vez de «Plano en borrador». Reembolsos: cada plazo una vez, en su control.
+- Calendario: «Ver series» junto a los filtros.
+- Verificado: tipos, pruebas del panel, fotos a 390 y 1366. Pendiente: volver a calificar.
+
 ## 28-12-2026, cuarta vuelta de tienda y panel nuevos (apagados)
 
 - Commits 3f9ec22b (panel) y dfa65f23 (tienda). Sin publicar.
