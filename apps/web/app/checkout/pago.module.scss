@@ -1254,6 +1254,8 @@
 .boletoLineas,
 .manecillas,
 .cuandoTel,
+.mesesAviso,
+.lineas .cadaBoleto,
 .paraPagar {
   display: none;
 }
@@ -1261,6 +1263,18 @@
 :global(html[data-tienda='grande']) {
   .paraPagar {
     display: inline;
+  }
+
+  .mesesAntes {
+    display: none;
+  }
+
+  .mesesAviso {
+    display: block;
+  }
+
+  .lineas .cadaBoleto {
+    display: flex;
   }
 
   // Con cinco planes, el pago de contado va a todo lo ancho y los meses en renglones parejos.

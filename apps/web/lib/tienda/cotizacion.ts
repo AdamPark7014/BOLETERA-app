@@ -57,6 +57,20 @@ export function lineasDeCotizacion(
   return lineas;
 }
 
+/**
+ * Lo que sale cada boleto ya con cargos e IVA, para que cuadre con el «c/u» del plano. `null` si no todos cuestan lo
+ * mismo (varias zonas o tipos de comprador), si hay descuento, si es uno solo o si el total no se parte exacto.
+ */
+export function precioPorBoleto(
+  total: number,
+  boletos: number,
+  { parejos, descuento }: { parejos: boolean; descuento: string | number | null | undefined }
+): number | null {
+  if (!parejos || boletos < 2 || monto(descuento) > 0) return null;
+  const centavos = Math.round(total * 100);
+  return centavos > 0 && centavos % boletos === 0 ? centavos / boletos / 100 : null;
+}
+
 /** «Ana López Pérez» → «AL». Vacío si no hay nombre. */
 export function inicialesDe(nombre: string): string {
   return nombre

@@ -54,7 +54,7 @@ import { IconoModulo } from '@/components/tienda/IconoModulo';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
 import { ArteEvento as ArteImagen } from '@/components/tienda/ArteEvento';
 import { tonoDe, type ArteEvento } from '@/lib/tienda/arte';
-import { inicialesDe, lineasDeCotizacion } from '@/lib/tienda/cotizacion';
+import { inicialesDe, lineasDeCotizacion, precioPorBoleto } from '@/lib/tienda/cotizacion';
 import {
   fetchCartPricingResult,
   methodPrice,
@@ -1062,6 +1062,13 @@ function CheckoutForm() {
     lineaBase,
     `Descuento incluido${promo.trim() ? ` · ${promo.trim().toUpperCase()}` : ''}`
   );
+  // El plano dice el precio de cada boleto ya con cargos; aquí se repite para que las dos pantallas cuadren.
+  const cadaBoleto = pricing
+    ? precioPorBoleto(payAmount, ticketCount, {
+        parejos: zonaUnica.length === 1 && buyerTypeLines.length === 0,
+        descuento: pricing.discount,
+      })
+    : null;
   const camposVisibles = !cuenta || editarDatos;
   // El desglose va una vez a la vista: junto al total en pantalla ancha, arriba con la compra en tableta y teléfono.
   const desglose = (
@@ -1079,6 +1086,12 @@ function CheckoutForm() {
           <dd>…</dd>
         </div>
       )}
+      {cadaBoleto != null ? (
+        <div className={p.cadaBoleto}>
+          <dt>Cada boleto, con cargos e IVA</dt>
+          <dd>{formatTicketAmount(cadaBoleto)}</dd>
+        </div>
+      ) : null}
     </dl>
   );
 
@@ -1443,7 +1456,17 @@ function CheckoutForm() {
                         );
                       })}
                     </div>
-                    <p className={p.suave}>Si tu banco no participa, se cobra de contado.</p>
+                    <p className={`${p.suave} ${p.mesesAntes}`}>
+                      Si tu banco no participa, se cobra de contado.
+                    </p>
+                    {/* Tienda nueva: el aviso sale al elegir meses y dice cuánto sería el cargo. */}
+                    {installments > 1 ? (
+                      <p className={`${p.suave} ${p.mesesAviso}`} role="status">
+                        Si tu banco no acepta {installments} meses, se cobran{' '}
+                        {formatTicketAmount(payAmount)} de contado. Confírmalo con tu banco antes de
+                        pagar.
+                      </p>
+                    ) : null}
                   </div>
                 ) : null}
 

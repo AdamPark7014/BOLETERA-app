@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { inicialesDe, lineasDeCotizacion } from './cotizacion.ts';
+import { inicialesDe, lineasDeCotizacion, precioPorBoleto } from './cotizacion.ts';
 
 test('sin cotización no hay renglones', () => {
   assert.deepEqual(lineasDeCotizacion(null, '2 boletos'), []);
@@ -51,6 +51,16 @@ test('un importe que no es número cuenta como cero, no como NaN', () => {
   const lineas = lineasDeCotizacion({ subtotal: 'x', fees: undefined, taxes: null }, '1 boleto');
   assert.equal(lineas.length, 1);
   assert.equal(lineas[0]!.valor, 0);
+});
+
+test('el precio por boleto sale del total y solo cuando todos cuestan lo mismo', () => {
+  const parejos = { parejos: true, descuento: '0.00' };
+  assert.equal(precioPorBoleto(9420, 3, parejos), 3140);
+  assert.equal(precioPorBoleto(1740.96, 2, parejos), 870.48);
+  assert.equal(precioPorBoleto(3140, 1, parejos), null);
+  assert.equal(precioPorBoleto(100, 3, parejos), null);
+  assert.equal(precioPorBoleto(9420, 3, { parejos: false, descuento: 0 }), null);
+  assert.equal(precioPorBoleto(9420, 3, { parejos: true, descuento: '150' }), null);
 });
 
 test('iniciales del comprador', () => {

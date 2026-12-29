@@ -5,6 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { LaidOutSeat } from './bowlLayout';
 import { shortSectionName } from './SectionNameLabels';
+import { tramosDe } from './tramos';
 
 interface Punto {
   texto: string;
@@ -153,13 +154,17 @@ export function EtiquetasHtml({
       const hl = Math.hypot(hx, hz) || 1;
       return { x: mejor.px, y: mejor.py, z: mejor.pz, m: pend, fx: hx / hl, fz: hz / hl };
     };
-    const grupos = new Map<string, Acum & { mayor: Acum | null; texto: string }>();
+    const grupos = new Map<
+      string,
+      Acum & { mayor: Acum | null; texto: string; partes: (Acum & { codigo: string })[] }
+    >();
     const salida: Punto[] = [];
     const vistos = new Set<string>();
     for (const [nombre, a] of acc) {
       if (a.n < 8) continue;
       const g = grupoDe(nombre);
       const clave = porColor ? `${g}|${a.color}` : g;
+      const t = shortSectionName(nombre);
       const ag = grupos.get(clave);
       if (ag) {
         ag.x += a.x;
@@ -167,6 +172,7 @@ export function EtiquetasHtml({
         ag.z += a.z;
         ag.n += a.n;
         if (!ag.mayor || a.n > ag.mayor.n) ag.mayor = a;
+        ag.partes.push({ ...a, codigo: t });
       } else
         grupos.set(clave, {
           texto: g,
@@ -177,8 +183,8 @@ export function EtiquetasHtml({
           color: a.color,
           seats: [],
           mayor: a,
+          partes: [{ ...a, codigo: t }],
         });
-      const t = shortSectionName(nombre);
       if (vistos.has(`${g}|${t}`)) continue;
       vistos.add(`${g}|${t}`);
       salida.push({
@@ -190,7 +196,25 @@ export function EtiquetasHtml({
       });
     }
     const cuantos = grupos.size;
+    // Un nivel con varios precios repetía su nombre («Nivel 300» tres veces) y la lista de precios habla de secciones:
+    // cada tramo seguido dice las suyas, sobre la de en medio.
+    const porNivel = new Map<string, number>();
+    for (const a of grupos.values()) porNivel.set(a.texto, (porNivel.get(a.texto) ?? 0) + 1);
     for (const a of grupos.values()) {
+      const tramos = porColor && porNivel.get(a.texto)! > 1 ? tramosDe(a.partes) : null;
+      if (tramos) {
+        for (const tramo of tramos) {
+          const medio = tramo.secciones[Math.floor((tramo.secciones.length - 1) / 2)]!;
+          salida.push({
+            texto: tramo.texto,
+            nivel: 'grupo',
+            ...anclar(medio),
+            peso: tramo.secciones.reduce((n, x) => n + x.n, 0) + 1e6,
+            color: a.color,
+          });
+        }
+        continue;
+      }
       // Un grupo (un nivel entero) es un anillo: su centro cae en el medio del recinto. El letrero va sobre su sección más grande.
       const ancla = a.mayor
         ? anclar(a.mayor)
@@ -397,7 +421,7 @@ export function EtiquetasHtml({
           if (visible && !esc && !p.tuyo) {
             if (p.nivel === 'grupo') nGrupos += 1;
             else nSecc += 1;
-            if (nGrupos > 8 || nSecc > 14) visible = false;
+            if (nGrupos > (porColor ? 12 : 8) || nSecc > 14) visible = false;
           }
           if (visible) {
             colocado.push(cx, cy, w, h);
