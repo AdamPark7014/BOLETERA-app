@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 23:10 UTC · claude-code (hilo de diseño) · Un precio por zona al crear el evento
+
+- **Adam (29-12 21:17 UTC):** «Bueno continúa con todo porfa». Recorrido de crear un evento y ver ventas en el panel nuevo.
+- **Crear evento:** con un evento único y un recinto con plano se escribe un precio por cada zona; el cupo sale del plano. Las series siguen con un precio y se ajustan por fecha. Al publicar, cada zona se vende al precio escrito; la que no tenga uno toma uno de los ya escritos (la revisión previa lo avisa) y sin ningún precio no se publica. Vale también en el panel de hoy. Los eventos ya publicados no cambian de precio.
+- **En el teléfono:** Crear evento ya no se sale de lado, el recinto se lee completo y la barra de abajo ocupa menos. Ventas muestra cuánto pesa cada canal.
+- **Commits:** `2680297e` y el siguiente «Panel nuevo: Ventas dice cuánto pesa cada canal». Sin migraciones.
+- **Verificado:** 2334 pruebas del API y 40 contra Postgres en GitHub; 277 del panel; fotos del recorrido a 390, 844×390, 820, 1180 y 1536 sin nada fuera de la pantalla.
+- **Falta:** publicarlo, con el sí de Adam (en main va también `d6f21fb8`, pista de tierra del mapa 3D, del hilo de recintos). Fotos del último retoque. Android e iOS: precio por zona al crear, pendiente.
+
 ## 29-12-2026, 17:00 (México) · claude-code (recintos reales) · Pista de tierra y ruedo sin telón en 3D
 
 - **Adam (29-12 21:17 UTC):** «Bueno continúa con todo porfa». Se siguió con lo que no depende de él.
