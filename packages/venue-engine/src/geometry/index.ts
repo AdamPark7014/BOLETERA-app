@@ -18,6 +18,7 @@ export * from './egress-report';
 export * from './cad-import-apply';
 export * from './cad-level-tags';
 export * from './venue-levels';
+export * from './lugares-zona';
 export * from './egress-overlay';
 // Convenciones de numeración de filas y asientos (salta I y O).
 export * from './numbering';

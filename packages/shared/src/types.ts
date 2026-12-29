@@ -38,6 +38,8 @@ export interface SeatMapVenueMeta {
   focusPoints?: SeatMapFocusPoint[];
   /** Egress validation / analysis policy (thresholds) */
   egressPolicy?: SeatMapEgressPolicy;
+  /** Recinto a cielo abierto: el 3D va sin muros ni techo. */
+  openAir?: boolean;
 }
 
 /** Soft CAD constraints persisted with the map */
@@ -138,7 +140,7 @@ export interface SeatMapStage {
   depth?: number;
   /** `stage` = escenario (concierto, teatro); `field` = cancha o pista al centro (estadio). */
   kind?: 'stage' | 'field';
-  /** Con `kind: 'field'`: `dirt` = pista de tierra (motocross, camionetas). Sin este campo, cancha. */
+  /** `dirt` = de tierra: con `kind: 'field'`, pista (motocross, camionetas) y no cancha; con `stage`, el escenario está en un ruedo. */
   surface?: 'dirt';
   rotation?: number;
   elevation?: number;

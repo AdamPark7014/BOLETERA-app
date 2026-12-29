@@ -1320,7 +1320,7 @@ export function EventPurchaseClient({
         zonasDeColor={grande}
         giroInicial={!grande}
         cameraCommand={ordenCamara}
-        aireLibre={grande && esAireLibre(venueName)}
+        aireLibre={grande && (normalized.venue?.openAir || esAireLibre(venueName))}
         pantalla={pantalla}
         height={inmAlto ?? (estrecho ? 400 : 560)}
         currency={currency}

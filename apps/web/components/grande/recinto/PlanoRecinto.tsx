@@ -190,7 +190,7 @@ export function PlanoRecinto({
               realista={visorRealistaActivo(detectarEntornoVisor())}
               zonasDeColor
               pantalla={pantalla}
-              aireLibre={esAireLibre(nombre)}
+              aireLibre={sede?.openAir || esAireLibre(nombre)}
               ligero={esTelefonoTactil()}
               height={esTelefonoTactil() ? 320 : 520}
               seats={plano.asientos}

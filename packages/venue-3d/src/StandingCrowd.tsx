@@ -8,6 +8,7 @@ import { personColors } from './InstancedSeats';
 import { conResplandor } from './materiales';
 import { Publico } from './Publico';
 import type { LaidOutSeat } from './bowlLayout';
+import type { LugarEnMundo } from './LugaresZona';
 
 /**
  * Público de pie en una zona de admisión general (pista, «GA»): no hay butacas que pintar, así
@@ -130,7 +131,16 @@ export function StandingCrowd({
   realista = false,
   pisoDeZona = false,
   desdeButaca = false,
+  lugares,
+  enGrada,
+  pisoTierra = false,
 }: {
+  /** Lugares ya acomodados por zona (en orden de ocupación): la gente se para en ellos y no al azar. */
+  lugares?: ReadonlyMap<string, LugarEnMundo[]>;
+  /** Zonas con gradería propia: no llevan piso aquí. */
+  enGrada?: ReadonlySet<string>;
+  /** El piso de las zonas es de tierra (ruedo). */
+  pisoTierra?: boolean;
   /** Tocar el piso de la zona la elige para comprar por cantidad. */
   onPickZone?: (zone: GaZone3D) => void;
   zones: GaZone3D[];
@@ -184,6 +194,7 @@ export function StandingCrowd({
       : 0;
     const out: {
       x: number;
+      y?: number;
       z: number;
       rot: number;
       tall: number;
@@ -204,6 +215,19 @@ export function StandingCrowd({
         want = Math.min(sembrar, tope);
       }
       if (!want || zone.points.length < 3) continue;
+      const puestos = lugares?.get(zone.id);
+      if (puestos) {
+        const rand = rng(zone.id);
+        for (const l of puestos.slice(0, want))
+          out.push({
+            ...l,
+            rot: l.rot + (rand() - 0.5) * 0.5,
+            tall: 0.9 + rand() * 0.2,
+            r: Math.floor(rand() * 0xffffffff),
+            zone: zone.color,
+          });
+        continue;
+      }
       const xs = zone.points.map((p) => p[0]);
       const ys = zone.points.map((p) => p[1]);
       const minX = Math.min(...xs);
@@ -253,7 +277,7 @@ export function StandingCrowd({
       }
     }
     return out;
-  }, [zones, toWorld, stage.x, stage.z, maxPeople, ambiente, desdeButaca]);
+  }, [zones, toWorld, stage.x, stage.z, maxPeople, ambiente, desdeButaca, lugares]);
 
   useLayoutEffect(() => {
     const k = unit * (ambiente ? 1.25 : 1);
@@ -264,7 +288,7 @@ export function StandingCrowd({
     h.count = people.length;
     for (let i = 0; i < people.length; i++) {
       const p = people[i]!;
-      _dummy.position.set(p.x, 0.02, p.z);
+      _dummy.position.set(p.x, 0.02 + (p.y ?? 0), p.z);
       _dummy.rotation.set(0, p.rot, 0);
       _dummy.scale.set(k, k * p.tall, k);
       _dummy.updateMatrix();
@@ -293,7 +317,12 @@ export function StandingCrowd({
               const v = (Math.imul(i + 1, 2654435761) >>> 0) ^ (p.r & 0xffff);
               return ambiente && realista ? v >>> 0 : v;
             },
-            (p, seed) => ({ x: p.x, y: 0.86 * unit * p.tall, z: p.z, seed: seed >>> 10 })
+            (p, seed) => ({
+              x: p.x,
+              y: (p.y ?? 0) + 0.86 * unit * p.tall,
+              z: p.z,
+              seed: seed >>> 10,
+            })
           )
         : [],
     [people, phones, unit, ambiente, realista]
@@ -302,7 +331,7 @@ export function StandingCrowd({
   const floors = useMemo(
     () =>
       zones
-        .filter((z) => z.points.length >= 3)
+        .filter((z) => z.points.length >= 3 && !enGrada?.has(z.id))
         .map((z) => {
           const shape = new THREE.Shape(
             z.points.map(
@@ -321,12 +350,18 @@ export function StandingCrowd({
             ? occupancyColor(ratio)
             : desdeButaca
               ? '#100f13'
-              : _floor
-                  .set(z.color ?? '#8a6a3d')
-                  // Piso de pista real: concreto oscuro bajo la gente; el tono de la zona apenas se insinúa.
-                  .lerp(new THREE.Color(realista ? '#262330' : '#0e0d0f'), pisoDeZona ? 0.6 : 0.9)
-                  .multiplyScalar(pisoDeZona ? 0.42 : 1)
-                  .getStyle();
+              : lugares
+                ? // Con un cuadrito por lugar, el piso se queda neutro para que se cuenten.
+                  _floor
+                    .set(z.color ?? '#8a6a3d')
+                    .lerp(new THREE.Color(pisoTierra ? '#5d452b' : '#1b1d24'), 0.86)
+                    .getStyle()
+                : _floor
+                    .set(z.color ?? '#8a6a3d')
+                    // Piso de pista real: concreto oscuro bajo la gente; el tono de la zona apenas se insinúa.
+                    .lerp(new THREE.Color(realista ? '#262330' : '#0e0d0f'), pisoDeZona ? 0.6 : 0.9)
+                    .multiplyScalar(pisoDeZona ? 0.42 : 1)
+                    .getStyle();
           const m = new THREE.MeshStandardMaterial({
             color,
             roughness: 0.85,
@@ -339,10 +374,20 @@ export function StandingCrowd({
             id: z.id,
             zone: z,
             geo,
-            mat: realista ? conResplandor(m, { resplandor: 1.8 }) : m,
+            mat: realista ? conResplandor(m, { resplandor: lugares ? 0.4 : 1.8 }) : m,
           };
         }),
-    [zones, toWorld, occupancyColor, realista, pisoDeZona, desdeButaca]
+    [
+      zones,
+      toWorld,
+      occupancyColor,
+      realista,
+      pisoDeZona,
+      desdeButaca,
+      lugares,
+      enGrada,
+      pisoTierra,
+    ]
   );
 
   // Realista y de adorno: la gente de la pista son los mismos recortes de personas de espaldas del público de las butacas, de pie (con el
@@ -357,7 +402,7 @@ export function StandingCrowd({
               ({
                 id: `pie-${i}-${p.r}`,
                 px: p.x,
-                py: 0,
+                py: p.y ?? 0,
                 pz: p.z,
                 // El recorte mira hacia donde mira la persona (al escenario).
                 rotY: p.rot + Math.PI,

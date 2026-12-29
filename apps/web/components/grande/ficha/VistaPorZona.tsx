@@ -91,7 +91,7 @@ export function VistaPorZona({
               mode="seat"
               realista={visorRealistaActivo(detectarEntornoVisor())}
               ligero={esTelefonoTactil()}
-              aireLibre={esAireLibre(recinto)}
+              aireLibre={mapa.venue?.openAir || esAireLibre(recinto)}
               categoria={categoria ?? undefined}
               chrome={false}
               height={esTelefonoTactil() ? 240 : 360}

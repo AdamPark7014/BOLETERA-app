@@ -32,6 +32,8 @@ import { EscenarioSala, pantallaMundo, type PantallaEscenario } from './Escenari
 import { elencoDeCategoria, tipoDeRecinto } from './elencoCategoria';
 import { SportsCourt } from './SportsCourt';
 import { PistaTierra } from './PistaTierra';
+import { Exterior, Ruedo } from './Exterior';
+import { LugaresZona, lugaresEnMundo } from './LugaresZona';
 import { SceneEffects } from './SceneEffects';
 import { ApagarFuera, Demanda } from './Demanda';
 import { DensidadAdaptativa } from './DensidadAdaptativa';
@@ -77,12 +79,15 @@ import {
 } from './bowlLayout';
 import { anclasDePistas } from './anclasPista';
 import {
+  alturasDeNiveles,
   calculateSightlines,
+  lugaresDeZonas,
   priceHeatColor,
   projectEgressOverlaysTo3D,
   resolveGeometry,
   sightlineHeatColor,
   type EgressOverlayScene3D,
+  type ZonaColocada,
 } from '@boletera/venue-engine';
 import type { SeatMapData } from '@boletera/shared';
 import { BT, toneHeatColor, toneZoneColor } from './btTokens';
@@ -904,6 +909,75 @@ function overviewFrame(
 }
 
 /**
+ * Plano sin butaca numerada: la vista aérea más cercana en la que cabe el recinto completo, con sus gradas y la armadura del escenario. En un
+ * teléfono parado, un recinto ancho con gradas por los dos lados se mira a lo largo, para que llene la pantalla en vez de cortarse.
+ */
+function encuadreCompleto(
+  puntos: ReadonlyArray<{ px: number; py: number; pz: number }>,
+  stageZ: number,
+  aspect: number,
+  phone: boolean,
+  cima?: { x: number; y: number; z: number }
+) {
+  const ps: [number, number, number][] = [];
+  for (const p of puntos) ps.push([p.px, p.py, p.pz], [p.px, 0, p.pz]);
+  if (cima) ps.push([cima.x, cima.y, cima.z]);
+  const caja = (i: number) => {
+    let a = Infinity;
+    let b = -Infinity;
+    for (const p of ps) {
+      a = Math.min(a, p[i]!);
+      b = Math.max(b, p[i]!);
+    }
+    return [a, b] as const;
+  };
+  const [x0, x1] = caja(0);
+  const [z0, z1] = caja(2);
+  const alFondo = Math.abs(stageZ - (z0 + z1) / 2) > (z1 - z0) * 0.3;
+  const lado = alFondo && stageZ > (z0 + z1) / 2 ? -1 : 1;
+  const tanV = Math.tan((20 * Math.PI) / 180) * 0.92;
+  const tanH = Math.tan((20 * Math.PI) / 180) * Math.max(0.3, aspect) * 0.88;
+  const el = ((phone && aspect < 0.9 ? 50 : 40) * Math.PI) / 180;
+  const giros = alFondo || aspect >= 0.9 ? [0] : [0, Math.PI / 2];
+  let mejor: { eye: [number, number, number]; target: [number, number, number]; d: number } | null =
+    null;
+  for (const giro of giros) {
+    const [s, c] = [Math.sin(giro), Math.cos(giro) * lado];
+    // Hacia la cámara, a la derecha y hacia arriba del cuadro.
+    const w = [s * Math.cos(el), Math.sin(el), c * Math.cos(el)] as const;
+    const u = [c, 0, -s] as const;
+    const v = [-s * Math.sin(el), Math.cos(el), -c * Math.sin(el)] as const;
+    const por = (p: readonly number[], q: readonly number[]) =>
+      p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
+    const t: [number, number, number] = [(x0 + x1) / 2, 0, (z0 + z1) / 2];
+    let d = 6;
+    for (let it = 0; it < 8; it++) {
+      d = 6;
+      const rel = ps.map((p) => [p[0] - t[0], p[1] - t[1], p[2] - t[2]]);
+      for (const p of rel)
+        d = Math.max(
+          d,
+          por(p, w) + Math.max(Math.abs(por(p, u)) / tanH, Math.abs(por(p, v)) / tanV)
+        );
+      let arriba = -Infinity;
+      let abajo = Infinity;
+      for (const p of rel) {
+        const y = por(p, v) / (d - por(p, w));
+        arriba = Math.max(arriba, y);
+        abajo = Math.min(abajo, y);
+      }
+      // Se centra a lo alto moviendo el punto de mira sobre el piso.
+      const corre = (((arriba + abajo) / 2) * d) / Math.sin(el);
+      t[0] -= s * corre;
+      t[2] -= c * corre;
+    }
+    if (!mejor || d < mejor.d)
+      mejor = { d, target: t, eye: [t[0] + w[0] * d, t[1] + w[1] * d, t[2] + w[2] * d] };
+  }
+  return { target: mejor!.target, eye: mejor!.eye, distance: mejor!.d, fov: 40, adentro: false };
+}
+
+/**
  * Encuadre general del dibujo realista en una sala con escenario: la cámara flota dentro de la sala, sobre el público y a unos 40 m del
  * escenario, mirando hacia él y un poco hacia abajo. El campo de visión se elige para que el escenario y sus telones llenen el ANCHO del
  * cuadro (en el teléfono, vertical y largo; en pantalla ancha, más cerrado) y el público llena el resto: sin vacío arriba ni abajo, ni
@@ -1379,6 +1453,8 @@ function Scene({
   stageKind,
   pistaDeTierra = false,
   soloDePie = false,
+  colocadas = null,
+  ruedoDeTierra = false,
   onPickGaZone,
   turnToken = 0,
   phoneFraming = false,
@@ -1447,6 +1523,10 @@ function Scene({
   /** El plano no tiene butacas: `venueSeats` son solo puntos para medir. */
   soloDePie?: boolean;
   gaZones?: GaZone3D[];
+  /** Plano solo de pie: un lugar dibujado por cada persona del cupo. */
+  colocadas?: ZonaColocada[] | null;
+  /** Escenario en medio de un ruedo de tierra (`stage.surface: 'dirt'` con `kind: 'stage'`). */
+  ruedoDeTierra?: boolean;
   toWorld?: MapToWorld | null;
   occupancyMode?: boolean;
   /** Todas las butacas (sin filtro de nivel): el edificio no cambia al filtrar. */
@@ -1587,41 +1667,51 @@ function Scene({
   const canvasAspect = Math.round((viewport.width / Math.max(1, viewport.height)) * 10) / 10 || 1.6;
   const overview = useMemo(
     () =>
-      overviewFrame(
-        venueBounds(
-          venueSeats,
-          stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }
-        ),
-        canvasAspect,
-        venueSeats,
-        stagePose?.z ?? stageZ,
-        phoneFraming,
-        realista,
-        // Una arena (concierto o partido) no se ve «desde adentro» de una sala: tiene su vista aérea de siempre.
-        stagePose && (tipoRecinto === 'sala' || aireLibre)
-          ? {
-              w: stagePose.width,
-              d: stagePose.depth,
-              y: stagePose.y,
-              h: stagePose.height ?? 0.2,
-              metro: (seatSize ?? 0.3) / 0.5,
-              alto: pantallaEnMundo?.arriba,
-            }
-          : undefined,
-        pantallaEnMundo && stageKind !== 'field'
-          ? { x: pantallaEnMundo.x, y: pantallaEnMundo.arriba, z: pantallaEnMundo.z }
-          : undefined,
-        tipoRecinto === 'arena' && stagePose && !aireLibre
-          ? {
-              concierto: stageKind !== 'field',
-              escenario: {
-                x: stagePose.x,
-                z: stagePose.z,
-                ancho: pantallaEnMundo?.ancho ?? stagePose.width,
-              },
-            }
-          : undefined
-      ),
+      soloDePie && colocadas && venueSeats.length > 0
+        ? encuadreCompleto(
+            venueSeats,
+            stagePose?.z ?? stageZ,
+            canvasAspect,
+            phoneFraming,
+            pantallaEnMundo && stageKind !== 'field'
+              ? { x: pantallaEnMundo.x, y: pantallaEnMundo.arriba, z: pantallaEnMundo.z }
+              : undefined
+          )
+        : overviewFrame(
+            venueBounds(
+              venueSeats,
+              stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }
+            ),
+            canvasAspect,
+            venueSeats,
+            stagePose?.z ?? stageZ,
+            phoneFraming,
+            realista,
+            // Una arena (concierto o partido) no se ve «desde adentro» de una sala: tiene su vista aérea de siempre.
+            stagePose && (tipoRecinto === 'sala' || aireLibre)
+              ? {
+                  w: stagePose.width,
+                  d: stagePose.depth,
+                  y: stagePose.y,
+                  h: stagePose.height ?? 0.2,
+                  metro: (seatSize ?? 0.3) / 0.5,
+                  alto: pantallaEnMundo?.arriba,
+                }
+              : undefined,
+            pantallaEnMundo && stageKind !== 'field'
+              ? { x: pantallaEnMundo.x, y: pantallaEnMundo.arriba, z: pantallaEnMundo.z }
+              : undefined,
+            tipoRecinto === 'arena' && stagePose && !aireLibre
+              ? {
+                  concierto: stageKind !== 'field',
+                  escenario: {
+                    x: stagePose.x,
+                    z: stagePose.z,
+                    ancho: pantallaEnMundo?.ancho ?? stagePose.width,
+                  },
+                }
+              : undefined
+          ),
     [
       venueSeats,
       stagePose,
@@ -1633,6 +1723,9 @@ function Scene({
       tipoRecinto,
       pantallaEnMundo,
       aireLibre,
+      soloDePie,
+      colocadas,
+      stageKind,
     ]
   );
 
@@ -1877,6 +1970,64 @@ function Scene({
     const k = Math.min(1, Math.max(0, publicoAmbiente)) * 0.9;
     return gaZones.map((z) => ({ ...z, sold: Math.max(z.sold, Math.round(z.capacity * k)) }));
   }, [pistaDeAdorno, gaZones, publicoAmbiente]);
+  // Un cuadrito por lugar en los planos sin butaca numerada.
+  const puestos = useMemo(
+    () => (colocadas && toWorld ? lugaresEnMundo(colocadas, toWorld) : undefined),
+    [colocadas, toWorld]
+  );
+  const enGrada = useMemo(
+    () => new Set((colocadas ?? []).filter((z) => z.grada).map((z) => z.id)),
+    [colocadas]
+  );
+  // Letrero de cada zona sin butacas, sobre un lugar de su fila de en medio. En un anillo, del lado de la cámara y corrido de zona en zona
+  // para que no queden en columna.
+  const clavesZona = (gaZones ?? []).map((z) => `${z.id}|${z.name}|${z.color}`).join('\n');
+  const letrerosDeZona = useMemo(() => {
+    if (!colocadas || !toWorld) return undefined;
+    return colocadas.flatMap((z, i) => {
+      const zona = gaZones?.find((g) => g.id === z.id);
+      const fila = z.filas[Math.floor(z.filas.length / 2)];
+      const ls = fila?.tramos.flatMap((t) => t.lugares) ?? [];
+      if (!zona || !fila || ls.length === 0) return [];
+      const angulo = Math.PI / 2 + (i % 2 ? -1 : 1) * 0.42;
+      const l = z.anillo
+        ? ls.reduce((m, q) =>
+            -q.fx * Math.cos(angulo) - q.fy * Math.sin(angulo) >
+            -m.fx * Math.cos(angulo) - m.fy * Math.sin(angulo)
+              ? q
+              : m
+          )
+        : ls[Math.floor(ls.length / 2)]!;
+      return [
+        {
+          texto: zona.name,
+          x: (l.x - toWorld.cx) * toWorld.scale,
+          y: fila.alto * toWorld.scale + 1.2 * metro,
+          z: (l.y - toWorld.cy) * toWorld.scale,
+          color: zona.color ?? '#c9a063',
+          peso: z.total,
+        },
+      ];
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [colocadas, toWorld, clavesZona, metro]);
+  // El ruedo llega hasta la primera grada que rodea al escenario.
+  const radioRuedo = useMemo(() => {
+    if (!ruedoDeTierra || !colocadas || !toWorld || !stagePose) return 0;
+    let r = Infinity;
+    for (const z of colocadas)
+      if (z.grada && z.anillo)
+        for (const t of z.filas[0]?.piso ?? [])
+          for (const [x, y] of t.frente)
+            r = Math.min(
+              r,
+              Math.hypot(
+                (x - toWorld.cx) * toWorld.scale - stagePose.x,
+                (y - toWorld.cy) * toWorld.scale - stagePose.z
+              )
+            );
+    return Number.isFinite(r) ? r : 0;
+  }, [ruedoDeTierra, colocadas, toWorld, stagePose]);
   // Desde un asiento, la butaca propia no se marca: queda a un palmo de la cámara y su champaña se leía como una losa clara abajo.
   const ojo = fromSeat ? (commandPose ? commandPose.pose.eye : selectedSeat) : undefined;
   const marcados = useMemo(() => {
@@ -2133,7 +2284,7 @@ function Scene({
                     // El letrero flota sobre el escenario (sobre su armadura) o sobre la cancha, no encima de lo que se quiere ver.
                     y:
                       stageKind === 'field'
-                        ? stagePose.y + (stagePose.height ?? 0.2) + 14 * metro
+                        ? stagePose.y + (stagePose.height ?? 0.2) + (pistaDeTierra ? 1 : 14) * metro
                         : pantallaEnMundo
                           ? pantallaEnMundo.arriba + 1.4 * metro
                           : (stagePose.height ?? 0.2) + 0.5 * metro,
@@ -2144,9 +2295,10 @@ function Scene({
             textoEscenario={
               pistaDeTierra ? 'Pista' : stageKind === 'field' ? 'Cancha' : 'Escenario'
             }
-            protegido={zonaEscenario}
+            protegido={pistaDeTierra ? null : zonaEscenario}
             porColor={etiquetasSobreButacas}
             elegidas={etiquetasSobreButacas ? marcados : undefined}
+            zonas={letrerosDeZona}
           />
         ) : (
           <SectionNameLabels
@@ -2167,8 +2319,28 @@ function Scene({
           metro={metro}
         />
       ) : null}
+      {realista && aireLibre && soloDePie ? (
+        <Exterior cx={bounds0.cx} cz={bounds0.cz} rx={bounds0.rx} rz={bounds0.rz} metro={metro} />
+      ) : null}
+      {radioRuedo > 0 && stagePose ? (
+        <Ruedo x={stagePose.x} z={stagePose.z} radio={radioRuedo} metro={metro} />
+      ) : null}
+      {colocadas && puestos && gaZonesVistas && toWorld ? (
+        <LugaresZona
+          zonas={gaZonesVistas}
+          colocadas={colocadas}
+          lugares={puestos}
+          aMundo={toWorld}
+          ocupado={theme.materials.taken}
+          colorOcupacion={occupancyMode ? occupancyColor : undefined}
+          onPickZone={onPickGaZone}
+        />
+      ) : null}
       {gaZonesVistas && gaZonesVistas.length > 0 && toWorld ? (
         <StandingCrowd
+          lugares={puestos}
+          enGrada={enGrada}
+          pisoTierra={radioRuedo > 0}
           zones={gaZonesVistas}
           toWorld={toWorld}
           unit={(seatSize ?? 0.3) / 0.3}
@@ -2493,6 +2665,26 @@ export function Venue3DViewer({
 
   // Plano solo de pie: sin butacas no hay de dónde medir; se mide con el contorno de las zonas (puntos que no se dibujan).
   const soloDePie = seats.length === 0 && Boolean(gaZones?.length);
+  // Planos sin butaca numerada: un cuadrito por lugar, según el cupo. Solo cambia con el contorno, no con lo vendido.
+  const contornos = JSON.stringify(
+    soloDePie ? (gaZones ?? []).map((z) => [z.id, z.points, z.capacity, z.levelId]) : null
+  );
+  const colocadasTodas = useMemo(() => {
+    const zs = JSON.parse(contornos) as [string, [number, number][], number, string?][] | null;
+    if (!zs || !stage) return null;
+    return lugaresDeZonas(
+      zs.map(([id, points, capacity, levelId]) => ({
+        id,
+        points,
+        capacity,
+        levelId: levelId ?? undefined,
+      })),
+      stage,
+      alturasDeNiveles(levelsProp)
+    );
+    // El escenario y los niveles llegan como objeto nuevo en cada render: se comparan por valor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contornos, JSON.stringify(stage), JSON.stringify(levelsProp)]);
   const layout = useMemo(() => {
     const base: BowlSeat[] = soloDePie ? anclasDePistas(gaZones ?? []) : seats;
     const enriched: BowlSeat[] = base.map((s, i) => ({
@@ -2513,7 +2705,19 @@ export function Venue3DViewer({
       furniture: furnitureProp,
       focusPoints: focusPointsProp,
     });
-    if (soloDePie) colocado.plates = [];
+    if (soloDePie) {
+      colocado.plates = [];
+      // Los puntos de medir suben a lo más alto de su grada: así la cámara y el tamaño del recinto cuentan con ella.
+      const escala = mapToWorldFromSeats(colocado.seats)?.scale ?? 0;
+      const topes = (colocadasTodas ?? []).map((z) => ({
+        id: `ancla-${z.id}-`,
+        y: (z.filas.at(-1)?.alto ?? 0) * escala,
+      }));
+      colocado.seats = colocado.seats.map((s) => {
+        const y = topes.find((t) => s.id.startsWith(t.id))?.y ?? 0;
+        return y > 0 ? { ...s, py: y + PROJECTION_FLOOR } : s;
+      });
+    }
     if (!realista) return colocado;
     // La proyección sube todo 0.16 sobre el piso (una base de la maqueta): en el dibujo realista el piso de la sala queda en 0.
     return {
@@ -2526,6 +2730,7 @@ export function Venue3DViewer({
     realista,
     seats,
     soloDePie,
+    colocadasTodas,
     gaZones,
     stage,
     aislesProp,
@@ -2872,6 +3077,12 @@ export function Venue3DViewer({
     );
   }, [gaZones, levelFilter, focus, theme.materials.dimTo]);
 
+  const colocadas = useMemo(() => {
+    if (!colocadasTodas || levelFilter === 'ALL') return colocadasTodas;
+    const visibles = new Set((gaZonesShown ?? []).map((z) => z.id));
+    return colocadasTodas.filter((z) => visibles.has(z.id));
+  }, [colocadasTodas, levelFilter, gaZonesShown]);
+
   return (
     <div
       className={`${styles.wrap} ${className ?? ''}`}
@@ -3120,6 +3331,8 @@ export function Venue3DViewer({
             pisoDeZona={zonasBySeat !== null}
             stageKind={stage?.kind}
             soloDePie={soloDePie}
+            colocadas={colocadas}
+            ruedoDeTierra={stage?.kind !== 'field' && stage?.surface === 'dirt'}
             pistaDeTierra={stage?.kind === 'field' && stage.surface === 'dirt'}
             onPickGaZone={pickGaZone}
             turnToken={turnToken}

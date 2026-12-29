@@ -168,7 +168,8 @@ test('preparar: la pista de tierra llega al visor y solo vale dentro de un campo
     return preparar({ seatMap: m }, 'oro', null).mapa.venue.stage;
   };
   assert.equal(con({ kind: 'field', surface: 'dirt' }).surface, 'dirt');
-  assert.equal(con({ kind: 'stage', surface: 'dirt' }).surface, undefined);
+  // Escenario en medio de un ruedo (plaza de toros).
+  assert.equal(con({ kind: 'stage', surface: 'dirt' }).surface, 'dirt');
   assert.equal(con({ kind: 'field', surface: 'hielo' }).surface, undefined);
   assert.equal(con({ kind: 'field' }).surface, undefined);
 });

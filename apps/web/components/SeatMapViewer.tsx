@@ -27,6 +27,7 @@ import {
 import { useInventoryFeed } from '@/hooks/useInventoryFeed';
 import { useMapGestures } from '@/hooks/useMapGestures';
 import { AccessibleSeatPicker } from './seatmap/AccessibleSeatPicker';
+import { lugaresPorZona } from './seatmap/lugares-zona';
 import { buildSectionShapes, pointInPolygon } from './seatmap/section-shapes';
 import {
   computeRowEnds,
@@ -659,6 +660,7 @@ export function SeatMapViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seats, selectedSet, dimmedAt, feed.version, pendiente]);
 
+  const lugares = useMemo(() => lugaresPorZona(scene.map), [scene.map]);
   const sectionPaints: SectionPaint[] = useMemo(() => {
     return sectionShapes.map((shape) => {
       const mapped = derived.bySection.get(shape.id);
@@ -723,10 +725,12 @@ export function SeatMapViewer({
         // Trama diagonal además del color: el «agotado» no puede depender solo
         // del tono (WCAG 1.4.1).
         hatched: stat.total > 0 && estado === 'agotada',
+        lugares: lugares.get(shape.id),
       } satisfies SectionPaint;
     });
   }, [
     sectionShapes,
+    lugares,
     derived.bySection,
     zoneTone,
     shownPriceOf,

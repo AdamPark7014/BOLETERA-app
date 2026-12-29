@@ -1,4 +1,5 @@
 # RELEVO
+> **29-12 17:40 México (recintos):** en main, sin publicar: un cuadrito por lugar en zonas sin numerar (3D y 2D web), cielo abierto y ruedo. Adam dio el sí a publicar y luego cargar el Estacionamiento Explanada (`recintos-reales-2026-12-28/croquis-carga.json`). Detalle en BITACORA.md.
 > **29-12 17:00 México (recintos):** en main, sin publicar: pista de tierra (`stage.surface: dirt`) y planos solo de pie sin telón en 3D. Después de publicar y con el sí de Adam, cargar el Estacionamiento Explanada (`recintos-reales-2026-12-28/croquis-carga.json`). Detalle en BITACORA.md.
 > 29-12 16:50 México · claude-code (primera venta real) · Evento «Prueba interna» creado en producción (5 boletos de 10 pesos, solo con enlace, ids `btprueba-`); comprobado que no se anuncia y que su liga abre. Total al comprador 27.40. Cobro real apagado, falta el sí de Adam. Detalle en BITACORA.md.
 > **29-12-2026 22:19 UTC (caja):** avisos de fallas por correo ENCENDIDOS en producción y probados (variables OPS_ALERT* en los dos .env, no quitarlas). Caja web nueva sigue apagada y sin publicar.

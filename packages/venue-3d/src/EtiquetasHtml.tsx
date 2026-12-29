@@ -56,7 +56,17 @@ export function EtiquetasHtml({
   protegido,
   porColor = false,
   elegidas,
+  zonas,
 }: {
+  /** Zonas sin butaca numerada: su letrero no sale de las butacas. */
+  zonas?: readonly {
+    texto: string;
+    x: number;
+    y: number;
+    z: number;
+    color: string;
+    peso: number;
+  }[];
   seats: LaidOutSeat[];
   /** Distancia de la cámara a la vista general: sirve para decidir qué nivel de letrero toca. */
   distanciaRef: number;
@@ -228,9 +238,12 @@ export function EtiquetasHtml({
         color: a.color,
       });
     }
+    for (const z of zonas ?? []) {
+      salida.push({ ...z, nivel: 'grupo', peso: z.peso + 1e6 }, { ...z, nivel: 'seccion' });
+    }
     salida.sort((p, q) => q.peso - p.peso);
     return salida;
-  }, [seats, ex, ez, porColor]);
+  }, [seats, ex, ez, porColor, zonas]);
 
   const tuyos = useMemo<Punto | null>(() => {
     if (!elegidas?.size) return null;

@@ -19,6 +19,7 @@
 import { cortesDe, renglonesCaben } from '@/lib/tienda/rotulo';
 import type { SeatGrid } from './spatial-index';
 import { forEachSeatInRect } from './spatial-index';
+import { LADO_LUGAR, type LugaresDeZona } from './lugares-zona';
 import type { SectionShape } from './section-shapes';
 import type { RenderSeat, SeatStatus, ViewTransform } from './types';
 
@@ -131,6 +132,8 @@ export type SectionPaint = {
   subtitle: string;
   /** Patrón diagonal además del color: daltonismo (WCAG 1.4.1). */
   hatched: boolean;
+  /** Zona sin butaca numerada: un cuadrito por lugar de su cupo. */
+  lugares?: LugaresDeZona;
 };
 
 let hatchPattern: CanvasPattern | null = null;
@@ -253,6 +256,31 @@ export function drawSectionLayer(
       }
     }
 
+    // Un cuadrito por lugar, en cuanto se alcanzan a distinguir. Son dibujo: la zona se compra por cantidad, no por lugar.
+    const paso = (paint.lugares?.paso ?? 0) * scale;
+    if (paint.lugares && paso >= 1.7) {
+      const renglones = new Path2D();
+      for (const linea of paint.lugares.lineas)
+        linea.forEach(([x, y], i) =>
+          i
+            ? renglones.lineTo(x * scale + tx, y * scale + ty)
+            : renglones.moveTo(x * scale + tx, y * scale + ty)
+        );
+      ctx.save();
+      ctx.globalAlpha = paint.dimmed ? 0.12 : 0.36;
+      ctx.strokeStyle = '#0b0b0e';
+      ctx.lineCap = 'butt';
+      ctx.lineWidth = paso * LADO_LUGAR;
+      ctx.setLineDash([paso * LADO_LUGAR, paso * (1 - LADO_LUGAR)]);
+      ctx.stroke(renglones);
+      ctx.restore();
+      ctx.beginPath();
+      pts.forEach(([x, y], i) =>
+        i ? ctx.lineTo(x * scale + tx, y * scale + ty) : ctx.moveTo(x * scale + tx, y * scale + ty)
+      );
+      ctx.closePath();
+    }
+
     ctx.globalAlpha = paint.dimmed ? 0.25 : 1;
     ctx.lineWidth = 1.25;
     ctx.strokeStyle = paint.outline;
@@ -301,8 +329,9 @@ export function drawSectionLayer(
 
   for (const { paint, w, h, area } of order) {
     if (opts.rotuloImpreso ? w < 18 || h < 12 : w < 28 || h < 14) continue;
-    let cx = paint.shape.centroid[0] * scale + tx;
-    let cy = paint.shape.centroid[1] * scale + ty;
+    const [centroX, centroY] = paint.lugares?.rotulo ?? paint.shape.centroid;
+    let cx = centroX * scale + tx;
+    let cy = centroY * scale + ty;
     if (cx < -120 || cy < -60 || cx > size.width + 120 || cy > size.height + 60) continue;
 
     const room = Math.max(w * 1.1, 56);
@@ -328,8 +357,14 @@ export function drawSectionLayer(
         )
       );
       if (!renglones) continue;
-      ctx.fillStyle = tintaSobre(paint.fill);
       ctx.font = TITLE_FONT.replace('600', '700');
+      if (paint.lugares) {
+        const ancho = Math.max(...renglones.map((t) => ctx.measureText(t).width)) + 8;
+        const alto = renglones.length * 13 + 4;
+        ctx.fillStyle = paint.fill;
+        ctx.fillRect(cx - ancho / 2, cy - alto / 2, ancho, alto);
+      }
+      ctx.fillStyle = tintaSobre(paint.fill);
       renglones.forEach((t, i) =>
         ctx.fillText(t, cx, cy + 0.5 + (i - (renglones.length - 1) / 2) * 13)
       );
@@ -338,7 +373,9 @@ export function drawSectionLayer(
     if (impreso ? titleWidth > w || titleWidth * 13 > area : titleWidth + 16 > room) continue;
     ctx.font = SUB_FONT;
     const subWidth = ctx.measureText(paint.subtitle).width;
-    const withSub = h >= 34 && subWidth + 16 <= Math.min(room, area / Math.max(h, 1));
+    const withSub =
+      (paint.lugares?.grosor ?? h / scale) * scale >= 34 &&
+      subWidth + 16 <= Math.min(room, area / Math.max(h, 1));
     const boxW = Math.max(titleWidth, withSub ? subWidth : 0) + (impreso ? 4 : 16);
     const boxH = withSub ? 32 : impreso ? 14 : 20;
 
@@ -352,6 +389,11 @@ export function drawSectionLayer(
 
     if (impreso) {
       const tinta = tintaSobre(paint.fill);
+      // Un hueco liso entre los cuadritos, para que el nombre se lea.
+      if (paint.lugares) {
+        ctx.fillStyle = paint.fill;
+        ctx.fillRect(rect.x0 - 3, rect.y0 - 1, boxW + 6, boxH + 2);
+      }
       ctx.fillStyle = tinta;
       ctx.font = TITLE_FONT.replace('600', '700');
       ctx.fillText(title, cx, withSub ? cy - 7 : cy + 0.5);

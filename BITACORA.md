@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026, 17:40 (México) · claude-code (recintos reales) · Un cuadrito por lugar en zonas sin numerar
+
+- **Adam (29-12 22:58 UTC):** «Si pero mejóralos todo muy básico y no se ven los cuadritos de cada asiento», en respuesta a publicar el cambio y cargar el Estacionamiento Explanada.
+- **Un cuadrito por lugar:** en los planos sin butaca numerada, `lugaresDeZonas` (venue-engine) acomoda tantos lugares como dice el cupo de cada zona. En 3D salen en gradas con escalones, pasillos y fachada (nivel con altura) o en losetas (a ras de piso); los vendidos se apagan. En 2D web, cuadritos y el nombre de los anillos. Son dibujo: esas zonas se siguen vendiendo por cantidad, sin número de asiento.
+- **Aspecto:** cielo abierto con estrellas y torres de luz (`venue.openAir`), ruedo de tierra con barrera (`stage.surface: 'dirt'` con `kind: 'stage'`), pista con rampas y lomas, letreros por zona, y vista general que encuadra el recinto completo también en teléfono vertical.
+- **Verificado:** tipos (venue-3d, venue-engine, shared, web); 86 pruebas del visor (1 omitida), 10 del motor (4 nuevas), 248 de la tienda; ESLint sin errores; fotos sin servidor en `recintos-reales-2026-12-28/fotos-29-12/lugares`, y sin cambio en dos planos con butacas. No corrido: capataz (necesita la tienda abierta: pide contraseña, y no se levantan servidores).
+- **Referencias:** ninguna aplica (ampliación del visor propio).
+- **Paridad:** Web hecho. API: no aplica. Android e iOS: el visor 3D ya va incluido y sale con su siguiente versión; el plano 2D nativo no dibuja los cuadritos (pendiente del hilo de la app).
+- **Pendiente:** publicar; cargar Explanada y agregar `openAir`/`surface` a los planos de Tlaxcala y Apizaco (con el sí de Adam de arriba); 9 croquis; reenvío de los 2 boletos.
+
 ## 29-12-2026 23:10 UTC · claude-code (hilo de diseño) · Un precio por zona al crear el evento
 
 - **Adam (29-12 21:17 UTC):** «Bueno continúa con todo porfa». Recorrido de crear un evento y ver ventas en el panel nuevo.

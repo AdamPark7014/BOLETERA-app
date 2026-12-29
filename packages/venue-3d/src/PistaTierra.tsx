@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { StagePose } from './ConcertStage';
+import { conResplandor } from './materiales';
 import type { RenderQuality } from './quality';
 
 /** Azar repetible: la misma tierra en cada visita (y en cada foto de prueba). */
@@ -70,26 +71,58 @@ function texturaTierra(proporcion: number): THREE.CanvasTexture | null {
   return tex;
 }
 
-/** Montículo de tierra: sube, tiene lomo plano y baja. `largo` va sobre el eje x; centro en el origen, base en y = 0. */
-function geometriaMonticulo(largo: number, ancho: number, alto: number): THREE.BufferGeometry {
-  const f = new THREE.Shape();
-  f.moveTo(-largo / 2, 0);
-  f.quadraticCurveTo(-largo * 0.24, alto * 0.12, -largo * 0.1, alto);
-  f.lineTo(largo * 0.1, alto);
-  f.quadraticCurveTo(largo * 0.24, alto * 0.12, largo / 2, 0);
-  f.closePath();
-  const geo = new THREE.ExtrudeGeometry(f, {
-    depth: ancho,
-    bevelEnabled: false,
-    curveSegments: 10,
-  });
-  geo.translate(0, 0, -ancho / 2);
+/** Qué tan alto está el terreno en (x, z), en metros: dos mesetas para saltar, lomas seguidas y tierra dispareja. Cero en la valla. */
+function relieve(x: number, z: number, largo: number, corto: number): number {
+  const suave = (t: number) => {
+    const k = Math.min(1, Math.max(0, t));
+    return k * k * (3 - 2 * k);
+  };
+  // Meseta: rampa, lomo plano y caída.
+  const meseta = (cx: number, cz: number, l: number, a: number, h: number) =>
+    h *
+    suave((l / 2 - Math.abs(x - cx)) / (l * 0.32)) *
+    suave((a / 2 - Math.abs(z - cz)) / (a * 0.12));
+  const alto = Math.min(3.2, corto * 0.1);
+  let y = Math.max(
+    meseta(-largo * 0.27, 0, corto * 0.62, corto * 0.36, alto),
+    meseta(largo * 0.27, 0, corto * 0.62, corto * 0.36, alto)
+  );
+  // Lomas seguidas al centro y peralte en las dos cabeceras.
+  const enLomas = suave((largo * 0.1 - Math.abs(x)) / 2) * suave((corto * 0.2 - Math.abs(z)) / 1.5);
+  y = Math.max(y, enLomas * 0.9 * (0.5 + 0.5 * Math.cos((x / (largo * 0.2)) * Math.PI * 8)));
+  const r = Math.hypot((Math.abs(x) - largo * 0.41) * 1.25, z) / (corto * 0.34);
+  if (Math.abs(x) > largo * 0.41) y = Math.max(y, 1.5 * suave(1 - Math.abs(r - 1) * 4));
+  y += 0.09 * (Math.sin(x * 1.7 + z * 0.9) + Math.sin(z * 2.3 - x * 0.6)) + 0.1;
+  const orilla = Math.min(largo / 2 - Math.abs(x), corto / 2 - Math.abs(z));
+  return Math.max(0, y) * suave(orilla / 1.5);
+}
+
+function geometriaTerreno(largo: number, corto: number, metro: number, fino: boolean) {
+  const paso = fino ? 0.7 : 1.3;
+  const geo = new THREE.PlaneGeometry(
+    largo,
+    corto,
+    Math.min(220, Math.ceil(largo / metro / paso)),
+    Math.min(90, Math.ceil(corto / metro / paso))
+  );
+  geo.rotateX(-Math.PI / 2);
+  const p = geo.getAttribute('position') as THREE.BufferAttribute;
+  const col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const y = relieve(p.getX(i) / metro, p.getZ(i) / metro, largo / metro, corto / metro);
+    p.setY(i, y * metro);
+    // La cresta, seca y clara; lo bajo, húmedo.
+    const c = 0.78 + Math.min(0.5, y * 0.16);
+    col.set([c, c, c], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeVertexNormals();
   return geo;
 }
 
 /**
  * Pista de tierra (`stage.kind: 'field'` con `surface: 'dirt'`): motocross, camionetas monstruo, rodeo. Ocupa el rectángulo del plano, con
- * su valla y dos montículos. Los montículos son ambiente, no el trazo real de un evento. Sin aros, marcador ni duela de básquetbol.
+ * su valla, rampas y lomas. El relieve es ambiente, no el trazo real de un evento. Sin aros, marcador ni duela de básquetbol.
  */
 export function PistaTierra({
   pose,
@@ -107,13 +140,25 @@ export function PistaTierra({
   const alLargo = w >= d;
   const largo = alLargo ? w : d;
   const tierra = useMemo(() => texturaTierra(largo / corto), [largo, corto]);
-  const alto = Math.min(3 * metro, corto * 0.12);
-  const monticulo = useMemo(
-    () => geometriaMonticulo(corto * 0.62, corto * 0.3, alto),
-    [corto, alto]
+  const terreno = useMemo(
+    () => geometriaTerreno(largo, corto, metro, quality !== 'low'),
+    [largo, corto, metro, quality]
+  );
+  const suelo = useMemo(
+    () =>
+      conResplandor(
+        new THREE.MeshStandardMaterial({
+          map: tierra ?? undefined,
+          color: tierra ? '#a79c90' : '#7a5233',
+          vertexColors: true,
+          roughness: 1,
+        }),
+        { ruido: 0.18, ruidoEscala: 5, resplandor: 0.5 }
+      ),
+    [tierra]
   );
   useEffect(() => () => tierra?.dispose(), [tierra]);
-  useEffect(() => () => monticulo.dispose(), [monticulo]);
+  useEffect(() => () => terreno.dispose(), [terreno]);
   const vallaAlto = 1.1 * metro;
   const vallaGrueso = 0.35 * metro;
   return (
@@ -122,28 +167,7 @@ export function PistaTierra({
       position={[pose.x, 0, pose.z]}
       rotation={[0, pose.rotation + (alLargo ? 0 : Math.PI / 2), 0]}
     >
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} receiveShadow>
-        <planeGeometry args={[largo, corto]} />
-        <meshStandardMaterial
-          map={tierra ?? undefined}
-          color={tierra ? '#ffffff' : '#7a5233'}
-          emissive="#ffffff"
-          emissiveMap={tierra ?? undefined}
-          emissiveIntensity={tierra ? 0.2 : 0}
-          roughness={1}
-        />
-      </mesh>
-      {[-1, 1].map((lado) => (
-        <mesh
-          key={`m${lado}`}
-          geometry={monticulo}
-          position={[lado * largo * 0.24, 0.012, 0]}
-          castShadow={quality !== 'low'}
-          receiveShadow
-        >
-          <meshStandardMaterial color="#8a5f3c" emissive="#2a1a0e" roughness={1} />
-        </mesh>
-      ))}
+      <mesh geometry={terreno} material={suelo} position={[0, 0.012, 0]} receiveShadow />
       {[-1, 1].map((lado) => (
         <group key={`v${lado}`}>
           <mesh position={[0, vallaAlto / 2, (lado * corto) / 2]}>
