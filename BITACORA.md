@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 22:32 UTC · claude-code (hilo de diseño) · Publicada la versión 43c20110
+
+- **Adam (29-12 21:17 UTC):** «Bueno continúa con todo porfa». La coordinación lo leyó como el sí a publicar la compra con lo nuevo apagado y a que Adam la vea en su teléfono, y a incluir «Vender solo con el enlace» (`4b9ad156`). Imagen y fotos se hicieron en GitHub, sin servidor local.
+- **Publicado:** `43c20110` completa (antes `3a9b482f` y `eaa33893`). Sin migraciones. Tienda, panel y caja nuevos y cobro real siguen apagados.
+- **Arreglado al revisarlo en vivo:** en el 3D del teléfono la lista de precios tapaba el escenario; ahora va abajo. En teléfono acostado no sale (está en «Zonas»).
+- **Verificado:** compra nueva a 390 hasta el pago, sin pagar; 3D a 360 y 844×390; tienda pública igual que antes a 390 y 1366. «Vender solo con el enlace»: fotos a 390, 820 y 1536 y prueba en GitHub.
+- **No verificado:** los tramos «303 a 309» del 3D (el recinto de prueba no tiene un nivel con varios precios) y un teléfono real.
+- **Paridad:** Web y API hecho. Android e iOS pendiente: secciones por tramo en el 3D, precio por boleto en el pago y «Vender solo con el enlace».
+
 ## 29-12-2026 22:19 UTC · claude-code (hilo de caja) · Avisos de fallas encendidos en el servidor; caja nueva vista en claro y oscuro
 
 - **Avisos de fallas por correo: encendidos** (Adam, 29-12, «Si a ese», sobre el correo que recibe los avisos; la dirección está solo en los `.env`, no en el repo). Se agregaron `OPS_ALERTS_ENABLED` y `OPS_ALERT_EMAIL` al `.env` del servidor y a la copia local. Solo se recreó `bt-api`, en la misma versión 3a9b482f; el worker no lee esas variables. Cobro real sigue en 0.
