@@ -89,7 +89,9 @@ if (( LIBRE_GB < 6 )); then
 fi
 
 echo "== subiendo imagen $TAG"
-if [[ -n "$IMAGEN_TGZ" ]]; then
+if "${SSH[@]}" "docker image inspect blackticket:$TAG >/dev/null 2>&1" </dev/null; then
+  echo "ya estaba cargada (un intento anterior se quedó después de subirla)"
+elif [[ -n "$IMAGEN_TGZ" ]]; then
   "${SSH[@]}" "gunzip | docker load" < "$IMAGEN_TGZ"
 else
   docker save "blackticket:$TAG" | gzip -1 | "${SSH[@]}" "gunzip | docker load"
@@ -100,8 +102,9 @@ fi
 "${SCP[@]}" infra/servidor/docker-compose.yml "root@5.78.215.109:$DESTINO/docker-compose.yml"
 "${SCP[@]}" infra/servidor/traefik-blackticket.yml "root@5.78.215.109:$DESTINO/traefik-blackticket.yml"
 # El .env del servidor manda: si tiene variables que la copia local no trae (p. ej. las de CentumPay), no se pisa.
-FALTAN=$(comm -23 <("${SSH[@]}" "[ -f $DESTINO/.env ] && cut -d= -f1 $DESTINO/.env | grep -E '^[A-Z_]+$' | grep -vx BT_TAG_WEB | sort -u" </dev/null) \
-  <(tr -d '\r' < "$SECRETOS/.env" | cut -d= -f1 | grep -E '^[A-Z_]+$' | sort -u))
+# LC_ALL=C: el servidor y la laptop ordenan distinto OPS_ALERT_EMAIL y OPS_ALERTS_ENABLED, y comm se detenía.
+FALTAN=$(LC_ALL=C comm -23 <("${SSH[@]}" "[ -f $DESTINO/.env ] && cut -d= -f1 $DESTINO/.env | grep -E '^[A-Z_]+$' | grep -vx BT_TAG_WEB | LC_ALL=C sort -u" </dev/null) \
+  <(tr -d '\r' < "$SECRETOS/.env" | cut -d= -f1 | grep -E '^[A-Z_]+$' | LC_ALL=C sort -u))
 [[ -z "$FALTAN" ]] || { echo "la copia local del .env no trae: $FALTAN (cópiala del servidor primero)"; exit 1; }
 "${SSH[@]}" "[ -f $DESTINO/.env ] && cp -p $DESTINO/.env $DESTINO/.env.anterior || true"
 "${SCP[@]}" "$SECRETOS/.env" "root@5.78.215.109:$DESTINO/.env"
