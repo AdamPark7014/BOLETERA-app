@@ -9,6 +9,7 @@ class V4RenglonesTest {
         assertEquals(listOf("Mar 29 dic · 05:24", "Arena Ciudad"), v4GruposDeRenglon("Mar 29 dic · 05:24 · Arena Ciudad"))
         assertEquals(listOf("Gala en el Foro", "Lun 18 ene · 20:00"), v4GruposDeRenglon("Gala en el Foro · Lun 18 ene · 20:00"))
         assertEquals(listOf("Vie 12 feb", "Arena Ciudad"), v4GruposDeRenglon("Vie 12 feb · Arena Ciudad"))
+        assertEquals(listOf("Arena Ciudad", "Ciudad de México"), v4GruposDeRenglon("Arena Ciudad\u00A0· Ciudad de México"))
         assertEquals(listOf("20:00"), v4GruposDeRenglon("20:00"))
         assertEquals(emptyList<String>(), v4GruposDeRenglon(""))
     }

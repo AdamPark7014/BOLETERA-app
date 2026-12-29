@@ -21,7 +21,8 @@ private val HORA_SOLA = Regex("""^\d{1,2}:\d{2}( h)?$""")
 /** Parte un renglón por « · » y deja la hora pegada a lo que lleva antes («Mar 29 dic · 05:24», «Arena Ciudad»). */
 internal fun v4GruposDeRenglon(linea: String): List<String> {
     val salida = mutableListOf<String>()
-    linea.split(" · ").filter { it.isNotEmpty() }.forEach { pieza ->
+    // Algunos textos ya traen un espacio duro antes del punto medio (`textoLugar`): se parten igual.
+    linea.replace("\u00A0· ", " · ").split(" · ").filter { it.isNotEmpty() }.forEach { pieza ->
         if (HORA_SOLA.matches(pieza) && salida.isNotEmpty()) salida[salida.lastIndex] = salida.last() + " · " + pieza else salida += pieza
     }
     return salida

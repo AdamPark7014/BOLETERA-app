@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 21:59 UTC · claude-code (hilo de la app móvil) · Portada de Hoy en Android con letra grande
+
+- **Visto en capturas (52611194571, letra 2.0):** recintos, crear evento, «Evento creado», Fechas y la propuesta de plantilla ya acomodan bien sus textos. En la portada de Hoy la ciudad seguía partida.
+- **Causa y arreglo:** ese texto trae un espacio duro antes del punto medio y `V4Renglones` no lo reconocía; ahora sí, con su prueba.
+- **Verificación:** compila y pasa pruebas (52621893063). Falta verlo en capturas, junto con los correos y códigos.
+- **Paridad:** iOS no aplica (recibe los datos por separado) · Android hecho.
+
 ## 29-12-2026 21:49 UTC · claude-code (hilo de caja) · Caja nueva: segunda pasada tras ver las fotos (en main, apagada, sin publicar)
 
 - **Vistas las fotos de bcd3283c (corrida 52617321105)** a 390, 844×390, 820 y 1536 en claro: ya no hay puntos colgados en las cabeceras ni en las listas, «Entregar» tiene aire en el menú y las zonas del teléfono acostado respiran.
