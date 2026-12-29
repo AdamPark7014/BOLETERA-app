@@ -1,7 +1,7 @@
 /** Fotos de tienda, panel y caja con los interruptores apagados, para mirarlas antes de publicar. */
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { ADMIN_URL, API_URL, sesionPanel, TAQUILLA_URL, WEB_URL } from './entorno';
+import { ADMIN_URL, API_URL, sesionPanel, TAQUILLA_URL, WEB_GRANDE_URL, WEB_URL } from './entorno';
 
 const SALIDA = process.env.TACTIL_SALIDA || 'capturas';
 
@@ -172,3 +172,73 @@ test('fecha-solo-con-enlace', async ({ page }, info) => {
   await guardar.click();
   await expect.poll(enCartelera, { timeout: 90_000 }).toBe(true);
 });
+
+/** Recinto al aire libre, sin butacas numeradas: el plano con un cuadrito por lugar, el 3D y elegir una zona. */
+for (const [tienda, url] of [
+  ['hoy', WEB_URL],
+  ['grande', WEB_GRANDE_URL],
+] as const) {
+  test(`recinto-por-zonas-${tienda}`, async ({ page }, info) => {
+    test.setTimeout(420_000);
+    const foto = (n: string) =>
+      page.screenshot({ path: join(SALIDA, info.project.name, `zonas-${tienda}-${n}.png`) });
+    const errores: string[] = [];
+    page.on('pageerror', (e) => errores.push(e.message));
+    const propio = page.viewportSize()!;
+    // Cada proyecto lleva su tamaño y los vecinos, para cubrir todos los anchos sin repetirlos.
+    const vecinos: Record<number, [number, number][]> = {
+      390: [
+        [360, 780],
+        [430, 932],
+        [844, 390],
+      ],
+      820: [
+        [1180, 820],
+        [1366, 768],
+      ],
+      1536: [
+        [1920, 1080],
+        [2560, 1440],
+        [3440, 1440],
+      ],
+    };
+    const abrir = async () => {
+      const r = await page.goto(`${url}/events/recinto-por-zonas-de-prueba-tactil`);
+      expect(r?.status()).toBe(200);
+      await page.waitForTimeout(3000);
+    };
+    const vista = page.getByRole('group', { name: 'Vista del recinto' });
+    for (const [width, height] of [
+      [propio.width, propio.height] as [number, number],
+      ...(vecinos[propio.width] ?? []),
+    ]) {
+      await page.setViewportSize({ width, height });
+      await abrir();
+      await foto(`ficha-${width}`);
+      const elegir = page
+        .getByRole('button', { name: /^Elegir (en el plano|lugares|zona)/ })
+        .first();
+      if (await elegir.isVisible()) await elegir.click();
+      const plano = vista.getByRole('button', { name: 'Plano' });
+      if (await plano.isVisible().catch(() => false)) await plano.click();
+      await page.waitForTimeout(4000);
+      await foto(`plano-${width}`);
+      const sobra = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      );
+      expect.soft(sobra, `se sale de lado a ${width}`).toBeLessThanOrEqual(1);
+    }
+    await page.setViewportSize(propio);
+    await abrir();
+    const elegir = page.getByRole('button', { name: /^Elegir (en el plano|lugares|zona)/ }).first();
+    if (await elegir.isVisible()) await elegir.click();
+    const en3d = vista.getByRole('button', { name: '3D' });
+    await expect.soft(en3d).toBeVisible();
+    if (await en3d.isVisible()) {
+      await en3d.click();
+      await page.waitForTimeout(25_000);
+      await foto('3d');
+    }
+    expect.soft(errores, 'errores en la página').toEqual([]);
+  });
+}

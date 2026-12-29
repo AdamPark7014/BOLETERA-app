@@ -138,6 +138,11 @@ jobs:
           TACTIL_COMPRAS: ${{ inputs.sistema }}
         run: node --import tsx ../../scripts/ci/tactil/fixture.ts
 
+      - name: Recinto por zonas (solo para las fotos de hoy)
+        if: inputs.hoy == '1'
+        working-directory: packages/database
+        run: node --import tsx ../../scripts/ci/tactil/recinto-por-zonas.ts
+
       - name: Arrancar la API
         working-directory: apps/api
         env:
