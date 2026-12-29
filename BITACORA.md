@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 (00:50 México) — Sexta vuelta de tienda y panel nuevos (claude-code)
+
+- Reportes comparaba contra los 30 días anteriores cortados a la hora actual y «Hoy» contra los días completos: $640 y $1,540
+  para el mismo periodo. Las dos usan ya los días completos.
+- Panel nuevo: Equipo ordenado por área con color en las iniciales, Recintos liso mientras llega el plano, Reembolsos con la
+  fecha en un renglón y plazos explicados una sola vez, Analítica con la fecha como en Hoy, barras visibles en oscuro.
+- Tienda nueva: logo, contenido y pie del pago en la misma vertical; luz en el hueco de la foto mientras baja.
+- Visor 3D (también lo usa la tienda actual): ya no se dibuja el pasamanos; sin su vidrio era una línea suelta sobre la pista.
+- Iniciales de personas (también en el panel actual): «Supervisor de taquilla» es ST y no SD.
+- Pruebas: panel 271, tienda 296, tipos del panel y del visor bien; visto en fotos a 390, 1366 y 1920. Nada publicado ni encendido.
+
 ## 29-12-2026 04:16 UTC · claude-code (hilo de caja) · caja nueva: letra de Buscar en tableta
 
 - **Visto en fotos de b535963e a 820 (corrida 52444005666):** el folio sale completo, sin letra perdida. La letra de 13 se veía chica junto al resto; pasa a 15, falta verla en fotos.
