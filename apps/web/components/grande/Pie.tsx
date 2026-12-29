@@ -7,6 +7,17 @@ import { Ico } from './iconos';
 
 export type ColumnaPie = { titulo: string; enlaces: { texto: string; href: string }[] };
 
+const enLista = new Intl.ListFormat('es-MX', { type: 'conjunction' });
+
+/** Lo que de verdad hay a la venta: prometer teatro o deportes sin tenerlos desmentía la cartelera. */
+function lemaDe(columnas: ColumnaPie[]): string {
+  const hay = columnas
+    .find((c) => c.titulo === 'Categorías')
+    ?.enlaces.filter((e) => e.href.startsWith('/categoria/'))
+    .map((e) => e.texto.toLocaleLowerCase('es-MX'));
+  return `Boletos de ${hay?.length ? enLista.format(hay) : 'eventos'} en México.`;
+}
+
 /** Pie completo. En teléfono las columnas se pliegan; en pantallas anchas quedan abiertas. */
 export function Pie({
   columnas,
@@ -19,6 +30,7 @@ export function Pie({
   muestra: boolean;
 }) {
   const pie = useRef<HTMLElement>(null);
+  const lema = lemaDe(columnas);
 
   useEffect(() => {
     const ancho = window.matchMedia('(min-width: 700px)');
@@ -34,7 +46,7 @@ export function Pie({
       <div className="w">
         <div className="pie-marca">
           <Logo />
-          <p>Boletos de conciertos, teatro, deportes, comedia, familiar y festivales en México.</p>
+          <p>{lema}</p>
         </div>
         <div className="pie-cols">
           {columnas

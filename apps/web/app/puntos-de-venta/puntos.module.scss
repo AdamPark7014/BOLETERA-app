@@ -248,3 +248,55 @@
     }
   }
 }
+
+.ciudad {
+  display: none;
+}
+
+/* Tienda nueva desde tableta: rejilla de tarjetas del mismo alto, con su ciudad arriba. Por columnas quedaban huecos
+   grandes y ciudades a media altura. */
+@media (min-width: 700px) {
+  :global(html[data-tienda='grande']) {
+    .cities {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px;
+      columns: auto;
+
+      > section,
+      .list {
+        display: contents;
+      }
+
+      h2 {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+    }
+
+    .point {
+      padding: 20px;
+    }
+
+    .ciudad {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--bt-pro-gold, #d6b27a);
+      font-size: 14px;
+      font-style: normal;
+      font-weight: 600;
+    }
+
+    .head strong {
+      font-size: 20px;
+      line-height: 26px;
+    }
+
+    .links.links {
+      margin-top: auto;
+    }
+  }
+}

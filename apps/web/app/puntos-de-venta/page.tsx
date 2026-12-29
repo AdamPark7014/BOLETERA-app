@@ -102,6 +102,12 @@ export default async function PointsOfSalePage() {
                   {group.points.map((p) => (
                     <li key={p.slug} className={styles.point}>
                       <div className={styles.head}>
+                        {/* En pantallas anchas la ciudad va en cada tarjeta: todas forman una sola rejilla pareja. */}
+                        {grande ? (
+                          <em className={styles.ciudad} aria-hidden="true">
+                            {group.city}
+                          </em>
+                        ) : null}
                         <strong>{p.name}</strong>
                         <span>
                           {[p.address, p.postalCode ? `C.P. ${p.postalCode}` : null]
