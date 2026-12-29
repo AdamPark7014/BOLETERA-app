@@ -40,6 +40,7 @@ import mx.boletera.mobile.ui.v4.V4BotonIcono
 import mx.boletera.mobile.ui.v4.V4Estado
 import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Renglones
 import mx.boletera.mobile.ui.v4.V4Tema
 import mx.boletera.mobile.ui.visor3d.DatosVisor3D
 import mx.boletera.mobile.ui.visor3d.Visor3D
@@ -98,7 +99,7 @@ internal fun EventoEn3D(api: ApiClient, eventoId: String, titulo: String, lugar:
                         titulo, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.semantics { heading() },
                     )
-                    if (lugar.isNotBlank()) Text(lugar, color = c.tx2, style = V4Letra.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (lugar.isNotBlank()) V4Renglones(lugar, color = c.tx2, style = V4Letra.Meta)
                 }
             }
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {

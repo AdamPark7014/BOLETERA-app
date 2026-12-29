@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 19:33 UTC · claude-code (hilo de la app móvil) · TestFlight 1.1.0 (16) y recinto completo en el mapa 3D
+
+- **Capturas finales revisadas:** Android 52516639007 (letra 2.0) e iPhone 52516659120 (letra grande y normal). Barra de abajo, «Listo para entrar» y «Mapa en 3D» salen bien.
+- **TestFlight:** Adam dijo «Pues ejecuta todo porfa» (29-12 18:16 UTC). Subida 1.1.0 (16), corrida 52592156924. No probada en un iPhone real. La siguiente versión necesita otro sí.
+- **Android:** en el mapa 3D del evento la ciudad salía cortada con letra grande; ahora baja a su renglón (`EventoEn3D.kt`). Mismo acomodo en «Elegir lugares» de tablet (`V4ElegirLugares.kt`).
+- **Verificación:** compila y pasa pruebas (52596311329). Falta verlo en capturas.
+- **Paridad:** Web, API e iOS no aplican (iPhone ya lo mostraba completo) · Android hecho, por retratar.
+
 ## 29-12-2026 19:25 UTC · claude-code (hilo de caja) · Tres detalles de la taquilla en iPhone (en main, sin enviar a tiendas)
 
 - **Dar el boleto:** con letra grande, «Recibo», folio y forma de pago van en renglones separados, sin punto colgado; el folio se parte solo entre parejas de bloques.

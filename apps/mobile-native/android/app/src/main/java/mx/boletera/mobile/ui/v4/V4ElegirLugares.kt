@@ -284,7 +284,7 @@ internal fun V4ElegirLugares(
                                 modifier = Modifier.semantics { heading() },
                             )
                             if (tabletaH && sub.isNotEmpty()) {
-                                Text(sub, color = c.tx3, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                V4Renglones(sub, color = c.tx3, style = V4Letra.Meta)
                             }
                         }
                     }
