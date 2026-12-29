@@ -1,4 +1,5 @@
 # RELEVO
+> **29-12-2026 20:44 UTC (caja):** taquilla de iPhone con letra máxima (ff29e7a1) vista en fotos y bien. Sin enviar a tiendas.
 > **29-12-2026 19:25 UTC (caja):** iPhone taquilla: folio por parejas en «Dar el boleto» y «Anular», y barra del reloj limpia al cobrar. Probado en iOS, falta foto. Sin enviar a tiendas.
 > **29-12-2026 19:22 UTC (caja):** en el servidor está `eaa33893` (antes 473bce49; volver atrás con ese `BT_TAG`). Cobro real, tienda/panel/caja nuevos y avisos de fallas, apagados. Lo posterior de main, sin publicar.
 > **29-12 19:33 UTC · app móvil:** TestFlight tiene la 1.1.0 (16) con «Mapa en 3D» (con el sí de Adam; la siguiente necesita otro). En Android el recinto ya no se corta en el mapa 3D; falta retratarlo.

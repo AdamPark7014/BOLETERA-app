@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 20:44 UTC · claude-code (hilo de caja) · iPhone con letra máxima: los tres detalles de ff29e7a1, vistos en fotos
+
+- **Corrida 52599865015** (`grupos=iphone-accesibilidad`, `perfiles=maxima`): folio por parejas en «Dar el boleto» y en «Anular venta»; «Recibo», folio y «Efectivo» en renglones separados; el monto se desvanece antes del reloj al desplazar.
+- **Trampa:** ese grupo con `perfiles=taquilla` termina en verde sin tomar ninguna foto; el perfil de letra grande es `maxima`.
+- En main, sin enviar a tiendas.
+
 ## 29-12-2026 19:33 UTC · claude-code (hilo de la app móvil) · TestFlight 1.1.0 (16) y recinto completo en el mapa 3D
 
 - **Capturas finales revisadas:** Android 52516639007 (letra 2.0) e iPhone 52516659120 (letra grande y normal). Barra de abajo, «Listo para entrar» y «Mapa en 3D» salen bien.
