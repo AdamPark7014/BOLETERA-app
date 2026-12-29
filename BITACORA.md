@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 — Tienda grande y sistema único: octava vuelta (apagados, sin publicar)
+
+- Tienda: al acercar el plano sale uno chico con el escenario y el recuadro de lo que se ve; tocarlo regresa al recinto
+  entero. Un solo alto de encabezado y los mismos botones en todas las pantallas. Puntos de venta con el fondo y la ruta
+  de las demás. La página del recinto abre con su plano (la foto de frente ya está arriba) y junta los lados de cada zona
+  (`lib/tienda/zonas-recinto.ts`): el Auditorio Metropolitano pasó de 12 botones a 6. Con el ahorro de datos, el plano se pide.
+- Panel: las siete pestañas de Dinero en un renglón en tableta; el calendario del teléfono marca los días en venta;
+  Reportes ya no explica una barra de «Hoy» que no existe ni repite el aviso de falta de comparación; Recintos dice
+  «N eventos en total».
+- Verificado: tipos, panel 272 y tienda 300 pruebas, fotos a 390, 820 y 1366. CI y Táctil de `472d7206` en verde.
+
 ## 29-12-2026 07:18 UTC · claude-code (hilo de la app móvil) · iPhone: mapa 3D con la letra al máximo y capturas que no se quedan a medias
 
 - **Mapa 3D, «Ocupación»:** con la letra al máximo la leyenda aplastaba el mapa. Su letra tiene tope y, sin cifras, ya no lleva párrafo (`V4Mapa.swift`).
