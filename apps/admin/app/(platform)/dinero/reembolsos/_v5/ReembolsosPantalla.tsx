@@ -342,6 +342,7 @@ function Devolucion({
           <span className={s.motivoTexto}>
             {reasonLabel(d.reason)}
             <span className={s.cuandoTel}> · {cuandoCorto(d.requestedAt)}</span>
+            {plazo ? <span className={s.plazoTel}> · {plazo.texto.toLowerCase()}</span> : null}
           </span>
           {tieneDetalle ? (
             <details className={`${panel.mas} ${panel.soloEscritorio}`}>
@@ -371,9 +372,9 @@ function Devolucion({
       </td>
       <td className={`${s.celdaMeta} ${s.celdaEstado}`} data-etiqueta="Estado">
         <V4Tag tone={plazo?.vencida ? 'bad' : (tonoDevolucion(d.status) as V4Tone)}>
-          {plazo?.vencida ? plazo.texto : refundStatusLabel(d.status)}
+          {plazo?.vencida ? 'Vencida' : refundStatusLabel(d.status)}
         </V4Tag>
-        {plazo && !plazo.vencida ? <span className={s.quedan}>{plazo.texto}</span> : null}
+        {plazo ? <span className={s.quedan}>{plazo.texto}</span> : null}
       </td>
       <td className={`${panel.num} ${panel.fuerte} ${s.celdaMonto}`}>−{pesos(d.amount)}</td>
       <td className={s.accion}>
@@ -385,7 +386,7 @@ function Devolucion({
               </V4Button>
             ) : (
               <V4Button variant="secondary" onClick={() => setConfirmando(true)}>
-                {nuevo ? 'Ya se devolvió' : 'Completar'}
+                {nuevo ? 'Marcar devuelta' : 'Completar'}
               </V4Button>
             )
           ) : accion === 'orden' ? (
@@ -413,7 +414,7 @@ function Devolucion({
         {nuevo && !confirmando && accion === 'completar' ? (
           <div className={`${panel.soloTel} ${s.confirmaTel}`}>
             <V4Button variant="secondary" onClick={() => setConfirmando(true)}>
-              Ya se devolvió
+              Marcar devuelta
             </V4Button>
           </div>
         ) : null}

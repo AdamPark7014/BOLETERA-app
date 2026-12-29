@@ -46,7 +46,13 @@ export function plazoDe(
   const pedido = Date.parse(f.requestedAt ?? '');
   if (f.status !== 'PENDING' || !Number.isFinite(pedido) || habiles <= 0) return null;
   const quedan = habiles - diasHabiles(pedido, ahora);
-  if (quedan < 0) return { vencida: true, texto: 'Vencida' };
+  if (quedan < 0) {
+    const dias = -quedan;
+    return {
+      vencida: true,
+      texto: `Venció hace ${dias} ${dias === 1 ? 'día hábil' : 'días hábiles'}`,
+    };
+  }
   if (quedan === 0) return { vencida: false, texto: 'Vence hoy' };
   return { vencida: false, texto: `Quedan ${quedan} ${quedan === 1 ? 'día' : 'días'}` };
 }

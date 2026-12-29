@@ -174,7 +174,7 @@ export default function MarcoUnico({
               // Teléfono: la tira salía con palabras cortadas en las dos orillas.
               <label className={s.selector}>
                 <span aria-hidden="true">
-                  {pestanas.length} pantallas
+                  {pestanas.find((h) => h.id === actual || h.href === ruta)?.label ?? titulo}
                   <Glifo nombre="caret-down" peso="bold" tam={16} />
                 </span>
                 <select

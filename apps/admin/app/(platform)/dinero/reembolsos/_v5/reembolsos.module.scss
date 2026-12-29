@@ -443,6 +443,20 @@
   margin-top: 4px;
   font-size: 12px;
   color: var(--v4-tx-3);
+
+  // En el teléfono el plazo va junto a la fecha: aquí empujaba la etiqueta sobre el folio.
+  @include tel {
+    display: none;
+  }
+}
+
+.plazoTel {
+  display: none;
+
+  @include tel {
+    display: inline;
+    color: var(--v4-bad);
+  }
 }
 
 :global([data-marco-unico]) {

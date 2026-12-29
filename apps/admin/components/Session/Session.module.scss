@@ -248,7 +248,8 @@
   }
 }
 
-:global(body):has(.warningBar) {
+// Con el panel nuevo la página conserva su fondo: el hueco reservado salía como franja negra al final.
+:global(body):has(.warningBar):not(:has([data-marco-unico])) {
   background-color: var(--bt-pro-ink, #000);
 }
 

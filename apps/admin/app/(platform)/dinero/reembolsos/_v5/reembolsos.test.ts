@@ -91,7 +91,10 @@ test('el plazo cuenta días hábiles y avisa cuando se venció', () => {
     vencida: false,
     texto: 'Vence hoy',
   });
-  assert.equal(plazoDe(pendiente, 5, Date.parse('2026-12-17T18:00:00Z'))?.vencida, true);
+  assert.deepEqual(plazoDe(pendiente, 5, Date.parse('2026-12-17T18:00:00Z')), {
+    vencida: true,
+    texto: 'Venció hace 1 día hábil',
+  });
   assert.equal(plazoDe(pendiente, 5, Date.parse('2026-12-14T18:00:00Z'))?.texto, 'Quedan 2 días');
   assert.equal(plazoDe({ ...pendiente, status: 'COMPLETED' }, 5), null);
 });

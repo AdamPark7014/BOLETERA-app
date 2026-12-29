@@ -277,7 +277,7 @@ function Contenido({
               </Link>
               <span className={s.kpiNota}>
                 {soloMes && cuentaMes
-                  ? 'Neto a transferir hasta hoy.'
+                  ? 'Neto a transferir hasta hoy, sin las ventas que se devolvieron completas.'
                   : 'Neto tras comisión y reembolsos.'}{' '}
                 Se liquida al cerrar el mes, desde el {enCurso.desde}.
               </span>
@@ -292,7 +292,7 @@ function Contenido({
                     <dd>{cuentaMes.comision > 0 ? `−${pesos(cuentaMes.comision)}` : pesos(0)}</dd>
                   </div>
                   <div>
-                    <dt>Reembolsos</dt>
+                    <dt>Devoluciones parciales</dt>
                     <dd>
                       {cuentaMes.reembolsos > 0 ? `−${pesos(cuentaMes.reembolsos)}` : pesos(0)}
                     </dd>
