@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 (México) · claude-code · Compra: 3D, pago y liga privada para ver la tienda nueva (en main, sin publicar, apagado)
+
+- **Pedido:** Adam (29-12): «Pues ejecuta todo porfa», en respuesta a enfocarse en la primera venta real y en cinco recorridos. Se empezó por la compra. Después: «Corta tu server y continúa trabajando sin server porfa»: se hizo sin servidores locales.
+- **Vista 3D (solo tienda nueva):** un nivel con varios precios ya no repite «Nivel 300»; cada tramo dice sus secciones («303 a 309»), igual que la lista de precios.
+- **Pago (solo tienda nueva):** el resumen dice lo que sale cada boleto con cargos e IVA, cuando todos cuestan lo mismo; el aviso de contado sale al elegir meses y dice el importe.
+- **Verla en un teléfono:** `/vista-nueva?clave=…` enciende la tienda nueva solo ahí por 14 días; `/vista-nueva?salir=1` regresa. Sin `TIENDA_GRANDE_CLAVE` (24 letras o más) en el servidor, la dirección responde 404. No se puso ninguna clave.
+- **Verificado:** pruebas de tienda 311, tipos y lint sin errores. **Sin ver en pantalla:** letreros del 3D, renglón nuevo del pago, aviso de meses y la liga; falta con fotos.
+- **Pendiente:** publicar y poner la clave, con el sí de Adam; revisión en su teléfono; luego caja, puerta, crear evento y ver ventas.
+- **Paridad:** Web hecho. API no aplica. Android e iOS pendiente: secciones por tramo en el 3D y precio por boleto en el pago.
+
 ## 29-12-2026 (México) · claude-code · Panel nuevo: decimoquinta vuelta (en main, sin publicar, apagado)
 
 - **Calificación de dos revisores nuevos** (sobre la vuelta 14, antes de estos arreglos): tienda 7 y 7.5; panel 6 y 7.
