@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 (22:20 México) — Tienda y panel nuevos: tableta y puntos de venta (claude-code)
+
+- Panel en tableta: las pestañas de Clientes caben en un renglón, Analítica sin tarjeta suelta y con Reportes encendido en la
+  barra, y el botón de reembolsos dice «Completar». El promotor lee que su venta va «sin cargo por servicio ni IVA».
+- Tienda: puntos de venta en tarjetas del mismo alto con su ciudad; el pie nombra solo las categorías que hay a la venta.
+- Pruebas: panel 270 y tienda 296. Los tipos de la tienda solo se quejan de archivos generados en `.next` de esta PC.
+  Nada publicado ni encendido.
+
 ## 28-12-2026 (21:40 México) — Tienda y panel nuevos: quinta vuelta (claude-code)
 
 - Dos revisores nuevos calificaron: teléfono y tableta, tienda 7.1 y panel 6.2; laptop y monitor, tienda 7.1 y panel 6.4.
