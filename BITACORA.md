@@ -3,6 +3,19 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 — Tienda grande y sistema único: séptima vuelta (apagados, sin publicar)
+
+- Ronda 12, dos revisores en frío: teléfono y tableta tienda 6.8 / panel 6.2; laptop y monitor tienda 7.0 / panel 6.8.
+- Tienda: una gira en varios recintos dice «2 recintos» (la API manda `series.venueCount`); «Zonas y precios» nombra las
+  secciones de cada precio («310 a 315») y si la vista es limitada; calendario también en teléfono, con «Hoy»; un solo
+  letrero al cargar el 3D; pin dorado en «Cómo llegar»; el atajo suelto bajo el buscador ya no sale si es uno solo.
+- Panel: «ventas» se llama igual en Hoy, Eventos, Reportes y Analítica; Reportes y Analítica comparten pestañas (Resumen y
+  Por evento) y Analítica salió de Calendario; los eventos sin imagen muestran su fecha; «se esperaba X %» escrito.
+- API: los lugares de una compra salen ordenados («1 y 2», no «2 y 1»).
+- La base local de ejemplo tenía ventas sin boletos y seis con montos cien veces mayores: emparejada ahí, con respaldo.
+- Verificado: tipos, panel 272 y tienda 298 pruebas, API búsqueda y lugares, fotos a 390 y 1366. Pendiente: foto propia de
+  Festivales, minimapa en teléfono y volver a calificar.
+
 ## 29-12-2026 06:29 UTC · claude-code (hilo de caja) · iPhone con letra máxima: lo visto y lo que falta
 
 - **«Cobrado», visto en fotos (corrida 52447215332):** «1 boleto», «General» y «Efectivo» salen cada uno en su renglón, sin punto colgado, con y sin cambio.
