@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 — Sistema único: undécima vuelta (apagado, sin publicar)
+
+- Código en `7b5e5003`. El ritmo dice «Va lento · debería llevar 62 %» en vez de «Vigilar · se esperaba». En Hoy, la gráfica
+  quita leyenda y línea punteada si el periodo anterior no tuvo ventas.
+- Equipo: el rol se lee como texto y se cambia desde el menú del renglón; al elegirlo se confirma al momento (antes
+  «Guardar» quedaba al fondo de la lista) y «Cancelar» lo regresa. Con el interruptor apagado sigue igual.
+- Verificado: tipos, 274 pruebas del panel, fotos a 390, 820 y 1366 y el cambio de rol con clics hasta «Cancelar». CI y
+  Táctil de `dc872a99` en verde.
+- Sigue: volver a calificar con revisores nuevos.
+
 ## 29-12-2026 — Tienda grande y sistema único: décima vuelta (apagados, sin publicar)
 
 - Código en `8e7b675e`. Panel: Analítica pasa a «Por evento», una lista con lo que lleva cada uno (Próximos, Más vendidos, Ya
