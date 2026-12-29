@@ -3,6 +3,21 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 — Tienda grande y sistema único: duodécima vuelta (apagados, sin publicar)
+
+- Código en `aedf17bf`. Compra: los tres pasos (Lugares, Pago, Boletos) se ven desde elegir lugares; en teléfono y tableta van
+  en una franja con nombre, el reloj queda junto al título y cada forma de pago dice su plazo.
+- Portada: cuatro eventos sobre la foto en vez de más, «Ver fechas» solo si hay varias, y en laptop ya se asoma «Próximos
+  eventos» (había una franja negra).
+- Panel: en 7, 30 y 90 días «Ventas» son barras por día con el mejor día; Eventos dice «Vendido con cargos» y muestra $0.00;
+  Liquidaciones no deja generar un mes sin ventas y dice cuánto se liquidaría; en Clientes el pendiente va antes de la lista
+  y «Taquilla» ya no sale como nombre de persona; «Cargos» y «Por evento» se llaman igual en todos lados.
+- También cambia con el interruptor apagado: la gráfica de ritmo del evento dice «Mejor día: N boletos» (antes al final).
+- Calificación antes de estos cambios, con revisores nuevos y más duros: teléfono y tableta, tienda 6.5 y panel 6; laptop y
+  monitor, tienda 5.5 y panel 6. Todavía no se vuelve a calificar.
+- Verificado: tipos, 300 pruebas de la tienda, 274 del panel y fotos a 390, 820 y 1366.
+- Sigue: otra calificación con revisores nuevos.
+
 ## 29-12-2026 10:25 UTC · claude-code (hilo de la app móvil) · Android: la fecha baja con su hora y el recinto va aparte
 
 - `V4Renglones` nuevo en Android, igual que en iPhone (724be5ea). Aplicado en Inicio (portada, tarjeta del boleto y listas), Boletos, el boleto abierto, Elegir lugares y Módulos.
