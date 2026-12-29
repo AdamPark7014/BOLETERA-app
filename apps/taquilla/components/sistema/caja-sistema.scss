@@ -16,6 +16,33 @@
     input::-webkit-search-cancel-button {
       width: 20px;
       height: 20px;
+      margin-left: 8px;
+    }
+
+    // Teléfono: con algo escrito la lupa sobra, y así el folio completo no topa con el botón de borrar.
+    @media (max-width: 599px) {
+      .campo:has(input:not(:placeholder-shown)) > svg {
+        display: none;
+      }
+    }
+  }
+
+  // Cada parte baja entera al renglón siguiente. Su punto queda en un margen recortado: al empezar renglón no se ve.
+  .partes {
+    display: block;
+    margin-left: -0.6em;
+    clip-path: inset(0 0 0 0.6em);
+
+    > span {
+      display: inline-block;
+      max-width: 100%;
+    }
+
+    i {
+      display: inline-block;
+      width: 0.6em;
+      font-style: normal;
+      white-space: nowrap;
     }
   }
 

@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 03:07 UTC · claude-code (hilo de caja) · caja nueva: renglones por partes enteras
+
+- **Qué cambió (apagado para el público):** `Partes` en `comunes.tsx` separa folio, hora, pago y monto; cada dato baja entero y el punto del corte no se ve. Se usa en Buscar y en la ficha de Entregar. En teléfono, con algo escrito la lupa se quita y el folio no topa con borrar.
+- **Repasado en fotos de 2c93a22f:** 1536 y 390 en claro, 820 en oscuro. **Falta** ver este cambio en fotos.
+- **Paridad:** Android y iPhone no aplica, es acomodo de la caja web. Sin publicar.
+
 ## 29-12-2026 02:56 UTC · claude-code (hilo de caja) · iPhone: «Cobrado» y «Dar el boleto» con la letra al máximo
 
 - **Qué cambió:** el resumen de «Cobrado» usa `V4Renglones` (nuevo `centrado`), sin punto colgado; en «Dar el boleto», con letra grande, el folio va aparte y en pares de bloques. Con letra normal se ve igual.

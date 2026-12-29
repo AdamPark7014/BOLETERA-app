@@ -642,7 +642,7 @@ export function Lugares({ m, marco }: { m: ModeloVenta; marco: Marco }) {
                   <span className="tx">
                     <b className="tt">{nombreZona}</b>
                     <span>
-                      {dineroCorto(m.precio)} · {libresZona}
+                      {dineroCorto(m.precio)} · {libresZona.replace(' ', '\u00a0')}
                     </span>
                   </span>
                   <button

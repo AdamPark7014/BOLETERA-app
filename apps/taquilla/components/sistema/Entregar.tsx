@@ -10,7 +10,7 @@ import { formatEventDate, formatTicketAmount } from '@boletera/ui';
 import { Cabecera, Estado, Glifo } from '@boletera/ui/src/sistema';
 import { EscanerCamara } from '@/components/v5/EscanerCamara';
 import { CajaMarco } from './CajaMarco';
-import { PildoraCaja } from './comunes';
+import { Partes, PildoraCaja } from './comunes';
 import { boletoDe, estadoBoleto, hora, iniciales2, lugaresDe } from './boletos';
 import './caja-sistema.scss';
 
@@ -216,10 +216,13 @@ export function Entregar({ m }: { m: ModeloEntrega }) {
                     </span>
                     <span>
                       <h2>{e.buyerName || 'Sin nombre'}</h2>
-                      <span>
-                        {e.publicId} · {canal(e.channel)}
-                        {e.total == null ? '' : ` · ${formatTicketAmount(e.total)}`}
-                      </span>
+                      <Partes
+                        de={[
+                          e.publicId,
+                          canal(e.channel),
+                          e.total == null ? '' : formatTicketAmount(e.total),
+                        ]}
+                      />
                       {e.buyerEmail && !e.buyerEmail.endsWith('@pos.boletera.local') ? (
                         <span className="correo">{e.buyerEmail}</span>
                       ) : null}

@@ -13,7 +13,7 @@ import { EscanerCamara } from '@/components/v5/EscanerCamara';
 import { fetchSessionSummary, getSessionId, type SessionSummary } from '@/lib/pos';
 import { boletoDe, hora } from './boletos';
 import { CajaMarco } from './CajaMarco';
-import { PildoraCaja } from './comunes';
+import { Partes, PildoraCaja } from './comunes';
 import './caja-sistema.scss';
 
 export type OrdenBuscada = {
@@ -187,9 +187,7 @@ export function Buscar({ m }: { m: ModeloBuscar }) {
                               ? s.eventTitle
                               : s.buyerEmail || 'Público de mostrador'}
                           </b>
-                          <span>
-                            {s.publicId} · {hora(s.createdAt)} · {salePaymentLabel(s)}
-                          </span>
+                          <Partes de={[s.publicId, hora(s.createdAt), salePaymentLabel(s)]} />
                           {varios ? <span>{s.eventTitle}</span> : null}
                         </span>
                         <span className="q">
@@ -223,14 +221,14 @@ export function Buscar({ m }: { m: ModeloBuscar }) {
                   )}
                 </div>
                 <p className="sub">
-                  {[
-                    reciente ? hora(reciente.createdAt) : '',
-                    r.eventTitle,
-                    r.paymentMethod ? m.formaDe(r.paymentMethod, r.paymentParts) : '',
-                    r.total != null ? formatTicketAmount(r.total) : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  <Partes
+                    de={[
+                      reciente ? hora(reciente.createdAt) : '',
+                      r.eventTitle,
+                      r.paymentMethod ? m.formaDe(r.paymentMethod, r.paymentParts) : '',
+                      r.total != null ? formatTicketAmount(r.total) : '',
+                    ]}
+                  />
                 </p>
                 {m.devuelta ? (
                   <p className="aviso mal" role="status">

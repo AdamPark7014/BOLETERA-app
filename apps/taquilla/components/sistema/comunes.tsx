@@ -1,5 +1,6 @@
 'use client';
 
+import { Fragment } from 'react';
 import Link from 'next/link';
 import { Glifo } from '@boletera/ui/src/sistema';
 import type { OpsStatus } from '@/components/NetStatus';
@@ -119,6 +120,26 @@ export function Avisos({ m }: { m: ModeloVenta }) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Datos cortos separados por «·». Si no caben en un renglón, baja la parte entera y el punto del corte no se ve
+ * (`.partes` en caja-sistema.scss).
+ */
+export function Partes({ de }: { de: (string | null | undefined)[] }) {
+  return (
+    <span className="partes">
+      {de.filter(Boolean).map((parte, i) => (
+        <Fragment key={i}>
+          {i ? ' ' : ''}
+          <span>
+            <i>{i ? '·\u00a0' : ''}</i>
+            {parte}
+          </span>
+        </Fragment>
+      ))}
+    </span>
   );
 }
 
