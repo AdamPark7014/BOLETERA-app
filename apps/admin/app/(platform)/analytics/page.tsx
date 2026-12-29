@@ -323,7 +323,9 @@ function Resumen({ data }: { data: PromoterDashboard }) {
 
       <div className={own.block}>
         <div className={own.blockHead}>
-          <h2 className={own.blockTitle}>{nuevo ? 'Eventos que más venden' : 'Eventos con más ingresos'}</h2>
+          <h2 className={own.blockTitle}>
+            {nuevo ? 'Eventos que más venden' : 'Eventos con más ingresos'}
+          </h2>
           <Link href="/events" className={own.link}>
             Ver eventos
           </Link>

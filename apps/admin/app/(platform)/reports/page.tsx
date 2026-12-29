@@ -504,7 +504,9 @@ function ReportesBody() {
             <span className={s.etiqueta}>{nuevo ? 'Número de ventas' : 'Órdenes'}</span>
             <strong className={s.cifraMedia}>{cuenta(ordenes)}</strong>
             <span className={s.pie}>
-              {ordenes > 0 ? `en ${PERIODO[periodo]}` : `Sin ${nuevo ? 'ventas' : 'órdenes'} todavía`}
+              {ordenes > 0
+                ? `en ${PERIODO[periodo]}`
+                : `Sin ${nuevo ? 'ventas' : 'órdenes'} todavía`}
             </span>
             {antes ? (
               <Cambio

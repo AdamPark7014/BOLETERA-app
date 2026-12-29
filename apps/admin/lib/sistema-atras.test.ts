@@ -54,7 +54,9 @@ test('un módulo no repite como pestaña lo que ya es botón de la barra', () =>
 test('Analítica va junto a Reportes, no en Calendario ni en Pendientes', () => {
   const p = (href: string) => ({ href });
   assert.deepEqual(
-    pestanasPropias([p('/tasks'), p('/analytics'), p('/calendar')], [], '/calendar').map((x) => x.href),
+    pestanasPropias([p('/tasks'), p('/analytics'), p('/calendar')], [], '/calendar').map(
+      (x) => x.href
+    ),
     ['/tasks', '/calendar']
   );
   const todo = { reportes: true, analitica: true };

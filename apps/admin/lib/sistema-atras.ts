@@ -43,7 +43,8 @@ export function pestanasPropias<T extends { href: string }>(
   ruta: string
 ): T[] {
   // Analítica se lee junto a Reportes (`pestanasDeReportes`): en Calendario y Pendientes solo cambiaba de módulo a la persona.
-  if (ruta !== '/analytics') pestanas = pestanas.filter((p) => p.href.split('?')[0] !== '/analytics');
+  if (ruta !== '/analytics')
+    pestanas = pestanas.filter((p) => p.href.split('?')[0] !== '/analytics');
   // Reportes es su propio módulo: el catálogo lo agrupa con Dinero, pero sus pestañas son las de Dinero, no las suyas.
   if (ruta === '/reports' && pestanas.some((p) => p.href.split('?')[0] === '/payouts')) return [];
   return pestanas.filter((p) => {
