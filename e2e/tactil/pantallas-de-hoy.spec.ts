@@ -232,13 +232,23 @@ for (const [tienda, url] of [
     await abrir();
     const elegir = page.getByRole('button', { name: /^Elegir (en el plano|lugares|zona)/ }).first();
     if (await elegir.isVisible()) await elegir.click();
-    const en3d = vista.getByRole('button', { name: '3D' });
-    await expect.soft(en3d).toBeVisible();
-    if (await en3d.isVisible()) {
-      await en3d.click();
-      await page.waitForTimeout(25_000);
-      await foto('3d');
-    }
+    await vista.getByRole('button', { name: 'Plano' }).click();
+    await expect(page.getByText('Mapa no disponible')).toHaveCount(0);
+    // «VIP A» no debe dejar elegida «Gran VIP A».
+    await page.getByRole('button', { name: 'Ver zonas y precios' }).click();
+    await page
+      .locator('#lista-zonas')
+      .getByRole('button', { name: /^VIP A/ })
+      .click();
+    const total = page.getByLabel('Tu selección').first();
+    await expect(total).toContainText('VIP A');
+    await expect(total).not.toContainText('Gran VIP');
+    await expect(page.getByRole('button', { name: 'Continuar al pago' })).toBeEnabled();
+    await page.waitForTimeout(1500);
+    await foto('zona-elegida');
+    await vista.getByRole('button', { name: '3D' }).click();
+    await page.waitForTimeout(25_000);
+    await foto('3d');
     expect.soft(errores, 'errores en la página').toEqual([]);
   });
 }

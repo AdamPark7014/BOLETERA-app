@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
 import { formatTime } from '@boletera/ui';
 import { WaitlistSignup } from '@/components/WaitlistSignup';
@@ -16,7 +16,7 @@ import { categoryLabel, longWhen, priceLabel, sizedImage } from '@/lib/event-dis
 import { venuePlace } from '@/lib/venue-place';
 import { groupByFamily, juntarLados, withoutNote, zoneFamily } from '@/lib/zone-family';
 import { creditoDe, tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
-import { resolveOfferForSection } from '@boletera/venue-engine';
+import { flatSeats, normalizeSeatMap, resolveOfferForSection } from '@boletera/venue-engine';
 import { resumirGrupo, totalesRecinto } from '@/lib/tienda/ficha';
 import { relleno } from '@/lib/tienda/tonos';
 import { escalonesDeZona, leyendaDePrecios, tonosDelPlano, tonosSobrios } from '@/lib/tienda/plano';
@@ -239,6 +239,7 @@ export function EventFicha(p: EventFichaProps) {
       : [venueAddress, venueCity].filter(Boolean).join(', ');
   const hasOffer = offers.length > 0;
   const conMapa = Boolean(mapData);
+  const conButacas = useMemo(() => flatSeats(normalizeSeatMap(mapData)).length > 0, [mapData]);
   const familias = groupByFamily(offers, (o) => o.name || o.zone);
   // Tienda nueva con plano: los lados de una zona al mismo precio son una fila; el lado se elige en el plano.
   const grupos =
@@ -812,7 +813,7 @@ export function EventFicha(p: EventFichaProps) {
                     <b>{totales.libres.toLocaleString('es-MX')}</b>{' '}
                     {conMapa ? 'lugares libres' : 'boletos disponibles'}
                     {totales.total
-                      ? ` de ${totales.total.toLocaleString('es-MX')} ${conMapa ? 'butacas' : 'en total'}`
+                      ? ` de ${totales.total.toLocaleString('es-MX')} ${conMapa && conButacas ? 'butacas' : 'en total'}`
                       : ''}
                   </p>
                 ) : null}
@@ -989,9 +990,9 @@ export function EventFicha(p: EventFichaProps) {
                 )}
                 {anunciado > 0 ? (
                   <p className={f.fino}>
-                    {conMapa
+                    {conMapa && conButacas
                       ? 'Precios finales, con cargo por servicio e IVA. Tu lugar lo eliges en el siguiente paso.'
-                      : grande
+                      : grande && !conMapa
                         ? 'Precios finales, con cargo por servicio e IVA. Este evento no tiene mapa: te damos los mejores lugares libres de la zona que elijas.'
                         : 'Precios finales, con cargo por servicio e IVA. Te asignamos los mejores lugares disponibles.'}
                   </p>

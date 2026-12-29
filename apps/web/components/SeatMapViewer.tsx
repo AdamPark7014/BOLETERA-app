@@ -27,6 +27,7 @@ import {
 import { useInventoryFeed } from '@/hooks/useInventoryFeed';
 import { useMapGestures } from '@/hooks/useMapGestures';
 import { AccessibleSeatPicker } from './seatmap/AccessibleSeatPicker';
+import { buscarZona } from '@/lib/tienda/zona-elegida';
 import { lugaresPorZona } from './seatmap/lugares-zona';
 import { buildSectionShapes, pointInPolygon } from './seatmap/section-shapes';
 import {
@@ -530,14 +531,7 @@ export function SeatMapViewer({
 
   useEffect(() => {
     if (!focusZone) return;
-    const needle = focusZone.toLowerCase();
-    const match = map.sections.find(
-      (s) =>
-        s.slug.toLowerCase() === needle ||
-        s.name.toLowerCase() === needle ||
-        s.name.toLowerCase().includes(needle) ||
-        s.slug.toLowerCase().includes(needle)
-    );
+    const match = buscarZona(map.sections, focusZone, (s) => s.slug);
     if (match) setSectionFilter(match.id);
   }, [focusZone, map.sections]);
 
@@ -844,7 +838,7 @@ export function SeatMapViewer({
     }
 
     const seatPx = st.seatPitch * view.scale * 0.86;
-    const showSeats = seatPx >= MIN_SEAT_PX;
+    const showSeats = st.seats.length > 0 && seatPx >= MIN_SEAT_PX;
 
     // Capa de secciones. Se repinta cuando cambia la transformación o los
     // filtros; con un delta del SSE sólo se repinta si las zonas SON la vista
@@ -1309,13 +1303,15 @@ export function SeatMapViewer({
   const loadPercent =
     totalTickets > 0 ? Math.min(100, Math.round((feed.loadedTickets / totalTickets) * 100)) : 0;
 
-  if (!seats.length) {
+  // Sin butacas numeradas el plano son sus zonas, con un cuadrito por lugar.
+  const soloZonas = seats.length === 0;
+  if (soloZonas && !sectionShapes.length) {
     return <p className={styles.empty}>Mapa no disponible para este evento.</p>;
   }
 
   // Selector por lista (teclado y lector de pantalla). En la compra pública va
   // plegado bajo «Elegir por lista»; sigue completo y operable.
-  const accessiblePicker = (
+  const accessiblePicker = soloZonas ? null : (
     <AccessibleSeatPicker
       seats={seats}
       sectionOrder={visibleSections.map((s) => ({ id: s.id, name: s.name }))}
@@ -1650,7 +1646,7 @@ export function SeatMapViewer({
                     type="button"
                     role="menuitemcheckbox"
                     aria-checked={heatMode === 'view'}
-                    disabled={seats.length > SIGHTLINE_MAX_SEATS}
+                    disabled={soloZonas || seats.length > SIGHTLINE_MAX_SEATS}
                     onClick={() => {
                       setHeatMode((v) => (v === 'view' ? 'off' : 'view'));
                       setToolsOpen(false);
@@ -1752,7 +1748,9 @@ export function SeatMapViewer({
         aria-label={
           vistaPrevia && onAbrir
             ? 'Escenario y plano del recinto: elegir lugares'
-            : 'Mapa gráfico del recinto. Flechas para desplazar, más y menos para acercar, 0 para ver todo. Para elegir butaca con teclado o lector de pantalla, usa «Elegir butaca por lista», más abajo.'
+            : soloZonas
+              ? 'Mapa gráfico del recinto. Flechas para desplazar, más y menos para acercar, 0 para ver todo. Con teclado o lector de pantalla, elige en la lista de zonas.'
+              : 'Mapa gráfico del recinto. Flechas para desplazar, más y menos para acercar, 0 para ver todo. Para elegir butaca con teclado o lector de pantalla, usa «Elegir butaca por lista», más abajo.'
         }
         onKeyDown={onMapKeyDown}
       >
@@ -2148,7 +2146,7 @@ export function SeatMapViewer({
       ) : null}
 
       {compact ? (
-        vistaPrevia ? null : (
+        vistaPrevia || soloZonas ? null : (
           <details
             className={styles.listPicker}
             ref={listaRef}

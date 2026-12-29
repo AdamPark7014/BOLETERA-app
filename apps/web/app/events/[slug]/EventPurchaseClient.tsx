@@ -43,6 +43,7 @@ import { CHAMPANA_ZONA, relleno } from '@/lib/tienda/tonos';
 import { leyendaDePrecios, tonosDelPlano, tonosSobrios } from '@/lib/tienda/plano';
 import { decirLugares, numeroDe, zonasDelPrecio } from '@/lib/tienda/lugares';
 import { AL_ACERCARSE } from '@/lib/tienda/precarga-3d';
+import { buscarZona } from '@/lib/tienda/zona-elegida';
 import { unirConPunto } from '@/lib/tienda/separadores';
 import { horaCorta } from '@/lib/tienda/fechas';
 import {
@@ -253,6 +254,18 @@ export function EventPurchaseClient({
   const normalized = useMemo(() => normalizeSeatMap(mapData), [mapData]);
   const seats2d = useMemo(() => flatSeats(normalized), [normalized]);
   const hasSeatMap = seats2d.length > 0;
+  /** Recinto sin butacas numeradas pero con sus zonas dibujadas: también lleva plano y 3D; se compra por zona y cantidad. */
+  const soloZonas = useMemo(
+    () =>
+      !hasSeatMap &&
+      normalized.sections.some(
+        (s) =>
+          (s.capacity ?? 0) > 0 &&
+          (s.shape?.points?.length ?? 0) >= 3 &&
+          resolveOfferForSection(offers, s.slug, s.name)
+      ),
+    [hasSeatMap, normalized.sections, offers]
+  );
 
   const [seats3dStatus, setSeats3dStatus] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<string[]>([]);
@@ -274,7 +287,8 @@ export function EventPurchaseClient({
     // En grande, la tableta de pie también: el recinto a lo ancho quedaba chico entre dos bandas negras.
     const deTabletaDePie =
       grande && window.matchMedia('(max-width: 1100px) and (orientation: portrait)').matches;
-    if (activo && hasSeatMap && !esTelefonoTactil() && !deTabletaDePie) setView3d(true);
+    if (activo && (hasSeatMap || soloZonas) && !esTelefonoTactil() && !deTabletaDePie)
+      setView3d(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [loading, setLoading] = useState(false);
@@ -333,12 +347,7 @@ export function EventPurchaseClient({
   const focusedOffer = useMemo(() => {
     // Sin zona elegida no se resalta ninguna; con una sola zona no hay nada que elegir.
     if (!zonePick) return offers.length === 1 ? (offers[0] ?? null) : null;
-    const needle = zonePick.toLowerCase();
-    return (
-      offers.find(
-        (o) => o.zone.toLowerCase() === needle || (o.name && o.name.toLowerCase().includes(needle))
-      ) ?? null
-    );
+    return buscarZona(offers, zonePick, (o) => o.zone);
   }, [zonePick, offers]);
 
   const seatsForFocusedOffer = useMemo(() => {
@@ -367,6 +376,8 @@ export function EventPurchaseClient({
     if (isGaOffer) setBuyMode('ga');
     else setBuyMode((m) => (m === 'ga' ? 'map' : m));
   }, [hasSeatMap, isGaOffer]);
+  /** Se enseña el recinto (plano o 3D). Sin esto, la compra es solo la lista de zonas. */
+  const conMapa = hasSeatMap ? !isGaOffer : soloZonas;
 
   // La vista desde el asiento usa el mismo visor 3D: se carga al elegir butaca. En el teléfono, solo si se pide:
   // cargar el 3D completo con el primer toque dejaba a Safari de iPhone sin memoria a media compra.
@@ -1068,7 +1079,7 @@ export function EventPurchaseClient({
   const abrirZonas = () => {
     setZonasAbiertas(true);
     // Con plano a pantalla completa la lista se abre encima del recinto: mover la página escondería la barra de arriba.
-    if (hasSeatMap && !isGaOffer) return;
+    if (conMapa) return;
     requestAnimationFrame(() => {
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       document
@@ -1157,7 +1168,7 @@ export function EventPurchaseClient({
 
   if (room.phase === 'checking') {
     // Con plano, el «Un momento…» ya ocupa el mismo marco a pantalla completa: la página no brinca al abrir la compra.
-    if (hasSeatMap && !isGaOffer) {
+    if (conMapa) {
       return (
         <div className={`${l.inm} ${l.inmEspera}`} id="compra">
           <p role="status">Un momento…</p>
@@ -1188,8 +1199,6 @@ export function EventPurchaseClient({
   }
 
   // --- lo que lleva la tarjeta «Tu selección» --------------------------------
-  /** Plano o 3D con butacas: se puede elegir asiento. Sin esto, la compra es por zona y cantidad. */
-  const conMapa = hasSeatMap && !isGaOffer;
   const nBoletos = buyMode === 'map' ? selected.length : qty;
   const nTexto = `${nBoletos} ${nBoletos === 1 ? 'boleto' : 'boletos'}`;
   // Zona de la selección: la de las butacas elegidas (si todas son de una) o la que se tocó en la lista.
@@ -1303,7 +1312,7 @@ export function EventPurchaseClient({
       onAbrirAccesiblesListo={accesibleListo}
       onPickGaZone={(zone) => {
         const offer = resolveOfferForSection(offers, zone.slug, zone.name);
-        if (offer) elegirZona(offer.zone);
+        if (offer && zonaDisponible(offer as Offer)) elegirZona(offer.zone);
       }}
     />
   ) : null;
@@ -1330,7 +1339,7 @@ export function EventPurchaseClient({
         onPickGaZone={(zone) => {
           const sec = normalized.sections.find((x) => x.id === zone.id);
           const offer = resolveOfferForSection(offers, sec?.slug ?? '', zone.name);
-          if (offer) elegirZona(offer.zone);
+          if (offer && zonaDisponible(offer as Offer)) elegirZona(offer.zone);
         }}
         stage={normalized.venue?.stage}
         aisles={normalized.venue?.aisles}
@@ -1502,7 +1511,7 @@ export function EventPurchaseClient({
       ) : null}
 
       <div className={l.acciones}>
-        {conMapa ? (
+        {conMapa && !soloZonas ? (
           <button
             type="button"
             className={l.mejor}
@@ -1537,7 +1546,7 @@ export function EventPurchaseClient({
             </button>
           </div>
         ) : null}
-        {conMapa ? (
+        {conMapa && !soloZonas ? (
           <button
             type="button"
             className={l.accesible}
@@ -1587,7 +1596,7 @@ export function EventPurchaseClient({
       ) : null}
       {moreOpen ? (
         <div className={l.masLista} id="mas-opciones">
-          {conMapa ? (
+          {conMapa && !soloZonas ? (
             <button
               type="button"
               aria-pressed={buyMode === 'ga'}
@@ -1810,7 +1819,9 @@ export function EventPurchaseClient({
     const ofertaPropuesta = propuesta
       ? (offers.find((o) => o.id === propuesta.offerId) ?? null)
       : null;
-    const conCantidad = buyMode !== 'map' || ofertaPropuesta !== null;
+    const conCantidad = soloZonas
+      ? focusedOffer !== null
+      : buyMode !== 'map' || ofertaPropuesta !== null;
     const cambiarCantidad = (n: number) => {
       setQty(n);
       if (ofertaPropuesta) void proponerMejor(ofertaPropuesta, n);
@@ -1958,55 +1969,63 @@ export function EventPurchaseClient({
             <div className={l.inmPie}>
               <p className={l.inmPista} role="status">
                 <i aria-hidden="true" />
-                {zonaElegida
-                  ? 'Toca un lugar o pide el mejor de la zona'
-                  : view3d
-                    ? 'Toca una butaca o pide el mejor lugar'
-                    : 'Toca tu lugar en el plano'}
+                {soloZonas
+                  ? 'Toca una zona del recinto'
+                  : zonaElegida
+                    ? 'Toca un lugar o pide el mejor de la zona'
+                    : view3d
+                      ? 'Toca una butaca o pide el mejor lugar'
+                      : 'Toca tu lugar en el plano'}
               </p>
               <div className={l.inmBotones}>
-                <button
-                  type="button"
-                  className={l.inmMejor}
-                  disabled={proponiendo}
-                  onClick={() => {
-                    if (grande) {
-                      // Sin zona elegida, la de mejor precio de lista con lugares; con vista limitada, solo si no hay otra.
-                      const libres = offers
-                        .filter(zonaDisponible)
-                        .sort((a, b) => offerPrice(b) - offerPrice(a));
-                      const oferta =
-                        (zonaElegida && focusedOffer) ||
-                        libres.find((o) => !zoneFamily(o.name || o.zone).note) ||
-                        libres[0];
-                      if (!oferta) return;
-                      const cuantos = cantidadAlElegirZona(qty);
-                      setZonePick(oferta.zone);
-                      setQty(cuantos);
-                      void proponerMejor(oferta, cuantos);
-                      return;
-                    }
-                    setBuyMode('best');
-                    // Un toque: sin zona elegida propone la primera zona con lugares (la mejor del orden de la
-                    // lista). La lista no se abre sola: taparía el recinto, el total y «Continuar al pago»; se abre con «Zonas».
-                    if (!focusedOffer && offers.length > 1) {
-                      // Con vista limitada solo se propone si no queda otra cosa.
-                      const libres = orderedOffers.filter(zonaDisponible);
-                      const mejor =
-                        libres.find((o) => !zoneFamily(o.name || o.zone).note) ?? libres[0];
-                      if (mejor) elegirZona(mejor.zone);
-                    }
-                  }}
-                >
-                  <Icono nombre="destello" tam={18} />
-                  {proponiendo ? (
-                    'Buscando…'
-                  ) : (
-                    <span>
-                      Mejor lugar<span className={l.inmLargo}> disponible</span>
-                    </span>
-                  )}
-                </button>
+                {soloZonas ? (
+                  <button type="button" className={l.inmMejor} onClick={abrirZonas}>
+                    Ver zonas y precios
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={l.inmMejor}
+                    disabled={proponiendo}
+                    onClick={() => {
+                      if (grande) {
+                        // Sin zona elegida, la de mejor precio de lista con lugares; con vista limitada, solo si no hay otra.
+                        const libres = offers
+                          .filter(zonaDisponible)
+                          .sort((a, b) => offerPrice(b) - offerPrice(a));
+                        const oferta =
+                          (zonaElegida && focusedOffer) ||
+                          libres.find((o) => !zoneFamily(o.name || o.zone).note) ||
+                          libres[0];
+                        if (!oferta) return;
+                        const cuantos = cantidadAlElegirZona(qty);
+                        setZonePick(oferta.zone);
+                        setQty(cuantos);
+                        void proponerMejor(oferta, cuantos);
+                        return;
+                      }
+                      setBuyMode('best');
+                      // Un toque: sin zona elegida propone la primera zona con lugares (la mejor del orden de la
+                      // lista). La lista no se abre sola: taparía el recinto, el total y «Continuar al pago»; se abre con «Zonas».
+                      if (!focusedOffer && offers.length > 1) {
+                        // Con vista limitada solo se propone si no queda otra cosa.
+                        const libres = orderedOffers.filter(zonaDisponible);
+                        const mejor =
+                          libres.find((o) => !zoneFamily(o.name || o.zone).note) ?? libres[0];
+                        if (mejor) elegirZona(mejor.zone);
+                      }
+                    }}
+                  >
+                    <Icono nombre="destello" tam={18} />
+                    {proponiendo ? (
+                      'Buscando…'
+                    ) : (
+                      <span>
+                        Mejor lugar<span className={l.inmLargo}> disponible</span>
+                      </span>
+                    )}
+                  </button>
+                )}
                 <button type="button" className={l.inmMas} onClick={() => setPanelPedido(true)}>
                   Opciones
                 </button>
@@ -2014,7 +2033,7 @@ export function EventPurchaseClient({
             </div>
           ) : (
             <div className={l.inmTotal} aria-label="Tu selección">
-              {grande ? (
+              {grande && !soloZonas ? (
                 <button
                   type="button"
                   className={l.inmMirar}
