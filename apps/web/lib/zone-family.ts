@@ -74,3 +74,18 @@ export function withoutNote(name: string): string {
     .filter((p) => !NOTE.test(p))
     .join(' · ');
 }
+
+/**
+ * Un nivel del recinto dicho con las palabras de sus zonas: «Nivel 100» con «Platea 103» y «Platea Preferente 110» es
+ * «Platea», que es lo que dice la lista de precios. Sin palabra en común se queda con su nombre.
+ */
+export function nombreDeNivel(nombre: string, secciones: readonly string[]): string {
+  const familias = [...new Set(secciones.map((s) => zoneFamily(s).family))].map((f) =>
+    f.split(/\s+/)
+  );
+  const primera = familias[0];
+  if (!primera) return nombre;
+  let n = 0;
+  while (n < primera.length && familias.every((f) => f[n] === primera[n])) n += 1;
+  return primera.slice(0, n).join(' ') || nombre;
+}

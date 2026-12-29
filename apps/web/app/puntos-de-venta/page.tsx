@@ -117,8 +117,8 @@ export default async function PointsOfSalePage() {
                         <div className={styles.next}>
                           <span className={styles.label}>
                             {p.upcomingCount === 1
-                              ? 'Próximo evento'
-                              : `${p.upcomingCount} eventos próximos`}
+                              ? 'Próxima fecha'
+                              : `${p.upcomingCount} fechas próximas`}
                           </span>
                           {/* Un renglón por evento: título y fecha ya no se enciman al partir la línea. */}
                           <ul className={styles.events}>

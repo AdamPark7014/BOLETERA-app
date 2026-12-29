@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { leyendaDePrecios, tonosDelPlano } from './plano.ts';
+import { nombreDeNivel } from '../zone-family.ts';
 import { tonosEvento } from './tonos.ts';
 import { bandasDeFilas } from '../../components/seatmap/section-shapes.ts';
 
@@ -11,7 +12,7 @@ test('todas al mismo precio: un solo color de «libre»', () => {
   const t = tonosDelPlano(ofertas, 40);
   assert.equal(t.size, 3);
   assert.equal(new Set(t.values()).size, 1);
-  assert.deepEqual(leyendaDePrecios(ofertas, t), [{ precio: 1, color: t.get('a') }]);
+  assert.deepEqual(leyendaDePrecios(ofertas, t), [{ precio: 1, color: t.get('a'), secciones: 3 }]);
 });
 
 test('con varios precios manda la rampa de siempre y la leyenda va de caro a barato', () => {
@@ -19,8 +20,8 @@ test('con varios precios manda la rampa de siempre y la leyenda va de caro a bar
   const t = tonosDelPlano(ofertas, 40);
   assert.deepEqual(t, tonosEvento(ofertas, 40));
   assert.deepEqual(leyendaDePrecios(ofertas, t), [
-    { precio: 900, color: t.get('b') },
-    { precio: 500, color: t.get('a') },
+    { precio: 900, color: t.get('b'), secciones: 1 },
+    { precio: 500, color: t.get('a'), secciones: 2 },
   ]);
 });
 
@@ -69,4 +70,11 @@ test('la orilla de la zona es de una pieza: lados rectos aunque las filas no ter
     return s + x * y2 - x2 * y;
   }, 0);
   assert.ok(Math.abs(Math.abs(area) / 2 - 140 * 90) < 1500);
+});
+
+test('el nivel se llama como sus zonas en la lista de precios', () => {
+  assert.equal(nombreDeNivel('Nivel 100', ['Platea 103', 'Platea Preferente 110']), 'Platea');
+  assert.equal(nombreDeNivel('Pista', ['Pista General']), 'Pista General');
+  assert.equal(nombreDeNivel('Nivel 1', ['Luneta 1', 'Palcos 2']), 'Nivel 1');
+  assert.equal(nombreDeNivel('Planta', []), 'Planta');
 });

@@ -1716,12 +1716,14 @@
     margin-bottom: 0;
   }
 
-  // En una sola columna las filas iguales dejaban huecos entre zonas de distinto alto.
-  @media (max-width: 760px) {
+  // Hasta tableta las filas iguales dejaban huecos entre zonas de distinto alto.
+  @media (max-width: 1100px) {
     > .dkZonas {
       grid-auto-rows: auto;
     }
+  }
 
+  @media (max-width: 760px) {
     .zonaEscalones {
       gap: 6px 8px;
       font-size: 13px;

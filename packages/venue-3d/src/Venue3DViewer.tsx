@@ -2094,7 +2094,7 @@ function Scene({
         seatSize={seatSize}
         aLaVista={etiquetasSobreButacas}
       />
-      {etiquetasZona && mode !== 'seat' && !cameraShot?.key.startsWith('asiento') ? (
+      {etiquetasZona && mode !== 'seat' && !fromSeat ? (
         realista ? (
           <EtiquetasHtml
             seats={seats}
@@ -2152,7 +2152,9 @@ function Scene({
                   ? 2200
                   : 5000
               : ligero
-                ? 600
+                ? fromSeat
+                  ? 1800
+                  : 600
                 : quality === 'low'
                   ? 1500
                   : quality === 'medium'
@@ -2162,7 +2164,9 @@ function Scene({
           ambiente={pistaDeAdorno}
           realista={realista}
           occupancyColor={occupancyMode ? occupancyColor : undefined}
-          pisoDeZona={pisoDeZona}
+          // Sentado en la butaca no se elige zona: el piso es piso y no una mancha del color del precio.
+          pisoDeZona={pisoDeZona && !fromSeat}
+          desdeButaca={fromSeat}
           phones={concertMood}
           onPickZone={onPickGaZone}
         />

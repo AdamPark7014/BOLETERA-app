@@ -387,6 +387,11 @@
     color: #1a1205;
   }
 
+  // El logo ya está en la cabecera; abajo se repetía y en laptop salía cortado.
+  .lgArt:not([data-vacio]) .lgLg {
+    display: none;
+  }
+
   @media (max-width: 1100px) {
     .lgn {
       align-content: start;

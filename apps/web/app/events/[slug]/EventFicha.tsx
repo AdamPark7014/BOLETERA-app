@@ -941,7 +941,8 @@ export function EventFicha(p: EventFichaProps) {
                             {escalones.map((e) => (
                               <span key={e.precio}>
                                 <i style={{ background: e.color }} aria-hidden="true" />
-                                {precio(e.precio)}
+                                {e.secciones} {e.secciones === 1 ? 'sección' : 'secciones'}{' '}
+                                <b>{precio(e.precio)}</b>
                               </span>
                             ))}
                           </span>

@@ -14,12 +14,14 @@ const dos = (n: number) => String(n).padStart(2, '0');
 
 function falta(hasta: string, ahora: number): [string, string][] {
   const s = Math.max(0, Math.floor((Date.parse(hasta) - ahora) / 1000));
-  return [
-    [dos(Math.floor(s / 86_400)), 'días'],
-    [dos(Math.floor((s % 86_400) / 3600)), 'horas'],
-    [dos(Math.floor((s % 3600) / 60)), 'min'],
-    [dos(s % 60), 'seg'],
-  ];
+  const dias = Math.floor(s / 86_400);
+  const horas = Math.floor((s % 86_400) / 3600);
+  const min: [string, string] = [dos(Math.floor((s % 3600) / 60)), 'min'];
+  const seg: [string, string] = [dos(s % 60), 'seg'];
+  // «00 días 00 horas» no dice nada: el reloj empieza en la primera cifra que cuenta.
+  if (dias) return [[dos(dias), 'días'], [dos(horas), 'horas'], min, seg];
+  if (horas) return [[dos(horas), 'horas'], min, seg];
+  return [min, seg];
 }
 
 /** Preventas con el reloj que cuenta a la apertura (o al cierre) que dice el API. */

@@ -42,20 +42,28 @@ export function tonosSobrios(ofertas: readonly OfertaDelPlano[]): Map<string, st
   );
 }
 
-export type PrecioDeColor = { precio: number; color: string };
+export type PrecioDeColor = {
+  precio: number;
+  color: string;
+  /** Cuántas secciones cuestan eso. */
+  secciones: number;
+};
 
 /** La leyenda: un renglón por precio, del más caro al más barato, con el color que lleva en el plano. */
 export function leyendaDePrecios(
   ofertas: readonly OfertaDelPlano[],
   tonos: ReadonlyMap<string, string>
 ): PrecioDeColor[] {
-  const porPrecio = new Map<number, string>();
+  const porPrecio = new Map<number, { color: string; secciones: number }>();
   for (const o of ofertas) {
     const precio = precioDe(o);
     const color = tonos.get(o.id);
-    if (precio > 0 && color && !porPrecio.has(precio)) porPrecio.set(precio, color);
+    if (!(precio > 0 && color)) continue;
+    const ya = porPrecio.get(precio);
+    if (ya) ya.secciones += 1;
+    else porPrecio.set(precio, { color, secciones: 1 });
   }
   return [...porPrecio]
-    .map(([precio, color]) => ({ precio, color }))
+    .map(([precio, e]) => ({ precio, ...e }))
     .sort((a, b) => b.precio - a.precio);
 }

@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { offerTones } from '@/lib/zone-tones';
-import { zoneFamily } from '@/lib/zone-family';
+import { nombreDeNivel, zoneFamily } from '@/lib/zone-family';
 import { precioFinal } from '@/lib/tienda/ficha';
 import { detallePendiente, estadoZona, ocupacionZona } from '@/lib/tienda/disponibilidad';
 import {
@@ -497,6 +497,18 @@ export function SeatMapViewer({
     list.sort((a, b) => a.zIndex - b.zIndex);
     return list;
   }, [map.venue?.levels]);
+
+  // El nivel se llama como sus zonas en la lista de precios: «Platea», no «Nivel 100».
+  const seccionesDe = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const s of map.sections) {
+      const id = s.levelId ?? '';
+      const lista = m.get(id);
+      if (lista) lista.push(s.name);
+      else m.set(id, [s.name]);
+    }
+    return m;
+  }, [map.sections]);
 
   const visibleSections = useMemo(() => {
     if (levelFilter === 'ALL') return map.sections;
@@ -1308,7 +1320,7 @@ export function SeatMapViewer({
         </p>
       ) : null}
 
-      {feed.loadingDetail && !vistaPrevia && (
+      {feed.loadingDetail && !vistaPrevia && !(grande && pendiente) && (
         <div className={styles.loadBar} data-carga="">
           <div className={styles.loadTrack} aria-hidden>
             <span style={{ width: `${loadPercent}%` }} />
@@ -1508,7 +1520,7 @@ export function SeatMapViewer({
                 setSectionFilter('ALL');
               }}
             >
-              {lv.name}
+              {grande ? nombreDeNivel(lv.name, seccionesDe.get(lv.id) ?? []) : lv.name}
             </button>
           ))}
         </div>

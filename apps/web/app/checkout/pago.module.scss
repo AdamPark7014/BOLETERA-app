@@ -1432,3 +1432,10 @@
     padding-bottom: calc(112px + env(safe-area-inset-bottom));
   }
 }
+
+// Tienda en grande, tableta: «Pagar» vive en la barra fija; el del formulario lo repetía a un dedo de distancia.
+@media (min-width: 721px) and (max-width: 1100px) {
+  :global(html[data-tienda='grande']) .pagar.pagar {
+    display: none;
+  }
+}

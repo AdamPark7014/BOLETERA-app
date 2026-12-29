@@ -2348,9 +2348,13 @@ button.inmCtl,
       display: none;
     }
 
-    // Ya con lugares, los niveles sobran: ese renglón es para el plano.
-    .inm:has(.inmTotal) .escena[data-vista='plano'] :global([class*='__sections']) {
+    // En el teléfono los niveles sobran: el recinto entero cabe y «Zonas» los junta. Ese renglón es para el plano.
+    .inm .escena[data-vista='plano'] :global([class*='__sections']) {
       display: none;
+    }
+
+    .inm:has(.escena[data-vista='plano']) .inmPrecios {
+      top: 206px;
     }
 
     // La lista de zonas y precios va arriba del plano, no encima.
@@ -2395,7 +2399,7 @@ button.inmCtl,
     }
 
     .inm:has(.escena[data-vista='plano']) .inmPrecios {
-      top: 268px;
+      top: 214px;
       right: 16px;
       bottom: auto;
       display: flex;

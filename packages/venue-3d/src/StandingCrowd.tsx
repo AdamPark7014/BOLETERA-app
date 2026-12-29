@@ -129,6 +129,7 @@ export function StandingCrowd({
   ambiente = false,
   realista = false,
   pisoDeZona = false,
+  desdeButaca = false,
 }: {
   /** Tocar el piso de la zona la elige para comprar por cantidad. */
   onPickZone?: (zone: GaZone3D) => void;
@@ -149,6 +150,8 @@ export function StandingCrowd({
   realista?: boolean;
   /** El piso lleva el color de su zona a la vista (con las butacas pintadas por zona), no solo insinuado. */
   pisoDeZona?: boolean;
+  /** Se mira desde un asiento: la gente llega hasta el fondo de la pista y va como recortes también en el teléfono. */
+  desdeButaca?: boolean;
 }) {
   const body = useMemo(() => (ambiente ? cuerpoLigero() : bodyGeometry()), [ambiente]);
   const head = useMemo(() => (ambiente ? cabezaLigera() : headGeometry()), [ambiente]);
@@ -196,7 +199,7 @@ export function StandingCrowd({
         const tope = Math.round((maxPeople * areaZ) / areaTotal);
         // Si lo que cabe en el tope no alcanza para llenar la zona hombro con hombro, se reparte por TODA la zona un poco más holgado
         // (hasta 1.5 veces menos denso) en lugar de dejar el fondo cerca de la cámara en piso vacío; si falta mucho, de frente hacia atrás.
-        const holgura = Math.min(1.5, Math.max(1, llena / Math.max(1, tope)));
+        const holgura = Math.min(desdeButaca ? 2.6 : 1.5, Math.max(1, llena / Math.max(1, tope)));
         sembrar = Math.round(llena / holgura);
         want = Math.min(sembrar, tope);
       }
@@ -250,7 +253,7 @@ export function StandingCrowd({
       }
     }
     return out;
-  }, [zones, toWorld, stage.x, stage.z, maxPeople, ambiente]);
+  }, [zones, toWorld, stage.x, stage.z, maxPeople, ambiente, desdeButaca]);
 
   useLayoutEffect(() => {
     const k = unit * (ambiente ? 1.25 : 1);
@@ -316,12 +319,14 @@ export function StandingCrowd({
           const ratio = z.capacity > 0 ? z.sold / z.capacity : 0;
           const color = occupancyColor
             ? occupancyColor(ratio)
-            : _floor
-                .set(z.color ?? '#8a6a3d')
-                // Piso de pista real: concreto oscuro bajo la gente; el tono de la zona apenas se insinúa.
-                .lerp(new THREE.Color(realista ? '#262330' : '#0e0d0f'), pisoDeZona ? 0.6 : 0.9)
-                .multiplyScalar(pisoDeZona ? 0.42 : 1)
-                .getStyle();
+            : desdeButaca
+              ? '#100f13'
+              : _floor
+                  .set(z.color ?? '#8a6a3d')
+                  // Piso de pista real: concreto oscuro bajo la gente; el tono de la zona apenas se insinúa.
+                  .lerp(new THREE.Color(realista ? '#262330' : '#0e0d0f'), pisoDeZona ? 0.6 : 0.9)
+                  .multiplyScalar(pisoDeZona ? 0.42 : 1)
+                  .getStyle();
           const m = new THREE.MeshStandardMaterial({
             color,
             roughness: 0.85,
@@ -337,13 +342,13 @@ export function StandingCrowd({
             mat: realista ? conResplandor(m, { resplandor: 1.8 }) : m,
           };
         }),
-    [zones, toWorld, occupancyColor, realista, pisoDeZona]
+    [zones, toWorld, occupancyColor, realista, pisoDeZona, desdeButaca]
   );
 
   // Realista y de adorno: la gente de la pista son los mismos recortes de personas de espaldas del público de las butacas, de pie (con el
   // cuerpo hasta el piso). De cerca una figura de pocos triángulos se leía como pino de boliche; el recorte se lee como persona y cuesta
   // 4 triángulos en lugar de ~44.
-  const comoRecortes = ambiente && realista;
+  const comoRecortes = (ambiente && realista) || desdeButaca;
   const recortes = useMemo(
     () =>
       comoRecortes
@@ -410,7 +415,7 @@ export function StandingCrowd({
           sala={0.55}
           contorno="#4dadff"
           escenario={luzEscenario}
-          animar
+          animar={realista}
         />
       ) : (
         <>
