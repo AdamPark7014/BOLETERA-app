@@ -71,6 +71,8 @@ export default function MarcoUnico({
   // de regreso, porque ya se está en él. Calendario no: comparte pestañas con Analítica, pero no es su módulo.
   const modulo =
     base.find((b) => b.href === ruta) ??
+    // Analítica es la lectura a fondo de Reportes: en la barra se enciende ese, no «Módulos».
+    (ruta === '/analytics' ? base.find((b) => b.href === '/reports') : undefined) ??
     (conPestanas
       ? base.find(
           (b) =>

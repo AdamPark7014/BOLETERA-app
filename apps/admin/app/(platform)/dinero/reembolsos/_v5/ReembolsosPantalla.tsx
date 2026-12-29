@@ -297,7 +297,7 @@ function Devolucion({
       onClick: () => setDetalleAbierto((v) => !v),
     },
     ...(accion === 'completar' && !nuevo
-      ? [{ texto: 'Marcar completo', onClick: () => setConfirmando(true) }]
+      ? [{ texto: 'Completar', onClick: () => setConfirmando(true) }]
       : []),
     { texto: 'Ver orden', href: enlaceOrden(d.publicId) },
   ];
@@ -379,7 +379,7 @@ function Devolucion({
               </V4Button>
             ) : (
               <V4Button variant="secondary" onClick={() => setConfirmando(true)}>
-                Marcar completo
+                Completar
               </V4Button>
             )
           ) : accion === 'orden' ? (
@@ -407,7 +407,7 @@ function Devolucion({
         {nuevo && !confirmando && accion === 'completar' ? (
           <div className={`${panel.soloTel} ${s.confirmaTel}`}>
             <V4Button variant="secondary" onClick={() => setConfirmando(true)}>
-              Marcar completo
+              Completar
             </V4Button>
           </div>
         ) : null}

@@ -278,3 +278,25 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
 }
+
+// Tableta en el panel nuevo: las tres cifras en un renglón (la tercera quedaba sola) y más sitio al nombre del evento.
+@media (min-width: 561px) and (max-width: 1100px) {
+  :global([data-marco-unico]) {
+    .kpis {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .kpi {
+      padding: 16px;
+    }
+
+    .kpi:not(.kpiMain) strong {
+      font-size: 20px;
+    }
+
+    .eventRow {
+      grid-template-columns: minmax(0, 3fr) minmax(48px, 0.6fr) 84px 136px 44px;
+      gap: 12px;
+    }
+  }
+}

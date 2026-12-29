@@ -159,7 +159,7 @@ function Kpis({ n }: { n: Numbers }) {
         <span className={styles.kpiLabel}>Venta de boletos</span>
         <strong className={styles.kpiValue}>{mxn.format(t.soldValue)}</strong>
         <span className={styles.kpiSub}>
-          a precio de lista
+          sin cargo por servicio ni IVA
           {t.ticketRevenue !== t.soldValue ? ` · ${mxn.format(t.ticketRevenue)} cobrado` : ''}
         </span>
       </div>

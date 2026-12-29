@@ -311,7 +311,7 @@
 
   .hermanas {
     flex-wrap: wrap;
-    gap: 4px;
+    gap: 0;
     overflow: visible;
     padding-block: 0;
 
@@ -322,7 +322,8 @@
 
     a {
       min-height: 48px;
-      padding: 0 14px;
+      padding: 0 11px;
+      font-size: 15px;
     }
   }
 }
