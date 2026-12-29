@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 (México) · claude-code · Panel nuevo: decimoquinta vuelta (en main, sin publicar, apagado)
+
+- **Calificación de dos revisores nuevos** (sobre la vuelta 14, antes de estos arreglos): tienda 7 y 7.5; panel 6 y 7.
+- **Liquidaciones:** la cuenta del mes dice «Devoluciones parciales» y aclara que las ventas devueltas completas no están en lo cobrado (así cuenta el servidor); antes «Reembolsos $0.00» no cuadraba con la pantalla de Reembolsos.
+- **Reembolsos:** la vencida dice cuántos días hábiles lleva y el botón es «Marcar devuelta».
+- **Teléfono:** el menú de cada módulo dice la pantalla en la que estás, no «7 pantallas».
+- **Aviso de sesión:** con el panel nuevo ya no debe dejar una franja negra al final de la página. No se volvió a ver con el aviso a la vista.
+- **Verificado:** pruebas del panel 277, tipos sin errores, fotos de Reembolsos y Liquidaciones a 390 y 1366. A 820 falta repetir la foto de Reembolsos con el último ajuste.
+- **Pendiente:** contacto en Ayuda y encender los diseños (Adam); 3D más claro; meta y ritmo en «Por evento»; numeración de secciones en el 3D.
+- **Paridad:** Web hecho. API no aplica. Android e iOS pendiente: días de atraso en devoluciones.
+
 ## 29-12-2026, 09:10 (México) · claude-code · Tienda y panel nuevos: decimocuarta vuelta (en main, sin publicar, apagados)
 
 - **Pedido:** Adam (28-12): «Si publícalo y luego continúa mejorando vale». Aquí va la mejora; no se publicó nada.
