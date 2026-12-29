@@ -131,6 +131,8 @@ class MapaRecinto(
     val limites: LimitesMapa,
     /** Separación entre asientos de una fila, en unidades del mapa. */
     val pasoAsiento: Float,
+    /** Un cuadrito por lugar de cada sección (mismo orden que `secciones`); vacío si el plano trae butacas numeradas. */
+    val lugares: List<LugaresDeZona?> = emptyList(),
 ) {
     /** ¿Hay asientos numerados? Si no, el mapa solo trabaja con zonas. */
     val tieneAsientos: Boolean = secciones.any { it.tieneAsientos }
@@ -178,6 +180,8 @@ fun parseMapaRecinto(snapshot: JSONObject?): MapaRecinto? {
     val venue = snapshot.optJSONObject("venue")
 
     val niveles = ArrayList<NivelMapa>()
+    /** Niveles sobre el piso: sus zonas son gradas. */
+    val enAlto = HashSet<String>()
     val levelsArr = venue?.optJSONArray("levels")
     if (levelsArr != null) {
         for (i in 0 until levelsArr.length()) {
@@ -185,6 +189,7 @@ fun parseMapaRecinto(snapshot: JSONObject?): MapaRecinto? {
             val id = l.optString("id", "")
             if (id.isBlank()) continue
             niveles += NivelMapa(id, l.optString("name", id), l.optInt("zIndex", i))
+            if (l.optDouble("elevation", 0.0) > 0) enAlto += id
         }
     }
     val ordenDe = niveles.associate { it.id to it.orden }
@@ -227,7 +232,12 @@ fun parseMapaRecinto(snapshot: JSONObject?): MapaRecinto? {
         minX = min(minX, escenario.x); minY = min(minY, escenario.y)
         maxX = max(maxX, escenario.x + escenario.ancho); maxY = max(maxY, escenario.y + escenario.fondo)
     }
-    return MapaRecinto(escenario, secciones, niveles, LimitesMapa(minX, minY, maxX, maxY), paso)
+    val lugares = if (escenario == null || secciones.any { it.tieneAsientos }) emptyList() else {
+        val giro = venue?.optJSONObject("stage")?.optDouble("rotation", 0.0)?.takeIf { it.isFinite() } ?: 0.0
+        val foco = FocoDeLugares(escenario.x.toDouble(), escenario.y.toDouble(), escenario.ancho.toDouble(), escenario.fondo.toDouble(), giro)
+        secciones.map { s -> s.capacidad?.let { lugaresDeZona(ZonaConCupo(s.poligono, it, grada = s.nivelId in enAlto), foco) } }
+    }
+    return MapaRecinto(escenario, secciones, niveles, LimitesMapa(minX, minY, maxX, maxY), paso, lugares)
 }
 
 /** Mismo criterio que la web (`readAccessible` de SeatMapViewer): `metadata.accessible` o un tier de accesibilidad. */

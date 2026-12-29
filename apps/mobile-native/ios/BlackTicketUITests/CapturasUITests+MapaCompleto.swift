@@ -5,6 +5,32 @@ import XCTest
 
 extension CapturasUITests {
 
+    /// «Rodeo de Prueba» (solo semilla de CI): el plano de un recinto por zonas, entero y acercado.
+    func planoPorZonas() {
+        capturar("rodeo-ficha")
+        let plano = app.buttons["Plano"]
+        if desplazarHasta(plano, maximo: 6), plano.tocable {
+            plano.tap()
+            pausa(1.5)
+        }
+        _ = desplazarHasta(elementoDelMapa(), maximo: 8)
+        guard let mapa = esperarMapaListo(timeout: 30), llevarMapaAVista(mapa) else {
+            omitir("rodeo-plano: el plano no quedó a la vista")
+            volcar("sin-plano-rodeo")
+            return
+        }
+        pausa(1)
+        capturar("rodeo-plano", nota: "un cuadrito por lugar, «Pista» sobre tierra y el nombre de cada anillo dentro de él")
+        let acercar = botonPorEtiqueta("Acercar el mapa")
+        if acercar.exists, acercar.tocable {
+            acercar.tap()
+            pausa(1.5)
+            capturar("rodeo-plano-cerca")
+        } else {
+            omitir("rodeo-plano-cerca: no se vio «Acercar el mapa»")
+        }
+    }
+
     func flujoDelMapaCompleto() {
         let abrir = app.buttons["mapa.completo.abrir"]
         let porTexto = botonPorEtiqueta("Ver el mapa en pantalla completa")

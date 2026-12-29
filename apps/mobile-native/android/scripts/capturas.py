@@ -790,6 +790,34 @@ def comprador(p: Pantalla) -> None:
         p.x_scroll = None
         p.atras()
 
+    # Un recinto SIN butacas numeradas («Rodeo de Prueba», solo semilla de CI): pista de tierra y un cuadrito por lugar del cupo.
+    with Paso(p, "zonas-sin-butaca", rec):
+        volver_al_inicio(p, "comprador")
+        abrir_evento_por_busqueda(p, "rodeo", "Rodeo de Prueba")
+        p.esperar(["Elegir lugares", "Elige tu lugar", "Ver mapa y elegir"], t=40)
+        if not p.tocar(["Elegir lugares", "Ver mapa y elegir", "Elegir boletos"], t=15):
+            raise RuntimeError("no encontré cómo abrir el mapa del rodeo")
+        p.volcar()
+        p.tocar_si_hay("Plano", exacto=True, ymax=0.6)
+        time.sleep(1.5)
+        p.captura("rodeo-plano", ["Acercar el mapa", "Mapa del recinto"], t=60, extra_espera=2)
+        p.volcar()
+        if p.tocar_si_hay("Acercar el mapa", campo="desc") or p.tocar_si_hay("Acercar el mapa"):
+            time.sleep(1.5)
+            p.captura("rodeo-plano-cerca", ["Alejar el mapa", "Mapa del recinto"], t=10, extra_espera=1)
+        p.volcar()
+        p.tocar_si_hay("Ver todas las zonas")
+        time.sleep(1)
+        fila = p.buscar_bajando("Tendido", exacto=True, campo="text", max_pasos=4)
+        if fila is None:
+            p.omitir("rodeo-zona", "no apareció la zona «Tendido»", p.pantallazo())
+        else:
+            p.tocar_nodo(fila)
+            time.sleep(1.5)
+            p.captura("rodeo-zona", ["Comprar", "Boletos"], t=12)
+        p.atras()
+        p.atras()
+
     # Maquetas 86 y 87: un evento AGOTADO («Clásico de prueba»): «Agotado» con «Lista de espera» y, al tocarlo, «Te apuntamos a la lista de espera».
     with Paso(p, "agotado", rec):
         volver_al_inicio(p, "comprador")

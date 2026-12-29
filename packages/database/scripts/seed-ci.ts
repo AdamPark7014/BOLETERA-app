@@ -12,6 +12,7 @@
  * Qué crea (lo mínimo para que cada perfil de la app tenga algo real que mostrar):
  *   - Organización `demo-boletera` (el API la elige sola cuando el Host es localhost) y su tema.
  *   - Cinco cuentas: comprador, admin, promotor, taquilla y scanner, con los permisos por rol del repo.
+ *   - «Rodeo de Prueba»: recinto al aire libre sin butacas numeradas (ruedo de tierra, gradas en anillo y explanada).
  *   - Tres recintos, nueve eventos publicados (uno hoy, uno agotado) con zonas, boletos y fotos de stock. Uno solo,
  *     «Gala en el Foro», tiene mapa de asientos (VIP, Platea, Balcón agotado, Pista y Mezanine con lugares libres
  *     salteados y tres accesibles, con asientos vendidos y apartados); los otros ocho no tienen mapa.
@@ -601,6 +602,175 @@ async function crearEventoConMapa(organizationId: string) {
     }
   }
   return { evento, ofertas };
+}
+
+/**
+ * «Rodeo de Prueba»: recinto al aire libre SIN butacas numeradas. Un ruedo de tierra, dos gradas en anillo y una explanada de pie; el
+ * plano dibuja un cuadrito por lugar del cupo. Recinto y medidas inventados.
+ */
+async function crearRodeo(organizationId: string) {
+  const anillo = (r0: number, r1: number): [number, number][] => {
+    const angulos = Array.from({ length: 73 }, (_, i) => 0.01 + ((Math.PI * 2 - 0.02) * i) / 72);
+    const punto = (r: number, a: number): [number, number] => [
+      Math.round(r * Math.cos(a)),
+      Math.round(r * Math.sin(a)),
+    ];
+    return [
+      ...angulos.map((a) => punto(r1, a)),
+      ...[...angulos].reverse().map((a) => punto(r0, a)),
+    ];
+  };
+  const zonas = [
+    {
+      slug: 'barrera',
+      nombre: 'Barrera',
+      color: '#D2741D',
+      nivel: 'baja',
+      precio: 900,
+      cupo: 500,
+      vendidos: 120,
+      puntos: anillo(330, 480),
+    },
+    {
+      slug: 'tendido',
+      nombre: 'Tendido',
+      color: '#6F8FE0',
+      nivel: 'alta',
+      precio: 450,
+      cupo: 1100,
+      vendidos: 300,
+      puntos: anillo(500, 720),
+    },
+    {
+      slug: 'explanada',
+      nombre: 'Explanada',
+      color: '#8680D2',
+      nivel: 'piso',
+      precio: 250,
+      cupo: 400,
+      vendidos: 0,
+      puntos: [
+        [-600, 780],
+        [600, 780],
+        [600, 1060],
+        [-600, 1060],
+      ] as [number, number][],
+    },
+  ];
+  const stage = { x: -230, y: -230, width: 460, depth: 460, kind: 'field', surface: 'dirt' };
+  const levels = [
+    { id: 'piso', name: 'Piso', elevation: 0, zIndex: 0 },
+    { id: 'baja', name: 'Grada baja', elevation: 30, zIndex: 1 },
+    { id: 'alta', name: 'Grada alta', elevation: 90, zIndex: 2 },
+  ];
+  const plano = {
+    version: 2,
+    venue: { units: 'map', scale: 22, stage, levels, openAir: true },
+    sections: zonas.map((z) => ({
+      id: `ci-rodeo-${z.slug}`,
+      slug: z.slug,
+      name: z.nombre,
+      color: z.color,
+      levelId: z.nivel,
+      capacity: z.cupo,
+      shape: { points: z.puntos },
+      seats: [],
+    })),
+  };
+  const total = zonas.reduce((n, z) => n + z.cupo, 0);
+  const recinto = await prisma.venue.create({
+    data: {
+      organizationId,
+      name: 'Lienzo de Prueba',
+      slug: 'lienzo-de-prueba-ci',
+      description: 'Recinto de prueba por zonas para las capturas.',
+      address: 'Camino de Prueba 300',
+      city: 'Guadalajara',
+      state: 'Jalisco',
+      country: 'MX',
+      timezone: 'America/Mexico_City',
+      totalCapacity: total,
+    },
+  });
+  const layout = await prisma.venueLayout.create({
+    data: {
+      venueId: recinto.id,
+      name: 'Lienzo por zonas',
+      version: 1,
+      mapData: plano as object,
+      metadata: { stage, levels } as object,
+      isActive: true,
+      publishStatus: 'PUBLISHED',
+      publishedAt: new Date(),
+    },
+  });
+  await prisma.section.createMany({
+    data: zonas.map((z, i) => ({
+      id: `ci-rodeo-${z.slug}`,
+      layoutId: layout.id,
+      name: z.nombre,
+      slug: z.slug,
+      color: z.color,
+      sortOrder: i,
+      metadata: { levelId: z.nivel, capacity: z.cupo, shape: { points: z.puntos } } as object,
+    })),
+  });
+  const inicia = dias(75);
+  const evento = await prisma.event.create({
+    data: {
+      organizationId,
+      venueId: recinto.id,
+      title: 'Rodeo de Prueba',
+      description: 'Una tarde de rodeo en un lienzo al aire libre. Elige tu zona en el plano.',
+      slug: 'rodeo-de-prueba',
+      category: 'SPORTS',
+      startsAt: inicia,
+      timezone: 'America/Mexico_City',
+      status: EventStatus.SCHEDULED,
+      publishedAt: new Date(),
+      totalCapacity: total,
+      minPrice: Math.min(...zonas.map((z) => z.precio)),
+      maxPrice: Math.max(...zonas.map((z) => z.precio)),
+      currency: Currency.MXN,
+      image: EVENT_STOCK_IMAGES.SPORTS,
+      bannerImage: EVENT_STOCK_IMAGES.SPORTS,
+      metadata: {
+        posterAspect: '3/4',
+        channels: CANALES,
+        channelConfiguredAt: new Date().toISOString(),
+      },
+    },
+  });
+  await prisma.eventSeatMap.create({
+    data: { eventId: evento.id, layoutId: layout.id, snapshotData: plano as object },
+  });
+  for (const z of zonas) {
+    const oferta = await prisma.offer.create({
+      data: {
+        eventId: evento.id,
+        name: z.nombre,
+        zone: z.slug,
+        basePrice: z.precio,
+        totalQuantity: z.cupo,
+        remainingQuantity: z.cupo - z.vendidos,
+        soldQuantity: z.vendidos,
+        startDate: new Date(),
+        endDate: inicia,
+        isAvailable: true,
+      },
+    });
+    await prisma.ticket.createMany({
+      data: Array.from({ length: z.cupo }, (_, i) => ({
+        code: `CI-RODEO-${z.slug.toUpperCase()}-${String(i + 1).padStart(4, '0')}`,
+        eventId: evento.id,
+        offerId: oferta.id,
+        status: i < z.vendidos ? TicketStatus.SOLD : TicketStatus.AVAILABLE,
+        seatNumber: String(i + 1),
+        row: 'GENERAL',
+        section: z.nombre,
+      })),
+    });
+  }
 }
 
 async function main() {
@@ -1639,6 +1809,8 @@ async function main() {
   const boletos = await prisma.ticket.count({ where: { status: TicketStatus.SOLD } });
   const conMapa = await prisma.eventSeatMap.count();
   const asientos = await prisma.seat.count();
+  await crearRodeo(org.id);
+
   console.log(
     `seed-ci listo: ${eventos} eventos (${conMapa} con mapa, ${asientos} asientos), ${ordenes} órdenes, ${boletos} boletos vendidos.`
   );

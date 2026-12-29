@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -30,6 +31,7 @@ import mx.boletera.mobile.ui.BtMapa
 import mx.boletera.mobile.data.EscenarioMapa
 import mx.boletera.mobile.data.EstadoAsiento
 import mx.boletera.mobile.data.MapaRecinto
+import mx.boletera.mobile.data.LugaresDeZona
 import mx.boletera.mobile.data.TipoEscenario
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.comprador.precio
@@ -289,6 +291,10 @@ internal class PinturaMapa(
                 // no se mezclen en un color turbio (capataz r3, M-03).
                 drawPath(rutas[i], lerp(fondo, Color(z.relleno), atenuar * conAsientos))
             }
+            zonas.zonas.forEachIndexed { i, z ->
+                if (!enVentana(z, ventana) || i == datos.zonaElegida) return@forEachIndexed
+                cuadritos(i, z, ventana, s, if (hayElegida || !z.elegible) 0.12f else 0.36f)
+            }
             // Trama de las agotadas: rayas diagonales, para que no dependa solo del color.
             zonas.zonas.forEachIndexed { i, z ->
                 if (!enVentana(z, ventana) || !z.agotada) return@forEachIndexed
@@ -311,6 +317,7 @@ internal class PinturaMapa(
                 val k = 1f + (BtMapa.ElegidaEscala - 1f) * (1f - t)
                 withTransform({ scale(k, k, Offset(z.seccion.cx, z.seccion.cy)) }) {
                     drawPath(ruta, lerp(fondo, Color(z.relleno), 1f - 0.72f * t * (if (z.seccion.tieneAsientos) 1f else 0f)))
+                    cuadritos(datos.zonaElegida, z, ventana, s, 0.36f)
                     drawPath(ruta, colorAro.copy(alpha = 0.22f), style = Stroke(width = 9f * d / s, join = StrokeJoin.Round))
                     drawPath(ruta, colorAro, style = Stroke(width = BtMapa.AroAncho.value * d / s, join = StrokeJoin.Round))
                 }
@@ -332,6 +339,33 @@ internal class PinturaMapa(
     private fun enVentana(z: ZonaMapa, v: Rect): Boolean {
         val l = z.seccion.limites
         return l.maxX >= v.left && l.minX <= v.right && l.maxY >= v.top && l.minY <= v.bottom
+    }
+
+    private val pincelLugares = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        strokeCap = android.graphics.Paint.Cap.BUTT
+    }
+
+    /** Un cuadrito por lugar en una zona sin butaca numerada, en cuanto se alcanzan a distinguir. Son dibujo: se compra por cantidad. */
+    private fun DrawScope.cuadritos(i: Int, z: ZonaMapa, ventana: Rect, s: Float, alfa: Float) {
+        val lugares = mapa.lugares.getOrNull(i) ?: return
+        if (lugares.paso * s < LugaresDeZona.PASO_VISIBLE_DP * d) return
+        pincelLugares.strokeWidth = lugares.lado
+        // Sobre una zona oscura el cuadrito negro no se vería.
+        pincelLugares.color = (if (Color(z.relleno).luminance() < 0.05f) Color.White else Color.Black).copy(alpha = alfa).toArgb()
+        val lienzo = drawContext.canvas.nativeCanvas
+        for (t in lugares.tramos) {
+            val l = t.limites
+            if (l.maxX < ventana.left || l.minX > ventana.right || l.maxY < ventana.top || l.minY > ventana.bottom) continue
+            lienzo.drawLines(lugares.trazos, t.desde * 4, t.cuantos * 4, pincelLugares)
+        }
+    }
+
+    /** Centro del nombre de una zona, en el plano. En un anillo, arriba de él: su centro cae en el escenario. */
+    private fun centroDeZona(i: Int): Offset {
+        mapa.lugares.getOrNull(i)?.rotulo?.let { return Offset(it.first, it.second) }
+        val s = zonas.zonas[i].seccion
+        return Offset(s.cx, s.cy)
     }
 
     private fun DrawScope.lineasDeCancha(e: EscenarioMapa, s: Float) {
@@ -701,8 +735,9 @@ internal class PinturaMapa(
             val vx0 = max(x0, 0f); val vx1 = min(x1, w)
             val vy0 = max(y0, 0f); val vy1 = min(y1, h)
             if (vx1 - vx0 < 14f * d || vy1 - vy0 < 12f * d) return@forEachIndexed
-            var cx = sx(cam, z.seccion.cx, w)
-            var cy = sy(cam, z.seccion.cy, h)
+            val centro = centroDeZona(i)
+            var cx = sx(cam, centro.x, w)
+            var cy = sy(cam, centro.y, h)
             if (cx < vx0 || cx > vx1 || cy < vy0 || cy > vy1 || !frame.contains(Offset(cx, cy))) {
                 cx = (vx0 + vx1) / 2f; cy = (vy0 + vy1) / 2f
             }
@@ -807,8 +842,9 @@ internal class PinturaMapa(
         val l = z.seccion.limites
         val x0 = max(sx(cam, l.minX, w), 0f); val x1 = min(sx(cam, l.maxX, w), w)
         val y0 = max(sy(cam, l.minY, h), 0f); val y1 = min(sy(cam, l.maxY, h), h)
-        var cx = sx(cam, z.seccion.cx, w)
-        var cy = sy(cam, z.seccion.cy, h)
+        val centro = centroDeZona(i)
+        var cx = sx(cam, centro.x, w)
+        var cy = sy(cam, centro.y, h)
         if (cx < x0 || cx > x1 || cy < y0 || cy > y1) { cx = (x0 + x1) / 2f; cy = (y0 + y1) / 2f }
         return Offset(cx.coerceIn(0f, w), cy.coerceIn(0f, h))
     }

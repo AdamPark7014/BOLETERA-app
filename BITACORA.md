@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 23:58 UTC · claude-code (hilo de la app móvil) · Un cuadrito por lugar en el plano 2D de las apps
+
+- **Qué cambió:** en recintos sin butacas numeradas el plano nativo dibuja un cuadrito por cada lugar del cupo, con pasillos en las gradas y en arcos si la zona rodea la pista. Es el mismo cálculo de `packages/venue-engine/src/geometry/lugares-zona.ts`: `LugaresDeZona.kt` y `LugaresDeZona.swift`, probados con las cifras que da la web. Son dibujo: se compra por cantidad, no se elige uno.
+- **Cómo se pinta:** se calcula una vez al leer el plano; solo se dibujan los tramos a la vista y desde un paso de 1.7 puntos, como en la web. El nombre de una zona en anillo queda dentro del anillo.
+- **Para verlo:** `seed-ci.ts` siembra «Rodeo de Prueba» (ruedo de tierra, dos gradas en anillo y explanada) y las capturas de comprador lo abren (`rodeo-plano`, `rodeo-plano-cerca`, `rodeo-zona`).
+- **Verificación:** compila y pasa pruebas en Android (52638016521) e iOS (52638143099). Los pasos nuevos de captura y la siembra aún no han corrido; falta verlo en capturas.
+- **Paridad:** web y 3D ya lo tenían · Android hecho · iOS hecho · API no aplica.
+- Referencias: ninguna aplica (se portó el motor propio de la web).
+
 ## 29-12-2026 23:30 UTC · claude-code (hilo de la app móvil) · Correo completo en Pago y pista de tierra en el plano
 
 - **Visto en capturas de Android (52622834523, letra 2.0):** portada de Hoy, detalle de orden y Perfil ya bien. En Pago el correo del comprador salía cortado con «…» y la fecha dejaba un punto colgando; lo mismo la fecha en lista de espera, recinto y abonos.

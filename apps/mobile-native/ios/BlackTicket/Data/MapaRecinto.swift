@@ -134,12 +134,18 @@ struct MapaRecinto {
     let limites: LimitesMapa
     /// Separación entre asientos de una fila, en unidades del mapa.
     let pasoAsiento: Double
+    /// Un cuadrito por lugar de cada sección (mismo orden que `secciones`); vacío si el plano trae butacas numeradas.
+    let lugares: [LugaresDeZona?]
 
     /// ¿Hay asientos numerados? Si no, el mapa solo trabaja con zonas.
     let tieneAsientos: Bool
     let totalAsientos: Int
 
-    init(escenario: EscenarioMapa?, secciones: [SeccionMapa], niveles: [NivelMapa], limites: LimitesMapa, pasoAsiento: Double) {
+    init(
+        escenario: EscenarioMapa?, secciones: [SeccionMapa], niveles: [NivelMapa], limites: LimitesMapa, pasoAsiento: Double,
+        lugares: [LugaresDeZona?] = []
+    ) {
+        self.lugares = lugares
         self.escenario = escenario
         self.secciones = secciones
         self.niveles = niveles
@@ -255,6 +261,8 @@ func parseMapaRecinto(_ snapshot: [String: Any]?) -> MapaRecinto? {
     let venue = snapshot["venue"] as? [String: Any]
 
     var niveles: [NivelMapa] = []
+    /// Niveles sobre el piso: sus zonas son gradas.
+    var enAlto: Set<String> = []
     if let nivelesJSON = venue?["levels"] as? [Any] {
         for (i, valor) in nivelesJSON.enumerated() {
             guard let l = valor as? [String: Any] else { continue }
@@ -262,6 +270,7 @@ func parseMapaRecinto(_ snapshot: [String: Any]?) -> MapaRecinto? {
             if MapaJSON.vacio(id) { continue }
             let nombre = l["name"] != nil ? MapaJSON.texto(l["name"]) : id
             niveles.append(NivelMapa(id: id, nombre: nombre, orden: MapaJSON.entero(l["zIndex"]) ?? i))
+            if (MapaJSON.numero(l["elevation"]) ?? 0) > 0 { enAlto.insert(id) }
         }
     }
     var ordenDe: [String: Int] = [:]
@@ -309,12 +318,23 @@ func parseMapaRecinto(_ snapshot: [String: Any]?) -> MapaRecinto? {
         minX = min(minX, e.x); minY = min(minY, e.y)
         maxX = max(maxX, e.x + e.ancho); maxY = max(maxY, e.y + e.fondo)
     }
+    var lugares: [LugaresDeZona?] = []
+    if let e = escenario, !secciones.contains(where: { (s: SeccionMapa) -> Bool in s.tieneAsientos }) {
+        let giro: Double = MapaJSON.numero((venue?["stage"] as? [String: Any])?["rotation"]) ?? 0
+        let foco = FocoDeLugares(x: e.x, y: e.y, ancho: e.ancho, fondo: e.fondo, giro: giro)
+        lugares = secciones.map { (s: SeccionMapa) -> LugaresDeZona? in
+            guard let cupo = s.capacidad else { return nil }
+            let grada: Bool = s.nivelId.map { (id: String) -> Bool in enAlto.contains(id) } ?? false
+            return lugaresDeZona(ZonaConCupo(poligono: s.poligono, cupo: cupo, grada: grada), foco: foco)
+        }
+    }
     return MapaRecinto(
         escenario: escenario,
         secciones: secciones,
         niveles: niveles,
         limites: LimitesMapa(minX: minX, minY: minY, maxX: maxX, maxY: maxY),
-        pasoAsiento: paso
+        pasoAsiento: paso,
+        lugares: lugares
     )
 }
 

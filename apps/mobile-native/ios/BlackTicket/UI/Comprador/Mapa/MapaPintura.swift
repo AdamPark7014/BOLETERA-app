@@ -45,6 +45,8 @@ final class PinturaMapa: @unchecked Sendable {
     private let rutaEscenario: Path?
     private let sombraEscenario: GraphicsContext.Shading?
     private let cono: Path?
+    /// Los cuadritos de cada zona sin butaca numerada, un trazo por tramo de fila.
+    private let cuadritos: [[Path]]
     private let rellenoCono: GraphicsContext.Shading?
 
     // Texto medido y guardado
@@ -70,6 +72,10 @@ final class PinturaMapa: @unchecked Sendable {
         }
         self.variantes = [[VarianteMedida]?](repeating: nil, count: zonas.zonas.count)
         self.escenario = mapa.escenario
+        self.cuadritos = mapa.lugares.map { (l: LugaresDeZona?) -> [Path] in
+            guard let l else { return [] }
+            return l.tramos.map { (t: TramoDeLugares) -> Path in PinturaMapa.rutaDeTramo(t, media: l.lado / 2) }
+        }
 
         if let e = mapa.escenario {
             let ruta = Path(
@@ -402,6 +408,11 @@ final class PinturaMapa: @unchecked Sendable {
             let conAsientos = z.seccion.tieneAsientos ? 1 - 0.74 * t : 1.0
             mundo.fill(rutas[i], with: .color(rellenos[i].opacity(atenuar * conAsientos)))
         }
+        for i in 0..<n {
+            let z = zonas.zonas[i]
+            if !enVentana(z, ventana) || i == datos.zonaElegida { continue }
+            pintarCuadritos(&mundo, i, ventana: ventana, s: s, alfa: (hayElegida || !z.elegible) ? 0.12 : 0.36)
+        }
         // Trama de las agotadas: rayas diagonales, para que no dependa solo del color.
         for i in 0..<n {
             let z = zonas.zonas[i]
@@ -425,6 +436,7 @@ final class PinturaMapa: @unchecked Sendable {
             let z = zonas.zonas[i]
             let baja = z.seccion.tieneAsientos ? 0.72 * t : 0
             mundo.fill(rutas[i], with: .color(rellenos[i].opacity(1 - baja)))
+            pintarCuadritos(&mundo, i, ventana: ventana, s: s, alfa: 0.36)
             mundo.stroke(rutas[i], with: .color(oro.opacity(0.22)), style: StrokeStyle(lineWidth: 9 / s, lineJoin: .round))
             mundo.stroke(rutas[i], with: .color(oro), style: StrokeStyle(lineWidth: 2.6 / s, lineJoin: .round))
         }
@@ -439,6 +451,46 @@ final class PinturaMapa: @unchecked Sendable {
                 style: StrokeStyle(lineWidth: 2.6 / s, lineJoin: .round, dash: [7 / s, 4 / s])
             )
         }
+    }
+
+    /// Un trazo corto por lugar: pintado con su mismo ancho de grueso, es un cuadrito que mira al escenario.
+    private static func rutaDeTramo(_ t: TramoDeLugares, media: Double) -> Path {
+        var ruta = Path()
+        for l in t.lugares {
+            let dx: Double = l.fy * media
+            let dy: Double = -l.fx * media
+            ruta.move(to: CGPoint(x: l.x + dx, y: l.y + dy))
+            ruta.addLine(to: CGPoint(x: l.x - dx, y: l.y - dy))
+        }
+        return ruta
+    }
+
+    /// Un cuadrito por lugar en una zona sin butaca numerada, en cuanto se alcanzan a distinguir. Son dibujo: se compra por cantidad.
+    private func pintarCuadritos(_ mundo: inout GraphicsContext, _ i: Int, ventana: LimitesMapa, s: Double, alfa: Double) {
+        guard i < mapa.lugares.count, let lugares = mapa.lugares[i] else { return }
+        if lugares.paso * s < LugaresDeZona.pasoVisible { return }
+        // Sobre una zona oscura el cuadrito negro no se vería.
+        let tono: Color = PinturaMapa.esOscuro(zonas.zonas[i].relleno) ? Color.white : Color.black
+        let tinta = GraphicsContext.Shading.color(tono.opacity(alfa))
+        for (k, t) in lugares.tramos.enumerated() {
+            let l: LimitesMapa = t.limites
+            if l.maxX < ventana.minX || l.minX > ventana.maxX || l.maxY < ventana.minY || l.minY > ventana.maxY { continue }
+            mundo.stroke(cuadritos[i][k], with: tinta, style: StrokeStyle(lineWidth: lugares.lado, lineCap: .butt))
+        }
+    }
+
+    private static func esOscuro(_ hex: UInt32) -> Bool {
+        let rojo: Double = Double((hex >> 16) & 0xFF)
+        let verde: Double = Double((hex >> 8) & 0xFF)
+        let azul: Double = Double(hex & 0xFF)
+        return 0.2126 * rojo + 0.7152 * verde + 0.0722 * azul < 64
+    }
+
+    /// Centro del nombre de una zona, en el plano. En un anillo, arriba de él: su centro cae en el escenario.
+    private func centroDeZona(_ i: Int) -> CGPoint {
+        if i < mapa.lugares.count, let r = mapa.lugares[i]?.rotulo { return CGPoint(x: r.x, y: r.y) }
+        let s: SeccionMapa = zonas.zonas[i].seccion
+        return CGPoint(x: s.cx, y: s.cy)
     }
 
     private func lineasDeCancha(_ mundo: inout GraphicsContext, _ e: EscenarioMapa, _ s: Double) {
@@ -750,8 +802,9 @@ final class PinturaMapa: @unchecked Sendable {
             let vx0 = max(x0, 0), vx1 = min(x1, w)
             let vy0 = max(y0, 0), vy1 = min(y1, h)
             if vx1 - vx0 < 14 || vy1 - vy0 < 12 { continue }
-            var cx = CamaraMapa.mundoAPantallaX(cam, z.seccion.cx, ancho: w)
-            var cy = CamaraMapa.mundoAPantallaY(cam, z.seccion.cy, alto: h)
+            let centro: CGPoint = centroDeZona(i)
+            var cx = CamaraMapa.mundoAPantallaX(cam, Double(centro.x), ancho: w)
+            var cy = CamaraMapa.mundoAPantallaY(cam, Double(centro.y), alto: h)
             if cx < vx0 || cx > vx1 || cy < vy0 || cy > vy1 || cx < 0 || cx > w || cy < 0 || cy > h {
                 cx = (vx0 + vx1) / 2
                 cy = (vy0 + vy1) / 2
@@ -820,8 +873,9 @@ final class PinturaMapa: @unchecked Sendable {
         let x1 = min(CamaraMapa.mundoAPantallaX(cam, l.maxX, ancho: w), w)
         let y0 = max(CamaraMapa.mundoAPantallaY(cam, l.minY, alto: h), 0)
         let y1 = min(CamaraMapa.mundoAPantallaY(cam, l.maxY, alto: h), h)
-        var cx = CamaraMapa.mundoAPantallaX(cam, z.seccion.cx, ancho: w)
-        var cy = CamaraMapa.mundoAPantallaY(cam, z.seccion.cy, alto: h)
+        let centro: CGPoint = centroDeZona(i)
+        var cx = CamaraMapa.mundoAPantallaX(cam, Double(centro.x), ancho: w)
+        var cy = CamaraMapa.mundoAPantallaY(cam, Double(centro.y), alto: h)
         if cx < x0 || cx > x1 || cy < y0 || cy > y1 {
             cx = (x0 + x1) / 2
             cy = (y0 + y1) / 2

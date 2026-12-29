@@ -590,6 +590,16 @@ final class CapturasUITests: XCTestCase {
                 } else {
                     omitir("mapa: no se pudo escribir «gala» en el buscador")
                 }
+                // Recinto SIN butacas numeradas: pista de tierra y un cuadrito por lugar.
+                cerrarTeclado()
+                if buscarEnComprador("rodeo"), tocarTexto("Rodeo de Prueba", espera: 8) {
+                    pausa(2.5)
+                    planoPorZonas()
+                    volver()
+                } else {
+                    omitir("rodeo: la búsqueda «rodeo» no mostró «Rodeo de Prueba»")
+                    volcar("sin-rodeo")
+                }
             } else {
                 omitir("buscar-teclado: no se encontró el campo de búsqueda")
             }
