@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 02:20 UTC · claude-code (hilo de la app móvil) · iPhone: «Código a mano» comprobado y barra del boleto con la letra al máximo
+
+- **«Código a mano»:** capturas con la letra al máximo (52414162126): sale completo en claro y oscuro, con los botones encima del teclado.
+- **Boleto del comprador:** la barra de arriba crecía a cuatro renglones con la letra al máximo; ahora su letra tiene tope (`V4Boleto.swift`).
+- **Para el hilo de caja (sin avisarle aún, su sesión no estaba activa):** con la letra al máximo, en «Cobrado» queda el punto colgado al partir «· Efectivo»; en «Dar el boleto» y Perfil se parten folio y correo.
+- **Verificación:** compila y pasa pruebas de iPhone (52427739616). Falta retratar la barra del boleto.
+- **Paridad:** Web no aplica · API no cambia · Android no se tocó · iOS hecho, por retratar.
+
 ## 28-12-2026, panel nuevo: menos ruido en Ventas, Eventos, Recintos, Reembolsos y Calendario (apagado)
 
 - Commit da13eff2. Sin publicar.

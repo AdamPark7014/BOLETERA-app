@@ -106,6 +106,8 @@ struct V4BoletoBarra: View {
         .padding(.horizontal, V4Espacio.margen - 4)
         .padding(.vertical, V4Espacio.s2)
         .frame(maxWidth: .infinity)
+        // Es la barra de la pantalla: con la letra al máximo crecía a cuatro renglones y tapaba el boleto.
+        .letraAcotada()
     }
 }
 
