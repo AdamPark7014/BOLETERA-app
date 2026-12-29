@@ -520,7 +520,11 @@ function CalendarContent() {
               onChange={(value) => updateUrl({ venue: value || null })}
             />
           </div>
-          {nuevo ? null : (
+          {nuevo ? (
+            <Link href="/events/series" className={`${local.link} ${local.series}`}>
+              Ver series
+            </Link>
+          ) : (
             <div className={local.densidad}>
               <p className={local.filterLabel}>Densidad</p>
               <Segment
@@ -724,14 +728,14 @@ function CalendarContent() {
         </>
       )}
 
-      <div className={`${styles.saveBar} ${local.footer}`}>
-        <Link href="/events/series" className={local.link}>
-          Ver series
-        </Link>
-        {nuevo ? null : (
+      {nuevo ? null : (
+        <div className={`${styles.saveBar} ${local.footer}`}>
+          <Link href="/events/series" className={local.link}>
+            Ver series
+          </Link>
           <TicketButton onClick={() => router.push('/events/new')}>Programar evento</TicketButton>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

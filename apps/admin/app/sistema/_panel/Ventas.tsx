@@ -37,7 +37,15 @@ const PERIODOS: readonly { clave: DashboardRangeKey; texto: string }[] = [
   { clave: 'today', texto: 'Hoy' },
   { clave: '7d', texto: '7 días' },
   { clave: '30d', texto: '30 días' },
+  { clave: '90d', texto: '90 días' },
 ];
+/** Sin ventas en un periodo, el que sigue. */
+const SIGUIENTE: Record<DashboardRangeKey, DashboardRangeKey> = {
+  today: '7d',
+  '7d': '30d',
+  '30d': '90d',
+  '90d': '90d',
+};
 const CANALES = [
   'WEB',
   'MOBILE',
@@ -428,13 +436,13 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
                       Quitar filtros
                     </button>
                   </>
-                ) : porPeriodo && periodo !== '30d' ? (
+                ) : porPeriodo && periodo !== '90d' ? (
                   <button
                     type="button"
                     className="btn lin"
-                    onClick={() => cambiarUrl({ periodo: periodo === 'today' ? '7d' : '30d' })}
+                    onClick={() => cambiarUrl({ periodo: SIGUIENTE[periodo] })}
                   >
-                    {periodo === 'today' ? 'Ver 7 días' : 'Ver 30 días'}
+                    Ver {PERIODOS.find((p) => p.clave === SIGUIENTE[periodo])?.texto}
                   </button>
                 ) : undefined
               }

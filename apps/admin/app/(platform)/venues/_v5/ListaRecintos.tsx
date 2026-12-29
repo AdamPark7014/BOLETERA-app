@@ -282,6 +282,7 @@ function FilaRecinto({
   const conPlano = Boolean(plano && (plano.sections ?? 0) > 0);
   const estado = conPlano && plano?.publishStatus ? ESTADO_PLANO[plano.publishStatus] : null;
   const nuevo = usePanelNuevo();
+  const eventos = venue.eventsCount ?? 0;
   // «Puebla, Puebla» y «Ciudad de México, CDMX» dicen dos veces lo mismo.
   const repetido = venue.state === venue.city || venue.state === 'CDMX';
   const lugar =
@@ -319,7 +320,10 @@ function FilaRecinto({
           {lugar}
           {nuevo ? '' : tipo ? ` · ${tipo}` : conPlano ? '' : ' · cupo declarado'}
         </span>
-        {nuevo && estado?.tono === 'ok' ? null : estado ? (
+        {/* Panel nuevo: un recinto con eventos ya vende con su plano; ahí interesa cuántos lleva, no el borrador. */}
+        {nuevo && conPlano && eventos > 0 ? (
+          <span className={s.lugar}>{plural(eventos, 'evento', 'eventos')}</span>
+        ) : nuevo && estado?.tono === 'ok' ? null : estado ? (
           <span className={s.estado} data-tono={estado.tono}>
             {estado.texto}
           </span>

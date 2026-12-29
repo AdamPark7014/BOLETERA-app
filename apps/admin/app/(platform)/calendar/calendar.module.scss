@@ -593,3 +593,14 @@
     }
   }
 }
+
+// «Ver series» va con los filtros; al pie quedaba suelto bajo una raya.
+.series {
+  display: inline-flex;
+  align-items: center;
+  align-self: end;
+  width: fit-content;
+  min-height: 44px;
+  padding-inline: 4px;
+  font-weight: 600;
+}

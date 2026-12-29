@@ -519,3 +519,47 @@
 :global([data-marco-unico]) .guardar:has(p:empty):has(button:disabled) {
   display: none;
 }
+
+// Panel nuevo: el plazo se dice una vez, dentro del control y a la derecha de su nombre; y la lista de transferencias mide lo
+// que mide, sin una tarjeta blanca vacía hasta el alto de los plazos.
+:global([data-marco-unico]) {
+  .abajo {
+    align-items: start;
+  }
+
+  .plazo {
+    align-items: center;
+  }
+
+  .paso {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin-top: 0;
+
+    output {
+      width: auto;
+      min-width: 112px;
+      padding-inline: 4px;
+      white-space: nowrap;
+    }
+  }
+
+  .plazo:has(.paso) p {
+    grid-column: 1;
+  }
+
+  // En el teléfono el control va debajo y a lo ancho: al lado dejaba el texto en una columna de dos palabras.
+  @include tel {
+    .paso,
+    .plazo:has(.paso) p {
+      grid-column: 1 / -1;
+      grid-row: auto;
+    }
+
+    .paso {
+      justify-content: space-between;
+      width: 100%;
+      margin-top: 8px;
+    }
+  }
+}

@@ -437,10 +437,13 @@ function Devolucion({
 function Paso({
   etiqueta,
   valor,
+  texto,
   onCambio,
 }: {
   etiqueta: string;
   valor: number;
+  /** Panel nuevo: el plazo con su unidad va dentro del control, una sola vez. */
+  texto?: string;
   onCambio: (n: number) => void;
 }) {
   return (
@@ -453,7 +456,7 @@ function Paso({
       >
         <V4Icon name="minus" size={16} />
       </button>
-      <output aria-live="polite">{valor}</output>
+      <output aria-live="polite">{texto ?? valor}</output>
       <button
         type="button"
         aria-label={`Subir ${etiqueta}`}
@@ -477,6 +480,7 @@ function Plazos({
   puedeEditar: boolean;
   onGuardado: (p: RefundPolicy) => void;
 }) {
+  const nuevo = usePanelNuevo();
   const original = {
     settlement: politica.settlementBusinessDays,
     bank: politica.bankBusinessDays,
@@ -538,7 +542,9 @@ function Plazos({
     <Tarjeta titulo="Plazos de devolución">
       <div className={s.plazo}>
         <h3>Días para cerrar</h3>
-        <span className={s.plazoValor}>{businessDaysLabel(cierre)}</span>
+        {nuevo && puedeEditar ? null : (
+          <span className={s.plazoValor}>{businessDaysLabel(cierre)}</span>
+        )}
         <p>
           {cierre !== original.settlement || politica.settlementSaved
             ? 'Plazo para enviar la devolución. El correo y la web leen este número.'
@@ -548,13 +554,16 @@ function Plazos({
           <Paso
             etiqueta="días para cerrar"
             valor={cierre}
+            texto={nuevo ? businessDaysLabel(cierre) : undefined}
             onCambio={(n) => tocar(() => setCierre(n))}
           />
         ) : null}
       </div>
       <div className={s.plazo}>
         <h3>Días del banco</h3>
-        <span className={s.plazoValor}>{businessDaysLabel(banco)}</span>
+        {nuevo && puedeEditar ? null : (
+          <span className={s.plazoValor}>{businessDaysLabel(banco)}</span>
+        )}
         <p>
           {banco !== original.bank || politica.bankSaved
             ? 'Techo del banco emisor, en días hábiles. No se descuentan los festivos.'
@@ -564,13 +573,16 @@ function Plazos({
           <Paso
             etiqueta="días del banco"
             valor={banco}
+            texto={nuevo ? businessDaysLabel(banco) : undefined}
             onCambio={(n) => tocar(() => setBanco(n))}
           />
         ) : null}
       </div>
       <div className={s.plazo}>
         <h3>Plazo de transferencia</h3>
-        <span className={s.plazoValor}>{calendarDaysLabel(transferencia)}</span>
+        {nuevo && puedeEditar ? null : (
+          <span className={s.plazoValor}>{calendarDaysLabel(transferencia)}</span>
+        )}
         <p>
           {transferencia !== original.transfer || politica.transferSaved
             ? 'La oferta nueva caduca en este plazo, en días corridos. Las que ya salieron conservan su fecha.'
@@ -580,6 +592,7 @@ function Plazos({
           <Paso
             etiqueta="plazo de transferencia"
             valor={transferencia}
+            texto={nuevo ? calendarDaysLabel(transferencia) : undefined}
             onCambio={(n) => tocar(() => setTransferencia(n))}
           />
         ) : null}
