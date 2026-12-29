@@ -1379,7 +1379,16 @@ function CheckoutForm() {
                 {visibleMethods.length > 0 && !(gatewayInfo?.demo && method === 'CARD') ? (
                   <p className={p.nota}>
                     <Icono nombre="info" tam={18} />
-                    <span>{paymentWindowNotice(method)}</span>
+                    {method === 'CARD' ? (
+                      // Tienda nueva: aquí no se ven campos de tarjeta, así que se dice dónde se escribe.
+                      <span className={p.trasTarjeta}>
+                        Los datos de tu tarjeta se escriben en el siguiente paso, en el formulario
+                        seguro del procesador de pagos. Tus lugares siguen apartados.
+                      </span>
+                    ) : null}
+                    <span className={method === 'CARD' ? p.notaTarjeta : undefined}>
+                      {paymentWindowNotice(method)}
+                    </span>
                   </p>
                 ) : null}
                 {gatewayInfo?.demo ? (

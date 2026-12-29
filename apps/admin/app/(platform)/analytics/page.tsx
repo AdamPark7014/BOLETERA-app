@@ -20,6 +20,7 @@ import { formatCount, formatWhen } from '../events/_ticket/read';
 import { claveDiaMx, diaMesAnio } from '../_listas/fechas';
 import { usePanelNuevo } from '../../sistema/_panel/contexto';
 import { cuando } from '../../sistema/_panel/formatos';
+import { PorEvento } from './PorEvento';
 import own from './analytics.module.scss';
 
 type Period = 'DAY' | 'WEEK' | 'MONTH' | '7d' | '30d' | '90d';
@@ -103,10 +104,15 @@ export default function AnalyticsPage() {
   return (
     <Suspense fallback={null}>
       <AdminFrame>
-        <AnaliticaBody />
+        <Analitica />
       </AdminFrame>
     </Suspense>
   );
+}
+
+/** Panel nuevo: solo «Por evento»; el dinero del periodo ya está en Reportes. */
+function Analitica() {
+  return usePanelNuevo() ? <PorEvento /> : <AnaliticaBody />;
 }
 
 function AnaliticaBody() {

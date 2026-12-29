@@ -568,3 +568,9 @@
     }
   }
 }
+
+// Panel nuevo: el plazo es un ajuste, no una cifra de dinero.
+:global([data-marco-unico]) .plazoValor {
+  font: 650 16px/1.3 var(--v4-f-text);
+  letter-spacing: 0;
+}

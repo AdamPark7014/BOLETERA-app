@@ -1,0 +1,147 @@
+// «Por evento» del panel nuevo: un renglón por evento, todo el renglón se toca.
+
+.vistas {
+  max-width: 440px;
+  margin-bottom: 16px;
+
+  [role='radio'] {
+    min-height: 44px;
+  }
+
+  [role='radio'][aria-checked='true'] {
+    background: var(--mod-deg, var(--text));
+    color: #fff;
+  }
+}
+
+.lista {
+  margin: 0;
+  padding: 0 20px;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--line);
+  list-style: none;
+
+  li + li {
+    border-top: 1px solid var(--line);
+  }
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 148px 18px;
+  gap: 4px 24px;
+  align-items: center;
+  min-height: 68px;
+  padding: 12px 0;
+  color: var(--text);
+  text-decoration: none;
+
+  b {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+  }
+
+  span > span {
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  > svg {
+    color: var(--mod, var(--text-secondary));
+  }
+
+  &:hover b:first-child {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+}
+
+.quien,
+.cuanto {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cuanto {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.barra {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--mod-deg, var(--text));
+  }
+}
+
+.mas {
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+// Tableta: más sitio al nombre y la sala, menos a la barra.
+@media (min-width: 700px) and (max-width: 1100px) {
+  .fila {
+    grid-template-columns: minmax(0, 1fr) 96px 124px 18px;
+    gap: 4px 16px;
+  }
+}
+
+@media (max-width: 699px) {
+  .lista {
+    padding: 0 16px;
+  }
+
+  .fila {
+    grid-template-columns: minmax(0, 1fr) 18px;
+    gap: 8px 12px;
+
+    > svg {
+      grid-row: 1;
+      grid-column: 2;
+    }
+  }
+
+  .barra,
+  .cuanto {
+    grid-column: 1 / -1;
+  }
+
+  .cuanto {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    text-align: left;
+  }
+}

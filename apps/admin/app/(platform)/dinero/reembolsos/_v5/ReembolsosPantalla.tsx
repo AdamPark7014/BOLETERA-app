@@ -492,6 +492,9 @@ function Plazos({
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Panel nuevo: primero se leen. Con los «+» y «−» siempre a la vista, un toque al pasar cambiaba un plazo.
+  const [abierto, setAbierto] = useState(false);
+  const edita = puedeEditar && (!nuevo || abierto);
 
   useEffect(() => {
     setCierre(politica.settlementBusinessDays);
@@ -525,6 +528,7 @@ function Plazos({
           : null,
       ].filter((x): x is string => x != null);
       setAviso(lineas.join(' · '));
+      setAbierto(false);
       onGuardado(nueva);
     } catch (causa) {
       setError(fallo(causa, 'No se guardó. Revisa la conexión.'));
@@ -539,12 +543,33 @@ function Plazos({
   }
 
   return (
-    <Tarjeta titulo="Plazos de devolución">
+    <Tarjeta
+      titulo="Plazos de devolución"
+      accion={
+        nuevo && puedeEditar ? (
+          <V4Button
+            size="sm"
+            variant="secondary"
+            disabled={guardando}
+            onClick={() => {
+              if (abierto) {
+                setCierre(original.settlement);
+                setBanco(original.bank);
+                setTransferencia(original.transfer);
+                setError(null);
+              }
+              setAviso(null);
+              setAbierto(!abierto);
+            }}
+          >
+            {abierto ? 'Cancelar' : 'Cambiar'}
+          </V4Button>
+        ) : undefined
+      }
+    >
       <div className={s.plazo}>
         <h3>Días para cerrar</h3>
-        {nuevo && puedeEditar ? null : (
-          <span className={s.plazoValor}>{businessDaysLabel(cierre)}</span>
-        )}
+        {nuevo && edita ? null : <span className={s.plazoValor}>{businessDaysLabel(cierre)}</span>}
         <p>
           {cierre !== original.settlement || politica.settlementSaved
             ? 'Plazo para enviar la devolución. El correo y la web leen este número.'
@@ -552,7 +577,7 @@ function Plazos({
               ? 'Para enviarle el dinero al comprador.'
               : 'Es el plazo de siempre. Cámbialo si cierras las devoluciones antes o después.'}
         </p>
-        {puedeEditar ? (
+        {edita ? (
           <Paso
             etiqueta="días para cerrar"
             valor={cierre}
@@ -563,9 +588,7 @@ function Plazos({
       </div>
       <div className={s.plazo}>
         <h3>Días del banco</h3>
-        {nuevo && puedeEditar ? null : (
-          <span className={s.plazoValor}>{businessDaysLabel(banco)}</span>
-        )}
+        {nuevo && edita ? null : <span className={s.plazoValor}>{businessDaysLabel(banco)}</span>}
         <p>
           {banco !== original.bank || politica.bankSaved
             ? 'Techo del banco emisor, en días hábiles. No se descuentan los festivos.'
@@ -573,7 +596,7 @@ function Plazos({
               ? 'Lo que tarda el banco en reflejarlo; los festivos no se descuentan.'
               : 'Es el plazo de siempre. Cámbialo si tu banco tarda más. No se descuentan los festivos.'}
         </p>
-        {puedeEditar ? (
+        {edita ? (
           <Paso
             etiqueta="días del banco"
             valor={banco}
@@ -584,7 +607,7 @@ function Plazos({
       </div>
       <div className={s.plazo}>
         <h3>Plazo de transferencia</h3>
-        {nuevo && puedeEditar ? null : (
+        {nuevo && edita ? null : (
           <span className={s.plazoValor}>{calendarDaysLabel(transferencia)}</span>
         )}
         <p>
@@ -594,7 +617,7 @@ function Plazos({
               ? 'Para aceptar un boleto que te pasaron, en días corridos.'
               : 'Es el plazo de siempre, en días corridos. Cámbialo si quieres dar más o menos tiempo.'}
         </p>
-        {puedeEditar ? (
+        {edita ? (
           <Paso
             etiqueta="plazo de transferencia"
             valor={transferencia}

@@ -1452,3 +1452,73 @@
 :global(html[data-tienda='grande']) .boletoImg {
   background: radial-gradient(90% 140% at 50% 0%, rgb(220 184 108 / 26%), transparent 72%), #15130f;
 }
+
+.trasTarjeta {
+  display: none;
+}
+
+// Tienda nueva: los meses son de la tarjeta, van pegados a ella y no después de OXXO.
+:global(html[data-tienda='grande']) {
+  .trasTarjeta {
+    display: inline;
+  }
+
+  .notaTarjeta {
+    display: none;
+  }
+
+  .tarjeta:has(.msi) {
+    display: flex;
+    flex-direction: column;
+
+    .metodos {
+      display: contents;
+    }
+
+    .metodo {
+      order: 1;
+    }
+
+    .metodo + .metodo {
+      margin-top: 12px;
+    }
+
+    .metodo[aria-checked='true'] ~ .metodo {
+      order: 3;
+    }
+
+    .msi {
+      order: 2;
+      margin-top: 12px;
+      padding: 16px;
+      border-radius: 16px;
+      background: rgb(255 255 255 / 4%);
+
+      .suave {
+        font-size: 14px;
+      }
+
+      // En el teléfono «$1,046.67 / mes» cabe en su renglón.
+      @media (max-width: 599px) {
+        padding: 12px;
+
+        .msiPlan {
+          padding-inline: 12px;
+        }
+      }
+    }
+
+    .nota,
+    .demo {
+      order: 4;
+    }
+
+    .codigo {
+      order: 5;
+    }
+
+    .codigo ~ * {
+      order: 6;
+    }
+  }
+}
