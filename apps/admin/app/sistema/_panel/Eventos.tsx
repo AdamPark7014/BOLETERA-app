@@ -291,9 +291,7 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
                 </b>
                 <p className="sub">
                   La función es el {cuandoEn(urge.empieza, urge.zona)}.
-                  {esperadoUrge != null
-                    ? ` A esta fecha se esperaba ${esperadoUrge} % vendido.`
-                    : ''}
+                  {esperadoUrge != null ? ` A esta fecha debería llevar ${esperadoUrge} %.` : ''}
                 </p>
               </div>
               {hasCapability(role, 'marketing.manage') ? (
@@ -561,7 +559,7 @@ function Tarjeta({
               <span className="va">
                 <b>{pct}</b>
                 {pintado.esperado != null
-                  ? ` · se esperaba ${pintado.esperado} %`
+                  ? ` · debería llevar ${pintado.esperado} %`
                   : o.vendidas < o.cupo
                     ? ` · faltan ${ENTERO.format(o.cupo - o.vendidas)}`
                     : ''}
@@ -570,7 +568,7 @@ function Tarjeta({
             <div
               className="barra"
               role="img"
-              aria-label={`${pct} vendido${pintado.esperado != null ? `, se esperaba ${pintado.esperado} %` : ''}`}
+              aria-label={`${pct} vendido${pintado.esperado != null ? `, debería llevar ${pintado.esperado} %` : ''}`}
             >
               <u style={{ width: `${o.pct}%` }} />
               {pintado.esperado != null ? <s style={{ width: `${pintado.esperado}%` }} /> : null}

@@ -118,6 +118,8 @@ function Contenido({
   const [errorGuardar, setErrorGuardar] = useState<string | null>(null);
   const [invitando, setInvitando] = useState(false);
   const [confirmaRoles, setConfirmaRoles] = useState(false);
+  // Panel nuevo: el rol se lee; se cambia a propósito desde el menú del renglón.
+  const [eligeRol, setEligeRol] = useState<string | null>(null);
   const [abrirInvitar, setAbrirInvitar] = useState(false);
   const [baja, setBaja] = useState<{ persona: Persona; activar: boolean } | null>(null);
   const [bajaOcupada, setBajaOcupada] = useState(false);
@@ -126,6 +128,12 @@ function Contenido({
   const [busca, setBusca] = useState('');
   const cambios = cambiosDeRol(personas, borrador);
   const visibles = filtrarPersonas(nuevo ? ordenarPersonas(personas) : personas, busca);
+
+  /** Se arrepintió: todo vuelve al rol guardado. Con el panel apagado los cambios se quedan esperando «Guardar». */
+  function cancelarRoles() {
+    setConfirmaRoles(false);
+    if (nuevo) setBorrador(Object.fromEntries(personas.map((p) => [p.id, p.rol])));
+  }
 
   async function guardar() {
     if (!orgId || cambios.length === 0 || guardando) return;
@@ -262,13 +270,19 @@ function Contenido({
                         <PersonaVista nombre={nombre} apoyo={p.email} />
                       </td>
                       <td className={s.celdaRol} data-etiqueta="Rol">
-                        {editable && p.activa ? (
+                        {editable && p.activa && nuevo && !sucio && eligeRol !== p.id ? (
+                          <span className={s.rolTexto}>{nombreRol(p.rol)}</span>
+                        ) : editable && p.activa ? (
                           <select
+                            autoFocus={nuevo && eligeRol === p.id}
                             className={panel.selector}
                             aria-label={`Rol de ${nombre}`}
                             value={esRolDelCatalogo(actual) ? actual : ''}
                             onChange={(e) => {
                               setBorrador((b) => ({ ...b, [p.id]: e.target.value }));
+                              setEligeRol(null);
+                              // Panel nuevo: se confirma en el momento, sin buscar «Guardar» al fondo.
+                              if (nuevo) setConfirmaRoles(e.target.value !== p.rol);
                               setAviso(null);
                             }}
                           >
@@ -327,6 +341,9 @@ function Contenido({
                               <MenuFila
                                 etiqueta={`Acciones de ${nombre}`}
                                 acciones={[
+                                  ...(nuevo && p.activa
+                                    ? [{ texto: 'Cambiar rol', onClick: () => setEligeRol(p.id) }]
+                                    : []),
                                   {
                                     texto: p.activa ? 'Dar de baja' : 'Reactivar',
                                     peligro: p.activa,
@@ -417,12 +434,12 @@ function Contenido({
       <Dialogo
         abierto={confirmaRoles && cambios.length > 0}
         ocupado={guardando}
-        onCerrar={() => setConfirmaRoles(false)}
+        onCerrar={cancelarRoles}
         titulo={cambios.length === 1 ? 'Cambiar el rol' : `Cambiar ${cambios.length} roles`}
         descripcion="Lo que cada persona puede ver y hacer cambia en cuanto guardes."
         pie={
           <>
-            <V4Button variant="ghost" disabled={guardando} onClick={() => setConfirmaRoles(false)}>
+            <V4Button variant="ghost" disabled={guardando} onClick={cancelarRoles}>
               Cancelar
             </V4Button>
             <V4Button variant="primary" disabled={guardando} onClick={() => void guardar()}>

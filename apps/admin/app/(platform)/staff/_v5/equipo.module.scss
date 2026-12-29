@@ -66,7 +66,7 @@
   }
 }
 
-// Panel nuevo en teléfono: el rol va bajo el nombre como texto que se toca, sin caja, y cabe el doble de gente.
+// Panel nuevo en teléfono: el rol va bajo el nombre; solo tiene caja mientras se cambia.
 @include tel {
   :global([data-marco-unico]) .equipo.equipo {
     .celdaPersona {
@@ -94,10 +94,10 @@
       max-width: 100%;
       field-sizing: content;
       min-height: 44px;
-      padding: 0 20px 0 0;
-      background-position: right 0 center;
+      margin-left: -12px;
+      padding: 0 28px 0 12px;
       font-size: 14px;
-      border-color: transparent;
+      border-color: var(--v4-line-2, currentcolor);
       background-color: transparent;
       color: var(--mod, var(--v4-tx));
     }
@@ -141,8 +141,12 @@
   text-align: center;
 }
 
-// Panel nuevo de tablet en adelante: veinte cajas iguales pesaban más que los nombres. El rol se lee como texto y su
-// caja aparece al acercarse o al entrar con el teclado.
+// Panel nuevo: veinte cajas iguales pesaban más que los nombres. El rol se lee como texto y su caja aparece al elegir
+// «Cambiar rol» en el menú del renglón.
+.rolTexto {
+  font-weight: 600;
+}
+
 @media (min-width: 721px) {
   :global([data-marco-unico]) .equipo.equipo .celdaRol select:not([multiple]) {
     // La flecha va pegada a su texto, no al otro lado de la columna.
@@ -151,7 +155,7 @@
     margin-left: -12px;
     padding-inline: 12px 32px;
     field-sizing: content;
-    border-color: transparent;
+    border-color: var(--v4-line-2, currentcolor);
     background-color: transparent;
     color: var(--mod, var(--v4-tx));
     font-weight: 600;

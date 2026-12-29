@@ -178,16 +178,16 @@ test('el avance del evento usa los cortes del API', () => {
     ritmoDe({ paceDelta, expectedPace: 0.5 }, true, evento, AHORA).texto;
   // El rojo se guarda para hoy, mañana y pasado: con tiempo por delante se vigila.
   assert.equal(con(-0.85, cerca), 'Urge vender');
-  assert.equal(con(-0.85), 'Vigilar');
-  assert.equal(con(-0.2, cerca), 'Vigilar');
+  assert.equal(con(-0.85), 'Va lento');
+  assert.equal(con(-0.2, cerca), 'Va lento');
   // Esta semana y con más de la mitad del aforo por debajo ya no espera (4 días y <1 % contra 77 %).
   const cuatroDias = { ...e, empieza: '2026-12-30T02:00:00Z' };
   assert.equal(con(-0.76, cuatroDias), 'Urge vender');
-  assert.equal(con(-0.3, cuatroDias), 'Vigilar');
-  assert.equal(con(-0.2), 'Vigilar');
+  assert.equal(con(-0.3, cuatroDias), 'Va lento');
+  assert.equal(con(-0.2), 'Va lento');
   assert.equal(con(0.02), 'Al corriente');
   // 15 % vendido contra 23 % esperado no es «al corriente»; 45 % contra 50 % sí.
-  assert.equal(ritmoDe({ paceDelta: -0.08, expectedPace: 0.23 }, true, e, AHORA).texto, 'Vigilar');
+  assert.equal(ritmoDe({ paceDelta: -0.08, expectedPace: 0.23 }, true, e, AHORA).texto, 'Va lento');
   assert.equal(con(-0.05), 'Al corriente');
   assert.equal(con(0.08), 'Adelantado');
   assert.equal(ritmoDe(undefined, false, e, AHORA).texto, 'Sin publicar');

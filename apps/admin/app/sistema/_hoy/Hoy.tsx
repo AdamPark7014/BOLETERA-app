@@ -698,7 +698,8 @@ function Ventas({
       <section className="card kpi" data-sobre-mod="" aria-label={titulo}>
         <div className="cifra">
           <b className="cif">{vendido}</b>
-          {vacio ? null : (
+          {/* Sin ventas antes no hay con qué comparar: ni leyenda ni una línea en cero. */}
+          {vacio || antes <= 0 ? null : (
             <div className="leyg">
               <span>
                 <i className="h" />
@@ -706,8 +707,8 @@ function Ventas({
               </span>
               <span>
                 <i className="a" />
-                {hoy ? 'Ayer' : 'Antes'}
-                {!hoy && antes > 0 && !pildora ? ` ${dinero(antes)}` : null}
+                {hoy ? 'Ayer' : 'Periodo anterior'}
+                {!hoy && !pildora ? ` ${dinero(antes)}` : null}
               </span>
               {pildora}
             </div>
@@ -738,7 +739,7 @@ function Ventas({
             <svg
               viewBox="0 0 540 140"
               role="img"
-              aria-label={`Ventas acumuladas: ${vendido}. ${hoy ? 'Ayer' : 'Periodo anterior'} en línea punteada.`}
+              aria-label={`Ventas acumuladas: ${vendido}.${antes > 0 ? ` ${hoy ? 'Ayer' : 'Periodo anterior'} en línea punteada.` : ''}`}
             >
               <defs>
                 <linearGradient id="sis-hoy-fondo" x1="0" y1="0" x2="0" y2="1">
@@ -750,13 +751,15 @@ function Ventas({
                 <line key={y} x1="4" x2="536" y1={y} y2={y} stroke="var(--line)" />
               ))}
               {fondo ? <path d={fondo} fill="url(#sis-hoy-fondo)" /> : null}
-              <path
-                d={trazo(previa, n, tope, 540, 140, 8).d}
-                fill="none"
-                stroke="var(--tx-3)"
-                strokeWidth="2"
-                strokeDasharray="5 5"
-              />
+              {antes > 0 ? (
+                <path
+                  d={trazo(previa, n, tope, 540, 140, 8).d}
+                  fill="none"
+                  stroke="var(--tx-3)"
+                  strokeWidth="2"
+                  strokeDasharray="5 5"
+                />
+              ) : null}
               <path
                 d={grande.d}
                 fill="none"
@@ -964,7 +967,7 @@ function Fila({
             {r.texto}
             {r.esperado != null ? (
               <small>
-                <span className="sep"> · </span>se esperaba {r.esperado} %
+                <span className="sep"> · </span>debería llevar {r.esperado} %
               </small>
             ) : null}
           </i>

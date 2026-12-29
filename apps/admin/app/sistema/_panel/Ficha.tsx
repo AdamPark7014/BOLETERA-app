@@ -1109,7 +1109,7 @@ function Ritmo({
         </b>
         {sinEsperado ? null : (
           <span>
-            Llevas {ENTERO.format(llevados)}; a hoy se esperaban {ENTERO.format(deberia)}.
+            Llevas {ENTERO.format(llevados)}; a esta fecha deberían ser {ENTERO.format(deberia)}.
           </span>
         )}
       </p>
