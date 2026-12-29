@@ -1,6 +1,7 @@
 // Cómo se dicen los lugares elegidos y qué zona lleva cada color. Se prueba con node --test.
 
 import { withoutNote, zoneFamily } from '../zone-family.ts';
+import { rangoDeSecciones } from './plano.ts';
 
 export type Butaca = {
   label: string;
@@ -45,9 +46,32 @@ export function decirLugares(butacas: readonly Butaca[]): string[] {
   );
 }
 
-/** Qué zonas cuestan ese precio: «Platea y Nivel 300». Con vista limitada en todas, lo dice. */
-export function zonasDelPrecio(nombres: readonly string[]): string {
+/**
+ * Qué zonas cuestan ese precio: «Platea y Nivel 300». Con vista limitada en todas, lo dice. Si la zona también tiene otros
+ * precios (`otros`), su nombre solo no basta y se dicen sus secciones: «secciones 310 a 315».
+ */
+export function zonasDelPrecio(nombres: readonly string[], otros: readonly string[] = []): string {
   const partes = nombres.map(zoneFamily);
+  const repetidas = new Set(otros.map((n) => zoneFamily(n).family));
+  if (partes.some((p) => repetidas.has(p.family))) {
+    const enteras: string[] = [];
+    const porSeccion: string[] = [];
+    for (const familia of new Set(partes.map((p) => p.family))) {
+      const suyas = partes.filter((p) => p.family === familia);
+      const codigos = suyas.flatMap((p) => (p.code ? [p.code] : []));
+      const conCodigo = repetidas.has(familia) && codigos.length === suyas.length;
+      const nota = suyas[0]?.note;
+      const aviso =
+        nota && suyas.every((p) => p.note)
+          ? ` (${nota.toLowerCase().replace('visibilidad', 'vista')})`
+          : '';
+      if (conCodigo) porSeccion.push(rangoDeSecciones(codigos) + aviso);
+      else enteras.push(familia + aviso);
+    }
+    if (porSeccion[0]) porSeccion[0] = `secciones ${porSeccion[0]}`;
+    const texto = lista.format([...enteras, ...porSeccion]);
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+  }
   const familias = lista.format([...new Set(partes.map((p) => p.family))]);
   const nota = partes[0]?.note;
   return nota && partes.every((p) => p.note) ? `${familias} · ${nota.toLowerCase()}` : familias;

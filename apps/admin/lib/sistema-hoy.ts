@@ -420,7 +420,9 @@ export function ritmoDe(
     // Hay dinero y ningún boleto: decir «Sin ventas» sería mentira; se revisa.
     if ((fila?.grossRevenue ?? 0) > 0)
       return { texto: 'Cobrado sin boletos', tono: 'bad', esperado };
-    if (dias <= DIAS_URGENTE) return { texto: 'Urge vender', tono: 'bad', esperado };
+    // Ni un boleto y ya debía llevar la mitad: no puede verse más tranquilo que otro que sí vendió algo.
+    if (dias <= DIAS_URGENTE || (dias <= DIAS_CERCA && (esperado ?? 0) >= 50))
+      return { texto: 'Urge vender', tono: 'bad', esperado };
     if (dias <= DIAS_CERCA && (esperado ?? 0) >= 30)
       return { texto: 'Sin ventas aún', tono: 'warn', esperado };
     return { texto: 'Sin ventas aún', tono: (esperado ?? 0) >= 10 ? 'warn' : 'gris', esperado };

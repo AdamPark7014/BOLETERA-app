@@ -225,84 +225,6 @@ section.bgf-suelto > button {
   white-space: nowrap;
 }
 
-/* «Plano y precios»: el recinto en 3D (captura del visor) o su plano. */
-.bgf-vistaModos {
-  display: inline-flex;
-  gap: 4px;
-  width: max-content;
-  margin: 0 0 12px;
-  padding: 4px;
-  border: 1px solid rgb(255 255 255 / 16%);
-  border-radius: 999px;
-  background: #0e0e12;
-}
-
-.bgf-vistaModos button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 84px;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: #d8d4cb;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.bgf-vistaModos button[aria-pressed='true'] {
-  background: #dcb86c;
-  color: #1a1205;
-}
-
-.bgf-vista3d {
-  position: relative;
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r, 14px);
-  overflow: hidden;
-  background: #0b0b0f;
-  cursor: pointer;
-}
-
-.bgf-vista3d img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  /* La imagen es del recinto, no de este evento: con sus colores contradecía la lista de precios de abajo. Va en
-     dorado, con su escenario en color; el color de cada precio se ve en «Plano» y al recorrerlo. */
-  filter: sepia(0.75) saturate(1.5);
-}
-
-/* Un solo control para abrir el visor, sobre la misma imagen. */
-.bgf-vista3dEtq {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid rgb(255 255 255 / 28%);
-  border-radius: 999px;
-  background: rgb(8 8 10 / 78%);
-  color: #fff;
-  font: 700 0.875rem/1 var(--tv-f-u);
-}
-.bgf-vista3d:hover .bgf-vista3dEtq {
-  background: #17140e;
-  border-color: #dcb86c;
-}
-
 /* Dos secciones cortas van juntas: lado a lado donde caben, una debajo de otra en el teléfono. */
 @media (min-width: 1000px) {
   .bgf-par {
@@ -1158,23 +1080,7 @@ section.bgf-suelto > button {
   justify-content: center;
 }
 
-/* La captura del recinto llena su columna: termina junto con la lista de zonas. */
 @media (min-width: 1101px) {
-  section.bgf-suelto.bgf-suelto:not([data-sin-mapa]) > div:first-child:has(> .bgf-vista3d) {
-    display: flex;
-    flex-direction: column;
-    padding-bottom: clamp(20px, 3vw, 40px);
-  }
-  .bgf-vista3d {
-    flex: 1;
-    min-height: 0;
-  }
-  .bgf-vista3d img {
-    position: absolute;
-    inset: 0;
-    height: 100%;
-    aspect-ratio: auto;
-  }
   /* Seis tarjetas exactas por renglón. */
   .bgc-carril > li {
     flex-basis: calc((100% - 60px) / 6);

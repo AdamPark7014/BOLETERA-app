@@ -2280,6 +2280,7 @@ button.inmCtl,
   }
 
   span {
+    max-width: 310px;
     color: rgb(255 255 255 / 78%);
   }
 
@@ -2384,11 +2385,11 @@ button.inmCtl,
     .inm:has(.inmPrecios:not([data-total]))
       .escena[data-vista='plano']
       :global([class*='__viewport']) {
-      margin-top: 124px;
+      margin-top: 144px;
     }
 
     .inm:has(.inmPrecios:not([data-total])) {
-      --mini-baja: 124px;
+      --mini-baja: 144px;
     }
 
     .escena[data-vista='plano'] {

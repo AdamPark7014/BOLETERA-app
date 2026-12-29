@@ -70,7 +70,4 @@ export const clasesFicha = {
   titulo: 'bgf-titulo',
   unaLinea: 'bgf-unaLinea',
   ver: 'bgf-ver',
-  vista3d: 'bgf-vista3d',
-  vista3dEtq: 'bgf-vista3dEtq',
-  vistaModos: 'bgf-vistaModos',
 } as const;

@@ -26,7 +26,6 @@ import { puntoPegado, unirConPunto } from '@/lib/tienda/separadores';
 import { precioCorto } from '@/lib/tienda/precio';
 import { fechaConAnio, horaCorta } from '@/lib/tienda/fechas';
 import { zonaValida } from '@/lib/tienda/zona';
-import { imagenRecinto } from '@/lib/tienda/portada';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { BOLETOS_SUGERIDOS, topeDeBoletos } from '@/lib/tienda/seleccion';
 import { ShareEventButton } from './ShareEventButton';
@@ -323,8 +322,6 @@ export function EventFicha(p: EventFichaProps) {
   }, []);
   // El botón del dock («Elegir lugares» junto al plano) es el segundo sitio donde ya se ve la acción.
   const ctaRef = useRef<HTMLDivElement>(null);
-  // Tienda en grande: «Plano y precios» abre con el recinto en 3D (la captura del visor); el plano 2D va al lado.
-  const [vistaRecinto, setVistaRecinto] = useState<'3d' | 'plano'>('3d');
   const [ctaVisible, setCtaVisible] = useState(false);
   useEffect(() => {
     const el = ctaRef.current;
@@ -381,11 +378,6 @@ export function EventFicha(p: EventFichaProps) {
   };
   const categoria = unirConPunto([categoryLabel(category), genre]);
   const grande = p.grande ?? null;
-  const captura3d =
-    grande && !render3d && venueSlug
-      ? imagenRecinto({ slug: venueSlug, name: venueName ?? '' })
-      : null;
-  const en3d = Boolean(captura3d?.tresD) && vistaRecinto === '3d';
   // La tienda nueva no promete avisos sin correo encendido; con el interruptor apagado, como siempre.
   const correoActivo = !grande || process.env.NEXT_PUBLIC_AVISOS_DE_VENTA === 'true';
   // En la tienda nueva un precio redondo se anuncia sin «.00»; con el interruptor apagado, como siempre.
@@ -727,48 +719,7 @@ export function EventFicha(p: EventFichaProps) {
             >
               {conMapa ? (
                 <div className={f.vista} data-tipo={render3d ? 'render' : 'plano'} ref={mapaRef}>
-                  {captura3d?.tresD ? (
-                    <div className={g.vistaModos} role="group" aria-label="Cómo ver el recinto">
-                      <button
-                        type="button"
-                        aria-pressed={vistaRecinto === '3d'}
-                        onClick={() => setVistaRecinto('3d')}
-                      >
-                        <Icono nombre="cubo3d" tam={16} />
-                        3D
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={vistaRecinto === 'plano'}
-                        onClick={() => setVistaRecinto('plano')}
-                      >
-                        Plano
-                      </button>
-                    </div>
-                  ) : null}
-                  {en3d ? (
-                    <button
-                      type="button"
-                      className={g.vista3d}
-                      onClick={() => onComprar(null, true)}
-                      aria-label="Recorrer en 3D"
-                      {...AL_ACERCARSE}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- captura en webp ya a su medida */}
-                      <img
-                        src={captura3d!.imagen}
-                        alt={`${venueName ?? 'Recinto'} en 3D, visto desde el público`}
-                        width={960}
-                        height={600}
-                        loading="lazy"
-                        decoding="async"
-                      />
-                      <span className={g.vista3dEtq}>
-                        <Icono nombre="cubo3d" tam={18} />
-                        Recorrer en 3D
-                      </span>
-                    </button>
-                  ) : render3d ? (
+                  {render3d ? (
                     <picture>
                       <source media="(max-width: 760px)" srcSet={render3d.tel} />
                       <img
@@ -810,7 +761,7 @@ export function EventFicha(p: EventFichaProps) {
                     </div>
                   )}
                   <div className={f.vistaPie} ref={grande ? undefined : ctaRef}>
-                    {grande && (render3d || en3d) ? null : render3d || en3d ? (
+                    {grande && render3d ? null : render3d ? (
                       <p className={f.vistaEtq}>
                         {venueName} en 3D
                         {totales
@@ -835,7 +786,7 @@ export function EventFicha(p: EventFichaProps) {
                       </p>
                     )}
                     <div className={f.vistaAcc}>
-                      {render3d || en3d ? null : (
+                      {render3d ? null : (
                         <button
                           type="button"
                           className={grande ? `${f.ver3d} ${g.unaLinea}` : f.ver3d}

@@ -178,13 +178,13 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
             {crear}
             <button
               type="button"
-              className="circ solo-ancho"
-              aria-label="Buscar en todo el panel"
+              className="btn lin solo-ancho"
               title="Buscar en todo el panel (Ctrl+K)"
               aria-haspopup="dialog"
               onClick={panel.buscar}
             >
               <Glifo nombre="magnifying-glass" tam={20} />
+              <span>Buscar en todo</span>
             </button>
           </>
         }

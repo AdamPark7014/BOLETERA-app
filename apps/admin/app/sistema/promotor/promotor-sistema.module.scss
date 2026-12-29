@@ -187,3 +187,60 @@ button.evento {
     }
   }
 }
+
+// Lo que sigue: la meta del día y el enlace para lograrla.
+.siguiente {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  box-shadow: inset 4px 0 0 var(--mod);
+}
+
+.siguienteTexto {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--tx-3);
+
+  > span:first-child {
+    color: var(--mod);
+    font-weight: 600;
+  }
+
+  b {
+    color: var(--tx);
+    font-size: 18px;
+    line-height: 24px;
+  }
+}
+
+.promotor[data-tema='oscuro'] .siguienteTexto > span:first-child {
+  color: var(--tx);
+}
+
+.siguienteBotones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  @media (max-width: 599px) {
+    flex: 1 1 100%;
+
+    > * {
+      flex: 1;
+    }
+  }
+}
+
+.siguienteAviso {
+  flex: 1 1 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+
+  &:empty {
+    display: none;
+  }
+}

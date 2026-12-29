@@ -24,7 +24,9 @@ import {
 import { SalesMatrix } from '@/components/event-numbers/SalesMatrix';
 import { Statement } from '@/components/event-numbers/Statement';
 import { useConnectionStatus } from '@/components/shell/use-connection-status';
-import type { PortalEvent } from '@/lib/promoter-api';
+import type { EventNumbers as Numeros, PortalEvent } from '@/lib/promoter-api';
+import { WEB_URL } from '@/lib/web-url';
+import { faltaPorDia } from '../_panel/falta-por-dia';
 import { EventoArte } from '../../(platform)/_listas/EventoArte';
 import { ListaRoot } from '../../(platform)/_listas/ListaRoot';
 import { AccesosVista } from '../../(platform)/salas/_v5/AccesosVista';
@@ -247,6 +249,8 @@ export function PromotorSistema() {
             </button>
           </div>
         ) : null}
+        {/* Fuera del lienzo: ahí los colores son los del panel de siempre. */}
+        {modulo === 'resumen' && numbers ? <Siguiente n={numbers} /> : null}
         {modulo === 'mas' || modulo === 'sala' || modulo === 'accesos' ? (
           cuerpo
         ) : (
@@ -287,6 +291,61 @@ export function PromotorSistema() {
         ) : null}
       </Marco>
     </EnPanelNuevo.Provider>
+  );
+}
+
+const A_LA_VENTA = new Set(['SCHEDULED', 'LIVE']);
+
+/** Lo que sigue para el promotor: cuánto tiene que vender al día para llenar y el enlace para lograrlo. */
+function Siguiente({ n }: { n: Numeros }) {
+  const [copiado, setCopiado] = useState<'si' | 'no' | null>(null);
+  const falta = faltaPorDia(n);
+  if (!falta || !A_LA_VENTA.has(n.event.status)) return null;
+  const enlace = `${WEB_URL}/events/${n.event.slug}`;
+  const num = (v: number) => v.toLocaleString('es-MX', { maximumFractionDigits: v < 10 ? 1 : 0 });
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(enlace);
+      setCopiado('si');
+    } catch {
+      setCopiado('no');
+    }
+  };
+  return (
+    <section className={`card ${s.siguiente}`} aria-label="Lo que sigue">
+      <div className={s.siguienteTexto}>
+        <span>
+          Lo que sigue ·{' '}
+          {falta.dias === 0
+            ? 'es hoy'
+            : falta.dias === 1
+              ? 'falta 1 día'
+              : `faltan ${num(falta.dias)} días`}
+        </span>
+        <b>
+          {falta.ritmo <= 0
+            ? 'Esta semana no has vendido boletos'
+            : falta.ritmo >= falta.porDia
+              ? 'A este ritmo llenas'
+              : `A este ritmo llegas a ${num(falta.llegas)} de ${num(n.totals.capacity)} boletos`}
+        </b>
+        <span>
+          {falta.ritmo > 0 ? `Vendes ${num(falta.ritmo)} al día. ` : ''}
+          {`Quedan ${num(n.totals.available)} por vender: serían ${num(falta.porDia)} ${falta.dias === 0 ? 'hoy' : 'al día'} para llenar. Comparte tu enlace.`}
+        </span>
+      </div>
+      <div className={s.siguienteBotones}>
+        <button type="button" className="btn pri" onClick={() => void copiar()}>
+          {copiado === 'si' ? 'Enlace copiado' : 'Copiar enlace'}
+        </button>
+        <a className="btn lin" href={enlace} target="_blank" rel="noreferrer">
+          Ver mi evento
+        </a>
+      </div>
+      <p className={s.siguienteAviso} role="status">
+        {copiado === 'no' ? `No se pudo copiar. El enlace es ${enlace}` : ''}
+      </p>
+    </section>
   );
 }
 

@@ -528,7 +528,7 @@ function ReportesBody() {
               <strong className={s.cifraMedia}>
                 {ordenes > 0 ? pesosDeCentavos(Math.round(venta / ordenes)) : '—'}
               </strong>
-              <span className={s.pie}>lo que deja cada compra</span>
+              <span className={s.pie}>lo cobrado entre el número de ventas</span>
               {antes && antes.orders > 0 && ordenes > 0 ? (
                 <Cambio
                   ahora={venta / ordenes}
@@ -569,7 +569,9 @@ function ReportesBody() {
         <V4Card className={s.tarjeta} aria-labelledby="rp-canales">
           <header className={`${s.tarjetaCabeza} ${s.cabezaCompacta}`}>
             <h2 className={s.tarjetaTitulo} id="rp-canales">
-              {reparto ? 'Venta repartida' : 'Corte de venta por canal'}
+              {reparto
+                ? `Ventas por ${vistaActual.columna.toLowerCase()}`
+                : 'Corte de venta por canal'}
             </h2>
             {reparto ? (
               <V4Segmented

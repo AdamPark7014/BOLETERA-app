@@ -418,6 +418,8 @@ function CalendarContent() {
   const isPending = queries.some((query) => query.isPending);
   const failed = queries.find((query) => query.isError);
   const capacity = visibleEvents.reduce((total, event) => total + event.capacity, 0);
+  const cancelados = visibleEvents.filter((event) => event.status === 'CANCELLED').length;
+  const vivos = visibleEvents.length - cancelados;
   const venues = new Set(visibleEvents.map((event) => event.venue).filter(Boolean)).size;
   const activeFilters = Number(Boolean(statusFilter)) + Number(Boolean(venueFilter));
   const today = todayKey();
@@ -449,7 +451,11 @@ function CalendarContent() {
           {nuevo
             ? isPending || failed || visibleEvents.length === 0
               ? 'Tus eventos por día'
-              : `${visibleEvents.length === 1 ? '1 evento' : `${formatCount(visibleEvents.length)} eventos`} en ${venues === 1 ? '1 recinto' : `${formatCount(venues)} recintos`}`
+              : `${vivos === 1 ? '1 evento' : `${formatCount(vivos)} eventos`}${
+                  cancelados > 0
+                    ? ` y ${cancelados === 1 ? '1 cancelado' : `${formatCount(cancelados)} cancelados`}`
+                    : ''
+                } en ${venues === 1 ? '1 recinto' : `${formatCount(venues)} recintos`}`
             : formatRangeTitle(view, anchor)}
         </p>
         {nuevo ? (

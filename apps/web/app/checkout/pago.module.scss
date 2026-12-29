@@ -1253,11 +1253,16 @@
 // Desglose a la vista, paso y reloj con nombre: solo en la tienda en grande.
 .boletoLineas,
 .manecillas,
-.cuandoTel {
+.cuandoTel,
+.paraPagar {
   display: none;
 }
 
 :global(html[data-tienda='grande']) {
+  .paraPagar {
+    display: inline;
+  }
+
   // Con cinco planes, el pago de contado va a todo lo ancho y los meses en renglones parejos.
   .msiPlan:first-child:nth-last-child(odd) {
     flex-basis: 100%;

@@ -311,6 +311,49 @@
   }
 }
 
+.selector {
+  position: relative;
+  display: none;
+  margin-right: auto;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 18px;
+    border-radius: 999px;
+    background: var(--v4-card);
+    color: var(--v4-tx);
+    font-weight: 600;
+    box-shadow: 0 0 0 1px var(--v4-line-2);
+  }
+
+  // El menú es el del teléfono: rueda en iPhone, lista en Android. A 16 px para que no acerque la página.
+  select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    border: 0;
+    opacity: 0;
+    font-size: 16px;
+    cursor: pointer;
+  }
+
+  &:focus-within span {
+    outline: 2px solid var(--v4-tx);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 599px) {
+    display: block;
+
+    + .hermanas {
+      display: none;
+    }
+  }
+}
+
 // Tableta de pie: las pestañas que no caben bajan a otro renglón, en vez de quedar cortadas bajo Buscar.
 @media (min-width: 600px) and (max-width: 1099px) and (min-height: 501px) {
   .barra[data-pestanas] {

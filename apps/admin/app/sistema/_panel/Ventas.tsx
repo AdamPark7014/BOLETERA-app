@@ -257,7 +257,7 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
           titulo={eventId ? 'Ventas del evento' : 'Ventas'}
           sub={
             base !== 'today' && !pedido
-              ? `Hoy va en cero · últimos ${base === '7d' ? 7 : 30} días`
+              ? `Hoy sin ventas · últimos ${base === '7d' ? 7 : 30} días`
               : `Hoy, ${fechaLarga(new Date()).replace(',', '')}`
           }
           atras={
@@ -272,13 +272,13 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
               {acciones}
               <button
                 type="button"
-                className="circ solo-ancho"
-                aria-label="Buscar en todo el panel"
+                className="btn lin solo-ancho"
                 title="Buscar en todo el panel (Ctrl+K)"
                 aria-haspopup="dialog"
                 onClick={panel.buscar}
               >
                 <Glifo nombre="magnifying-glass" tam={20} />
+                <span>Buscar en todo</span>
               </button>
             </>
           }

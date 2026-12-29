@@ -6,7 +6,7 @@
  * interruptor encendido; el contenido de cada pantalla no cambia.
  */
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BlackTicketRoot, V4Root } from '@boletera/ui';
 import { Glifo, Marco } from '@boletera/ui/src/sistema';
@@ -48,6 +48,7 @@ export default function MarcoUnico({
   children: ReactNode;
 }) {
   const ruta = usePathname();
+  const router = useRouter();
   const icono = iconoDeRuta(ruta);
   const seccion = useSearchParams().get('seccion');
   const sesion = useSession();
@@ -169,6 +170,26 @@ export default function MarcoUnico({
             >
               {titulo}
             </p>
+            {conPestanas ? (
+              // Teléfono: la tira salía con palabras cortadas en las dos orillas.
+              <label className={s.selector}>
+                <span aria-hidden="true">
+                  {pestanas.length} pantallas
+                  <Glifo nombre="caret-down" peso="bold" tam={16} />
+                </span>
+                <select
+                  aria-label="Ir a otra pantalla de este módulo"
+                  value={pestanas.find((h) => h.id === actual || h.href === ruta)?.href ?? ''}
+                  onChange={(e) => router.push(e.target.value)}
+                >
+                  {pestanas.map((h) => (
+                    <option key={h.id} value={h.href}>
+                      {h.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             {conPestanas ? (
               <nav
                 ref={tira}

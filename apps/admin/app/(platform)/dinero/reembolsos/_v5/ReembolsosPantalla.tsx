@@ -145,6 +145,10 @@ function Contenido({
 }) {
   const nuevo = usePanelNuevo();
   const resumen = resumirDevoluciones(datos.devoluciones);
+  const vencidas = nuevo
+    ? datos.devoluciones.filter((d) => plazoDe(d, datos.politica.settlementBusinessDays)?.vencida)
+        .length
+    : 0;
   return (
     <div className={panel.pila}>
       <ListaCabecera
@@ -152,10 +156,12 @@ function Contenido({
         subtitulo="Devoluciones por cerrar, transferencias de boletos y plazos."
       >
         <span className={s.resumen}>
-          <V4Tag tone={resumen.pendientes > 0 ? 'warn' : 'ok'}>
+          <V4Tag tone={vencidas > 0 ? 'bad' : resumen.pendientes > 0 ? 'warn' : 'ok'}>
             {resumen.pendientes === 0
               ? 'Sin pendientes'
-              : `${resumen.pendientes} ${resumen.pendientes === 1 ? 'pendiente' : 'pendientes'}`}
+              : vencidas > 0
+                ? `${vencidas} ${vencidas === 1 ? 'vencida' : 'vencidas'}${resumen.pendientes > vencidas ? ` de ${resumen.pendientes}` : ''}`
+                : `${resumen.pendientes} ${resumen.pendientes === 1 ? 'pendiente' : 'pendientes'}`}
           </V4Tag>
           {resumen.pendientes > 0 ? (
             <>
@@ -379,7 +385,7 @@ function Devolucion({
               </V4Button>
             ) : (
               <V4Button variant="secondary" onClick={() => setConfirmando(true)}>
-                Completar
+                {nuevo ? 'Ya se devolvió' : 'Completar'}
               </V4Button>
             )
           ) : accion === 'orden' ? (
@@ -407,7 +413,7 @@ function Devolucion({
         {nuevo && !confirmando && accion === 'completar' ? (
           <div className={`${panel.soloTel} ${s.confirmaTel}`}>
             <V4Button variant="secondary" onClick={() => setConfirmando(true)}>
-              Completar
+              Ya se devolvió
             </V4Button>
           </div>
         ) : null}

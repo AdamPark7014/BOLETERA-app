@@ -1374,6 +1374,7 @@ function CheckoutForm() {
                                   {' · '}
                                   {/* «12 h» no se parte al final del renglón. */}
                                   {item.when.replace(/ h$/, '\u00a0h')}
+                                  {item.id === 'CARD' ? null : ' para pagar'}
                                 </span>
                               )}
                             </small>
@@ -1386,7 +1387,12 @@ function CheckoutForm() {
                               ) : null}
                             </span>
                           ) : (
-                            <span className={p.metodoCuando}>{item.when}</span>
+                            <span className={p.metodoCuando}>
+                              {item.when}
+                              {item.id === 'CARD' ? null : (
+                                <span className={p.paraPagar}> para pagar</span>
+                              )}
+                            </span>
                           )}
                           <span className={p.radio} aria-hidden="true" />
                         </button>

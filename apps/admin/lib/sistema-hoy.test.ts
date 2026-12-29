@@ -225,6 +225,8 @@ test('sin vender nada: rojo hasta pasado mañana, ámbar en la semana si ya deb�
   const cerca = '2026-12-28T02:00:00Z';
   const estaSemana = '2026-12-30T02:00:00Z';
   assert.equal(con(0.4, cerca), 'Urge vender bad');
+  assert.equal(con(0.69, estaSemana), 'Urge vender bad');
+  assert.equal(con(0.69, lejos), 'Sin ventas aún warn');
   assert.equal(con(0.4, estaSemana), 'Sin ventas aún warn');
   assert.equal(con(0.2, estaSemana), 'Sin ventas aún warn');
   assert.equal(con(0.4, lejos), 'Sin ventas aún warn');

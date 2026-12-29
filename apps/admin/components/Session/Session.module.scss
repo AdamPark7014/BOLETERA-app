@@ -254,8 +254,8 @@
 
 @media (max-width: 900px) {
   .warningBar {
-    /* Arriba de la barra de pestañas del panel (≈72 px + zona segura). */
-    bottom: calc(80px + env(safe-area-inset-bottom));
+    /* Arriba de la barra de pestañas del panel (≈90 px + zona segura). */
+    bottom: calc(100px + env(safe-area-inset-bottom));
     width: calc(100vw - 24px);
     gap: 8px;
     padding: 6px 6px 6px 14px;
@@ -287,6 +287,6 @@
   }
 
   :global(body):has(.warningBar) {
-    padding-bottom: 152px;
+    padding-bottom: 172px;
   }
 }

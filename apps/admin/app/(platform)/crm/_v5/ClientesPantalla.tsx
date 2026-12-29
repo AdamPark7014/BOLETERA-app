@@ -292,7 +292,11 @@ function Contenido({
         <Cifra
           etiqueta="Gasto promedio"
           valor={pesos(resumen.gastoPromedio)}
-          nota="por cliente activo"
+          nota={
+            nuevo && resumen.ordenesDeMostrador > 0
+              ? 'por cliente activo, sin contar taquilla'
+              : 'por cliente activo'
+          }
           href="/orders"
         />
         <Cifra

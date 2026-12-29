@@ -1938,7 +1938,8 @@ export function EventPurchaseClient({
                   <b>{formatTicketAmount(e.precio)}</b>
                   <span>
                     {zonasDelPrecio(
-                      offers.filter((o) => offerPrice(o) === e.precio).map((o) => o.name || o.zone)
+                      offers.filter((o) => offerPrice(o) === e.precio).map((o) => o.name || o.zone),
+                      offers.filter((o) => offerPrice(o) !== e.precio).map((o) => o.name || o.zone)
                     )}
                   </span>
                 </li>

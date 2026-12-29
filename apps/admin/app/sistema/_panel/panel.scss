@@ -2078,7 +2078,7 @@ html:has(.bts.panel[data-tema='oscuro']) body {
 
 // La lupa del panel, en el mismo sitio en todos los módulos. En pantallas chicas basta el campo propio de la lista.
 @media (max-width: 999px) {
-  .bts .circ.solo-ancho {
+  .bts :is(.circ, .btn).solo-ancho {
     display: none;
   }
 }

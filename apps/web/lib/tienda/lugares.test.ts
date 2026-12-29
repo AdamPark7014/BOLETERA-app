@@ -42,4 +42,21 @@ test('cada precio dice qué zonas lo cuestan', () => {
     zonasDelPrecio(['Nivel 300 · 301 · Visibilidad limitada']),
     'Nivel 300 · visibilidad limitada'
   );
+  // La misma zona con varios precios: su nombre se repetía en tres renglones y no decía cuál era cuál.
+  assert.equal(
+    zonasDelPrecio(
+      [
+        'Nivel 300 · 310',
+        'Nivel 300 · 311',
+        'Platea · 101 · Visibilidad limitada',
+        'Platea · 102 · Visibilidad limitada',
+      ],
+      ['Nivel 300 · 303', 'Platea · 103']
+    ),
+    'Secciones 310\u00a0a\u00a0311 y 101\u00a0a\u00a0102 (vista limitada)'
+  );
+  assert.equal(
+    zonasDelPrecio(['Pista General', 'Platea 103'], ['Platea 101']),
+    'Pista General y secciones 103'
+  );
 });

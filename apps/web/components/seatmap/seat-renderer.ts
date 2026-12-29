@@ -16,6 +16,7 @@
  *   completa serían ~2,2× más píxeles que a DPR 2, sin diferencia perceptible.
  */
 
+import { cortesDe, renglonesCaben } from '@/lib/tienda/rotulo';
 import type { SeatGrid } from './spatial-index';
 import { forEachSeatInRect } from './spatial-index';
 import type { SectionShape } from './section-shapes';
@@ -310,6 +311,30 @@ export function drawSectionLayer(
     const title = paint.title;
     const titleWidth = ctx.measureText(title).width;
     const impreso = opts.rotuloImpreso && !paint.hatched;
+    // Las letras impresas no llevan placa: fuera de su sección, en tinta negra, se perdían sobre el fondo.
+    const figura = impreso
+      ? paint.shape.points.map(([x, y]) => [x * scale + tx, y * scale + ty] as const)
+      : null;
+    const cabeEntero =
+      !figura || title.length <= 4 || renglonesCaben([titleWidth], cx, cy, 13, figura);
+    if (figura && !cabeEntero) {
+      const renglones = cortesDe(title).find((r) =>
+        renglonesCaben(
+          r.map((t) => ctx.measureText(t).width),
+          cx,
+          cy,
+          13,
+          figura
+        )
+      );
+      if (!renglones) continue;
+      ctx.fillStyle = tintaSobre(paint.fill);
+      ctx.font = TITLE_FONT.replace('600', '700');
+      renglones.forEach((t, i) =>
+        ctx.fillText(t, cx, cy + 0.5 + (i - (renglones.length - 1) / 2) * 13)
+      );
+      continue;
+    }
     if (impreso ? titleWidth > w || titleWidth * 13 > area : titleWidth + 16 > room) continue;
     ctx.font = SUB_FONT;
     const subWidth = ctx.measureText(paint.subtitle).width;
