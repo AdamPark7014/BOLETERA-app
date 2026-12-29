@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026, 09:10 (México) · claude-code · Tienda y panel nuevos: decimocuarta vuelta (en main, sin publicar, apagados)
+
+- **Pedido:** Adam (28-12): «Si publícalo y luego continúa mejorando vale». Aquí va la mejora; no se publicó nada.
+- **Elegir lugar, teléfono:** «+» y «−» salen de la barra (se acerca con dos dedos) y quedan como «Acercar» y «Alejar» en el menú «⋯».
+- **Elegir lugar, tableta:** la lista de precios por sección ya no toca las secciones 301 y 324 del plano.
+- **Liquidaciones:** el mes en curso enseña cobrado, comisión, reembolsos y neto (misma cuenta que Reportes). Un mes cerrado sin ventas dice desde cuándo se genera el siguiente y ya no sale otra tarjeta vacía debajo.
+- **Buscar, teléfono:** foto cuadrada en los renglones, en lugar de una tira alta que recortaba el escenario.
+- **Clientes, teléfono:** las cuatro cifras en cuadrícula de dos por dos.
+- **Verificado:** pruebas de panel 277 y de tienda 304, tipos sin errores, fotos a 390, 820, 1000 y 1366. Falta otra ronda de revisores: no hay calificación nueva.
+- **Pendiente:** encender los diseños lo decide Adam.
+- **Paridad:** Web hecho. API no aplica. Android e iOS pendiente: desglose del mes en Liquidaciones.
+
 ## 29-12-2026 13:36 UTC · claude-code · Decimotercera vuelta de tienda y panel nuevos (apagados)
 
 - **Tienda (7a4a3d18):** la página del evento abre en el plano con el color de cada precio y un solo «Ver en 3D». Los nombres de sección se escriben solo donde caben enteros, en uno a tres renglones (`lib/tienda/rotulo.ts`). Si una zona tiene varios precios, la leyenda dice qué secciones son. En Pagar: «Hasta 12 h para pagar».
