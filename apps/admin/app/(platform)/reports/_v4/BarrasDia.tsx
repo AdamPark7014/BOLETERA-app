@@ -13,6 +13,7 @@ import { V4SrOnly } from '@boletera/ui';
 import { pesosDeCentavos, pesosEje } from '../../_listas/dinero';
 import { diaCorto, diaMes, diaSemanaDia } from '../../_listas/fechas';
 import { indicesDeEje, type Barra, type Barras } from '../../_listas/serie';
+import { usePanelNuevo } from '../../../sistema/_panel/contexto';
 import styles from './BarrasDia.module.scss';
 
 const SUPERIOR = 30;
@@ -39,6 +40,7 @@ export function BarrasDia({
   etiqueta: string;
   total: string;
 }) {
+  const nuevo = usePanelNuevo();
   const caja = useRef<HTMLDivElement>(null);
   const [ancho, setAncho] = useState(880);
   const [activo, setActivo] = useState<number | null>(null);
@@ -263,8 +265,8 @@ export function BarrasDia({
             Mejor día
           </span>
         ) : null}
-        {/* Sin ventas hoy no hay barra que explicar. */}
-        {barras.some((b) => b.esHoy && b.monto > 0) ? (
+        {/* Panel nuevo: sin ventas hoy no hay barra que explicar. */}
+        {barras.some((b) => b.esHoy && (!nuevo || b.monto > 0)) ? (
           <span>
             <i className={styles.puntoHoy} aria-hidden="true" />
             Hoy, en curso
