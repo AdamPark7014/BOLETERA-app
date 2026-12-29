@@ -118,6 +118,15 @@ enum TaquillaFolio {
         return (prefijos + bloques).joined(separator: espacioFino)
     }
 
+    /// Con letra grande: los bloques de dos en dos, unidos para que el renglón solo se parta entre parejas («ORD WTD2 / XE3Y FCH8»).
+    static func enPares(_ folio: String) -> String {
+        let bloques: [String] = legible(folio).components(separatedBy: espacioFino)
+        let pares: [String] = stride(from: 0, to: bloques.count, by: 2).map { (i: Int) -> String in
+            bloques[i..<min(i + 2, bloques.count)].joined(separator: "\u{00A0}")
+        }
+        return pares.joined(separator: " ")
+    }
+
     /// Lo que lee VoiceOver: bloque por bloque, con una pausa entre ellos.
     static func paraVoz(_ folio: String) -> String {
         return legible(folio).replacingOccurrences(of: espacioFino, with: ", ")

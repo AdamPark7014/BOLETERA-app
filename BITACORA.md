@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 19:25 UTC · claude-code (hilo de caja) · Tres detalles de la taquilla en iPhone (en main, sin enviar a tiendas)
+
+- **Dar el boleto:** con letra grande, «Recibo», folio y forma de pago van en renglones separados, sin punto colgado; el folio se parte solo entre parejas de bloques.
+- **Anular venta:** el folio se escribe por bloques, igual que en el resto de la taquilla, y se lee letra por letra con voz.
+- **Venta terminada:** el título y el monto ya no pasan por debajo del reloj al desplazar.
+- **Verificado:** compila y pasan las pruebas de iOS (corrida 52591825428), con pruebas nuevas de `TaquillaFolio.enPares`. Falta verlo en fotos.
+- **Paridad:** iOS hecho. Android, Web y API: sin cambio en este bloque; los detalles se reportaron en iPhone.
+
 ## 29-12-2026 19:22 UTC · claude-code (hilo de caja) · Publicada la versión eaa33893
 
 - **Adam (29-12 18:16 UTC):** «Pues ejecuta todo porfa», a revisar y publicar lo nuevo de main con lo nuevo apagado y con otra excepción al 10 para el panel. 18:52 UTC: «Corta tu server y continúa trabajando sin server porfa»: imagen y fotos se hicieron en GitHub, sin servidor local.

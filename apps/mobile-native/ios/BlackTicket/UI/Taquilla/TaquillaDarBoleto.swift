@@ -167,11 +167,7 @@ struct TaquillaDarBoletoHoja: View {
     /// Con letra grande el folio va aparte y en pares de bloques («ORD WTD2 / XE3Y FCH8»), para que no se corte en un guion.
     private var resumenDeLaVenta: [String] {
         if !letraGrande { return [cantidadDeBoletos, "folio \(datos.folio)"] }
-        let bloques: [String] = TaquillaFolio.legible(datos.folio).components(separatedBy: TaquillaFolio.espacioFino)
-        let pares: [String] = stride(from: 0, to: bloques.count, by: 2).map { (i: Int) -> String in
-            bloques[i..<min(i + 2, bloques.count)].joined(separator: "\u{00A0}")
-        }
-        return [cantidadDeBoletos, "Folio"] + [pares.joined(separator: " ")]
+        return [cantidadDeBoletos, "Folio", TaquillaFolio.enPares(datos.folio)]
     }
 
     /// Lo que ya pasó con el correo: enviado, o no hay y se da por otro lado.
@@ -395,9 +391,14 @@ struct TaquillaDarBoletoHoja: View {
                 }
             }
         } else if let recibo {
-            Text("Recibo \(recibo.folio) · \(recibo.etiquetaMetodo)")
-                .v4Rol(BtLetra.callout)
-                .foregroundStyle(colores.text2)
+            V4Renglones(
+                letraGrande
+                    ? ["Recibo", TaquillaFolio.enPares(recibo.folio), recibo.etiquetaMetodo]
+                    : ["Recibo \(recibo.folio)", recibo.etiquetaMetodo]
+            )
+            .font(BtLetra.callout.v4Font)
+            .foregroundStyle(colores.text2)
+            .accessibilityLabel("Recibo \(TaquillaFolio.paraVoz(recibo.folio)), \(recibo.etiquetaMetodo)")
         }
     }
 

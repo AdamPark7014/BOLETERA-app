@@ -157,6 +157,8 @@ struct TaquillaExitoView: View {
                 }
             }
         }
+        // Con letra grande el título y el monto se desplazaban por debajo del reloj.
+        .scrimBarraEstado()
         .sheet(isPresented: confirmandoEntrega) { hojaEntrega }
         .hojaDarBoleto($paraDar, servicio: caja?.servicio, terminalId: caja?.terminal?.id)
         .hojaAnularVenta($paraAnular, servicio: caja?.servicio, sessionId: caja?.turno?.sessionId) { (_: TaquillaAnulada) in

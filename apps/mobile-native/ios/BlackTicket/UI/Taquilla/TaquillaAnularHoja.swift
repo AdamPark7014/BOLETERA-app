@@ -92,7 +92,8 @@ struct TaquillaAnularHoja: View {
 
     private func resumen(_ colores: BtColores) -> some View {
         VStack(alignment: .leading, spacing: BtEspacio.s2) {
-            TaquillaFilaDato(titulo: "Folio", valor: venta.folio, codigo: true)
+            TaquillaFilaDato(titulo: "Folio", valor: TaquillaFolio.legible(venta.folio), codigo: true)
+                .accessibilityLabel("Folio, " + TaquillaFolio.paraVoz(venta.folio))
             TaquillaFilaDato(
                 titulo: venta.boletos == 1 ? "1 boleto" : "\(venta.boletos) boletos",
                 valor: Formato.moneda(venta.total, centavos: true), resaltar: true

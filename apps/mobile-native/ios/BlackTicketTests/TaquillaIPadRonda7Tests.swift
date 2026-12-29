@@ -133,6 +133,9 @@ final class TaqIPadR7FolioTests: XCTestCase {
 
     func testLosPrefijosCortosDeLetrasQuedanAparte() {
         XCTAssertEqual(TaquillaFolio.legible("CI-ORD-0023"), unidos(["CI", "ORD", "0023"]))
+        XCTAssertEqual(TaquillaFolio.enPares("ORD-WTD2-XE3Y-FCH8"), "ORD\u{00A0}WTD2 XE3Y\u{00A0}FCH8")
+        XCTAssertEqual(TaquillaFolio.enPares("RCP-ORD-4RXR-AB12-CD34"), "RCP\u{00A0}ORD 4RXR\u{00A0}AB12 CD34")
+        XCTAssertEqual(TaquillaFolio.enPares(""), "")
     }
 
     func testUnFolioConLetrasYNumerosSeParteEnBloques() {
