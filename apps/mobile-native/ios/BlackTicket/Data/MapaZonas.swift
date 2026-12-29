@@ -422,8 +422,8 @@ enum ZonasMapa {
     static func textoDelMapa(_ mapa: MapaRecinto) -> String {
         var texto = "Mapa del recinto. "
         if let donde = ubicacionDelEscenario(mapa) {
-            let nombre = mapa.escenario?.tipo == .cancha ? "La cancha está" : "El escenario está"
-            texto += "\(nombre) \(donde). "
+            let nombre = (mapa.escenario?.tipo ?? .escenario).conArticulo
+            texto += "\(nombre.prefix(1).uppercased())\(nombre.dropFirst()) está \(donde). "
         }
         texto += "Cada zona se puede elegir. Hay botones para acercar, alejar y ver todo."
         return texto

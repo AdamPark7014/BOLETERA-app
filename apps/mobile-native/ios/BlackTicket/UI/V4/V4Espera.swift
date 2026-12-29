@@ -152,11 +152,11 @@ struct V4EsperaEncabezado: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     if !cuando.isEmpty {
-                        Text(cuando)
+                        V4Renglones(linea: cuando)
                             .font(Font.custom(V4Fuente.regular, size: 15, relativeTo: .subheadline))
                             .foregroundStyle(c.tx2)
                     }
-                    Text(V4EsperaLogica.lineaDeBoletos(cantidad: cantidad, precio: reclamo.precio))
+                    V4Renglones(linea: V4EsperaLogica.lineaDeBoletos(cantidad: cantidad, precio: reclamo.precio))
                         .font(Font.custom(V4Fuente.regular, size: 15, relativeTo: .subheadline))
                         .foregroundStyle(c.tx2)
                         .fixedSize(horizontal: false, vertical: true)

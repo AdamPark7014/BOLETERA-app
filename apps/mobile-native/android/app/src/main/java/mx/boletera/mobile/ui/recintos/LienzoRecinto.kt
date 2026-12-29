@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.data.LimitesMapa
 import mx.boletera.mobile.data.MapaRecinto
 import mx.boletera.mobile.data.SeccionMapa
-import mx.boletera.mobile.data.TipoEscenario
 import mx.boletera.mobile.data.areaConSigno
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4Oro
@@ -275,7 +274,7 @@ fun LienzoRecinto(
             mapa.escenario?.let { e ->
                 val x = mundoAPantallaX(camara, e.cx, ancho)
                 val y = mundoAPantallaY(camara, e.cy, alto)
-                val texto = if (e.tipo == TipoEscenario.CANCHA) "CANCHA" else "ESCENARIO"
+                val texto = e.tipo.nombre.uppercase()
                 val r = medidor.measure(texto, Tipo.Etiqueta.copy(color = c4.tx3), softWrap = false, maxLines = 1)
                 if (e.ancho * camara.escala > r.size.width + 8f * d) drawText(r, topLeft = Offset(x - r.size.width / 2f, y - r.size.height / 2f))
             }

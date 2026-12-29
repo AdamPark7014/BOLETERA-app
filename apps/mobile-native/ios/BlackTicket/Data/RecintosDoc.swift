@@ -213,6 +213,8 @@ struct EscenarioDoc: Hashable {
     var ancho: Double
     var fondo: Double?
     var esCancha: Bool
+    /// Pista de tierra (`surface: dirt`): se nombra «Pista» y no «Cancha».
+    var esPista = false
 }
 
 struct MapaDoc: @unchecked Sendable {
@@ -272,7 +274,8 @@ struct MapaDoc: @unchecked Sendable {
         let clase = s["kind"] != nil ? MapaJSON.texto(s["kind"]).lowercased() : "stage"
         return EscenarioDoc(
             x: MapaJSON.numero(s["x"]) ?? 0, y: MapaJSON.numero(s["y"]) ?? 0, ancho: ancho,
-            fondo: MapaJSON.numero(s["depth"]), esCancha: clase == "field")
+            fondo: MapaJSON.numero(s["depth"]), esCancha: clase == "field",
+            esPista: clase == "field" && MapaJSON.texto(s["surface"]).lowercased() == "dirt")
     }
 
     var primerNivel: String? {

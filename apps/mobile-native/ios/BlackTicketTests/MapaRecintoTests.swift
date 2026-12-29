@@ -27,6 +27,10 @@ final class MapaRecintoTests: XCTestCase {
     func testElEscenarioYLaCanchaSeDistinguen() {
         XCTAssertEqual(MapaDePrueba.mapa("stage").escenario?.tipo, .escenario)
         XCTAssertEqual(MapaDePrueba.mapa("field").escenario?.tipo, .cancha)
+        XCTAssertEqual(TipoEscenario.de(clase: "field", superficie: "dirt"), .pista)
+        XCTAssertEqual(TipoEscenario.de(clase: "field", superficie: ""), .cancha)
+        // La tierra solo cuenta en una pista: un escenario sigue siendo escenario.
+        XCTAssertEqual(TipoEscenario.de(clase: "stage", superficie: "dirt"), .escenario)
     }
 
     func testUnaPistaSinAsientosUsaElPoligonoDibujadoYGuardaSuAforo() throws {

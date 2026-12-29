@@ -36,6 +36,7 @@ final class PreparadoMapa {
     let zonas: [Zona]
     let escenario: CGRect?
     let esCancha: Bool
+    let esPista: Bool
     let radio: CGFloat
     let paso: CGFloat
 
@@ -100,9 +101,11 @@ final class PreparadoMapa {
         if let e = doc.escenario {
             self.escenario = CGRect(x: e.x, y: e.y, width: e.ancho, height: e.fondo ?? 20)
             self.esCancha = e.esCancha
+            self.esPista = e.esPista
         } else {
             self.escenario = nil
             self.esCancha = false
+            self.esPista = false
         }
     }
 
@@ -454,7 +457,7 @@ struct RecintoLienzoView: View {
         // Letreros (en pantalla, no en el plano): solo en las zonas que ya son lo bastante grandes para llevarlo.
         let colorLetra = colores.text1
         if let e = preparado.escenario, e.width * escala > 70 {
-            let titulo = preparado.esCancha ? "CANCHA" : "ESCENARIO"
+            let titulo = preparado.esPista ? "PISTA" : preparado.esCancha ? "CANCHA" : "ESCENARIO"
             let t = estiloV4
                 ? contexto.resolve(Text(titulo.map { String($0) }.joined(separator: "\u{2009}")).font(.system(size: 11, weight: .bold)).foregroundStyle(piel.v4.tx2))
                 : contexto.resolve(Text(titulo).font(BtFuente.captionSemibold).foregroundStyle(BtMapa.escenarioTexto))

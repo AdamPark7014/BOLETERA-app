@@ -585,13 +585,11 @@ private fun V4TarjetaDeAbonoComprado(compra: AbonoComprado, modifier: Modifier, 
                 // «Mis abonos» solo trae compras ya pagadas: el estado va con palabra, ícono y color.
                 V4Insignia("Pagado", V4Tono.Ok, Modifier.semantics(mergeDescendants = true) { contentDescription = "Estado: pagado" })
                 Text(compra.nombre, color = c.tx, style = V4Letra.Section, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                Text(
+                V4Renglones(
                     V4AbonosLogica.lineaDeAbonoComprado(compra.cantidad, compra.temporada, compra.sede),
                     color = c.tx2,
                     style = V4Letra.Label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
-                    // La temporada y la sede completas: con letra grande pasan a más renglones, no se cortan en «Ciud…».
-                    maxLines = 6,
-                    overflow = TextOverflow.Ellipsis,
+                    // La temporada y la sede completas: con letra grande cada una baja a su renglón, no se cortan en «Ciud…».
                 )
             }
         }

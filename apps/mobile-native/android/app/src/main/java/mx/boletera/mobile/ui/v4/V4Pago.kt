@@ -589,7 +589,7 @@ private fun V4PagoEvento(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() },
                 )
-                Text(linea, color = c.tx2, style = V4Letra.Meta, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                V4Renglones(linea, color = c.tx2, style = V4Letra.Meta)
                 if (zona.isNotBlank()) V4PagoEtiquetaDeZona(zona)
                 if (lugares.isNotBlank()) Text(lugares, color = c.tx2, style = V4Letra.Meta, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
@@ -648,7 +648,8 @@ private fun V4PagoComprador(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(nombre, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(correo.v4CorreoAlPintar(), color = c.tx2, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // Aquí llegan los boletos: el correo se lee entero, nunca con «…».
+                    Text(correo.v4CorreoAlPintar(), color = c.tx2, style = if (letraGrande()) V4Letra.Meta else V4Letra.Body)
                 }
                 Box(
                     Modifier

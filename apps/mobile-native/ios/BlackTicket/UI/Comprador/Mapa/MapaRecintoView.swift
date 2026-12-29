@@ -273,7 +273,7 @@ private struct MapaLienzo: View {
             }
             if mapa.escenario != nil {
                 ChipEscenario(
-                    nombre: mapa.escenario?.tipo == .cancha ? "Cancha" : "Escenario",
+                    nombre: (mapa.escenario?.tipo ?? .escenario).nombre,
                     giro: giroHaciaElEscenario,
                     soloIcono: !conTexto
                 ) {
@@ -296,7 +296,7 @@ private struct MapaLienzo: View {
             if mapa.escenario != nil {
                 BotonMapa(
                     icono: "arrow.up",
-                    descripcion: mapa.escenario?.tipo == .cancha ? "Ir a la cancha" : "Ir al escenario",
+                    descripcion: mapa.escenario.map { $0.tipo.sinFrente ? "Ir a \($0.tipo.conArticulo)" : "Ir al escenario" } ?? "Ir al escenario",
                     giro: giroHaciaElEscenario
                 ) {
                     control.volarAlEscenario()

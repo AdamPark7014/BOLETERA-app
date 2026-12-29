@@ -22,7 +22,26 @@ import kotlin.math.min
  * un objeto por asiento: un recinto grande trae 17,600 asientos.
  */
 
-enum class TipoEscenario { ESCENARIO, CANCHA }
+/** `nombre` es lo que se escribe en el plano; `conArticulo`, lo que oye el lector de pantalla. */
+enum class TipoEscenario(val nombre: String, val conArticulo: String) {
+    ESCENARIO("Escenario", "El escenario"),
+    CANCHA("Cancha", "La cancha"),
+
+    /** Pista de tierra (`kind: field` con `surface: dirt`): rodeo, palenque o motocross. Sin líneas de cancha. */
+    PISTA("Pista", "La pista"),
+    ;
+
+    /** Se ve desde todos los lados: no hay un frente que marcar. */
+    val sinFrente: Boolean get() = this != ESCENARIO
+
+    companion object {
+        fun de(clase: String, superficie: String): TipoEscenario = when {
+            !clase.equals("field", ignoreCase = true) -> ESCENARIO
+            superficie.equals("dirt", ignoreCase = true) -> PISTA
+            else -> CANCHA
+        }
+    }
+}
 
 class EscenarioMapa(val x: Float, val y: Float, val ancho: Float, val fondo: Float, val tipo: TipoEscenario) {
     val cx: Float get() = x + ancho / 2f
@@ -192,7 +211,7 @@ fun parseMapaRecinto(snapshot: JSONObject?): MapaRecinto? {
             y = st.optDouble("y", 0.0).toFloat(),
             ancho = ancho,
             fondo = fondo,
-            tipo = if (st.optString("kind", "stage").equals("field", ignoreCase = true)) TipoEscenario.CANCHA else TipoEscenario.ESCENARIO,
+            tipo = TipoEscenario.de(st.optString("kind", "stage"), st.optString("surface")),
         )
     }
 

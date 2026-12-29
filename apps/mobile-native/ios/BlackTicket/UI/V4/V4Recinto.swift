@@ -198,7 +198,7 @@ struct RecintoView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if !r.linea.isEmpty {
-                Text(r.linea)
+                V4Renglones(linea: r.linea)
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx2)
             }
@@ -322,7 +322,7 @@ struct V4RecintoRenglonEvento: View {
                     .foregroundStyle(c.tx)
                     .lineLimit(grande ? 4 : 2)
                     .multilineTextAlignment(.leading)
-                Text(cuando)
+                V4Renglones(linea: cuando)
                     .font(V4Rol.meta.font)
                     .foregroundStyle(c.tx2)
                     .multilineTextAlignment(.leading)

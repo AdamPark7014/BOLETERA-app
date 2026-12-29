@@ -293,7 +293,7 @@ struct V4PagoEvento: View {
                         .lineLimit(letraGrande ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text(linea)
+                    V4Renglones(linea: linea)
                         .font(V4Rol.meta.font)
                         .foregroundStyle(c.tx2)
                         .lineLimit(letraGrande ? nil : 2)

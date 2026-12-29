@@ -12,7 +12,31 @@ import Foundation
 // Todo es matemática sin SwiftUI para probarla sin pantalla. Los arreglos planos evitan un objeto por asiento:
 // un recinto grande trae 17,600 asientos y hasta 6 MB de JSON, así que el análisis corre fuera del hilo principal.
 
-enum TipoEscenario { case escenario, cancha }
+enum TipoEscenario {
+    case escenario, cancha
+    /// Pista de tierra (`kind: field` con `surface: dirt`): rodeo, palenque o motocross. Sin líneas de cancha.
+    case pista
+
+    static func de(clase: String, superficie: String) -> TipoEscenario {
+        guard clase.lowercased() == "field" else { return .escenario }
+        return superficie.lowercased() == "dirt" ? .pista : .cancha
+    }
+
+    /// Lo que se escribe en el plano.
+    var nombre: String {
+        switch self {
+        case .escenario: return "Escenario"
+        case .cancha: return "Cancha"
+        case .pista: return "Pista"
+        }
+    }
+
+    /// «el escenario», «la cancha»: para las frases que oye VoiceOver.
+    var conArticulo: String { (self == .escenario ? "el " : "la ") + nombre.lowercased() }
+
+    /// Se ve desde todos los lados: no hay un frente que marcar.
+    var sinFrente: Bool { self != .escenario }
+}
 
 struct EscenarioMapa {
     let x: Double
@@ -268,7 +292,7 @@ func parseMapaRecinto(_ snapshot: [String: Any]?) -> MapaRecinto? {
                 y: MapaJSON.numero(st["y"]) ?? 0,
                 ancho: ancho,
                 fondo: fondo,
-                tipo: clase.lowercased() == "field" ? .cancha : .escenario
+                tipo: .de(clase: clase, superficie: MapaJSON.texto(st["surface"]))
             )
         }
     }

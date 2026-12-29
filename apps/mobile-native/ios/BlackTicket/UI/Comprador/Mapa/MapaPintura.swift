@@ -77,9 +77,12 @@ final class PinturaMapa: @unchecked Sendable {
                 cornerRadius: min(e.ancho, e.fondo) * 0.08
             )
             self.rutaEscenario = ruta
-            let colores: [Color] = e.tipo == .cancha
-                ? [Color(hex: 0x2A5B45), Color(hex: 0x173B2C)]
-                : [Color(hex: 0xD8C09A), Color(hex: 0x8C7554)]
+            let colores: [Color]
+            switch e.tipo {
+            case .cancha: colores = [Color(hex: 0x2A5B45), Color(hex: 0x173B2C)]
+            case .pista: colores = [BtMapa.pistaArriba, BtMapa.pistaAbajo]
+            case .escenario: colores = [Color(hex: 0xD8C09A), Color(hex: 0x8C7554)]
+            }
             self.sombraEscenario = .linearGradient(
                 Gradient(colors: colores),
                 startPoint: CGPoint(x: e.cx, y: e.y),
@@ -102,7 +105,7 @@ final class PinturaMapa: @unchecked Sendable {
             let dy = cy - e.cy
             let largo = max(mapa.limites.ancho, mapa.limites.alto)
             // Escenario en medio de la grada (en redondo) o cancha: no hay frente que marcar.
-            if (dx * dx + dy * dy).squareRoot() >= largo * 0.12 && e.tipo != .cancha {
+            if (dx * dx + dy * dy).squareRoot() >= largo * 0.12 && !e.tipo.sinFrente {
                 let alcance = largo * 0.42
                 var p = Path()
                 let tonos = Gradient(colors: [Color(hex: 0xC4A882, opacidad: 0.26), Color(hex: 0xC4A882, opacidad: 0)])
@@ -327,7 +330,7 @@ final class PinturaMapa: @unchecked Sendable {
         guard let e = escenario else { return }
         let escala: Double = datos.escalaLetra
         if etiquetaEscenario == nil {
-            let nombre: String = e.tipo == .cancha ? "CANCHA" : "ESCENARIO"
+            let nombre: String = e.tipo.nombre.uppercased()
             etiquetaEscenario = ctx.resolve(Text(nombre).font(fuente(12, .bold, escala)).tracking(1.2))
         }
         guard let capa = etiquetaEscenario else { return }
@@ -693,7 +696,7 @@ final class PinturaMapa: @unchecked Sendable {
         // Escenario: su nombre va encima del escenario, con una placa oscura para leerse sobre cualquier cosa. Con el escenario fuera
         // del marco no se pinta aquí: su píldora vive en la franja de arriba (`pintarFranjaDelEscenario`), nunca sobre el mapa.
         if let e = escenario, !conFranja {
-            let nombre = e.tipo == .cancha ? "CANCHA" : "ESCENARIO"
+            let nombre = e.tipo.nombre.uppercased()
             if etiquetaEscenario == nil {
                 etiquetaEscenario = ctx.resolve(Text(nombre).font(fuente(12, .bold, escala)).tracking(1.2))
             }

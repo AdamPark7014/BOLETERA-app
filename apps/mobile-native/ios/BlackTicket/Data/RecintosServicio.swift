@@ -262,7 +262,8 @@ struct ResumenMapa: @unchecked Sendable {
             let clase = e["kind"] != nil ? MapaJSON.texto(e["kind"]).lowercased() : "stage"
             escenario = EscenarioDoc(
                 x: MapaJSON.numero(e["x"]) ?? 0, y: MapaJSON.numero(e["y"]) ?? 0, ancho: ancho,
-                fondo: MapaJSON.numero(e["depth"]), esCancha: clase == "field")
+                fondo: MapaJSON.numero(e["depth"]), esCancha: clase == "field",
+                esPista: clase == "field" && MapaJSON.texto(e["surface"]).lowercased() == "dirt")
         }
         return ResumenMapa(zonas: zonas, escenario: escenario)
     }

@@ -826,7 +826,7 @@ private fun HojaDeZona(
 internal fun textoDelMapa(mapa: MapaRecinto): String {
     val donde = ubicacionDelEscenario(mapa)
     val e = mapa.escenario
-    val que = if (e?.tipo == mx.boletera.mobile.data.TipoEscenario.CANCHA) "La cancha" else "El escenario"
+    val que = (e?.tipo ?: mx.boletera.mobile.data.TipoEscenario.ESCENARIO).conArticulo
     return buildString {
         append("Mapa del recinto. ")
         if (donde != null) append("$que está $donde. ")

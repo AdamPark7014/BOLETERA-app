@@ -192,7 +192,7 @@ private fun RecintoListo(r: RecintoPublico, desplazamiento: ScrollState, onVolve
                         Modifier.fillMaxWidth().height(if (v4Forma().esTableta) 280.dp else 150.dp).clip(RoundedCornerShape(V4Dim.RXl)),
                         foco = Alignment.Center,
                     )
-                    if (r.linea.isNotEmpty()) Text(r.linea, color = c.tx2, style = V4Letra.Body)
+                    if (r.linea.isNotEmpty()) V4Renglones(r.linea, color = c.tx2, style = V4Letra.Body)
                     AccionesDelRecinto(r, onVer3D)
                     DatosDelLugar(r)
                     Spacer(Modifier.navigationBarsPadding().height(16.dp))
@@ -241,7 +241,7 @@ private fun RecintoVertical(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(r.nombre, color = c.tx, style = V4Letra.Title, modifier = Modifier.semantics { heading() })
-                    if (r.linea.isNotEmpty()) Text(r.linea, color = c.tx2, style = V4Letra.Body)
+                    if (r.linea.isNotEmpty()) V4Renglones(r.linea, color = c.tx2, style = V4Letra.Body)
                 }
                 AccionesDelRecinto(r, onVer3D)
                 ProximosDelRecinto(r, onAbrirEvento)
@@ -320,7 +320,7 @@ private fun RenglonDeEvento(e: CatalogEvent, onClick: () -> Unit) {
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(e.title, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (cuando.isNotEmpty()) Text(cuando, color = c.tx2, style = V4Letra.Meta)
+            if (cuando.isNotEmpty()) V4Renglones(cuando, color = c.tx2, style = V4Letra.Meta)
         }
         Spacer(Modifier.width(12.dp))
         val precio = tarjeta.precioDesde

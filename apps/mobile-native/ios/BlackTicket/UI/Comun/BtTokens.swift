@@ -1,6 +1,6 @@
 // =============================================================================
 //  GENERADO · NO EDITAR A MANO
-//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 51d11fed4196)
+//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 279035a95ce9)
 //  Generador : scripts/tokens/gen-mobile-tokens.mjs
 //  Cambiar   : edita la fuente y corre `pnpm tokens:movil`.
 //  Candado   : `pnpm tokens:movil:check` falla si este archivo no coincide con la fuente.
@@ -261,6 +261,8 @@ enum BtMapa {
     static let zonaReposoAlfa: Double = 0.42
     static let escenario: LinearGradient = LinearGradient(stops: [Gradient.Stop(color: Color(hex: 0xF0DDB0), location: 0), Gradient.Stop(color: Color(hex: 0x9A7B49), location: 1)], startPoint: .top, endPoint: .bottom)
     static let escenarioTexto = Color(hex: 0x1A1205)
+    static let pistaArriba = Color(hex: 0x7A5536)
+    static let pistaAbajo = Color(hex: 0x4A3220)
 }
 
 /// El color vive SOLO en los mosaicos de módulo (fondo = matiz al 'lavado', glifo = matiz al 100 %).

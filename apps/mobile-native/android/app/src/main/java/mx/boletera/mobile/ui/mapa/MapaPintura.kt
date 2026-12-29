@@ -132,10 +132,10 @@ internal class PinturaMapa(
     private val medidas: List<List<VarianteLetrero>> = variantes.map { v -> v.map { it.medida } }
 
     private val etiquetaEscenario: TextLayoutResult? = mapa.escenario?.let {
-        medir(if (it.tipo == TipoEscenario.CANCHA) "CANCHA" else "ESCENARIO", estiloEscenario)
+        medir(it.tipo.nombre.uppercase(), estiloEscenario)
     }
     private val etiquetaFlecha: TextLayoutResult? = mapa.escenario?.let {
-        medir(if (it.tipo == TipoEscenario.CANCHA) "Cancha" else "Escenario", estiloNombre)
+        medir(it.tipo.nombre, estiloNombre)
     }
 
     // ── Escenario o cancha ──
@@ -146,11 +146,12 @@ internal class PinturaMapa(
         }
     }
     private val brushEscenario: Brush? = escenario?.let { e ->
-        if (e.tipo == TipoEscenario.CANCHA) {
-            Brush.verticalGradient(listOf(Color(0xFF2A5B45), Color(0xFF173B2C)), startY = e.y, endY = e.y + e.fondo)
-        } else {
-            Brush.verticalGradient(listOf(Color(0xFFD8C09A), Color(0xFF8C7554)), startY = e.y, endY = e.y + e.fondo)
+        val colores = when (e.tipo) {
+            TipoEscenario.CANCHA -> listOf(Color(0xFF2A5B45), Color(0xFF173B2C))
+            TipoEscenario.PISTA -> listOf(mx.boletera.mobile.ui.BtMapa.PistaArriba, mx.boletera.mobile.ui.BtMapa.PistaAbajo)
+            TipoEscenario.ESCENARIO -> listOf(Color(0xFFD8C09A), Color(0xFF8C7554))
         }
+        Brush.verticalGradient(colores, startY = e.y, endY = e.y + e.fondo)
     }
 
     /** Cono de luz del escenario hacia la grada: dice de qué lado está el frente sin escribir una palabra. */
@@ -162,7 +163,7 @@ internal class PinturaMapa(
         val dy = cy - e.cy
         val largo = max(mapa.limites.ancho, mapa.limites.alto)
         // Escenario en medio de la grada (en redondo): no hay frente que marcar.
-        if (hypot(dx, dy) < largo * 0.12f || e.tipo == TipoEscenario.CANCHA) null
+        if (hypot(dx, dy) < largo * 0.12f || e.tipo.sinFrente) null
         else Path().apply {
             val alcance = largo * 0.42f
             if (abs(dy) >= abs(dx)) {

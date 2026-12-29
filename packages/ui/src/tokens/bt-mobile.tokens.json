@@ -161,7 +161,9 @@
         { "color": "#9A7B49", "pos": 1 }
       ]
     },
-    "escenarioTexto": "#1A1205"
+    "escenarioTexto": "#1A1205",
+    "pistaArriba": "#7A5536",
+    "pistaAbajo": "#4A3220"
   },
 
   "modulos": {

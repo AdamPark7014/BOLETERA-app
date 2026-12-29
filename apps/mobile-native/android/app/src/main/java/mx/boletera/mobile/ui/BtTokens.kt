@@ -1,6 +1,6 @@
 // =============================================================================
 //  GENERADO · NO EDITAR A MANO
-//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 51d11fed4196)
+//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 279035a95ce9)
 //  Generador : scripts/tokens/gen-mobile-tokens.mjs
 //  Cambiar   : edita la fuente y corre `pnpm tokens:movil`.
 //  Candado   : `pnpm tokens:movil:check` falla si este archivo no coincide con la fuente.
@@ -186,6 +186,8 @@ object BtMapa {
     const val ZonaReposoAlfa = 0.42f
     val Escenario = Brush.verticalGradient(0f to Color(0xFFF0DDB0), 1f to Color(0xFF9A7B49))
     val EscenarioTexto = Color(0xFF1A1205)
+    val PistaArriba = Color(0xFF7A5536)
+    val PistaAbajo = Color(0xFF4A3220)
 }
 
 /**

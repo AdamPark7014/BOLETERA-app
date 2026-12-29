@@ -419,6 +419,8 @@ function generarKotlin(paquete) {
   push(`    const val ZonaReposoAlfa = ${num(T.mapa.zonaReposoAlfa)}f`);
   push(`    val Escenario = ${ktBrush(leerDegradado(T.mapa.escenario, 'mapa.escenario'))}`);
   push(`    val EscenarioTexto = ${ktColor(leerColor(T.mapa.escenarioTexto))}`);
+  push(`    val PistaArriba = ${ktColor(leerColor(T.mapa.pistaArriba))}`);
+  push(`    val PistaAbajo = ${ktColor(leerColor(T.mapa.pistaAbajo))}`);
   push('}', '');
 
   // Módulos y perfiles
@@ -708,6 +710,8 @@ function generarSwift() {
     `    static let escenario: LinearGradient = ${swGradiente(leerDegradado(T.mapa.escenario, 'mapa.escenario'))}`
   );
   push(`    static let escenarioTexto = ${swColor(leerColor(T.mapa.escenarioTexto))}`);
+  push(`    static let pistaArriba = ${swColor(leerColor(T.mapa.pistaArriba))}`);
+  push(`    static let pistaAbajo = ${swColor(leerColor(T.mapa.pistaAbajo))}`);
   push('}', '');
 
   // Módulos y perfiles

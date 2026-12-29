@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 23:30 UTC · claude-code (hilo de la app móvil) · Correo completo en Pago y pista de tierra en el plano
+
+- **Visto en capturas de Android (52622834523, letra 2.0):** portada de Hoy, detalle de orden y Perfil ya bien. En Pago el correo del comprador salía cortado con «…» y la fecha dejaba un punto colgando; lo mismo la fecha en lista de espera, recinto y abonos.
+- **Arreglo:** el correo de Pago se lee entero y esos renglones usan `V4Renglones` (fecha y lugar completos, cada uno en su línea), en los dos teléfonos.
+- **Plano 2D:** `stage.surface = 'dirt'` con `kind 'field'` se pinta café, sin líneas de cancha, y dice «Pista» (antes «Cancha»), también en el editor de recintos y para el lector de pantalla. Colores en `bt-mobile.tokens.json`.
+- **Verificación:** compila y pasa pruebas en Android (52632597125) e iOS (52632738154). Falta verlo en capturas; ningún evento usa todavía la pista de tierra.
+- **Paridad:** web y 3D ya lo tenían (d6f21fb8) · Android hecho · iOS hecho.
+
 ## 29-12-2026, 17:40 (México) · claude-code (recintos reales) · Un cuadrito por lugar en zonas sin numerar
 
 - **Adam (29-12 22:58 UTC):** «Si pero mejóralos todo muy básico y no se ven los cuadritos de cada asiento», en respuesta a publicar el cambio y cargar el Estacionamiento Explanada.

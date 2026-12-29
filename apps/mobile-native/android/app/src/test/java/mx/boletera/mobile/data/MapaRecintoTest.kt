@@ -35,6 +35,10 @@ class MapaRecintoTest {
     fun `el escenario y la cancha se distinguen`() {
         assertEquals(TipoEscenario.ESCENARIO, MapaDePrueba.mapa("stage").escenario!!.tipo)
         assertEquals(TipoEscenario.CANCHA, MapaDePrueba.mapa("field").escenario!!.tipo)
+        assertEquals(TipoEscenario.PISTA, TipoEscenario.de("field", "dirt"))
+        assertEquals(TipoEscenario.CANCHA, TipoEscenario.de("field", ""))
+        // La tierra solo cuenta en una pista: un escenario sigue siendo escenario.
+        assertEquals(TipoEscenario.ESCENARIO, TipoEscenario.de("stage", "dirt"))
     }
 
     @Test
