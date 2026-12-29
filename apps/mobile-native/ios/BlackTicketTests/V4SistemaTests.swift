@@ -462,6 +462,13 @@ final class V4SistemaTests: XCTestCase {
         XCTAssertEqual(V4MapaLogica.subtitulo(titulo: "", detalle: "Foro"), "Foro")
     }
 
+    func testLosNombresDeLaBarraBajanTodosIgual() {
+        XCTAssertEqual(V4BarraLetra.escala(larga: 50, libre: 60), 1)
+        XCTAssertEqual(V4BarraLetra.escala(larga: 60, libre: 54), 0.9, accuracy: 0.001)
+        XCTAssertEqual(V4BarraLetra.escala(larga: 100, libre: 20), 0.7, accuracy: 0.001)
+        XCTAssertEqual(V4BarraLetra.escala(larga: 50, libre: 0), 1, "antes de medir la barra no se encoge nada")
+    }
+
     func testAlPartirseElRenglonLaHoraVaConSuDia() {
         XCTAssertEqual(V4Renglones.grupos("Mar 29 dic · 05:24 · Arena Ciudad"), ["Mar 29 dic · 05:24", "Arena Ciudad"])
         XCTAssertEqual(V4Renglones.grupos("Gala en el Foro · Lun 18 ene · 20:00"), ["Gala en el Foro", "Lun 18 ene · 20:00"])

@@ -228,7 +228,7 @@ internal fun CabeceraDeAsiento3D(evento: CatalogEvent, alVolver: () -> Unit, mod
         Column(Modifier.weight(1f).padding(start = Esp.S + Esp.Mini)) {
             Text("Desde tu asiento", style = V4Letra.Strong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
             val sub = listOfNotNull(evento.title.takeIf { it.isNotBlank() }, evento.venueName?.takeIf { it.isNotBlank() }).joinToString(" · ")
-            if (sub.isNotEmpty()) Text(sub, style = V4Letra.Meta, color = c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotEmpty()) mx.boletera.mobile.ui.v4.V4Renglones(sub, c.tx2, V4Letra.Meta, maxLines = 1)
         }
     }
 }

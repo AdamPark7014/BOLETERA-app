@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // La barra inferior flotante del sistema v4: una píldora de vidrio de 68 pt con 16 pt de margen, la pestaña activa en una cápsula de
 // tinta con el glifo relleno y su nombre; las demás en gris con glifo de contorno. Mismos nombres en app y web móvil
@@ -21,7 +22,9 @@ struct V4ItemBarra: Identifiable, Equatable {
 
 struct V4BarraInferior: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     @Namespace private var espacio
+    @State private var ancho: CGFloat = 0
     let items: [V4ItemBarra]
     @Binding var seleccion: String
     /// El color de la franja que rodea la píldora; por omisión el fondo de pantalla v4. Con pantallas en pausa que pintan el fondo de
@@ -32,9 +35,11 @@ struct V4BarraInferior: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
+        let libre: CGFloat = (ancho - 12) / CGFloat(max(1, items.count)) - 13
+        let escala: CGFloat = V4BarraLetra.escala(titulos: items.map(\.titulo), libre: libre, tamano: tamanoDeLetra)
         HStack(spacing: 0) {
             ForEach(items) { (item: V4ItemBarra) in
-                boton(item, c)
+                boton(item, c, escala: escala)
             }
         }
         .padding(6)
@@ -45,6 +50,13 @@ struct V4BarraInferior: View {
                 .overlay(Capsule(style: .continuous).fill(c.glass))
                 .overlay(Capsule(style: .continuous).strokeBorder(c.glassLine, lineWidth: 1))
                 .v4Sombra(2, radio: 34, c)
+        }
+        .background {
+            GeometryReader { (geo: GeometryProxy) in
+                Color.clear
+                    .onAppear { ancho = geo.size.width }
+                    .onChange(of: geo.size.width) { (_: CGFloat, nuevo: CGFloat) in ancho = nuevo }
+            }
         }
         .padding(.horizontal, V4Espacio.s4)
         .padding(.top, V4Espacio.s2)
@@ -62,7 +74,7 @@ struct V4BarraInferior: View {
         .letraAcotada()
     }
 
-    private func boton(_ item: V4ItemBarra, _ c: V4Colores) -> some View {
+    private func boton(_ item: V4ItemBarra, _ c: V4Colores, escala: CGFloat) -> some View {
         let activa: Bool = seleccion == item.id
         let color: Color = activa ? (item.modulo == nil ? c.onInk : Color.white) : c.tx3
         let fondo: AnyShapeStyle = item.modulo.map { (m: String) -> AnyShapeStyle in AnyShapeStyle(V4Degradado.de(m)) } ?? AnyShapeStyle(c.ink)
@@ -77,7 +89,7 @@ struct V4BarraInferior: View {
                         insignia(item, c)
                     }
                 Text(item.titulo)
-                    .font(V4Rol.pestana.font)
+                    .font(Font.custom(V4Fuente.semibold, size: V4BarraLetra.tam * escala, relativeTo: .caption))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     // Con cinco pestañas y letra grande, «Módulos» tocaba la orilla de su cápsula y «Reportes» se pegaba al de al lado.
@@ -118,6 +130,28 @@ struct V4BarraInferior: View {
                 .overlay(Circle().strokeBorder(c.ink, lineWidth: 2))
                 .offset(x: 6, y: -2)
         }
+    }
+}
+
+/// La letra de la barra: si el nombre más largo no cabe en su cápsula, bajan todos igual (antes solo encogía ese y la barra salía con
+/// tres tamaños).
+enum V4BarraLetra {
+    static let tam: CGFloat = 12
+
+    static func escala(titulos: [String], libre: CGFloat, tamano: DynamicTypeSize) -> CGFloat {
+        guard libre > 0, let base = UIFont(name: V4Fuente.semibold, size: tam) else { return 1 }
+        let categoria = UIContentSizeCategory(min(tamano, DynamicTypeSize.xxxLarge))
+        let letra: UIFont = UIFontMetrics(forTextStyle: .caption1)
+            .scaledFont(for: base, compatibleWith: UITraitCollection(preferredContentSizeCategory: categoria))
+        let larga: CGFloat = titulos.map { (t: String) -> CGFloat in
+            (t as NSString).size(withAttributes: [NSAttributedString.Key.font: letra]).width
+        }.max() ?? 0
+        return escala(larga: larga, libre: libre)
+    }
+
+    static func escala(larga: CGFloat, libre: CGFloat) -> CGFloat {
+        guard libre > 0, larga > libre else { return 1 }
+        return max(0.7, libre / larga)
     }
 }
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -58,6 +59,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.BarrasDeLaVentanaDeHoja
@@ -99,7 +102,8 @@ internal fun BoxScope.V4DesvanecidoAbajo(fondo: Color) {
 
 /**
  * Barra inferior flotante: 16 dp de margen, 68 de alto, esquinas de 34, vidrio y filo de 1 px. La cápsula activa es negra con
- * glifo y texto champaña (en Noche, champaña con texto negro). Con letra enorme la etiqueta no pasa de 1.3 y nunca se parte.
+ * glifo y texto champaña (en Noche, champaña con texto negro). Con letra enorme la etiqueta no pasa de 1.3 y nunca se parte; si la
+ * más larga no cabe en su cápsula, bajan todas igual.
  */
 @Composable
 fun V4BarraInferior(
@@ -111,7 +115,17 @@ fun V4BarraInferior(
     val c = LocalV4.current
     val forma = RoundedCornerShape(34.dp)
     ConLetraAcotada {
-        Box(modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp)) {
+        val medidor = rememberTextMeasurer()
+        val densidad = LocalDensity.current
+        BoxWithConstraints(modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp)) {
+            val aire = if (densidad.fontScale > 1f) 7.dp else 4.dp
+            val hueco = maxWidth
+            val escala = remember(pestanas.map { it.etiqueta }, hueco, densidad) {
+                val n = pestanas.size.coerceAtLeast(1)
+                val libre = with(densidad) { ((hueco - 12.dp - 4.dp * (n - 1)) / n - aire * 2).toPx() }
+                val larga = pestanas.maxOfOrNull { medidor.measure(it.etiqueta, V4Letra.Tab, maxLines = 1, density = densidad).size.width } ?: 0
+                if (larga > libre) (libre / larga).coerceIn(0.7f, 1f) else 1f
+            }
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -165,7 +179,7 @@ fun V4BarraInferior(
                             }
                         }
                         Spacer(Modifier.height(3.dp))
-                        mx.boletera.mobile.ui.comun.TextoQueSeEncoge(p.etiqueta, V4Letra.Tab, letra)
+                        mx.boletera.mobile.ui.comun.TextoQueSeEncoge(p.etiqueta, V4Letra.Tab.copy(fontSize = V4Letra.Tab.fontSize * escala), letra)
                     }
                 }
             }

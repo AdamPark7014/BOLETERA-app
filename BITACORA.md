@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 12:03 UTC · claude-code (hilo de la app móvil) · App con letra grande: barra de abajo y boleto
+
+- **Fecha y recinto en su renglón:** visto en capturas de iPhone (52499403915, 52499410947) y Android (52500748261, 52500754830).
+- **Barra de abajo:** en Android la cápsula recortaba «Reportes»; en iPhone los nombres salían de distinto tamaño. Si el más largo no cabe, ahora bajan todos igual (`V4Barra.kt`, `V4BarraInferior.swift`).
+- **Boleto en iPhone:** «Listo para entrar, con o sin señal» salía cortado; ahora usa dos renglones. La fecha empieza con mayúscula.
+- **Android:** el mismo acomodo de renglones en la ficha del evento, la tarjeta del boleto de Inicio y «Desde tu asiento».
+- **Verificación:** compila y pasa pruebas (Android 52510538783, iPhone 52511377381). Falta verlo en capturas.
+- **Paridad:** Web y API no aplican · Android e iOS hechos, por retratar.
+
 ## 29-12-2026 — Tienda grande y sistema único: duodécima vuelta (apagados, sin publicar)
 
 - Código en `aedf17bf`. Compra: los tres pasos (Lugares, Pago, Boletos) se ven desde elegir lugares; en teléfono y tableta van

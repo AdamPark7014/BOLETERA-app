@@ -309,7 +309,7 @@ internal fun V4BoletoEnInicio(
         Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (cuando.isNotEmpty()) V4Renglones(cuando, V4Oro.C300, V4Letra.LabelStrong)
             Text(p.titulo, color = Color.White, style = V4Letra.FigS, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(detalle, color = Color.White.copy(alpha = 0.78f), style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            V4Renglones(detalle, Color.White.copy(alpha = 0.78f), V4Letra.Meta)
         }
         Canvas(Modifier.width(1.5.dp).fillMaxHeight().padding(vertical = 14.dp)) {
             drawLine(

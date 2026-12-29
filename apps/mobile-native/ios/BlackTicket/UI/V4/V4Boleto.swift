@@ -219,6 +219,7 @@ struct V4BoletoCodigo: View {
                 .foregroundStyle(sincronizada ? Color.white : c.warn)
                 .v4Lineas(2)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
@@ -354,7 +355,8 @@ struct V4BoletoTarjeta: View {
     /// La foto del evento a todo lo ancho, con el nombre, cuándo y dónde sobre su parte de abajo, que se funde con el negro del boleto.
     private var portada: some View {
         let partes: (principal: String, secundario: String?) = V4EventoLogica.partirTitulo(datos.titulo)
-        let donde: String = [datos.fecha, datos.recinto ?? ""].filter { (t: String) -> Bool in !t.isEmpty }.joined(separator: " · ")
+        let fecha: String = datos.fecha.prefix(1).uppercased() + String(datos.fecha.dropFirst())
+        let donde: String = [fecha, datos.recinto ?? ""].filter { (t: String) -> Bool in !t.isEmpty }.joined(separator: " · ")
         return VStack(alignment: .leading, spacing: V4Espacio.s1) {
             Spacer(minLength: 96)
             V4TextoSinCortes(partes.principal, rol: V4Rol.titulo, maxLineas: 3, minimo: 0.5)

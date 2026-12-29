@@ -410,8 +410,8 @@ internal fun V4CabeceraDeEvento(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() },
                 )
-                if (cuando.isNotBlank()) Text(v4SinPartirTramos(cuando), color = Color.White.copy(alpha = 0.92f), style = V4Letra.LabelStrong, maxLines = 3)
-                if (lugar.isNotBlank()) Text(v4SinPartirTramos(lugar), color = Color.White.copy(alpha = 0.78f), style = V4Letra.Label, maxLines = 3)
+                if (cuando.isNotBlank()) V4Renglones(cuando, Color.White.copy(alpha = 0.92f), V4Letra.LabelStrong)
+                if (lugar.isNotBlank()) V4Renglones(lugar, Color.White.copy(alpha = 0.78f), V4Letra.Label)
             }
         }
     }
