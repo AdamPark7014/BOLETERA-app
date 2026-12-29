@@ -368,7 +368,7 @@ struct V4BoletoTarjeta: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !donde.isEmpty {
-                Text(donde)
+                V4Renglones(linea: donde)
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(Color.white.opacity(0.82))
                     .v4Lineas(3)

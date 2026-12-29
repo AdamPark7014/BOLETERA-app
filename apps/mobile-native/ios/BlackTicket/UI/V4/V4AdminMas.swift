@@ -91,7 +91,7 @@ struct V4AdminMasView: View {
                     .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
                 if !linea.isEmpty {
-                    Text(linea).font(V4Rol.etiqueta.font).foregroundStyle(c.tx2).lineLimit(2)
+                    V4Renglones(linea: linea).font(V4Rol.etiqueta.font).foregroundStyle(c.tx2).lineLimit(2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

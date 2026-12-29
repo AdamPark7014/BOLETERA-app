@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 10:17 UTC · claude-code (hilo de la app móvil) · iPhone: la fecha baja con su hora y el recinto va aparte
+
+- **Vistos en capturas con la letra al máximo (52472003918, sobre 9b254810):** el mapa 3D con «Ocupación» ya se ve; «Dar el boleto», su QR y «Anular venta» abren; Puerta terminó completa.
+- **Renglones con «·»:** al no caber dejaban el punto colgando y la hora sola. `V4Renglones(linea:)` separa los datos y deja la hora con su día. Aplicado en Inicio (portada, tarjeta del boleto y lista), Boletos, el boleto abierto, Elegir lugares y Módulos.
+- **Verificación:** compila y pasa pruebas (52496159600). Falta verlo en capturas.
+- **Paridad:** Web y API no aplican · Android pendiente (mismo punto colgando con letra 2.0) · iOS hecho, por retratar.
+
 ## 29-12-2026 — Sistema único: undécima vuelta (apagado, sin publicar)
 
 - Código en `7b5e5003`. El ritmo dice «Va lento · debería llevar 62 %» en vez de «Vigilar · se esperaba». En Hoy, la gráfica

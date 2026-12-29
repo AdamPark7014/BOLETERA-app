@@ -462,6 +462,14 @@ final class V4SistemaTests: XCTestCase {
         XCTAssertEqual(V4MapaLogica.subtitulo(titulo: "", detalle: "Foro"), "Foro")
     }
 
+    func testAlPartirseElRenglonLaHoraVaConSuDia() {
+        XCTAssertEqual(V4Renglones.grupos("Mar 29 dic · 05:24 · Arena Ciudad"), ["Mar 29 dic · 05:24", "Arena Ciudad"])
+        XCTAssertEqual(V4Renglones.grupos("Gala en el Foro · Lun 18 ene · 20:00"), ["Gala en el Foro", "Lun 18 ene · 20:00"])
+        XCTAssertEqual(V4Renglones.grupos("Vie 12 feb · Arena Ciudad"), ["Vie 12 feb", "Arena Ciudad"])
+        XCTAssertEqual(V4Renglones.grupos("20:00"), ["20:00"])
+        XCTAssertEqual(V4Renglones.grupos(""), [])
+    }
+
     func testLaRampaDelPlanoVaDeLoOscuroAlClaroYSigueElMatizDelEvento() {
         let azul = V4Tinte.rampaDelPlano(matiz: 215)
         XCTAssertEqual(azul.count, 8)

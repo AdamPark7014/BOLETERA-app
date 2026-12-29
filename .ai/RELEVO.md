@@ -6,6 +6,7 @@
 > **29-12-2026 03:07 UTC (caja):** caja nueva con folios y datos sin partir en Buscar y Entregar; falta verla en fotos. Sin publicar.
 > **29-12-2026 02:56 UTC (caja):** iPhone, «Cobrado» y «Dar el boleto» con la letra al máximo, corregidos; falta verlos en fotos. Sin publicar.
 > **28-12-2026 20:22 UTC (caja):** publicada 473bce49; interruptores nuevos y cobro real apagados. Regreso: 6bd3dc0a. Lo posterior necesita otro sí de Adam.
+> **29-12 10:17 UTC · app móvil:** en iPhone, con letra grande, la fecha baja con su hora y el recinto va aparte; falta retratarlo y llevarlo a Android. La siguiente versión a TestFlight espera el sí de Adam.
 > **29-12 07:18 UTC · app móvil:** mapa 3D con «Ocupación» y letra al máximo corregido en iPhone; las capturas repiten la prueba que agote su tiempo; falta retratarlo. La siguiente versión a TestFlight espera el sí de Adam.
 > **28-12 02:20 UTC · app móvil:** «Código a mano» comprobado en iPhone; barra del boleto acotada con la letra al máximo, falta retratarla. La siguiente versión a TestFlight espera el sí de Adam.
 > **28-12 23:42 UTC · app móvil:** «Mapa en 3D» comprobado en Android y iPhone; espera el sí de Adam para TestFlight. «Código a mano» de Puerta corregido con la letra al máximo; falta retratarlo.

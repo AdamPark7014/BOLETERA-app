@@ -453,7 +453,7 @@ struct V4FilaEvento: View {
                 VStack(alignment: .leading, spacing: 2) {
                     V4TextoSinCortes(evento.title, rol: V4Rol.fuerte, maxLineas: Adaptable.esLetraGrande(tamanoDeLetra) ? 5 : 2)
                         .foregroundStyle(c.tx)
-                    Text(CompradorLogica.lineaTarjeta(evento))
+                    V4Renglones(linea: CompradorLogica.lineaTarjeta(evento))
                         .font(V4Rol.meta.font)
                         .foregroundStyle(c.tx3)
                         .v4Lineas(2)

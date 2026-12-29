@@ -127,11 +127,10 @@ struct V4MapaCabecera: View {
                     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                     .accessibilityAddTraits(.isHeader)
                 if !subtitulo.isEmpty {
-                    Text(subtitulo.sinPuntoAlInicio)
+                    V4Renglones(linea: subtitulo)
                         .font(V4Rol.cuerpo.font)
                         .foregroundStyle(c.tx2)
                         .v4Lineas(1)
-                        .accessibilityLabel(subtitulo)
                         // Más grande que esto, la hora se cortaba («20…») y el recinto perdía otro renglón.
                         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         .fixedSize(horizontal: false, vertical: true)

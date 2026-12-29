@@ -372,19 +372,56 @@ struct V4Renglones: View {
         self.centrado = centrado
     }
 
+    /// Un renglón ya armado («Mar 29 dic · 05:24 · Arena Ciudad»): si no cabe, la hora baja con su día y el recinto va aparte.
+    init(linea: String, centrado: Bool = false) {
+        self.init(V4Renglones.grupos(linea), centrado: centrado)
+    }
+
+    /// Parte por «·» y deja la hora pegada a lo que lleva antes.
+    static func grupos(_ linea: String) -> [String] {
+        var salida: [String] = []
+        for pieza: String in linea.components(separatedBy: " · ") where !pieza.isEmpty {
+            let esHora: Bool = pieza.range(of: #"^\d{1,2}:\d{2}( h)?$"#, options: .regularExpression) != nil
+            if esHora, let anterior: String = salida.last {
+                salida[salida.count - 1] = anterior + " · " + pieza
+            } else {
+                salida.append(pieza)
+            }
+        }
+        return salida
+    }
+
     var body: some View {
         let junto: String = partes.joined(separator: " · ")
         ViewThatFits(in: .horizontal) {
             Text(junto).lineLimit(1)
             VStack(alignment: centrado ? .center : .leading, spacing: 0) {
                 ForEach(Array(partes.enumerated()), id: \.offset) { (_: Int, parte: String) in
-                    Text(parte).fixedSize(horizontal: false, vertical: true)
+                    renglon(parte)
                 }
             }
         }
         .multilineTextAlignment(centrado ? .center : .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(junto)
+    }
+
+    /// Un dato en su renglón. Si trae la hora y ni así cabe, la hora baja sola pero sin dejar el «·» colgando arriba.
+    @ViewBuilder
+    private func renglon(_ parte: String) -> some View {
+        let piezas: [String] = parte.components(separatedBy: " · ")
+        if piezas.count > 1 {
+            ViewThatFits(in: .horizontal) {
+                Text(parte).lineLimit(1)
+                VStack(alignment: centrado ? .center : .leading, spacing: 0) {
+                    ForEach(Array(piezas.enumerated()), id: \.offset) { (_: Int, pieza: String) in
+                        Text(pieza).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        } else {
+            Text(parte).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 

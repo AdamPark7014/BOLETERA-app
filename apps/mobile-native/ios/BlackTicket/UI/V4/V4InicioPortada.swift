@@ -219,7 +219,7 @@ private struct V4LaminaDePortada: View {
                         .minimumScaleFactor(0.7)
                         .multilineTextAlignment(.leading)
                     if !cuando.isEmpty {
-                        Text(cuando)
+                        V4Renglones(linea: cuando)
                             .font(V4Rol.cuerpo.font)
                             .foregroundStyle(Color.white.opacity(0.87))
                             .lineLimit(2)
@@ -401,7 +401,7 @@ struct V4BoletoEnInicio: View {
                     .padding(.leading, V4Espacio.s3)
                 VStack(alignment: .leading, spacing: 2) {
                     if !cuando.isEmpty {
-                        Text(cuando)
+                        V4Renglones(linea: cuando)
                             .font(Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline))
                             .foregroundStyle(V4Oro.c300)
                             .lineLimit(2)
