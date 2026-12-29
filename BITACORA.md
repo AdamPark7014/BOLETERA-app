@@ -3,6 +3,19 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 — Tienda grande y sistema único: novena vuelta (apagados, sin publicar)
+
+- Código en `d93531ac`. Calificación de dos revisores nuevos antes de estos arreglos: tienda 7.3 y panel 6.7 en teléfono y
+  tableta; tienda 7.1 y panel 6.6 en laptop y monitor.
+- Panel: Ventas con cifras en una franja y tabla también en tableta; las pestañas de cada módulo ya salen en el teléfono;
+  el calendario abre en el mes que viene durante la última semana; el aviso de «pagó y no recibió boletos» dice el porqué
+  que ya daba la API y, si su lugar ya se vendió, «Reembolsar» es el botón principal.
+- Tienda: «Ver desde aquí» va dentro de la tarjeta del total en el teléfono; zonas y precios de menor a mayor; el
+  «Desde» avisa si es de visibilidad limitada; un solo nombre, «Elegir lugares»; la imagen 3D de la ficha va en dorado
+  para no contradecir los colores de la lista.
+- Verificado: tipos, panel 272 y tienda 300 pruebas, fotos a 390, 820, 1366 y 1920. CI y Táctil de `11100541` en verde.
+- Sigue: Analítica repite Reportes, encabezados y periodos distintos entre pantallas, página de pago.
+
 ## 29-12-2026 — Tienda grande y sistema único: octava vuelta (apagados, sin publicar)
 
 - Tienda: al acercar el plano sale uno chico con el escenario y el recuadro de lo que se ve; tocarlo regresa al recinto
