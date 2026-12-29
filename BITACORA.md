@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 13:36 UTC · claude-code · Decimotercera vuelta de tienda y panel nuevos (apagados)
+
+- **Tienda (7a4a3d18):** la página del evento abre en el plano con el color de cada precio y un solo «Ver en 3D». Los nombres de sección se escriben solo donde caben enteros, en uno a tres renglones (`lib/tienda/rotulo.ts`). Si una zona tiene varios precios, la leyenda dice qué secciones son. En Pagar: «Hasta 12 h para pagar».
+- **Panel:** en teléfono, las otras pantallas del módulo salen en un menú («7 pantallas») y ya no como palabras cortadas. Reembolsos cuenta las vencidas y el botón dice «Ya se devolvió». Un evento sin ventas que ya debía llevar la mitad y es esta semana sale en rojo. El calendario separa los cancelados. Clientes aclara que el promedio no cuenta taquilla. Ventas y Eventos: «Buscar en todo».
+- **Promotor:** tarjeta «Lo que sigue» con lo que falta por vender, a cuánto llega a su ritmo, y «Copiar enlace».
+- **También con el diseño nuevo apagado:** el aviso «Tu sesión termina» sube 20 px en teléfono para no pisar la barra.
+- **Calificación de dos revisores nuevos, antes de estas correcciones:** tienda 7.3 y 7.6; panel 7.5 y 6.9. No es 10: no se publica ni se enciende.
+- **Verificación:** 277 pruebas del panel y 304 de la tienda, tipos y formato; fotos a 390 y 1366, y promotor también en oscuro.
+- **Pendiente:** menos controles al elegir lugar en teléfono, fotos de Buscar recortadas, leyenda que tapa butacas en 3D, Liquidaciones sin desglose y encabezados distintos entre módulos.
+- **Paridad:** Web hecho · API no aplica · Android e iOS: pendiente llevar secciones por precio y «Lo que sigue» (los ve el hilo de la app).
+
 ## 29-12-2026 12:03 UTC · claude-code (hilo de la app móvil) · App con letra grande: barra de abajo y boleto
 
 - **Fecha y recinto en su renglón:** visto en capturas de iPhone (52499403915, 52499410947) y Android (52500748261, 52500754830).
