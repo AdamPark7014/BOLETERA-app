@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Campo, comun as c } from '@/components/inicio/Campo';
@@ -13,6 +13,15 @@ import { BotonesSocial } from './BotonesSocial';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
+/** Por qué se pide entrar, cuando se llega aquí desde otra pantalla. */
+function motivoDe(destino: string | null): string | null {
+  if (!destino) return null;
+  if (destino.startsWith('/cuenta')) return 'Tus boletos y su QR están en tu cuenta.';
+  if (destino.startsWith('/') && !destino.startsWith('//'))
+    return 'Al entrar te regresamos a donde estabas.';
+  return null;
+}
+
 function nextTarget(): string {
   if (typeof window === 'undefined') return '/cuenta';
   const next = new URLSearchParams(window.location.search).get('next');
@@ -24,6 +33,10 @@ export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [withCode, setWithCode] = useState(false);
+  const [motivo, setMotivo] = useState<string | null>(null);
+  useEffect(() => {
+    setMotivo(motivoDe(new URLSearchParams(window.location.search).get('next')));
+  }, []);
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -104,6 +117,7 @@ export default function LoginPage() {
     <section className={own.lgF}>
       <div className={own.lgIn}>
         <h1>{mode === 'login' ? 'Entrar' : 'Crear cuenta'}</h1>
+        {motivo ? <p className={own.motivo}>{motivo}</p> : null}
         {withCode && mode === 'login' ? (
           <CodeLogin
             initialEmail={email}

@@ -1556,6 +1556,7 @@ function CheckoutForm() {
                       variante="card"
                       respaldo={eventImage}
                       alt=""
+                      prioridad
                       sizes="(max-width: 1100px) 100vw, 420px"
                       sizesRespaldo="(max-width: 1100px) 250vw, 1000px"
                     />

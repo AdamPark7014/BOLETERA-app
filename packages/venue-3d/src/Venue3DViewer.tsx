@@ -675,7 +675,8 @@ function EgressPathOverlays({
 
 /** Labels live in the HUD legend — avoid overlapping floating text on seats. */
 /** Alfiler dorado con palomita, dibujado plano: sin luz propia, para que el brillo de la escena no lo vuelva un foco. */
-function texturaAlfiler(): THREE.CanvasTexture {
+/** Con varias butacas juntas el alfiler dice cuántas; con una, la palomita. */
+function texturaAlfiler(cuantas: number): THREE.CanvasTexture {
   const lienzo = document.createElement('canvas');
   lienzo.width = 192;
   lienzo.height = 240;
@@ -694,13 +695,21 @@ function texturaAlfiler(): THREE.CanvasTexture {
     g.lineWidth = 10;
     g.strokeStyle = '#14100a';
     g.stroke();
-    g.beginPath();
-    g.moveTo(62, 94);
-    g.lineTo(86, 118);
-    g.lineTo(130, 70);
-    g.lineCap = 'round';
-    g.lineWidth = 17;
-    g.stroke();
+    if (cuantas > 1) {
+      g.fillStyle = '#14100a';
+      g.font = `800 ${cuantas > 9 ? 78 : 96}px system-ui, sans-serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(String(cuantas), 96, 97);
+    } else {
+      g.beginPath();
+      g.moveTo(62, 94);
+      g.lineTo(86, 118);
+      g.lineTo(130, 70);
+      g.lineCap = 'round';
+      g.lineWidth = 17;
+      g.stroke();
+    }
   }
   const textura = new THREE.CanvasTexture(lienzo);
   textura.colorSpace = THREE.SRGBColorSpace;
@@ -708,7 +717,7 @@ function texturaAlfiler(): THREE.CanvasTexture {
 }
 
 /** Alto del alfiler en pixeles de pantalla: siempre el mismo, de lejos y de cerca. */
-const ALFILER_PX = 46;
+const ALFILER_PX = 56;
 
 /** Un alfiler por grupo de lugares juntos, siempre al mismo tamaño en pantalla y por encima de todo. */
 function AlfileresDeLugar({ seats, k }: { seats: LaidOutSeat[]; k: number }) {
@@ -727,24 +736,30 @@ function AlfileresDeLugar({ seats, k }: { seats: LaidOutSeat[]; k: number }) {
     }
     return lista;
   }, [seats, k]);
-  const material = useMemo(
+  const cuantas = grupos.map((g) => g.n).join(',');
+  const materiales = useMemo(
     () =>
-      new THREE.SpriteMaterial({
-        map: texturaAlfiler(),
-        transparent: true,
-        depthTest: false,
-        depthWrite: false,
-        toneMapped: false,
-        fog: false,
-      }),
-    []
+      cuantas.split(',').map(
+        (n) =>
+          new THREE.SpriteMaterial({
+            map: texturaAlfiler(Number(n)),
+            transparent: true,
+            depthTest: false,
+            depthWrite: false,
+            toneMapped: false,
+            fog: false,
+          })
+      ),
+    [cuantas]
   );
   useEffect(
     () => () => {
-      material.map?.dispose();
-      material.dispose();
+      for (const m of materiales) {
+        m.map?.dispose();
+        m.dispose();
+      }
     },
-    [material]
+    [materiales]
   );
   const grupo = useRef<THREE.Group>(null);
   useFrame(({ camera, size }) => {
@@ -761,7 +776,7 @@ function AlfileresDeLugar({ seats, k }: { seats: LaidOutSeat[]; k: number }) {
       {grupos.map((g, i) => (
         <sprite
           key={i}
-          material={material}
+          material={materiales[i]}
           center={[0.5, 0]}
           position={[g.x, g.y + 0.4 * k, g.z]}
           renderOrder={30}

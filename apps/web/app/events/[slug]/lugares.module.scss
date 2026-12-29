@@ -2255,9 +2255,12 @@ button.inmCtl,
   }
 
   b {
-    margin-left: auto;
-    padding-left: 12px;
+    min-width: 76px;
     font-weight: 650;
+  }
+
+  span {
+    color: rgb(255 255 255 / 78%);
   }
 
   i {
@@ -2389,6 +2392,11 @@ button.inmCtl,
       flex: none;
     }
 
+    // «Zonas» ya las trae con su precio; la fila de niveles dejaba fuera la elegida y apretaba la entrada al plano.
+    .inm .escena[data-vista='plano'] :global([class*='__sections']) {
+      display: none;
+    }
+
     .inmEv p {
       white-space: nowrap;
     }
@@ -2399,7 +2407,7 @@ button.inmCtl,
     }
 
     .inm:has(.escena[data-vista='plano']) .inmPrecios {
-      top: 214px;
+      top: 160px;
       right: 16px;
       bottom: auto;
       display: flex;
@@ -2414,6 +2422,7 @@ button.inmCtl,
 
       b {
         margin: 0;
+        min-width: 0;
         padding: 0;
       }
 

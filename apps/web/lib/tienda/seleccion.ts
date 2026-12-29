@@ -39,9 +39,12 @@ export function textoContinuar(p: {
   hayZona: boolean;
   cantidad: number;
   calculando: boolean;
+  /** Se cambió la cantidad y todavía se piden los lugares. */
+  buscando?: boolean;
 }): string {
   if (p.apartando) return 'Apartando…';
   if (p.avisoSinJuntos) return 'Revisa el aviso';
+  if (p.buscando) return 'Buscando lugares…';
   if (p.modo === 'map') {
     if (p.asientos < 1) return 'Elige tus asientos';
   } else if (!p.hayZona) {

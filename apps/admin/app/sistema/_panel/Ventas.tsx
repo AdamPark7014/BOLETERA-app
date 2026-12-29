@@ -267,7 +267,21 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
               </Link>
             ) : undefined
           }
-          acciones={acciones}
+          acciones={
+            <>
+              {acciones}
+              <button
+                type="button"
+                className="circ solo-ancho"
+                aria-label="Buscar en todo el panel"
+                title="Buscar en todo el panel (Ctrl+K)"
+                aria-haspopup="dialog"
+                onClick={panel.buscar}
+              >
+                <Glifo nombre="magnifying-glass" tam={20} />
+              </button>
+            </>
+          }
         />
       )}
       {panel.sinRed}

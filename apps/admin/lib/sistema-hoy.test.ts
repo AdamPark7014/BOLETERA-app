@@ -186,6 +186,9 @@ test('el avance del evento usa los cortes del API', () => {
   assert.equal(con(-0.3, cuatroDias), 'Vigilar');
   assert.equal(con(-0.2), 'Vigilar');
   assert.equal(con(0.02), 'Al corriente');
+  // 15 % vendido contra 23 % esperado no es «al corriente»; 45 % contra 50 % sí.
+  assert.equal(ritmoDe({ paceDelta: -0.08, expectedPace: 0.23 }, true, e, AHORA).texto, 'Vigilar');
+  assert.equal(con(-0.05), 'Al corriente');
   assert.equal(con(0.08), 'Adelantado');
   assert.equal(ritmoDe(undefined, false, e, AHORA).texto, 'Sin publicar');
 });

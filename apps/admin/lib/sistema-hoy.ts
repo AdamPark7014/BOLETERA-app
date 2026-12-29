@@ -429,7 +429,9 @@ export function ritmoDe(
   const desvio = Math.round(fila.paceDelta * 100);
   if ((desvio <= -30 && dias <= DIAS_URGENTE) || (desvio <= -50 && dias <= DIAS_CERCA))
     return { texto: 'Urge vender', tono: 'bad', esperado };
-  if (desvio <= -10) return { texto: 'Vigilar', tono: 'warn', esperado };
+  // Al principio de la venta diez puntos son demasiados: llevar 15 % de un 23 % esperado ya es ir atrás.
+  const muyAtras = desvio <= -5 && desvio <= -esperado * 0.25;
+  if (desvio <= -10 || muyAtras) return { texto: 'Vigilar', tono: 'warn', esperado };
   if (desvio >= 5) return { texto: 'Adelantado', tono: 'ok', esperado };
   return { texto: 'Al corriente', tono: 'info', esperado };
 }

@@ -713,7 +713,10 @@ export function SeatMapViewer({
                 : formatPrice(price)
               : `${stat.free} libres`
             : estado === 'pendiente'
-              ? 'Cargando…'
+              ? // En grande lo dice el aviso de arriba; repetido en cada sección parecía una falla.
+                grande
+                ? ''
+                : 'Cargando…'
               : 'Agotada',
         // Trama diagonal además del color: el «agotado» no puede depender solo
         // del tono (WCAG 1.4.1).

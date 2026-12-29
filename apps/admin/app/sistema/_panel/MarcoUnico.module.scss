@@ -293,7 +293,13 @@
 
 @media (min-width: 1200px) and (pointer: fine) {
   .barra[data-sola] {
-    @include junto-al-titulo(60px, 14px, 36px);
+    @include junto-al-titulo(60px, 24px, 36px);
+
+    // Al mismo alto que los demás botones del título; ya con la barra puesta, vuelve a su centro.
+    &:not(:has(.tituloOn)) > button {
+      position: relative;
+      top: 11px;
+    }
   }
 }
 
@@ -352,7 +358,8 @@
   .barra,
   .pagina {
     width: 100%;
-    max-width: 1320px;
+    // Lo mismo que mide el contenido de Hoy, Eventos y Ventas: al cambiar de módulo nada salta de ancho.
+    max-width: 1256px;
     margin-inline: auto;
   }
 

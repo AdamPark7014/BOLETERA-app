@@ -1022,6 +1022,7 @@ export function EventPurchaseClient({
     hayZona: Boolean(focusedOffer),
     cantidad: qty,
     calculando: pricingLoading,
+    buscando: proponiendo,
   });
   const apart = () => (buyMode === 'map' ? void checkoutMap() : void checkoutBestOrGa());
   const payDisabled =
@@ -1920,13 +1921,14 @@ export function EventPurchaseClient({
             >
               {leyenda.map((e) => (
                 <li key={e.precio}>
+                  {/* El color es del precio, no de la zona: primero el precio y luego dónde se consigue. */}
                   <i style={{ background: e.color }} aria-hidden="true" />
+                  <b>{formatTicketAmount(e.precio)}</b>
                   <span>
                     {zonasDelPrecio(
                       offers.filter((o) => offerPrice(o) === e.precio).map((o) => o.name || o.zone)
                     )}
                   </span>
-                  <b>{formatTicketAmount(e.precio)}</b>
                 </li>
               ))}
             </ul>

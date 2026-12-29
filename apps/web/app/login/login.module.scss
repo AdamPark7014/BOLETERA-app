@@ -441,3 +441,19 @@
     }
   }
 }
+
+.motivo {
+  margin: -20px 0 28px;
+  color: var(--bt-tx-2, #aaa498);
+  font-size: 16px;
+  line-height: 1.4;
+
+  @media (max-width: 1100px) {
+    margin: -8px 0 20px;
+  }
+}
+
+// Solo con la tienda nueva encendida: la de siempre se queda igual.
+:global(html:not([data-tienda='grande'])) .motivo {
+  display: none;
+}

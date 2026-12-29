@@ -169,7 +169,25 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
 
   return (
     <>
-      <Cabecera titulo="Eventos" sub={sub} acciones={crear} />
+      <Cabecera
+        titulo="Eventos"
+        sub={sub}
+        acciones={
+          <>
+            {crear}
+            <button
+              type="button"
+              className="circ solo-ancho"
+              aria-label="Buscar en todo el panel"
+              title="Buscar en todo el panel (Ctrl+K)"
+              aria-haspopup="dialog"
+              onClick={panel.buscar}
+            >
+              <Glifo nombre="magnifying-glass" tam={20} />
+            </button>
+          </>
+        }
+      />
       {panel.sinRed}
       {eventos.data && eventos.data.length > 0 ? (
         <label className="busca">
