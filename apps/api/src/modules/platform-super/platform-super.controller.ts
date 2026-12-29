@@ -49,6 +49,15 @@ export class PlatformSuperController {
     };
   }
 
+  @Get('primera-venta')
+  @Roles('SUPER_ADMIN')
+  @ApiOperation({
+    summary: 'Qué le falta al servidor para la primera venta real (solo lectura, sin llaves)',
+  })
+  primeraVenta() {
+    return this.platformSuper.primeraVenta();
+  }
+
   @Get('search')
   @Roles('SUPER_ADMIN')
   @ApiOperation({

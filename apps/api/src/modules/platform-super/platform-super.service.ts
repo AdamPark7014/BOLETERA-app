@@ -2,6 +2,7 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { OrgType, Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { REAL_EVENT } from '../../common/sample-event';
+import { revisarPrimeraVenta } from './primera-venta';
 
 const DEFAULT_SEARCH_LIMIT = 5;
 const MAX_SEARCH_LIMIT = 20;
@@ -34,6 +35,18 @@ export type PlatformSuperSearchGroup = {
 @Injectable()
 export class PlatformSuperService {
   constructor(private prisma: PrismaService) {}
+
+  /** Qué le falta al servidor para la primera venta real. Solo lectura; nunca devuelve llaves. */
+  async primeraVenta() {
+    const conciliacion = await this.prisma.automationJob.findUnique({
+      where: { name: 'reconcile-spei' },
+      select: { enabled: true, intervalSeconds: true, lastOkAt: true, lastError: true },
+    });
+    return {
+      generadoEn: new Date().toISOString(),
+      ...revisarPrimeraVenta(process.env, conciliacion),
+    };
+  }
 
   private startOfToday() {
     const today = new Date();

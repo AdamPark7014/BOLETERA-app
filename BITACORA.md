@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026, 13:25 (México) · claude-code (primera venta real) · Revisión de solo lectura antes de la primera venta (en main, sin publicar)
+
+- **Pedido:** Adam (29-12, 12:16): «Pues ejecuta todo porfa», sobre poner la primera venta real como meta. Y 12:52: «Corta tu server y continúa trabajando sin server porfa»: este bloque no levantó ningún servidor local.
+- **Qué hay:** `GET platform/super/primera-venta` (solo SUPER_ADMIN). Dice punto por punto si el servidor está listo para cobrar de verdad: llaves de la pasarela (solo si están, nunca su valor), cobro real encendido, dirección pública, conciliación corriendo hace menos de 10 min (latido de `reconcile-spei`), correo, modo producción y avisos de fallas. Lógica pura en `apps/api/src/modules/platform-super/primera-venta.ts`.
+- **No cambia nada:** no cobra, no llama a la pasarela, sin migración. El cobro real sigue apagado; encenderlo lo decide Adam.
+- **Verificado:** jest del módulo 7 de 7; tsc 0; eslint 0. No se probó con el servidor en marcha.
+- **Lista para Adam** (lo que solo él puede dar o hacer) fuera del repo: `C:\dev\.ai\conversaciones\black-ticket\PRIMERA-VENTA-REAL.md`.
+- **Pendiente:** pantalla en el panel para esta revisión; la venta de 10 pesos y su devolución, que esperan a Adam.
+- **Paridad:** API hecho. Web, Android e iOS no aplica (sin pantallas).
+
 ## 29-12-2026 (México) · claude-code · Compra: 3D, pago y liga privada para ver la tienda nueva (en main, sin publicar, apagado)
 
 - **Pedido:** Adam (29-12): «Pues ejecuta todo porfa», en respuesta a enfocarse en la primera venta real y en cinco recorridos. Se empezó por la compra. Después: «Corta tu server y continúa trabajando sin server porfa»: se hizo sin servidores locales.
