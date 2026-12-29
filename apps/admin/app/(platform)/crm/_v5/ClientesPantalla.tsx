@@ -186,7 +186,7 @@ function Contenido({
   }
 
   const queHacer = (
-    <Tarjeta titulo="Qué hacer" plana>
+    <Tarjeta titulo={nuevo ? undefined : 'Qué hacer'} etiqueta="Qué hacer" plana>
       {tareas.length === 0 ? (
         <V4State icon="check-circle" title="Nada urgente por ahora">
           Cuando haya clientes por reactivar o con riesgo, aparecerán aquí.
@@ -330,6 +330,7 @@ function Contenido({
         </Tarjeta>
       ) : nuevo ? (
         <div className={s.clientes}>
+          {tareas.length ? <div className={s.primero}>{queHacer}</div> : null}
           <Cartera
             token={token}
             segmento={segmento}
@@ -337,10 +338,7 @@ function Contenido({
             porPagina={10}
             segmentos={resumen}
           />
-          <div className={s.lado}>
-            {tareas.length ? queHacer : null}
-            {mejores}
-          </div>
+          <div className={s.lado}>{mejores}</div>
         </div>
       ) : (
         <>
@@ -681,7 +679,16 @@ function Cartera({
                             abrir(c);
                           }}
                         >
-                          <Persona nombre={c.nombre} apoyo={<Correo texto={c.email} />} size={32} />
+                          <Persona
+                            // «Taquilla» es lo que se guarda cuando el cajero no pidió el nombre: no es una persona.
+                            nombre={
+                              segmentos && c.nombre === 'Taquilla'
+                                ? c.email.split('@')[0]!
+                                : c.nombre
+                            }
+                            apoyo={<Correo texto={c.email} />}
+                            size={32}
+                          />
                         </button>
                       </td>
                       <td className={s.celdaMeta}>

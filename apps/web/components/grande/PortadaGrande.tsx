@@ -29,6 +29,9 @@ import {
 } from './Secciones';
 import { Semana } from './Semana';
 
+/** Más destacados tapan la foto con sus tarjetas; los demás salen en las secciones de abajo. */
+const EN_HEROE = 4;
+
 function diapositiva(d: Destacada): Diapositiva {
   const cat = categoriaDe(d.clave);
   const titulo = [d.titulo.primero, d.titulo.grande].filter(Boolean).join(' ');
@@ -42,6 +45,7 @@ function diapositiva(d: Destacada): Diapositiva {
     icono: cat.icono,
     color: colorDe(d.clave),
     fechas: d.cuando,
+    variasFechas: d.fechas > 1,
     lugar: d.lugar,
     corto: [cat.uno, d.fecha.dia + ' ' + d.fecha.mes].join(' · '),
     precio: d.precio,
@@ -147,7 +151,7 @@ export function PortadaGrande({
           </p>
         ) : null}
         {p.hero.length ? (
-          <Heroe diapositivas={p.hero.map(diapositiva)} />
+          <Heroe diapositivas={p.hero.slice(0, EN_HEROE).map(diapositiva)} />
         ) : (
           <section className="w" style={{ paddingTop: 160 }}>
             <h1>Pronto habrá eventos</h1>

@@ -1879,6 +1879,14 @@ export function EventPurchaseClient({
                   <span className={l.inmRecinto}>{fechaFila ? ` · ${venueName}` : venueName}</span>
                 ) : null}
               </p>
+              {grande ? (
+                <div className={l.inmPaso} role="img" aria-label="Paso 1 de 3: elige tus lugares">
+                  <i data-on="" />
+                  <i />
+                  <i />
+                  <span>Paso 1 de 3</span>
+                </div>
+              ) : null}
             </div>
             <div className={l.inmSeg} role="group" aria-label="Vista del recinto">
               <button type="button" aria-pressed={!view3d} onClick={() => setView3d(false)}>

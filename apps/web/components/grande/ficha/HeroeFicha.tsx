@@ -121,7 +121,9 @@ export function HeroeFicha({
                     Desde <b>{desde}</b>
                     <small>
                       Precio final, con cargos e IVA
-                      {limitada ? <span>Con visibilidad limitada</span> : null}
+                      {limitada ? (
+                        <span>Ese precio es de lugares con visibilidad limitada</span>
+                      ) : null}
                     </small>
                   </p>
                 ) : null}

@@ -147,6 +147,33 @@ function Contenido({
     };
   }, [nuevo, token]);
 
+  // Panel nuevo: qué hay por liquidar en el mes elegido. Un mes sin ventas ni devoluciones no se genera.
+  const [delMes, setDelMes] = useState<{ mes: string; ordenes: number; neto: number } | null>(null);
+  useEffect(() => {
+    if (!nuevo || !puedeLiquidar || !token) return;
+    let vivo = true;
+    const [anio, n] = mes.split('-').map(Number) as [number, number];
+    const mm = String(n).padStart(2, '0');
+    const fin = new Date(Date.UTC(anio, n, 0)).getUTCDate();
+    adminApi<unknown>(
+      `/admin/reports/sales-daily?from=${anio}-${mm}-01&to=${anio}-${mm}-${fin}`,
+      token,
+      { silent: true }
+    )
+      .then((raw) => {
+        const venta = leerVentaPorDia(raw);
+        const neto = venta ? importe(venta.totals.net) : null;
+        if (vivo && venta && neto != null) setDelMes({ mes, ordenes: venta.totals.orders, neto });
+      })
+      // Sin el dato se puede generar igual: el servidor decide.
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [nuevo, puedeLiquidar, token, mes]);
+  const resumenMes = delMes?.mes === mes ? delMes : null;
+  const mesVacio = resumenMes != null && resumenMes.ordenes === 0 && resumenMes.neto === 0;
+
   async function accion(l: Liquidacion, tipo: 'process' | 'complete') {
     if (ocupada) return;
     const referencia = (referencias[l.id] ?? l.referencia ?? '').trim();
@@ -201,10 +228,13 @@ function Contenido({
         titulo="Liquidaciones"
         subtitulo="Una liquidación por mes cerrado: bruto, comisión y neto a transferir."
       >
-        <span className={s.avisoAuto}>
-          <V4Icon name="bell" size={16} />
-          Aviso automático <strong>Apagado</strong>
-        </span>
+        {/* Parecía un interruptor y no lo es: en el panel nuevo no sale. */}
+        {nuevo ? null : (
+          <span className={s.avisoAuto}>
+            <V4Icon name="bell" size={16} />
+            Aviso automático <strong>Apagado</strong>
+          </span>
+        )}
       </ListaCabecera>
       {r.variasMonedas ? (
         <Aviso tono="atencion">
@@ -294,14 +324,27 @@ function Contenido({
               </select>
             </label>
             <V4Button
-              variant={nuevo && !faltaCuenta ? 'primary' : 'secondary'}
-              disabled={ocupada === 'generar'}
+              variant={nuevo && !faltaCuenta && !mesVacio ? 'primary' : 'secondary'}
+              disabled={ocupada === 'generar' || mesVacio}
               onClick={() => void generar()}
             >
               <V4Icon name="receipt" size={18} />
               {ocupada === 'generar' ? 'Generando' : 'Generar liquidación'}
             </V4Button>
           </div>
+          {resumenMes ? (
+            <p className={s.delMes} role="status">
+              {mesVacio ? (
+                'Ese mes no tuvo ventas: no hay nada que liquidar.'
+              ) : (
+                <>
+                  Por liquidar: <strong>{pesos(resumenMes.neto)}</strong> de{' '}
+                  {resumenMes.ordenes.toLocaleString('es-MX')}{' '}
+                  {resumenMes.ordenes === 1 ? 'venta' : 'ventas'}
+                </>
+              )}
+            </p>
+          ) : null}
         </Tarjeta>
       ) : null}
 
@@ -336,7 +379,9 @@ function Contenido({
           >
             {puedeLiquidar
               ? 'Cuando termine un mes con ventas, genera aquí su liquidación.'
-              : 'Aquí salen cuando el administrador genera la de un mes cerrado.'}
+              : nuevo
+                ? `La de ${enCurso.nombre} la genera un administrador desde el ${enCurso.desde}. Aquí verás su importe y la referencia del depósito.`
+                : 'Aquí salen cuando el administrador genera la de un mes cerrado.'}
           </V4State>
         </Tarjeta>
       ) : (

@@ -584,13 +584,15 @@ function Tarjeta({
             <Glifo nombre="caret-right" peso="bold" tam={16} />
           </b>
         </Link>
-      ) : puedeOrdenes && (cobrado == null || cobrado > 0) ? (
+      ) : puedeOrdenes ? (
         <Link href={`/orders?evento=${encodeURIComponent(e.id)}`} className="fig">
           <span>
-            {cobrado != null ? 'Vendido' : 'Ventas'}
+            {cobrado != null ? 'Vendido con cargos' : 'Ventas'}
             <Glifo nombre="caret-right" peso="bold" tam={16} />
           </span>
-          {cobrado != null ? <b>{dinero(cobrado)}</b> : null}
+          {cobrado != null ? (
+            <b className={cobrado > 0 ? undefined : 'cero'}>{dinero(cobrado)}</b>
+          ) : null}
         </Link>
       ) : (
         <span className="fig nada" />

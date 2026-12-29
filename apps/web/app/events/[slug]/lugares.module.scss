@@ -2469,3 +2469,63 @@ button.inmCtl,
     }
   }
 }
+
+// Tienda en grande: en qué paso de la compra se está, desde que se eligen los lugares.
+.inmPaso {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+
+  i {
+    width: 28px;
+    height: 3px;
+    border-radius: 2px;
+    background: rgb(255 255 255 / 24%);
+  }
+
+  i[data-on] {
+    background: var(--g-gold);
+  }
+
+  span {
+    display: none;
+  }
+}
+
+@media (min-width: 1300px) {
+  .inmEv:has(.inmPaso) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 20px;
+
+    .inmPaso {
+      grid-area: 1 / 2 / 3 / 3;
+      flex-wrap: wrap;
+      align-content: center;
+      width: 92px;
+      margin: 0;
+      padding-left: 0;
+    }
+
+    .inmPaso span {
+      display: block;
+      flex: 1 0 100%;
+      color: var(--g-t);
+      font-size: 14px;
+      line-height: 18px;
+    }
+  }
+}
+
+// La indicación no es un botón: sin marco ni punto brillante, solo texto con sombra sobre el recinto.
+:global(html[data-tienda='grande']) .inmPista {
+  padding: 4px 12px;
+  border-color: transparent;
+  background: rgb(8 8 10 / 62%);
+  font-size: 15px;
+
+  i {
+    display: none;
+  }
+}

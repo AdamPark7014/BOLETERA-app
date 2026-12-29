@@ -26,6 +26,7 @@ export function Ritmo({ days, hasta }: { days: readonly DiaVenta[]; hasta?: stri
     <figure className={styles.ritmo}>
       <figcaption aria-live="polite">
         <strong>
+          {elegido === null && todos.length > 1 ? 'Mejor día: ' : ''}
           {num.format(visto.tickets)} {visto.tickets === 1 ? 'boleto' : 'boletos'}
         </strong>
         <span>
@@ -33,7 +34,6 @@ export function Ritmo({ days, hasta }: { days: readonly DiaVenta[]; hasta?: stri
           {visto.tickets > 0
             ? ` · ${mxn.format(visto.revenue)} · ${num.format(visto.orders)} ${visto.orders === 1 ? 'orden' : 'órdenes'}`
             : ' · sin ventas'}
-          {elegido === null && todos.length > 1 ? ' · mejor día' : ''}
         </span>
       </figcaption>
       <div

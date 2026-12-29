@@ -640,6 +640,12 @@ function Ventas({
 
   const chica = trazo(actual, n, tope, 120, 36, 4);
   const grande = trazo(actual, n, tope, 540, 140, 8);
+  // De siete días en adelante se lee qué día se vendió, no una suma que solo sube.
+  const dias = hoy ? [] : datos.chartData;
+  const mejor = dias.reduce<(typeof dias)[number] | null>(
+    (m, d) => (d.value > (m?.value ?? 0) ? d : m),
+    null
+  );
   const fondo = grande.fin ? `${grande.d}L${grande.fin.x.toFixed(1)} 136L8 136Z` : '';
 
   return (
@@ -701,12 +707,14 @@ function Ventas({
           {/* Sin ventas antes no hay con qué comparar: ni leyenda ni una línea en cero. */}
           {vacio || antes <= 0 ? null : (
             <div className="leyg">
+              {hoy ? (
+                <span>
+                  <i className="h" />
+                  Hoy
+                </span>
+              ) : null}
               <span>
-                <i className="h" />
-                {hoy ? 'Hoy' : 'Este periodo'}
-              </span>
-              <span>
-                <i className="a" />
+                {hoy ? <i className="a" /> : null}
                 {hoy ? 'Ayer' : 'Periodo anterior'}
                 {!hoy && !pildora ? ` ${dinero(antes)}` : null}
               </span>
@@ -735,50 +743,78 @@ function Ventas({
           </p>
         ) : (
           <div className="graf">
-            <span className="eje">{tope >= 1000 ? CORTO.format(tope) : dinero(tope)}</span>
-            <svg
-              viewBox="0 0 540 140"
-              role="img"
-              aria-label={`Ventas acumuladas: ${vendido}.${antes > 0 ? ` ${hoy ? 'Ayer' : 'Periodo anterior'} en línea punteada.` : ''}`}
-            >
-              <defs>
-                <linearGradient id="sis-hoy-fondo" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stopColor="#a68a6b" stopOpacity="0.28" />
-                  <stop offset="1" stopColor="#a68a6b" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              {[8, 70, 132].map((y) => (
-                <line key={y} x1="4" x2="536" y1={y} y2={y} stroke="var(--line)" />
-              ))}
-              {fondo ? <path d={fondo} fill="url(#sis-hoy-fondo)" /> : null}
-              {antes > 0 ? (
+            {hoy ? (
+              <span className="eje">{tope >= 1000 ? CORTO.format(tope) : dinero(tope)}</span>
+            ) : (
+              <p className="mejor">
+                Mejor día: {mejor?.label} · <b>{dinero(mejor?.value ?? 0)}</b>
+              </p>
+            )}
+            {hoy ? null : (
+              <div
+                className="dias"
+                role="img"
+                aria-label={`Ventas por día: ${vendido} en total. Mejor día, ${mejor?.label ?? '—'} con ${dinero(mejor?.value ?? 0)}.`}
+              >
+                {dias.map((d, i) => (
+                  <i
+                    key={i}
+                    title={`${d.label}: ${dinero(d.value)}`}
+                    className={d === mejor ? 'top' : d.value > 0 ? undefined : 'cero'}
+                    style={
+                      d.value > 0
+                        ? { height: `${Math.max(3, (d.value / (mejor?.value || 1)) * 100)}%` }
+                        : undefined
+                    }
+                  />
+                ))}
+              </div>
+            )}
+            {hoy ? (
+              <svg
+                viewBox="0 0 540 140"
+                role="img"
+                aria-label={`Ventas acumuladas: ${vendido}.${antes > 0 ? ' Ayer en línea punteada.' : ''}`}
+              >
+                <defs>
+                  <linearGradient id="sis-hoy-fondo" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stopColor="#a68a6b" stopOpacity="0.28" />
+                    <stop offset="1" stopColor="#a68a6b" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                {[8, 70, 132].map((y) => (
+                  <line key={y} x1="4" x2="536" y1={y} y2={y} stroke="var(--line)" />
+                ))}
+                {fondo ? <path d={fondo} fill="url(#sis-hoy-fondo)" /> : null}
+                {antes > 0 ? (
+                  <path
+                    d={trazo(previa, n, tope, 540, 140, 8).d}
+                    fill="none"
+                    stroke="var(--tx-3)"
+                    strokeWidth="2"
+                    strokeDasharray="5 5"
+                  />
+                ) : null}
                 <path
-                  d={trazo(previa, n, tope, 540, 140, 8).d}
+                  d={grande.d}
                   fill="none"
-                  stroke="var(--tx-3)"
-                  strokeWidth="2"
-                  strokeDasharray="5 5"
+                  stroke="var(--tx)"
+                  strokeWidth="3"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
                 />
-              ) : null}
-              <path
-                d={grande.d}
-                fill="none"
-                stroke="var(--tx)"
-                strokeWidth="3"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-              {grande.fin ? (
-                <circle
-                  cx={grande.fin.x}
-                  cy={grande.fin.y}
-                  r="6"
-                  fill="var(--gold-500)"
-                  stroke="var(--card)"
-                  strokeWidth="2.5"
-                />
-              ) : null}
-            </svg>
+                {grande.fin ? (
+                  <circle
+                    cx={grande.fin.x}
+                    cy={grande.fin.y}
+                    r="6"
+                    fill="var(--gold-500)"
+                    stroke="var(--card)"
+                    strokeWidth="2.5"
+                  />
+                ) : null}
+              </svg>
+            ) : null}
             <div className="horas">
               {hoy ? (
                 ['0 h', '6 h', '12 h', '18 h', '24 h'].map((h) => <span key={h}>{h}</span>)
@@ -804,7 +840,7 @@ function Ventas({
             </div>
             {conNeto ? (
               <div>
-                <span>Neto, sin comisión ni reembolsos</span>
+                <span>Neto, ya sin comisión ni reembolsos</span>
                 <b>{dinero(k.netRevenue.value)}</b>
               </div>
             ) : null}

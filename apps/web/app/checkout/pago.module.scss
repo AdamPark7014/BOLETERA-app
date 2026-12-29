@@ -1252,7 +1252,8 @@
 
 // Desglose a la vista, paso y reloj con nombre: solo en la tienda en grande.
 .boletoLineas,
-.pasoCorto {
+.manecillas,
+.cuandoTel {
   display: none;
 }
 
@@ -1319,8 +1320,55 @@
       display: none;
     }
 
-    .pasoCorto {
-      display: block;
+    // Teléfono y tableta: los tres pasos con su nombre, en una tira bajo el título.
+    .pasos {
+      display: flex;
+      flex: 1 0 100%;
+      // Después del reloj, que va en el renglón del título.
+      order: 1;
+      gap: 8px;
+      margin: 0;
+
+      li {
+        flex: 1;
+        min-height: 0;
+        padding: 8px 0 0;
+        border: 0;
+        border-top: 3px solid var(--tv-line2);
+        border-radius: 0;
+        background: none;
+        color: var(--tv-t2);
+        font-size: 14px;
+      }
+
+      li[data-ok] {
+        border-color: var(--tv-ok, #3fbf7f);
+        color: var(--tv-t1);
+      }
+
+      li[data-on] {
+        border-color: var(--tv-champ);
+        background: none;
+        color: var(--tv-t1);
+        font-weight: 750;
+      }
+
+      b {
+        display: none;
+      }
+    }
+  }
+}
+
+:global(html[data-tienda='grande']) {
+  .manecillas {
+    display: inline;
+  }
+
+  // En el teléfono no cabe la columna del plazo: va junto a lo que acepta cada forma de pago.
+  @media (max-width: 720px) {
+    .cuandoTel {
+      display: inline;
     }
   }
 }

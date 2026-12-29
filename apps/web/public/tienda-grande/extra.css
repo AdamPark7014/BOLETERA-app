@@ -3038,3 +3038,10 @@ main[data-vacio]:has(~ .bgc-sigue) {
     display: none;
   }
 }
+
+/* Laptop: debajo del buscador quedaba una franja negra; así se asoma lo que sigue. */
+@media (min-width: 1100px) and (min-height: 501px) and (max-height: 950px) {
+  .btg .hero {
+    height: clamp(520px, calc(100svh - 212px), 1420px);
+  }
+}

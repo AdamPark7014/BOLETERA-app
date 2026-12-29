@@ -405,6 +405,37 @@
   }
 }
 
+// Lo que hay que hacer va antes de la lista: al fondo nadie lo veía.
+.primero {
+  grid-column: 1 / -1;
+
+  .tarea:first-child {
+    border-top: 0;
+  }
+
+  // Con ancho, cada pendiente en un renglón: qué tan urgente, qué es y a dónde ir.
+  @media (min-width: 700px) {
+    .tarea {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 2px 16px;
+
+      > :first-child {
+        grid-row: 1 / 3;
+      }
+
+      > p {
+        grid-column: 2;
+      }
+
+      > :is(a, button) {
+        grid-row: 1 / 3;
+        grid-column: 3;
+      }
+    }
+  }
+}
+
 .lado {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));

@@ -19,6 +19,8 @@ export type Diapositiva = {
   /** Clase del color de su categoría. */
   color: string;
   fechas: string;
+  /** Con una sola función, «Ver fechas» no lleva a ningún lado nuevo. */
+  variasFechas: boolean;
   lugar: string;
   corto: string;
   precio: number | null;
@@ -180,13 +182,15 @@ export function Heroe({ diapositivas }: { diapositivas: Diapositiva[] }) {
                         : 'Comprar boletos'}{' '}
                     <Ico id="flecha" />
                   </Link>
-                  <Link
-                    className="btn btn-vidrio btn-gr solo-ancho-enlace"
-                    href={d.hrefFechas}
-                    prefetch={false}
-                  >
-                    Ver fechas
-                  </Link>
+                  {d.variasFechas ? (
+                    <Link
+                      className="btn btn-vidrio btn-gr solo-ancho-enlace"
+                      href={d.hrefFechas}
+                      prefetch={false}
+                    >
+                      Ver fechas
+                    </Link>
+                  ) : null}
                 </div>
               </div>
             </div>

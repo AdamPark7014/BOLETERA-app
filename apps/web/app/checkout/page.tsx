@@ -1098,7 +1098,6 @@ function CheckoutForm() {
             <div className={p.cabTxt}>
               <h1>Pago</h1>
               <p className={p.guia}>Revisa tu compra y elige cómo pagar</p>
-              <p className={p.pasoCorto}>Paso 2 de 3</p>
             </div>
             <ol className={p.pasos} aria-label="Pasos de la compra">
               <li data-ok="">
@@ -1122,6 +1121,16 @@ function CheckoutForm() {
               data-vencido={expired ? '' : undefined}
             >
               <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+                {/* Tienda nueva: con manecillas; un aro solo parecía una opción por marcar. */}
+                <path
+                  className={p.manecillas}
+                  d="M13 8.2V13l3 2"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
                 <circle
                   cx="13"
                   cy="13"
@@ -1358,7 +1367,16 @@ function CheckoutForm() {
                           />
                           <span className={p.metodoTxt}>
                             <strong>{item.label}</strong>
-                            <small>{precio ? item.when : item.detail}</small>
+                            <small>
+                              {precio ? item.when : item.detail}
+                              {precio ? null : (
+                                <span className={p.cuandoTel}>
+                                  {' · '}
+                                  {/* «12 h» no se parte al final del renglón. */}
+                                  {item.when.replace(/ h$/, '\u00a0h')}
+                                </span>
+                              )}
+                            </small>
                           </span>
                           {precio ? (
                             <span className={p.metodoPrecio}>
