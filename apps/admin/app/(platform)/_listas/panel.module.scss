@@ -189,6 +189,36 @@
     @include sobre-mod;
   }
 
+  .cifras[data-parejas] {
+    @include tel {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+
+      .cifra {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 16px;
+
+        &:nth-child(even) {
+          border-left: 1px solid var(--v4-line);
+        }
+
+        &:nth-child(2) {
+          border-top: 0;
+        }
+      }
+
+      .cifraValor {
+        grid-row: auto;
+        grid-column: 1;
+        justify-self: start;
+        text-align: left;
+
+        .cifraEnlace {
+          justify-content: flex-start;
+        }
+      }
+    }
+  }
+
   // Sin franja debajo, el color llega hasta el borde de la tarjeta.
   .tarjeta:has(> .cifras:last-child) {
     padding: 0;

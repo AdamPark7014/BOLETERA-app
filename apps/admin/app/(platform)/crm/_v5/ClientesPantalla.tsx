@@ -266,6 +266,7 @@ function Contenido({
 
       <Cifras
         columnas={4}
+        parejas
         etiqueta="Cifras de clientes"
         pie={
           nuevo ? undefined : (

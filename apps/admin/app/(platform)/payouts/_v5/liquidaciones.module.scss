@@ -265,6 +265,43 @@
   }
 }
 
+// La cuenta del mes: de lo cobrado al neto, con los tres importes en un renglón.
+.cuenta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 24px;
+  margin: 8px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.24);
+
+  dt {
+    color: rgba(255, 255, 255, 0.86);
+    font-size: 14px;
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font: 600 18px/1.3 var(--v4-f-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @include tel {
+    grid-template-columns: minmax(0, 1fr);
+
+    > div {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    dd {
+      margin: 0;
+      font-size: 16px;
+    }
+  }
+}
+
 .kpisUno {
   grid-template-columns: minmax(0, 1fr);
 }

@@ -2377,11 +2377,21 @@ main[data-vacio]:has(~ .bgc-sigue) {
     flex-direction: row;
   }
   .btg .l-rejilla > .l-card:has(.l-dia) ~ .l-card:has(.l-dia) .l-foto {
+    /* Cuadrada: en una tira alta el recorte dejaba solo un pedazo de butacas. */
     flex: 0 0 116px;
+    align-self: flex-start;
+    margin: 12px 0 12px 12px;
+    border-bottom: 0;
   }
   .btg .l-rejilla > .l-card:has(.l-dia) ~ .l-card:has(.l-dia) .l-foto .foto {
-    height: 100%;
-    aspect-ratio: auto;
+    aspect-ratio: 1;
+    border-radius: 12px;
+  }
+  .btg .l-rejilla > .l-card:has(.l-dia) ~ .l-card:has(.l-dia) .l-foto .l-dia {
+    top: 6px;
+    left: 6px;
+    scale: 0.86;
+    transform-origin: 0 0;
   }
   .btg .l-rejilla > .l-card:has(.l-dia) ~ .l-card:has(.l-dia) .l-cuerpo {
     flex: 1;

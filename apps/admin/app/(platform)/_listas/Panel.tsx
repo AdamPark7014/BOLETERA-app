@@ -74,15 +74,22 @@ export function Cifras({
   children,
   pie,
   etiqueta,
+  parejas = false,
 }: {
   columnas: 2 | 3 | 4;
+  /** Panel nuevo, en teléfono: de dos en dos. Solo para cifras cortas. */
+  parejas?: boolean;
   children: ReactNode;
   pie?: ReactNode;
   etiqueta: string;
 }) {
   return (
     <V4Card className={`${styles.tarjeta ?? ''}`} aria-label={etiqueta}>
-      <div className={styles.cifras} style={{ '--columnas': columnas } as CSSProperties}>
+      <div
+        className={styles.cifras}
+        data-parejas={parejas ? '' : undefined}
+        style={{ '--columnas': columnas } as CSSProperties}
+      >
         {children}
       </div>
       {pie}

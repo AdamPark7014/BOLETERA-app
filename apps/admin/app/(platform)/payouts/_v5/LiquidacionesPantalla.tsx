@@ -128,6 +128,11 @@ function Contenido({
   // Panel nuevo: lo que va del mes, para no abrir en «$0.00» cuando ya hay dinero esperando el cierre.
   const enCurso = mesEnCurso();
   const [netoMes, setNetoMes] = useState<number | null>(null);
+  const [cuentaMes, setCuentaMes] = useState<{
+    cobrado: number;
+    comision: number;
+    reembolsos: number;
+  } | null>(null);
   useEffect(() => {
     if (!nuevo || !token) return;
     let vivo = true;
@@ -138,7 +143,13 @@ function Contenido({
     })
       .then((raw) => {
         const venta = leerVentaPorDia(raw);
-        if (vivo && venta) setNetoMes(importe(venta.totals.net));
+        if (!vivo || !venta) return;
+        setNetoMes(importe(venta.totals.net));
+        const cobrado = importe(venta.totals.amount);
+        const comision = importe(venta.totals.commission);
+        const reembolsos = importe(venta.totals.refunds);
+        if (cobrado != null && comision != null && reembolsos != null)
+          setCuentaMes({ cobrado, comision, reembolsos });
       })
       // Sin el dato, la tarjeta no sale.
       .catch(() => undefined);
@@ -265,9 +276,29 @@ function Contenido({
                 {pesos(netoMes)}
               </Link>
               <span className={s.kpiNota}>
-                Neto tras comisión y reembolsos. Se liquida al cerrar el mes, desde el{' '}
-                {enCurso.desde}.
+                {soloMes && cuentaMes
+                  ? 'Neto a transferir hasta hoy.'
+                  : 'Neto tras comisión y reembolsos.'}{' '}
+                Se liquida al cerrar el mes, desde el {enCurso.desde}.
               </span>
+              {soloMes && cuentaMes ? (
+                <dl className={s.cuenta}>
+                  <div>
+                    <dt>Cobrado</dt>
+                    <dd>{pesos(cuentaMes.cobrado)}</dd>
+                  </div>
+                  <div>
+                    <dt>Comisión</dt>
+                    <dd>{cuentaMes.comision > 0 ? `−${pesos(cuentaMes.comision)}` : pesos(0)}</dd>
+                  </div>
+                  <div>
+                    <dt>Reembolsos</dt>
+                    <dd>
+                      {cuentaMes.reembolsos > 0 ? `−${pesos(cuentaMes.reembolsos)}` : pesos(0)}
+                    </dd>
+                  </div>
+                </dl>
+              ) : null}
             </V4Card>
           ) : null}
           {soloMes ? null : (
@@ -335,7 +366,7 @@ function Contenido({
           {resumenMes ? (
             <p className={s.delMes} role="status">
               {mesVacio ? (
-                'Ese mes no tuvo ventas: no hay nada que liquidar.'
+                `Ese mes no tuvo ventas: no hay nada que liquidar. El de ${enCurso.nombre} se genera desde el ${enCurso.desde}.`
               ) : (
                 <>
                   Por liquidar: <strong>{pesos(resumenMes.neto)}</strong> de{' '}
@@ -366,7 +397,8 @@ function Contenido({
       {aviso ? <Aviso tono="ok">{aviso}</Aviso> : null}
       {errorAccion ? <Aviso tono="malo">{errorAccion}</Aviso> : null}
 
-      {lista.length === 0 ? (
+      {/* Con el mes elegido vacío ya se dijo arriba: otra tarjeta vacía sobra. */}
+      {lista.length === 0 && nuevo && puedeLiquidar && mesVacio ? null : lista.length === 0 ? (
         <Tarjeta>
           <V4State
             icon="receipt"

@@ -1619,6 +1619,27 @@ export function SeatMapViewer({
               </button>
               {toolsOpen ? (
                 <div className={styles.toolsMenu} role="menu">
+                  {/* Tienda en grande, teléfono: se acerca con dos dedos; aquí queda la forma de hacerlo con uno. */}
+                  {grande ? (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-solo-tel=""
+                        onClick={() => gestures.zoomBy(1.5, undefined, undefined, true)}
+                      >
+                        Acercar
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-solo-tel=""
+                        onClick={() => gestures.zoomBy(1 / 1.5, undefined, undefined, true)}
+                      >
+                        Alejar
+                      </button>
+                    </>
+                  ) : null}
                   <button
                     type="button"
                     role="menuitemcheckbox"

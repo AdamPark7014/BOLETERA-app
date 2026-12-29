@@ -2372,6 +2372,11 @@ button.inmCtl,
       display: none;
     }
 
+    // En el teléfono se acerca con dos dedos: «+» y «−» pasan al menú «⋯».
+    .inm .escena[data-vista='plano'] :global([class*='__floatStack']) > button {
+      display: none;
+    }
+
     // En el teléfono los niveles sobran: el recinto entero cabe y «Zonas» los junta. Ese renglón es para el plano.
     .inm .escena[data-vista='plano'] :global([class*='__sections']) {
       display: none;
@@ -2395,6 +2400,12 @@ button.inmCtl,
     .escena[data-vista='plano'] {
       padding-top: 126px;
     }
+  }
+}
+
+@media (min-width: 761px) {
+  :global(html[data-tienda='grande']) .inm .escena :global([data-solo-tel]) {
+    display: none;
   }
 }
 
@@ -2451,6 +2462,10 @@ button.inmCtl,
         padding: 0;
       }
 
+      span {
+        max-width: none;
+      }
+
       &[data-total] {
         display: none;
       }
@@ -2458,11 +2473,11 @@ button.inmCtl,
 
     .inm:has(.escena[data-vista='plano']):has(.inmPrecios:not([data-total]))
       :global([class*='__viewport']) {
-      margin-top: 64px;
+      margin-top: 84px;
     }
 
     .inm:has(.escena[data-vista='plano']):has(.inmPrecios:not([data-total])) {
-      --mini-baja: 64px;
+      --mini-baja: 84px;
     }
 
     .escena[data-vista='plano'] {
