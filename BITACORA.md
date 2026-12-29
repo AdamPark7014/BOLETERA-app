@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026 (21:40 México) — Tienda y panel nuevos: quinta vuelta (claude-code)
+
+- Dos revisores nuevos calificaron: teléfono y tableta, tienda 7.1 y panel 6.2; laptop y monitor, tienda 7.1 y panel 6.4.
+- Tienda: el alfiler del 3D dice cuántos lugares llevas; el plano ya no repite «Cargando» en cada sección; la leyenda pone
+  primero el precio; el botón dice «Buscando lugares…» mientras los pide; el pago carga la foto del evento de inmediato;
+  «Entrar» explica por qué se pide cuando se llega desde «Mis boletos».
+- Panel: mismo ancho de contenido en todos los módulos (1,256 px); lupa general también en Eventos y Ventas desde 1000 px;
+  lo esperado es solo una marca en la barra; «Al corriente» ya no sale si va una cuarta parte abajo de lo esperado.
+- Probado y descartado: gente en recortes en la vista general del 3D (se veía negra y pesaba en teléfono).
+- Pruebas: panel 270, tienda 296, tipos y lint sin errores; visto en 390, 820, 1366 y 1920. Nada publicado ni encendido.
+- Sigue: pago en teléfono, cuadros del mismo evento repetidos, pestañas del panel en tableta y otra calificación.
+
 ## 29-12-2026 03:07 UTC · claude-code (hilo de caja) · caja nueva: renglones por partes enteras
 
 - **Qué cambió (apagado para el público):** `Partes` en `comunes.tsx` separa folio, hora, pago y monto; cada dato baja entero y el punto del corte no se ve. Se usa en Buscar y en la ficha de Entregar. En teléfono, con algo escrito la lupa se quita y el folio no topa con borrar.
