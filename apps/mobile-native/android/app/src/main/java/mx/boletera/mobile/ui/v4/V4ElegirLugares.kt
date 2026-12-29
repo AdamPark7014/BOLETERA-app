@@ -391,7 +391,7 @@ internal fun V4ElegirLugares(
                     etiquetaDeZona(event.startsAt, event.timezone).takeIf { !grande },
                 ).joinToString(" · ")
                 if (sub.isNotEmpty()) {
-                    Text(sub, color = c.tx3, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    V4Renglones(sub, c.tx3, V4Letra.Body, Modifier.padding(top = 4.dp), maxLines = 1)
                 }
             }
 

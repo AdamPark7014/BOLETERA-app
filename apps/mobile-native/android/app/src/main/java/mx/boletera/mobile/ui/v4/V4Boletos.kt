@@ -477,7 +477,7 @@ private fun V4BoletoGrande(grupo: GrupoBoletos, visual: VisualEvento, chip: V4Ch
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(ev.title, color = Color.White, style = V4Letra.Title.copy(fontSize = 26.sp, lineHeight = 29.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
-                if (donde.isNotEmpty()) Text(donde, color = Color.White.copy(alpha = 0.82f), style = V4Letra.Label, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                if (donde.isNotEmpty()) V4Renglones(donde, Color.White.copy(alpha = 0.82f), V4Letra.Label)
             }
         }
         Row(

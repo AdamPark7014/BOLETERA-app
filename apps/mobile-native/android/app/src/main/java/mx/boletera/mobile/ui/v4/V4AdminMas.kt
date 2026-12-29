@@ -108,7 +108,7 @@ internal fun MasV4(
                 Column(Modifier.weight(1f)) {
                     Text("Módulos", color = c.tx, style = V4Letra.Title, maxLines = 1, modifier = Modifier.semantics { heading() })
                     val linea = listOfNotNull(cargo.takeIf { it.isNotBlank() }, organizacion?.takeIf { it.isNotBlank() }).joinToString(" · ")
-                    if (linea.isNotEmpty()) Text(linea, color = c.tx2, style = V4Letra.Label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (linea.isNotEmpty()) V4Renglones(linea, c.tx2, V4Letra.Label)
                 }
                 Spacer(Modifier.width(12.dp))
                 V4CirculoDeCuenta(

@@ -815,7 +815,7 @@ private fun V4EventoAncho(e: EventoCard, guardado: Boolean, onClick: () -> Unit,
             Column(Modifier.weight(1f).heightIn(min = 120.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(e.titulo, color = c.tx, style = V4Letra.Section, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (sub.isNotEmpty()) Text(sub, color = c.tx3, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (sub.isNotEmpty()) V4Renglones(sub, c.tx3, V4Letra.Meta)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     V4BotonIcono(
@@ -887,7 +887,7 @@ private fun V4FilaEvento(e: EventoCard, conLinea: Boolean, onClick: () -> Unit) 
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(e.titulo, color = c.tx, style = V4Letra.Strong, maxLines = if (apilada) 4 else 2, overflow = TextOverflow.Ellipsis)
-                if (sub.isNotEmpty()) Text(sub.sinPuntoAlInicio(), color = c.tx3, style = V4Letra.Meta, maxLines = if (apilada) 4 else 2, overflow = TextOverflow.Ellipsis)
+                if (sub.isNotEmpty()) V4Renglones(sub, c.tx3, V4Letra.Meta)
                 if (apilada) {
                     if (e.agotado) V4Insignia("Agotado", V4Tono.Atencion)
                     else e.precioDesde?.let { Text("desde ${precio(it)}", color = c.tx, style = V4Letra.CifraTexto) }

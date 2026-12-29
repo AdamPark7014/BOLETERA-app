@@ -436,7 +436,7 @@ private fun V4BoletoPortada(evento: WalletEvent, imagen: String?, ancho: Dp, baj
                 modifier = Modifier.semantics { heading() },
             )
             partes.second?.let { Text(it, color = V4Oro.C300, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            if (donde.isNotEmpty()) Text(donde, color = Color.White.copy(alpha = 0.82f), style = V4Letra.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (donde.isNotEmpty()) V4Renglones(donde, Color.White.copy(alpha = 0.82f), V4Letra.Body)
         }
     }
 }
