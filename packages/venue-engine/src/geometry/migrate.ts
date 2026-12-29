@@ -195,6 +195,7 @@ function hydrateVenue(raw: unknown): SeatMapVenueMeta | undefined {
       // Fondo y tipo (escenario o cancha): sin esto el visor pintaba una barra de 20.
       depth: Number(st.depth) > 0 ? Number(st.depth) : undefined,
       kind: st.kind === 'field' || st.kind === 'stage' ? st.kind : undefined,
+      ...(st.kind === 'field' && st.surface === 'dirt' ? { surface: 'dirt' as const } : {}),
     };
   }
   if (Array.isArray(o.obstacles)) {

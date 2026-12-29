@@ -160,3 +160,15 @@ test(
     assert.ok(Date.now() - t0 < 3000);
   }
 );
+
+test('preparar: la pista de tierra llega al visor y solo vale dentro de un campo', () => {
+  const con = (extra) => {
+    const m = structuredClone(demo.seatMap);
+    m.venue.stage = { x: 0, y: 0, width: 400, depth: 100, ...extra };
+    return preparar({ seatMap: m }, 'oro', null).mapa.venue.stage;
+  };
+  assert.equal(con({ kind: 'field', surface: 'dirt' }).surface, 'dirt');
+  assert.equal(con({ kind: 'stage', surface: 'dirt' }).surface, undefined);
+  assert.equal(con({ kind: 'field', surface: 'hielo' }).surface, undefined);
+  assert.equal(con({ kind: 'field' }).surface, undefined);
+});

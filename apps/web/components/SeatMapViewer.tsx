@@ -351,6 +351,8 @@ export function SeatMapViewer({
   /** Fondo y tipo del escenario (cancha en estadios). Mapas viejos: barra de 20. */
   const stageDepth = (stage as { depth?: number }).depth ?? 20;
   const stageIsField = (stage as { kind?: string }).kind === 'field';
+  const stageIsDirt = stageIsField && (stage as { surface?: string }).surface === 'dirt';
+  const stageName = stageIsDirt ? 'Pista' : stageIsField ? 'Cancha' : 'Escenario';
 
   /**
    * Encuadre: lo que de verdad se dibuja (butacas, zonas y escenario), no el
@@ -1719,7 +1721,7 @@ export function SeatMapViewer({
               />
               <rect ref={miniVistaRef} className={styles.miniVista} />
             </svg>
-            <span>{stageIsField ? 'Cancha' : 'Escenario'}</span>
+            <span>{stageName}</span>
           </button>
         </div>
       ) : null}
@@ -1766,6 +1768,10 @@ export function SeatMapViewer({
               <stop offset="0%" stopColor="#14261B" />
               <stop offset="100%" stopColor="#0F1D15" />
             </linearGradient>
+            <linearGradient id="dirtGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#4A3220" />
+              <stop offset="100%" stopColor="#2E1E13" />
+            </linearGradient>
           </defs>
           <g ref={svgBaseGroupRef}>
             {stageIsField ? (
@@ -1776,26 +1782,30 @@ export function SeatMapViewer({
                   width={stage.width}
                   height={stageDepth}
                   rx={10}
-                  fill="url(#fieldGrad)"
+                  fill={stageIsDirt ? 'url(#dirtGrad)' : 'url(#fieldGrad)'}
                   stroke="rgba(255,255,255,0.18)"
                   strokeWidth={2}
                 />
-                <line
-                  x1={stage.x + stage.width / 2}
-                  y1={stage.y + 6}
-                  x2={stage.x + stage.width / 2}
-                  y2={stage.y + stageDepth - 6}
-                  stroke="rgba(255,255,255,0.14)"
-                  strokeWidth={2}
-                />
-                <circle
-                  cx={stage.x + stage.width / 2}
-                  cy={stage.y + stageDepth / 2}
-                  r={Math.min(stage.width, stageDepth) * 0.14}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.14)"
-                  strokeWidth={2}
-                />
+                {stageIsDirt ? null : (
+                  <>
+                    <line
+                      x1={stage.x + stage.width / 2}
+                      y1={stage.y + 6}
+                      x2={stage.x + stage.width / 2}
+                      y2={stage.y + stageDepth - 6}
+                      stroke="rgba(255,255,255,0.14)"
+                      strokeWidth={2}
+                    />
+                    <circle
+                      cx={stage.x + stage.width / 2}
+                      cy={stage.y + stageDepth / 2}
+                      r={Math.min(stage.width, stageDepth) * 0.14}
+                      fill="none"
+                      stroke="rgba(255,255,255,0.14)"
+                      strokeWidth={2}
+                    />
+                  </>
+                )}
               </g>
             ) : (
               <g>
@@ -1834,7 +1844,7 @@ export function SeatMapViewer({
               letterSpacing={Math.max(1, stage.width / 90)}
               fill={stageIsField ? 'rgba(255,255,255,0.55)' : '#C9B59A'}
             >
-              {stageIsField ? 'CANCHA' : 'ESCENARIO'}
+              {stageName.toUpperCase()}
             </text>
             {projected.aisles.map((aisle) =>
               levelFilter !== 'ALL' && aisle.levelId && aisle.levelId !== levelFilter ? null : (

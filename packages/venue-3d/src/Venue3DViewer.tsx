@@ -31,6 +31,7 @@ import { ConcertStage } from './ConcertStage';
 import { EscenarioSala, pantallaMundo, type PantallaEscenario } from './EscenarioSala';
 import { elencoDeCategoria, tipoDeRecinto } from './elencoCategoria';
 import { SportsCourt } from './SportsCourt';
+import { PistaTierra } from './PistaTierra';
 import { SceneEffects } from './SceneEffects';
 import { ApagarFuera, Demanda } from './Demanda';
 import { DensidadAdaptativa } from './DensidadAdaptativa';
@@ -155,6 +156,8 @@ export interface Venue3DViewerProps {
     elevation?: number;
     /** `field` = cancha (deportes): se dibuja la cancha en vez del escenario. */
     kind?: string;
+    /** Con `field`: `dirt` = pista de tierra (motocross, camionetas) en vez de la cancha de duela. */
+    surface?: string;
   };
   aisles?: { id: string; points: [number, number][]; width?: number; levelId?: string }[];
   obstacles?: {
@@ -1374,6 +1377,8 @@ function Scene({
   toWorld,
   occupancyMode,
   stageKind,
+  pistaDeTierra = false,
+  soloDePie = false,
   onPickGaZone,
   turnToken = 0,
   phoneFraming = false,
@@ -1437,6 +1442,10 @@ function Scene({
   turnToken?: number;
   onPickGaZone?: (zone: GaZone3D) => void;
   stageKind?: string;
+  /** `stage.surface === 'dirt'`: pista de tierra en vez de la cancha. */
+  pistaDeTierra?: boolean;
+  /** El plano no tiene butacas: `venueSeats` son solo puntos para medir. */
+  soloDePie?: boolean;
   gaZones?: GaZone3D[];
   toWorld?: MapToWorld | null;
   occupancyMode?: boolean;
@@ -1524,9 +1533,10 @@ function Scene({
   const metro = (seatSize ?? 0.3) / 0.5;
   // Realista: sala o arena y quién sale en el escenario según el tipo de evento.
   const tipoRecinto = useMemo(
-    // A cielo abierto el escenario es el de una arena: sin proscenio, telones ni ciclorama.
-    () => (aireLibre ? 'arena' : tipoDeRecinto(venueSeats.length, stageKind)),
-    [venueSeats.length, stageKind, aireLibre]
+    // A cielo abierto, o en un plano solo de pie, el escenario es el de una arena: sin proscenio, telones ni ciclorama. (Con el escenario
+    // en medio del público, el telón de teatro salía como una torre azul que tapaba las zonas de atrás.)
+    () => (aireLibre || soloDePie ? 'arena' : tipoDeRecinto(venueSeats.length, stageKind)),
+    [venueSeats.length, stageKind, aireLibre, soloDePie]
   );
   const elenco = useMemo(() => elencoDeCategoria(categoria), [categoria]);
   // Realista, partido: cuánto piso libre queda entre la cancha y la primera grada (ahí van la mesa de jueces, las bancas, las vallas y los túneles).
@@ -1977,7 +1987,9 @@ function Scene({
           houseLights: L.houseLights,
         }}
       />
-      {stageKind === 'field' && stagePose ? (
+      {pistaDeTierra && stagePose ? (
+        <PistaTierra pose={stagePose} metro={metro} quality={quality} />
+      ) : stageKind === 'field' && stagePose ? (
         <SportsCourt
           pose={stagePose}
           quality={quality}
@@ -2129,7 +2141,9 @@ function Scene({
                   }
                 : null
             }
-            textoEscenario={stageKind === 'field' ? 'Cancha' : 'Escenario'}
+            textoEscenario={
+              pistaDeTierra ? 'Pista' : stageKind === 'field' ? 'Cancha' : 'Escenario'
+            }
             protegido={zonaEscenario}
             porColor={etiquetasSobreButacas}
             elegidas={etiquetasSobreButacas ? marcados : undefined}
@@ -3105,6 +3119,8 @@ export function Venue3DViewer({
             aireLibre={realista && aireLibre}
             pisoDeZona={zonasBySeat !== null}
             stageKind={stage?.kind}
+            soloDePie={soloDePie}
+            pistaDeTierra={stage?.kind === 'field' && stage.surface === 'dirt'}
             onPickGaZone={pickGaZone}
             turnToken={turnToken}
             phoneFraming={phoneFraming}

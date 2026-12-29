@@ -138,6 +138,8 @@ export interface SeatMapStage {
   depth?: number;
   /** `stage` = escenario (concierto, teatro); `field` = cancha o pista al centro (estadio). */
   kind?: 'stage' | 'field';
+  /** Con `kind: 'field'`: `dirt` = pista de tierra (motocross, camionetas). Sin este campo, cancha. */
+  surface?: 'dirt';
   rotation?: number;
   elevation?: number;
 }

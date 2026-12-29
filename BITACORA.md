@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026, 17:00 (México) · claude-code (recintos reales) · Pista de tierra y ruedo sin telón en 3D
+
+- **Adam (29-12 21:17 UTC):** «Bueno continúa con todo porfa». Se siguió con lo que no depende de él.
+- **Tlaxcala y Apizaco en 3D:** con los planos que están en producción (leídos sin escribir) y el visor de `eaa33893`, los dos ya se ven. En el estilo realista (el de las apps) Apizaco salía con un telón de teatro en medio del ruedo y Tlaxcala muy de cerca: corregido, un plano solo de pie se dibuja como arena.
+- **Pista de tierra (nuevo):** `stage.surface: 'dirt'` con `kind: 'field'` dibuja una pista de tierra (`PistaTierra.tsx`) y no la cancha de básquetbol; el plano 2D de la web dice «PISTA». `hydrateVenue` conserva el campo.
+- **Estacionamiento Explanada:** croquis listo (8 zonas, 6,400; medidas estimadas) en `croquis-carga.json`, SIN cargar en producción. Primero hay que publicar este código y tener el sí de Adam.
+- **Verificado:** tipos de venue-3d, venue-engine, shared y web; 86 pruebas del visor (1 omitida) y 6 del plano real; el visor versionado coincide con el empaquetado; fotos sin servidor en `recintos-reales-2026-12-28/fotos-29-12` (`fotos-sin-servidor.mjs`). No corrido: ESLint ni capataz (la tienda en vivo pide contraseña). Sin desplegar.
+- **Referencias:** ninguna aplica (ampliación del visor propio).
+- **Paridad:** Web hecho en código, sin publicar. API: no requiere cambio propio. Android e iOS: visor 3D incluido, llega con su siguiente versión; el plano 2D nativo todavía dice «CANCHA» en una pista (`MapaRecinto`/`MapaPintura`).
+- **Pendiente:** publicar; el sí de Adam para cargar Explanada; 9 croquis de Adam; reenvío de los 2 boletos de Boaventura (lo decide él). En teléfono vertical la primera vista de Explanada recorta los lados.
+
 ## 29-12-2026, 16:50 (México) · claude-code (primera venta real) · Evento «Prueba interna» creado en producción, solo con enlace
 
 - **Pedido:** Adam (29-12, 15:17): «Bueno continúa con todo porfa», sobre el evento privado de 10 pesos para la primera venta real.
