@@ -2037,7 +2037,8 @@ html:has(.bts.panel[data-tema='oscuro']) body {
 
       // Cuánto pesa cada canal en lo cobrado, sin tener que dividir de cabeza.
       .parte {
-        display: block;
+        align-self: stretch;
+        flex: none;
         height: 4px;
         margin-top: 6px;
         border-radius: 99px;
