@@ -277,6 +277,9 @@ section.bgf-suelto > button {
   height: auto;
   aspect-ratio: 16 / 10;
   object-fit: cover;
+  /* La imagen es del recinto, no de este evento: con sus colores contradecía la lista de precios de abajo. Va en
+     dorado, con su escenario en color; el color de cada precio se ve en «Plano» y al recorrerlo. */
+  filter: sepia(0.75) saturate(1.5);
 }
 
 /* Un solo control para abrir el visor, sobre la misma imagen. */

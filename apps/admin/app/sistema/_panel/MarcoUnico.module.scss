@@ -79,8 +79,62 @@
   transform: none;
 }
 
-.hermanas {
+// Las pestañas del módulo van en el mismo renglón que Buscar: un renglón menos antes del título. En teléfono también: sin ellas, a las
+// otras pantallas del módulo solo se llegaba regresando a Módulos.
+.barra[data-pestanas] .titulo {
   display: none;
+}
+
+.hermanas {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 1px;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  // El borde se desvanece solo donde quedan pestañas por ver.
+  &[data-der] {
+    mask-image: linear-gradient(90deg, #000 calc(100% - var(--velo-tira, 48px)), transparent);
+  }
+  &[data-izq] {
+    mask-image: linear-gradient(90deg, transparent, #000 var(--velo-tira, 48px));
+  }
+  &[data-izq][data-der] {
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      #000 var(--velo-tira, 48px),
+      #000 calc(100% - var(--velo-tira, 48px)),
+      transparent
+    );
+  }
+
+  a {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 999px;
+    color: var(--v4-tx-2);
+    font-weight: 600;
+  }
+
+  a:hover {
+    background: var(--v4-sunk);
+  }
+
+  a[aria-current='page'] {
+    background: var(--v4-card);
+    color: var(--v4-tx);
+    box-shadow: 0 0 0 1px var(--v4-line-2);
+  }
+
+  a[aria-current='page']:hover {
+    background: var(--v4-sunk);
+  }
 }
 
 .pagina {
@@ -182,68 +236,22 @@
   .titulo {
     text-align: left;
   }
-
-  // Las pestañas del módulo van en el mismo renglón que Buscar: un renglón menos antes del título.
-  .barra[data-pestanas] .titulo {
-    display: none;
-  }
-
-  .hermanas {
-    display: flex;
-    flex: 1;
-    gap: 8px;
-    min-width: 0;
-    padding: 4px 1px;
-    overflow-x: auto;
-    scrollbar-width: none;
-
-    // El borde se desvanece solo donde quedan pestañas por ver.
-    &[data-der] {
-      mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
-    }
-    &[data-izq] {
-      mask-image: linear-gradient(90deg, transparent, #000 48px);
-    }
-    &[data-izq][data-der] {
-      mask-image: linear-gradient(
-        90deg,
-        transparent,
-        #000 48px,
-        #000 calc(100% - 48px),
-        transparent
-      );
-    }
-
-    a {
-      display: inline-flex;
-      flex: none;
-      align-items: center;
-      min-height: 44px;
-      padding: 0 16px;
-      border-radius: 999px;
-      color: var(--v4-tx-2);
-      font-weight: 600;
-    }
-
-    a:hover {
-      background: var(--v4-sunk);
-    }
-
-    a[aria-current='page'] {
-      background: var(--v4-card);
-      color: var(--v4-tx);
-      box-shadow: 0 0 0 1px var(--v4-line-2);
-    }
-
-    a[aria-current='page']:hover {
-      background: var(--v4-sunk);
-    }
-  }
 }
 
 // Ya se está en un módulo de la barra: no hay a dónde regresar. Hoy, Eventos y Ventas tampoco traen flecha.
 @media (min-width: 600px) and (min-height: 501px) {
   .barra[data-raiz] > a:first-child {
+    display: none;
+  }
+}
+
+// Con pestañas y sin flecha, las pestañas empiezan en la orilla. El velo es angosto: el de la tableta se comía la actual.
+@media (max-width: 599px) {
+  .hermanas {
+    --velo-tira: 16px;
+  }
+
+  .barra.barra[data-pestanas][data-en-barra] > a:first-child {
     display: none;
   }
 }

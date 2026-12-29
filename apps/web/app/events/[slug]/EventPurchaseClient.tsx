@@ -219,7 +219,11 @@ export function EventPurchaseClient({
     [orderedOffers]
   );
   // Leyenda del modo Precio: cada color del plano con su precio.
-  const leyenda = useMemo(() => leyendaDePrecios(orderedOffers, tones), [orderedOffers, tones]);
+  const leyenda = useMemo(() => {
+    const lista = leyendaDePrecios(orderedOffers, tones);
+    // Tienda nueva: del más barato al más caro, igual que la ficha.
+    return grande ? lista.reverse() : lista;
+  }, [orderedOffers, tones, grande]);
   const [openFamily, setOpenFamily] = useState<string | null>(null);
   /** Teléfono: la lista de zonas va plegada (solo se ve la zona elegida) para no alargar la página. */
   const [zonasAbiertas, setZonasAbiertas] = useState(false);

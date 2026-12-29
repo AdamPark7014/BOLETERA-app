@@ -38,6 +38,7 @@ export function HeroeFicha({
   accionesRef,
   onElegir,
   conPlano,
+  limitada = false,
   children,
 }: {
   ficha: FichaGrande;
@@ -63,6 +64,8 @@ export function HeroeFicha({
   accionesRef: Ref<HTMLDivElement>;
   onElegir: () => void;
   conPlano: boolean;
+  /** El precio «Desde» es de lugares con visibilidad limitada. */
+  limitada?: boolean;
   /** Cuenta regresiva y «Calendario · Compartir · WhatsApp». */
   children: ReactNode;
 }) {
@@ -116,7 +119,10 @@ export function HeroeFicha({
                 {desde ? (
                   <p className="ev-desde">
                     Desde <b>{desde}</b>
-                    <small>Precio final, con cargos e IVA</small>
+                    <small>
+                      Precio final, con cargos e IVA
+                      {limitada ? <span>Con visibilidad limitada</span> : null}
+                    </small>
                   </p>
                 ) : null}
                 {varias ? (

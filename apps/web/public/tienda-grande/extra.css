@@ -1215,7 +1215,7 @@ html:has(.btg) body {
   font-size: 1.375rem;
   font-variant-numeric: tabular-nums;
 }
-.btg .ev-hero .acciones .ev-desde small {
+.btg .ev-hero .acciones .ev-desde :is(small, small span) {
   display: block;
   font-size: 0.875rem;
 }

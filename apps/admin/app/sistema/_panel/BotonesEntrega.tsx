@@ -3,14 +3,21 @@
 /**
  * Pagó y no recibió: si el servidor puede entregarle sus boletos (`GET admin/orders/:id/entrega`), «Entregar boletos»
  * es el botón principal y «Ver venta» el segundo. Sin la ruta (API anterior), sin permiso (la API contesta 403) o si
- * solo queda reembolsar, se ven los botones de siempre. No cobra: el cobro ya está hecho.
+ * solo queda reembolsar, se ven los botones de siempre, con el porqué; si fue porque su lugar ya se vendió, «Reembolsar»
+ * pasa a ser el principal. No cobra: el cobro ya está hecho.
  */
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi, ApiError } from '@/lib/api';
 
-type Revision = { puedeEntregar: boolean; aviso: string | null };
+type Revision = {
+  puedeEntregar: boolean;
+  aviso: string | null;
+  /** Por qué ya no se pueden entregar. */
+  motivo?: string | null;
+  lugares?: { libre: boolean }[];
+};
 
 const pideConfirmar = (e: unknown): e is ApiError =>
   e instanceof ApiError && (e.body as { code?: string } | null)?.code === 'CONFIRMAR';
@@ -19,12 +26,15 @@ export function BotonesEntrega({
   token,
   ordenId,
   ver,
+  reembolsar,
   children,
 }: {
   token: string | null;
   ordenId: string;
   /** A dónde lleva «Ver venta». */
   ver: string;
+  /** A dónde lleva «Reembolsar»; sin permiso para devolver, no llega. */
+  reembolsar?: string;
   /** Los botones de siempre. */
   children: ReactNode;
 }) {
@@ -53,7 +63,31 @@ export function BotonesEntrega({
       if (!pideConfirmar(e)) void revision.refetch();
     },
   });
-  if (!revision.data?.puedeEntregar && !entregar.isError) return <>{children}</>;
+  const motivo = revision.data?.puedeEntregar ? null : (revision.data?.motivo ?? null);
+  // Su lugar ya es de alguien más: lo único que lo resuelve es devolverle el dinero.
+  const soloDevolver = Boolean(
+    motivo && reembolsar && revision.data?.lugares?.some((l) => !l.libre)
+  );
+  const salida = soloDevolver ? (
+    <div className="botones">
+      <Link href={reembolsar!} className="btn pri">
+        Reembolsar
+      </Link>
+      <Link href={ver} className="btn">
+        Ver venta
+      </Link>
+    </div>
+  ) : (
+    children
+  );
+  if (!revision.data?.puedeEntregar && !entregar.isError) {
+    return (
+      <>
+        {motivo ? <p className="sub">{motivo}</p> : null}
+        {salida}
+      </>
+    );
+  }
 
   const error = entregar.error && !pideConfirmar(entregar.error) ? entregar.error.message : null;
   return (
@@ -88,7 +122,7 @@ export function BotonesEntrega({
           </Link>
         </div>
       ) : (
-        children
+        salida
       )}
     </>
   );

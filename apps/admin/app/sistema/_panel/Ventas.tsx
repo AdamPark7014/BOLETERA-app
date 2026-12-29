@@ -467,7 +467,7 @@ export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: strin
             <section className="lista tabla" aria-label="Ventas">
               <div className="cols" aria-hidden="true">
                 <span>Comprador</span>
-                <span>Lugares</span>
+                <span>Evento y lugares</span>
                 <span>Estado</span>
                 <span>Total</span>
               </div>
@@ -594,8 +594,8 @@ function Renglon({
           <span className="lugm">{[lugares, evento].filter(Boolean).join(' · ')}</span>
         </span>
         <span className="lug">
-          {lugares ? <span>{lugares}</span> : null}
-          {evento ? <small>{evento}</small> : null}
+          {evento ? <b>{evento}</b> : null}
+          {lugares ? <small>{lugares}</small> : null}
         </span>
         <span className="q">
           <b className={importe}>{total}</b>

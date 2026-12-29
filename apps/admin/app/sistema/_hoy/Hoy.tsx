@@ -534,7 +534,12 @@ function Siguiente({
         {d.monto != null ? <strong>{dinero(d.monto)}</strong> : null}
       </div>
       {sinBoletos ? (
-        <BotonesEntrega token={token} ordenId={sinBoletos} ver={d.href}>
+        <BotonesEntrega
+          token={token}
+          ordenId={sinBoletos}
+          ver={d.href}
+          reembolsar={puedeReembolsar ? `${d.href}#reembolsos` : undefined}
+        >
           {botones}
         </BotonesEntrega>
       ) : (

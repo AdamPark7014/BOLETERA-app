@@ -113,6 +113,17 @@ function todayDate(): Date {
   return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
 }
 
+/**
+ * El día con el que abre el panel nuevo: en la última semana del mes, el mes que sigue si su rejilla ya trae hoy. Abría en
+ * un diciembre casi vencido y lo que viene quedaba a un clic.
+ */
+function rangoDeEntrada(): string {
+  const hoy = todayDate();
+  const primero = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 1);
+  const lunes = addDays(primero, -((primero.getDay() + 6) % 7));
+  return hoy >= lunes ? localIso(primero) : todayKey();
+}
+
 function parseRange(value: string | null) {
   if (value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
     const [year, month, day] = value.split('-').map(Number);
@@ -269,9 +280,10 @@ function CalendarContent() {
   useEffect(() => {
     const defaults: Record<string, string | null> = {};
     if (!searchParams.get('view')) defaults.view = 'month';
-    if (!searchParams.get('range')) defaults.range = todayKey();
+    if (!searchParams.get('range'))
+      defaults.range = nuevo && view === 'month' ? rangoDeEntrada() : todayKey();
     if (Object.keys(defaults).length > 0) updateUrl(defaults);
-  }, [searchParams, updateUrl]);
+  }, [nuevo, searchParams, updateUrl, view]);
 
   const shiftRange = useCallback(
     (direction: number) => {

@@ -252,6 +252,9 @@ export function EventFicha(p: EventFichaProps) {
     const varias = grupo.items.length > 1;
     return { grupo, r, oferta, varias, clave: varias ? `familia-${grupo.family}` : oferta.id };
   });
+  // Tienda nueva: de lo más barato a lo más caro, como el «Desde» de arriba; lo agotado, al final.
+  if (p.grande)
+    filas.sort((a, b) => Number(a.r.agotada) - Number(b.r.agotada) || a.r.desde - b.r.desde);
   const clavesBaratas = new Set(
     [...filas]
       .sort((a, b) => a.r.desde - b.r.desde)
@@ -281,6 +284,7 @@ export function EventFicha(p: EventFichaProps) {
   };
   // Qué significa cada color del plano: «libre» y su precio.
   const leyenda = leyendaDePrecios(offers, tonos);
+  if (p.grande) leyenda.reverse();
 
   // Artistas que no están ya escritos en el título: «Con X y Y» solo aporta si dice algo nuevo.
   const tituloMin = title.toLowerCase();
@@ -467,7 +471,7 @@ export function EventFicha(p: EventFichaProps) {
       onClick={() => onComprar(null, Boolean(render3d) && !esTelefonoTactil())}
       {...(render3d ? AL_ACERCARSE : {})}
     >
-      Elegir en el plano
+      {grande ? 'Elegir lugares' : 'Elegir en el plano'}
       <Flecha />
     </button>
   );
@@ -530,6 +534,12 @@ export function EventFicha(p: EventFichaProps) {
             accionesRef={accionesRef}
             onElegir={aqui ? irAZonas : () => onComprar(null, false)}
             conPlano={conMapa}
+            limitada={
+              // El «Desde» es de lugares con visibilidad limitada: se dice junto al precio, no hasta abajo.
+              filas.length > 0 &&
+              !filas[0]!.r.agotada &&
+              zoneFamily(filas[0]!.oferta.name || filas[0]!.oferta.zone).note !== null
+            }
           >
             {proximamente}
             {enlaces('ev-enlaces')}
@@ -877,7 +887,7 @@ export function EventFicha(p: EventFichaProps) {
                   // Los mismos precios y colores que la leyenda del plano, para que las dos pantallas digan lo mismo.
                   const escalones =
                     grande && conMapa && varias && r.variosPrecios && !r.agotada
-                      ? escalonesDeZona(grupo.items, tonos)
+                      ? escalonesDeZona(grupo.items, tonos).reverse()
                       : [];
                   const nota = r.agotada
                     ? 'Agotada: lista de espera'

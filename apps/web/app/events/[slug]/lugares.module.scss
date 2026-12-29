@@ -2192,6 +2192,26 @@ button.inmCtl,
     flex: 1 1 100%;
   }
 
+  // «Ver desde aquí» va dentro de la tarjeta, junto al lugar: flotando arriba tapaba las butacas elegidas.
+  .inmMirar {
+    position: static;
+    flex: none;
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
+    transform: none;
+    box-shadow: none;
+  }
+
+  .inmTotal.inmTotal .inmMirar ~ .inmVista {
+    display: none;
+  }
+
+  .inmTotal.inmTotal .inmMirar ~ .inmLugar {
+    flex: 1 1 0;
+    order: -1;
+  }
+
   // Vista (92) y separación (12): el nombre llena su renglón y la cantidad baja junto al total.
   .inmTotal .inmVista + .inmLugar {
     flex: 1 1 calc(100% - 104px);
