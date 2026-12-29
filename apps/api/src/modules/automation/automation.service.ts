@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -13,6 +13,7 @@ import {
 import { ReconciliationService } from '../reconciliation/reconciliation.service';
 import type { ReconciliationReport } from '../reconciliation/reconciliation.types';
 import { withTimeout } from '../notification/with-timeout';
+import { VigiaService } from '../vigia/vigia.service';
 import { WaitlistService } from '../waitlist/waitlist.service';
 import { EventRemindersService, type EventRemindersResult } from './event-reminders.service';
 
@@ -159,7 +160,8 @@ export class AutomationService {
     private readonly outbox: NotificationOutboxService,
     private readonly waitlist: WaitlistService,
     private readonly reconciliation: ReconciliationService,
-    private readonly reminders: EventRemindersService
+    private readonly reminders: EventRemindersService,
+    @Optional() private readonly vigia?: VigiaService
   ) {}
 
   // ==================== PANTALLA ====================
@@ -367,16 +369,15 @@ export class AutomationService {
   /** Devuelve solo id, etiqueta, estado y conteo: las muestras traen folios y correos. */
   async reconciliationChecks() {
     const report = await this.reconciliation.runHealthChecks();
-    return {
-      generatedAt: report.generatedAt,
-      summary: report.summary,
-      checks: report.checks.map((c) => ({
-        id: c.id,
-        label: c.label,
-        status: c.status,
-        count: c.count,
-      })),
-    };
+    const checks = report.checks.map((c) => ({
+      id: c.id,
+      label: c.label,
+      status: c.status,
+      count: c.count,
+    }));
+    // El vigía avisa si algo quedó en error o si hubo errores del servidor seguidos. Nunca lanza.
+    await this.vigia?.revisar(checks);
+    return { generatedAt: report.generatedAt, summary: report.summary, checks };
   }
 
   private async purgeSentOutboxIfDue(now: number = Date.now()) {

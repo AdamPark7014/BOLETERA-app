@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { ThrottlerException } from '@nestjs/throttler';
 import type { Response } from 'express';
+import { registroDeErrores } from '../modules/vigia/registro-de-errores';
 
 /**
  * Errores de Prisma que significan «la base está saturada», no «la petición está
@@ -98,6 +99,18 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     this.logger.error(exception instanceof Error ? exception.stack : String(exception));
+    // Se cuenta para el vigía de operación. Solo método y patrón de la ruta, nunca la URL con sus valores.
+    try {
+      const request = (
+        ctx as { getRequest?: () => { method?: string; route?: { path?: string } } }
+      ).getRequest?.();
+      registroDeErrores.anotar(exception, {
+        metodo: request?.method,
+        ruta: request?.route?.path,
+      });
+    } catch {
+      // Contar el error nunca debe impedir contestar.
+    }
     response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       message: 'Internal server error',

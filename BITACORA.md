@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026, 02:45 (México) · claude-code (vigía de operación) · Registro de errores y avisos de fallas (en main, sin publicar, apagado)
+
+- **Pedido:** Adam (29-12, 02:20): «Sube a fable dos a ver que puedes mejorar en el sistema». De la revisión salió que nadie se entera cuando algo falla; el coordinador pidió preparar esto sin publicar, sin servicios externos y sin enviar avisos.
+- **Qué hay:** `apps/api/src/modules/vigia/`. El filtro global anota cada error inesperado (500) agrupado por tipo, archivo y patrón de ruta; nunca el mensaje, el cuerpo ni la URL. `GET platform/super/errores` (solo SUPER_ADMIN) los lista. Vive en memoria: se pierde al reiniciar y cada réplica lleva su cuenta.
+- **Avisos:** cada corrida de `reconciliation-checks` (15 min) el vigía revisa: chequeos de conciliación en `error` y 5 o más errores del servidor en 10 minutos (`OPS_ERROR_THRESHOLD`). El mismo aviso calla 6 h (1 h el de errores), con candado en Redis y memoria de respaldo.
+- **Apagado por omisión:** sin `OPS_ALERTS_ENABLED=true` y `OPS_ALERT_EMAIL`, el aviso solo sale en el registro del servidor como «AVISO DE OPERACIÓN (correo apagado)». Encenderlo y a qué correo lo decide Adam. Sin migración.
+- **Verificado:** jest de vigía, filtro, automatización y súper administrador 76 de 76; tsc 0; eslint 0. No se probó con el servidor en marcha ni se envió ningún correo.
+- **Pendiente:** errores de webs y apps (hoy solo el API); disco y caída del servidor siguen en el monitor externo; pantalla en el panel para la lista de errores.
+- **Paridad:** API hecho. Web, Android e iOS no aplica (sin pantallas).
 ## 29-12-2026 — Tienda grande y sistema único: novena vuelta (apagados, sin publicar)
 
 - Código en `d93531ac`. Calificación de dos revisores nuevos antes de estos arreglos: tienda 7.3 y panel 6.7 en teléfono y

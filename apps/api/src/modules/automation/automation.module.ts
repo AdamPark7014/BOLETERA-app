@@ -3,6 +3,7 @@ import { AuthModule } from '../auth/auth.module';
 import { NotificationModule } from '../notification/notification.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { ReconciliationModule } from '../reconciliation/reconciliation.module';
+import { VigiaModule } from '../vigia/vigia.module';
 import { WaitlistModule } from '../waitlist/waitlist.module';
 import { AutomationController, AutomationInternalController } from './automation.controller';
 import { AutomationService } from './automation.service';
@@ -16,7 +17,14 @@ import { InternalSecretGuard } from './internal-secret.guard';
  * expone, para no abrir un segundo camino hacia los mismos datos.
  */
 @Module({
-  imports: [AuthModule, PrismaModule, NotificationModule, WaitlistModule, ReconciliationModule],
+  imports: [
+    AuthModule,
+    PrismaModule,
+    NotificationModule,
+    WaitlistModule,
+    ReconciliationModule,
+    VigiaModule,
+  ],
   controllers: [AutomationController, AutomationInternalController],
   providers: [AutomationService, EventRemindersService, InternalSecretGuard],
 })

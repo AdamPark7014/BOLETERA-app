@@ -1,4 +1,5 @@
 # RELEVO
+> 29-12 02:45 México · claude-code (vigía de operación) · Registro de errores inesperados y avisos de fallas en `apps/api/src/modules/vigia` (`GET platform/super/errores`; avisos apagados sin `OPS_ALERTS_ENABLED` y `OPS_ALERT_EMAIL`). En main, sin publicar, sin migración. Detalle en BITACORA.md.
 > **29-12-2026 06:29 UTC (caja):** iPhone con letra máxima: «Cobrado» visto y bien; «Dar el boleto» sin foto porque el robot no abrió la hoja (prueba del hilo de la app). Sin publicar.
 > **29-12-2026 04:16 UTC (caja):** caja nueva: folio completo en tableta, visto en fotos; su letra sube a 15. Faltan las fotos de iPhone con letra máxima (52447215332). Sin publicar.
 > **29-12-2026 03:49 UTC (caja):** caja nueva: corregido el folio que perdía una letra en tableta (falla de c5ae46d9); falta verlo en fotos. No publicar c5ae46d9 sin esto.

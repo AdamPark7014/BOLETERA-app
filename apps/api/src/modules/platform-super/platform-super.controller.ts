@@ -7,6 +7,8 @@ import { PermissionsGuard } from '../auth/permissions.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { ReconciliationService } from '../reconciliation/reconciliation.service';
+import { registroDeErrores } from '../vigia/registro-de-errores';
+import { VENTANA_DE_ERRORES_MS } from '../vigia/reglas-de-aviso';
 import { PlatformSuperService } from './platform-super.service';
 
 @ApiTags('Platform Super')
@@ -32,6 +34,19 @@ export class PlatformSuperController {
   @ApiOperation({ summary: 'Cross-tenant operational health checks (read-only)' })
   healthChecks(@Query('organizationId') organizationId?: string) {
     return this.reconciliation.runHealthChecks(organizationId ? { organizationId } : {});
+  }
+
+  @Get('errores')
+  @Roles('SUPER_ADMIN')
+  @ApiOperation({
+    summary:
+      'Errores inesperados del servidor desde el último arranque (solo tipo, archivo y ruta)',
+  })
+  errores() {
+    return {
+      ultimos10Minutos: registroDeErrores.recientes(VENTANA_DE_ERRORES_MS),
+      errores: registroDeErrores.lista(),
+    };
   }
 
   @Get('search')
