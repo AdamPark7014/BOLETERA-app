@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 21:41 UTC · claude-code (hilo de la app móvil) · Letra grande: iPhone igual que Android, correos y códigos
+
+- **iPhone:** recinto, ciudad y fecha bajan cada uno a su renglón en Hoy, al elegir recinto, en «Así queda», en «Evento creado» y en Fechas (la lista de recintos y el mapa ya lo hacían).
+- **Android:** un correo largo se parte antes de la arroba y un código de boleto después de un guion, nunca a media palabra (`v4CorreoAlPintar`, `v4CodigoAlPintar`): Clientes, detalle de la orden, Pago y Perfil. Solo cambia cómo se pinta, no el dato.
+- **Verificación:** iPhone compila y pasa pruebas (52611693321); Android también (52616088063). Falta verlo en capturas.
+- **Paridad:** Web y API no aplican · Android e iOS hechos, por retratar · correos en iPhone por revisar.
+
 ## 29-12-2026, 15:35 (México) · claude-code (primera venta real) · Eventos «solo con enlace» (en main, sin publicar)
 
 - **Pedido:** Adam (29-12, 15:17): «Bueno continúa con todo porfa», sobre preparar un evento privado de 10 pesos para la primera venta real, que no salga en la cartelera pública.

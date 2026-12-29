@@ -27,6 +27,12 @@ internal fun v4GruposDeRenglon(linea: String): List<String> {
     return salida
 }
 
+/** Un correo que no cabe se parte antes de la arroba («ana.perez» / «@correo.com»), nunca en un punto. Solo para pintar. */
+internal fun String.v4CorreoAlPintar(): String = replace(".", "\u2060.\u2060").replace("@", "\u200B@\u2060")
+
+/** Un código largo se parte después de un guion («CI-FUNCION-» / «GENERAL-009»), no a media palabra. Solo para pintar. */
+internal fun String.v4CodigoAlPintar(): String = replace("-", "-\u200B")
+
 /**
  * Datos cortos separados por «·»: en un renglón si caben; si no, uno debajo del otro, con la hora junto a su día y sin dejar el punto
  * colgando. [maxLines] es el tope de cada dato cuando van apilados.

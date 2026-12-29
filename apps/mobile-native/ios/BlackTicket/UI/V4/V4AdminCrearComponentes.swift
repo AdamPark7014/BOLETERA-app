@@ -860,7 +860,7 @@ struct V4AdminListaDeRecintos: View {
                         .foregroundStyle(c.tx)
                         .fixedSize(horizontal: false, vertical: true)
                     if !detalle.isEmpty {
-                        Text(detalle)
+                        V4Renglones(linea: detalle)
                             .font(V4Rol.meta.font)
                             .foregroundStyle(c.tx2)
                             .fixedSize(horizontal: false, vertical: true)

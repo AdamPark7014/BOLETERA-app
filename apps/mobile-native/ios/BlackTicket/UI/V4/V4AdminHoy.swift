@@ -1234,9 +1234,9 @@ private struct V4AdminFuncionConFoto: View {
                 .foregroundStyle(Color.white)
                 .lineLimit(3)
                 .minimumScaleFactor(0.7)
-            let lugar: String = AdminTextoSinCortes.unirLugares([ficha.recinto ?? "", ficha.ciudad ?? ""])
+            let lugar: [String] = AdminLineaDeDatosLogica.limpiar([ficha.recinto ?? "", ficha.ciudad ?? ""])
             if !lugar.isEmpty {
-                Text(lugar).font(V4Rol.etiqueta.font).foregroundStyle(claro).lineLimit(2)
+                V4Renglones(lugar).font(V4Rol.etiqueta.font).foregroundStyle(claro).lineLimit(2)
             }
             if let vendidos = ficha.vendidos, let capacidad = ficha.capacidad, capacidad > 0 {
                 HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s1) {

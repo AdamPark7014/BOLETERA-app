@@ -127,7 +127,7 @@ struct AdminEvFechasView: View {
         let cuando: String = AdminEvFecha.etiqueta(evento.inicioLocal)
         return V4AdminMensaje(
             glifo: "calendar-plus", titulo: "Una sola fecha",
-            detalle: "\(evento.titulo) · \(cuando.isEmpty ? "Sin fecha" : cuando)", modulo: "agregar_calendario")
+            detalle: "\(evento.titulo)\n\(cuando.isEmpty ? "Sin fecha" : cuando)", modulo: "agregar_calendario")
             .frame(maxWidth: .infinity)
             .padding(.top, V4Espacio.s8)
     }

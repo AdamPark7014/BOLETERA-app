@@ -59,6 +59,7 @@ import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.escribirCorreo
 import mx.boletera.mobile.ui.comun.inicialesDe
 import mx.boletera.mobile.ui.v4.V4AvatarIniciales
+import mx.boletera.mobile.ui.v4.v4CorreoAlPintar
 import mx.boletera.mobile.ui.v4.V4CampoBusqueda
 import mx.boletera.mobile.ui.v4.V4ChipFiltro
 import mx.boletera.mobile.ui.v4.V4Dim
@@ -212,7 +213,7 @@ private fun FilaDeComprador(c: Comprador, onClick: () -> Unit) {
             V4AvatarIniciales(inicialesDe(c.nombre, c.correo), v4MatizDe(clave), Modifier.padding(end = Esp.M), tam = 44.dp, modulo = "compradores")
             Column(Modifier.weight(1f).padding(end = Esp.S)) {
                 Texto(c.titulo, peso = FontWeight.SemiBold, maxLineas = if (apilada) 3 else 1)
-                c.correo?.let { if (c.titulo != it) Texto(it, tam = 14.sp, color = piel.tintaSuave, maxLineas = if (apilada) 3 else 1) }
+                c.correo?.let { if (c.titulo != it) Texto(it.v4CorreoAlPintar(), tam = 14.sp, color = piel.tintaSuave, maxLineas = if (apilada) 3 else 1) }
                 val ultima = FormatoEquipo.fechaHora24(c.ultimaCompra)
                 Texto(
                     listOfNotNull(cuantos(c.ordenes.size, "orden", "órdenes"), c.boletos.takeIf { it > 0 }?.let { FormatoEquipo.boletos(it) }, ultima.takeIf { it.isNotBlank() }).joinToString("\u00A0· ") { it.replace(' ', '\u00A0') },

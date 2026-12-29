@@ -12,4 +12,10 @@ class V4RenglonesTest {
         assertEquals(listOf("20:00"), v4GruposDeRenglon("20:00"))
         assertEquals(emptyList<String>(), v4GruposDeRenglon(""))
     }
+
+    @Test
+    fun `el correo se parte antes de la arroba y el codigo despues del guion`() {
+        assertEquals("ana\u2060.\u2060perez\u200B@\u2060correo\u2060.\u2060com", "ana.perez@correo.com".v4CorreoAlPintar())
+        assertEquals("CI-\u200BGENERAL-\u200B009", "CI-GENERAL-009".v4CodigoAlPintar())
+    }
 }

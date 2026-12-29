@@ -50,6 +50,8 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.escribirCorreo
 import mx.boletera.mobile.ui.v4.V4AdminGl
+import mx.boletera.mobile.ui.v4.v4CodigoAlPintar
+import mx.boletera.mobile.ui.v4.v4CorreoAlPintar
 import mx.boletera.mobile.ui.v4.v4Desplazable
 import mx.boletera.mobile.ui.v4.V4Boton
 import mx.boletera.mobile.ui.v4.V4EstiloBoton
@@ -211,7 +213,7 @@ internal fun DetalleOrden(
                     if (correo != null || telefono != null) {
                         Column(verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
                             if (correo != null) {
-                                DatoDeContacto(Icons.Outlined.Mail, correo)
+                                DatoDeContacto(Icons.Outlined.Mail, correo.v4CorreoAlPintar())
                             }
                             if (telefono != null) {
                                 DatoDeContacto(Icons.Outlined.Phone, telefono)
@@ -259,14 +261,14 @@ internal fun DetalleOrden(
                                 if (letraGrande) {
                                     // Con letra grande el estado baja debajo del código: ya no se pegan entre sí.
                                     Column(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(vertical = Esp.Mini)) {
-                                        Texto(b.codigo ?: b.lugar, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 2)
+                                        Texto(b.codigo?.v4CodigoAlPintar() ?: b.lugar, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 2)
                                         if (b.codigo != null) Texto(b.lugar, tam = 12.sp, color = piel.tintaSuave, maxLineas = 2)
                                         Texto(etiquetaEstadoBoleto(b.estado), tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
                                     }
                                 } else {
                                     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f).padding(end = Esp.S)) {
-                                            Texto(b.codigo ?: b.lugar, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 2)
+                                            Texto(b.codigo?.v4CodigoAlPintar() ?: b.lugar, tam = 14.sp, peso = FontWeight.Medium, tabular = true, maxLineas = 2)
                                             if (b.codigo != null) Texto(b.lugar, tam = 12.sp, color = piel.tintaSuave, maxLineas = 2)
                                         }
                                         Texto(etiquetaEstadoBoleto(b.estado), tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)

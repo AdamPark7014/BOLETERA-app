@@ -741,7 +741,7 @@ struct V4AdminBorradorResumen: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     if !linea.isEmpty {
-                        Text(linea)
+                        V4Renglones(linea: linea)
                             .font(V4Rol.cuerpo.font)
                             .foregroundStyle(c.tx2)
                             .fixedSize(horizontal: false, vertical: true)

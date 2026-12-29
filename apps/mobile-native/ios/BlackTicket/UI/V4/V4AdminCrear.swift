@@ -781,7 +781,7 @@ struct V4AdminCrearListo: View {
                         .minimumScaleFactor(0.8)
                         .accessibilityAddTraits(.isHeader)
                     if !fechaDelEvento.isEmpty {
-                        Text(fechaDelEvento)
+                        V4Renglones(linea: fechaDelEvento)
                             .font(V4Rol.fuerte.font)
                             .foregroundStyle(c.tx)
                             .fixedSize(horizontal: false, vertical: true)

@@ -265,7 +265,7 @@ private fun V4PerfilCabecera(nombre: String?, correo: String?, iniciales: String
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },
             )
-            if (!correo.isNullOrBlank()) Text(correo, color = c.tx2, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (!correo.isNullOrBlank()) Text(correo.v4CorreoAlPintar(), color = c.tx2, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
