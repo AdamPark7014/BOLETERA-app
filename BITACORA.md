@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 21:49 UTC · claude-code (hilo de caja) · Caja nueva: segunda pasada tras ver las fotos (en main, apagada, sin publicar)
+
+- **Vistas las fotos de bcd3283c (corrida 52617321105)** a 390, 844×390, 820 y 1536 en claro: ya no hay puntos colgados en las cabeceras ni en las listas, «Entregar» tiene aire en el menú y las zonas del teléfono acostado respiran.
+- **Corregido ahora:** «Entregado» baja a su renglón en Entregar (teléfono y tableta), porque al lado partía el nombre y los lugares; el punto separador queda con el mismo aire a cada lado; «Fila B · Asiento 7» en la terminal baja por partes.
+- **Queda igual a propósito:** el recibo (`PrintableReceipt`) parte «Asiento 5 · / BLT-…» en teléfono; es el mismo de la caja de hoy y de lo que se imprime.
+- **Paridad:** Web hecho. Android, iOS y API sin cambio.
+
 ## 29-12-2026 21:41 UTC · claude-code (hilo de la app móvil) · Letra grande: iPhone igual que Android, correos y códigos
 
 - **iPhone:** recinto, ciudad y fecha bajan cada uno a su renglón en Hoy, al elegir recinto, en «Así queda», en «Evento creado» y en Fechas (la lista de recintos y el mapa ya lo hacían).

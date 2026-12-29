@@ -651,7 +651,9 @@ export function CobroTerminal({ t, m, caja }: { t: Terminal; m: ModeloVenta; caj
                 <li className="bol" key={f.numero + f.texto}>
                   <span className="bq">{f.numero}</span>
                   <span className="tx">
-                    <b className="tt">{f.texto}</b>
+                    <b className="tt">
+                      <Partes de={f.texto} />
+                    </b>
                     <span>{d.zona}</span>
                   </span>
                   <b>{formatTicketAmount(d.precio)}</b>

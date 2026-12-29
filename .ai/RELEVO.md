@@ -1,4 +1,5 @@
 # RELEVO
+> **29-12-2026 21:49 UTC (caja):** caja web nueva (apagada), segunda pasada: «Entregado» en su renglón y puntos parejos. Falta mirar sus fotos. Sin publicar.
 > 29-12 15:35 México · claude-code (primera venta real) · Eventos «solo con enlace» (`metadata.visibility = unlisted`): fuera de cartelera y buscadores, pero la liga vende. Interruptor en Fechas del panel. En main, sin publicar, sin migración, sin ver en pantalla. Detalle en BITACORA.md.
 > **29-12-2026 21:26 UTC (caja):** caja web nueva (apagada): `Partes` en toda la caja y menú con aire en «Entregar». Falta mirar fotos (`tactil.yml -f sistema=1`). Sin publicar.
 > **29-12-2026 20:44 UTC (caja):** taquilla de iPhone con letra máxima (ff29e7a1) vista en fotos y bien. Sin enviar a tiendas.

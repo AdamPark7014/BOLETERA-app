@@ -661,11 +661,31 @@
     }
   }
 
+  // «Entregado» baja a su renglón: al lado, partía el nombre y los lugares en columnas de una palabra.
+  @media (max-width: 999px) {
+    &.p-entregar .lista .fila:has(> .pill) {
+      flex-wrap: wrap;
+      row-gap: 4px;
+
+      > .tx {
+        flex-basis: calc(100% - 52px);
+      }
+
+      > .pill {
+        margin-left: 52px;
+      }
+    }
+  }
+
   // Tableta: sin los círculos, el correo, el folio y «3 boletos» caben de corrido en media pantalla.
   @media (min-width: 600px) and (max-width: 999px) {
     .ficha .quien > .av.g64,
     .lista .fila > .av {
       display: none;
+    }
+
+    &.p-entregar .lista .fila:has(> .pill) > .pill {
+      margin-left: 0;
     }
 
     // Con la venta abierta al lado, el folio cabe entero en la lista angosta.
