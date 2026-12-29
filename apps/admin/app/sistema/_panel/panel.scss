@@ -591,12 +591,17 @@ html:has(.bts.panel[data-tema='oscuro']) body {
         min-width: 0;
       }
 
-      // Tableta: tres por renglón; con cinco, «Reportes» y «Recintos» se partían a media palabra.
+      // Tableta: dos por renglón.
       @media (max-width: 999px) {
         > * {
-          flex-basis: 200px;
+          flex-basis: calc(50% - 8px);
         }
       }
+    }
+
+    // La columna de módulos ya está a la izquierda: su ficha la repetiría.
+    .en-barra {
+      display: none;
     }
 
     // El título va junto al ícono y la cifra debajo: la ficha mide lo que dice, sin hueco.
@@ -643,10 +648,6 @@ html:has(.bts.panel[data-tema='oscuro']) body {
   .bts.p-mas {
     .campo-mod {
       max-width: 520px;
-    }
-
-    .en-barra {
-      display: none;
     }
 
     // Los grupos caben lado a lado: todo el panel de un vistazo.
@@ -1934,9 +1935,27 @@ html:has(.bts.panel[data-tema='oscuro']) body {
   }
 }
 
-// Tableta: los canales en tres columnas; la lista sube.
-@media (min-width: 600px) and (max-width: 999px) {
-  .bts.p-ventas .can .figs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+// Teléfono y tableta: a Ventas se viene por una venta. La lista sube; el canal se elige en su filtro y su reparto está
+// en Reportes.
+@media (max-width: 999px) {
+  .bts.p-ventas .can {
+    display: none;
+  }
+}
+
+// Teléfono: Reportes ya está en la barra de abajo; las demás fichas quedan en pares.
+@media (max-width: 599px) {
+  .bts.p-mas .mods:has(.en-pie) {
+    .en-pie {
+      display: none;
+    }
+
+    > :last-child:nth-child(odd) {
+      grid-column: auto;
+    }
+
+    > :last-child:nth-child(even) {
+      grid-column: 1 / -1;
+    }
   }
 }

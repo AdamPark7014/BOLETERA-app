@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getSalesMatrix, type EventNumbers, type SalesMatrix as Matrix } from '@/lib/promoter-api';
 import { usePanelNuevo } from '@/app/sistema/_panel/contexto';
-import { diasSeguidos } from '@/lib/dias-de-venta';
+import { diasSeguidos, hastaCuando } from '@/lib/dias-de-venta';
 import { Ritmo } from './Ritmo';
 import styles from './SalesMatrix.module.scss';
 
@@ -397,8 +397,9 @@ export function SalesMatrix({
           </section>
           <section className={styles.card}>
             <h2 className={styles.title}>Ritmo de venta</h2>
-            {nuevo && diasSeguidos(mixes.days).length > 2 ? (
-              <Ritmo days={mixes.days} />
+            {nuevo &&
+            diasSeguidos(mixes.days, 60, hastaCuando(numbers.event.startsAt)).length > 2 ? (
+              <Ritmo days={mixes.days} hasta={hastaCuando(numbers.event.startsAt)} />
             ) : (
               <Pace days={mixes.days} />
             )}

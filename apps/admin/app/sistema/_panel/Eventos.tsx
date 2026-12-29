@@ -99,14 +99,6 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
       ahora,
       etiqueta: statusLabel,
     });
-    // Hay dinero y ningún boleto: decir «Sin ventas» sería mentira; se revisa.
-    if (
-      est.clave === 'en-venta' &&
-      e.vendidas <= 0 &&
-      (ritmoPorId.get(e.id)?.grossRevenue ?? 0) > 0
-    ) {
-      return { texto: 'Cobrado sin boletos', tono: 'bad', esperado: null };
-    }
     if (est.clave === 'en-venta') {
       const r = ritmoDe(
         ritmoPorId.get(e.id),
@@ -124,10 +116,12 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
     (p !== ver || !filtros.estado || pintar(e, p).texto === filtros.estado);
   const enPestana = (p: Ver) => clasif[p].filter((e) => pasa(e, p));
   const lista = enPestana(ver);
-  const paginas = totalPaginas(lista.length);
-  const pagina = paginaValida(params.get('pagina'), lista.length);
-  const { desde, hasta } = rango(pagina, lista.length);
-  const visibles = lista.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
+  // Una segunda página para tres renglones solo cuesta un toque: si sobran pocos, caben en la primera.
+  const tam = lista.length <= POR_PAGINA * 1.5 ? Math.max(lista.length, POR_PAGINA) : POR_PAGINA;
+  const paginas = totalPaginas(lista.length, tam);
+  const pagina = paginaValida(params.get('pagina'), lista.length, tam);
+  const { desde, hasta } = rango(pagina, lista.length, tam);
+  const visibles = lista.slice((pagina - 1) * tam, pagina * tam);
 
   const recintos = distintos((eventos.data ?? []).map((e) => e.recinto));
   const ciudades = distintos((eventos.data ?? []).map((e) => e.ciudad));
@@ -153,6 +147,13 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
   const sinVender = clasif.proximos.filter(
     (e) => e.vendidas <= 0 && diasPara(e.empieza, ahora) <= 1
   );
+  // Lo que urge vender esta semana también va antes que un borrador para más adelante.
+  const urge = clasif.proximos.find(
+    (e) => diasPara(e.empieza, ahora) <= 7 && pintar(e, 'proximos').texto === 'Urge vender'
+  );
+  const esperadoUrge = urge ? pintar(urge, 'proximos').esperado : null;
+  const antesBorrador =
+    borrador && urge ? Date.parse(borrador.empieza) < Date.parse(urge.empieza) : Boolean(borrador);
   const enVenta = clasif.proximos.length;
   const nBorradores = clasif.borradores.length;
   const sub = eventos.data
@@ -257,6 +258,31 @@ export function Eventos({ panel }: { panel: ContextoPanel }) {
                 </Link>
               ) : (
                 <Link href={`/events/${sinVender[0].id}`} className="btn pri">
+                  Abrir evento
+                </Link>
+              )}
+            </section>
+          ) : ver === 'proximos' && urge && !antesBorrador && !filtrando ? (
+            <section className="card sig">
+              <div>
+                <p className="kick">Lo siguiente · urge vender</p>
+                <b className="tt">
+                  «{urge.titulo}» lleva {ENTERO.format(urge.vendidas)} de{' '}
+                  {ENTERO.format(urge.capacidad)} boletos
+                </b>
+                <p className="sub">
+                  La función es el {cuandoEn(urge.empieza, urge.zona)}.
+                  {esperadoUrge != null
+                    ? ` A esta fecha se esperaba ${esperadoUrge} % vendido.`
+                    : ''}
+                </p>
+              </div>
+              {hasCapability(role, 'marketing.manage') ? (
+                <Link href="/campaigns" className="btn pri">
+                  Preparar campaña
+                </Link>
+              ) : (
+                <Link href={`/events/${urge.id}`} className="btn pri">
                   Abrir evento
                 </Link>
               )}

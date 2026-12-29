@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { diasSeguidos } from './dias-de-venta.ts';
+import { diasSeguidos, hastaCuando } from './dias-de-venta.ts';
 
 const d = (key: string, tickets: number) => ({ key, tickets, revenue: tickets * 10, orders: 1 });
 
@@ -22,4 +22,12 @@ test('con una venta vieja se quedan los últimos días, no toda la historia', ()
   assert.equal(dias.length, 60);
   assert.equal(dias.at(-1)?.tickets, 3);
   assert.deepEqual(diasSeguidos([]), []);
+});
+
+test('la gráfica llega hasta hoy, o hasta la función si ya pasó', () => {
+  const dia = { key: '2026-12-20', tickets: 2, revenue: 10, orders: 1 };
+  assert.equal(diasSeguidos([dia], 60, '2026-12-28').length, 9);
+  const ahora = Date.parse('2026-12-28T18:00:00Z');
+  assert.equal(hastaCuando('2027-01-08T02:00:00Z', ahora), '2026-12-28');
+  assert.equal(hastaCuando('2026-12-22T02:00:00Z', ahora), '2026-12-21');
 });

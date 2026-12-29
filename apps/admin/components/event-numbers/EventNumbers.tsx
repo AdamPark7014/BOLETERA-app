@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import type { EventNumbers as Numbers, ZoneNumbers } from '@/lib/promoter-api';
 import { usePanelNuevo } from '@/app/sistema/_panel/contexto';
-import { diasSeguidos } from '@/lib/dias-de-venta';
+import { diasSeguidos, hastaCuando } from '@/lib/dias-de-venta';
 import { Ritmo } from './Ritmo';
 import styles from './EventNumbers.module.scss';
 
@@ -332,7 +332,8 @@ function Daily({ n }: { n: Numbers }) {
     );
   }
   const seguidos = nuevo ? days.map(({ day, ...d }) => ({ key: day, ...d })) : [];
-  if (diasSeguidos(seguidos).length > 2) return <Ritmo days={seguidos} />;
+  const hasta = hastaCuando(n.event.startsAt);
+  if (diasSeguidos(seguidos, 60, hasta).length > 2) return <Ritmo days={seguidos} hasta={hasta} />;
   // Menos de tres días no dibujan una tendencia: una barra sola no dice nada (Adam, 14-12-2026). Se listan.
   if (days.length < 3) {
     return (

@@ -315,3 +315,31 @@ test('varias zonas del mismo evento lo nombran una sola vez', () => {
   assert.equal(filas[0]!.titulo, 'Inventario bajo: 3 zonas');
   assert.equal(filas[0]!.detalle, 'Gran Festival y Jazz');
 });
+
+test('una caja abierta desde ayer entra a la lista; la de hoy no', () => {
+  const con = (cajas: string[]) =>
+    armarDecisiones({
+      porReembolsar: NADA,
+      reembolsos: { filas: [], hayMas: false },
+      sinRed: 0,
+      sinConfirmar: NADA,
+      zonas: [],
+      cajas,
+      ahora: AHORA,
+    });
+  assert.equal(con(['2026-12-25T15:00:00Z']).total, 0);
+  const r = con(['2026-12-20T15:00:00Z', '2026-12-10T15:00:00Z']);
+  assert.equal(r.total, 1);
+  assert.equal(r.filas[0]!.titulo, '2 cajas siguen abiertas sin corte');
+  assert.equal(r.filas[0]!.desde, '2026-12-10T15:00:00Z');
+});
+
+test('con dinero y sin boletos no se dice «sin ventas»', () => {
+  const r = ritmoDe(
+    { paceDelta: -0.5, expectedPace: 0.6, grossRevenue: 9900 },
+    true,
+    { vendidos: 0, empieza: '2027-01-05T02:00:00Z' },
+    AHORA
+  );
+  assert.equal(r.texto, 'Cobrado sin boletos');
+});

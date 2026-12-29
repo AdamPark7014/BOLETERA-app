@@ -12,9 +12,9 @@ const mxn = new Intl.NumberFormat('es-MX', {
 });
 
 /** Panel nuevo: una barra por día del calendario, también los días sin venta, y se lee igual en el teléfono. */
-export function Ritmo({ days }: { days: readonly DiaVenta[] }) {
+export function Ritmo({ days, hasta }: { days: readonly DiaVenta[]; hasta?: string }) {
   const [elegido, setElegido] = useState<string | null>(null);
-  const todos = diasSeguidos(days);
+  const todos = diasSeguidos(days, 60, hasta);
   const max = Math.max(...todos.map((d) => d.tickets), 1);
   const mejor = todos.reduce((m, d) => (d.tickets > m.tickets ? d : m));
   const visto = todos.find((d) => d.key === elegido) ?? mejor;

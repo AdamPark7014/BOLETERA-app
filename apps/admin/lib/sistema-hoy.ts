@@ -45,7 +45,7 @@ export type EventoDeHoy = {
 
 export type Decision = {
   clave: string;
-  tipo: 'sin_boletos' | 'reembolso' | 'sin_red' | 'pagos' | 'aviso' | 'cuenta';
+  tipo: 'sin_boletos' | 'reembolso' | 'sin_red' | 'pagos' | 'aviso' | 'cajas' | 'cuenta';
   icono:
     | 'a_sinboletos'
     | 'reembolsos'
@@ -54,7 +54,8 @@ export type Decision = {
     | 'recintos'
     | 'eventos'
     | 'aforo'
-    | 'liquidaciones';
+    | 'liquidaciones'
+    | 'taquilla';
   titulo: string;
   detalle: string;
   monto: number | null;
@@ -100,6 +101,14 @@ export function leerFaltaCuenta(respuesta: unknown): boolean {
   const o = r.data ? obj(r.data) : r;
   if (!txt(o.name)) return false;
   return !txt(o.bankAccountName) && !txt(o.bankCode) && !txt(o.bankAccountNumber);
+}
+
+/** `GET /taquilla/sessions/open` → cuándo abrió cada caja. */
+export function leerCajasAbiertas(respuesta: unknown): string[] {
+  const lista = Array.isArray(respuesta) ? respuesta : obj(respuesta).data;
+  return (Array.isArray(lista) ? lista : [])
+    .map((c) => txt(obj(c).startedAt))
+    .filter((d) => Number.isFinite(Date.parse(d)));
 }
 
 /** `GET /payments/refunds?status=PENDING` → filas. */
@@ -156,6 +165,8 @@ export function armarDecisiones(entrada: {
   zonas: readonly AlertaZona[];
   eventos?: readonly EventoDeHoy[];
   faltaCuenta?: boolean;
+  /** Cuándo abrió cada caja que sigue abierta. */
+  cajas?: readonly string[];
   ahora?: number;
 }): { filas: Decision[]; total: number } {
   const { porReembolsar, reembolsos, sinRed, sinConfirmar, zonas, faltaCuenta } = entrada;
@@ -307,6 +318,27 @@ export function armarDecisiones(entrada: {
       cuenta: 1,
     });
   }
+  // Un turno que lleva más de un día abierto es un corte que nadie hizo: su efectivo no se ha contado.
+  const hoy = entrada.ahora ?? Date.now();
+  const olvidadas = (entrada.cajas ?? [])
+    .filter((c) => hoy - Date.parse(c) >= 86_400_000)
+    .sort((a, b) => Date.parse(a) - Date.parse(b));
+  if (olvidadas.length) {
+    filas.push({
+      clave: 'cajas',
+      tipo: 'cajas',
+      icono: 'taquilla',
+      titulo:
+        olvidadas.length === 1
+          ? 'Una caja sigue abierta sin corte'
+          : `${olvidadas.length} cajas siguen abiertas sin corte`,
+      detalle: 'Falta contar su efectivo',
+      monto: null,
+      desde: olvidadas[0]!,
+      href: '/taquilla',
+      cuenta: 1,
+    });
+  }
   // Al final: no es de hoy, pero sin la cuenta no hay a dónde depositar lo vendido.
   if (faltaCuenta) {
     filas.push({
@@ -375,7 +407,7 @@ export function diasPara(iso: string, ahora: number): number {
  * del aforo contra lo que debería llevar. Con más tiempo, ámbar.
  */
 export function ritmoDe(
-  fila: { paceDelta: number; expectedPace: number } | undefined,
+  fila: { paceDelta: number; expectedPace: number; grossRevenue?: number } | undefined,
   publicado: boolean,
   evento: { vendidos: number; empieza: string },
   ahora = Date.now()
@@ -385,6 +417,9 @@ export function ritmoDe(
     fila && fila.expectedPace > 0 ? Math.round(Math.min(1, fila.expectedPace) * 100) : null;
   const dias = diasPara(evento.empieza, ahora);
   if (evento.vendidos <= 0) {
+    // Hay dinero y ningún boleto: decir «Sin ventas» sería mentira; se revisa.
+    if ((fila?.grossRevenue ?? 0) > 0)
+      return { texto: 'Cobrado sin boletos', tono: 'bad', esperado };
     if (dias <= DIAS_URGENTE) return { texto: 'Urge vender', tono: 'bad', esperado };
     if (dias <= DIAS_CERCA && (esperado ?? 0) >= 30)
       return { texto: 'Sin ventas aún', tono: 'warn', esperado };

@@ -18,6 +18,7 @@ import {
   armarDecisiones,
   haceCuanto,
   leerFaltaCuenta,
+  leerCajasAbiertas,
   leerOrdenes,
   leerReembolsos,
   ritmoDe,
@@ -303,6 +304,19 @@ function Decisiones({
     staleTime: 5 * 60_000,
     retry: false,
   });
+  const cajas = useQuery({
+    queryKey: ['sistema-hoy', 'cajas', orgId],
+    queryFn: async () => {
+      const r = await adminApi<unknown>(
+        `/taquilla/sessions/open?organizationId=${orgId}`,
+        token as string
+      );
+      return leerCajasAbiertas(r);
+    },
+    enabled: Boolean(token && orgId) && hasCapability(role, 'reports.view'),
+    staleTime: 60_000,
+    retry: false,
+  });
   const campana = useAvisos(token, role);
   const cartelera = useEvents();
   const verEventos = modulos.has('admin.eventos');
@@ -348,8 +362,18 @@ function Decisiones({
         zonas,
         eventos,
         faltaCuenta: cuenta.data === true,
+        cajas: cajas.data,
       }),
-    [porReembolsar.data, reembolsos.data, sinRed, sinConfirmar.data, zonas, eventos, cuenta.data]
+    [
+      porReembolsar.data,
+      reembolsos.data,
+      sinRed,
+      sinConfirmar.data,
+      zonas,
+      eventos,
+      cuenta.data,
+      cajas.data,
+    ]
   );
   // Lo que se suma a la lista (cuenta, cartelera, zonas) también se espera: si llega después, la empuja y cambia cuál va
   // primero justo cuando se va a tocar. Con tope: una respuesta lenta no deja la pantalla en blanco.
@@ -358,7 +382,8 @@ function Decisiones({
     const t = window.setTimeout(() => setYaEspero(true), 4000);
     return () => window.clearTimeout(t);
   }, []);
-  const enCamino = cuenta.isLoading || (verEventos && cartelera.isLoading) || avisosEnCamino;
+  const enCamino =
+    cuenta.isLoading || cajas.isLoading || (verEventos && cartelera.isLoading) || avisosEnCamino;
   const cargando =
     (opciones.enabled &&
       (porReembolsar.isPending || reembolsos.isPending || sinConfirmar.isPending)) ||
@@ -460,6 +485,7 @@ const ACCION: Record<Decision['tipo'], string> = {
   sin_red: 'Revisar ventas',
   pagos: 'Ver pagos',
   aviso: 'Revisar',
+  cajas: 'Ver cajas',
   cuenta: 'Configurar cuenta',
 };
 
@@ -904,7 +930,7 @@ function Fila({
   ritmo,
 }: {
   evento: EventoProximo;
-  ritmo: { paceDelta: number; expectedPace: number } | undefined;
+  ritmo: { paceDelta: number; expectedPace: number; grossRevenue?: number } | undefined;
 }) {
   const pct = e.capacidad > 0 ? Math.min(100, (e.vendidos / e.capacidad) * 100) : 0;
   const r = ritmoDe(ritmo, e.publicado, { vendidos: e.vendidos, empieza: e.startsAt });

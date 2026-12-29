@@ -33,7 +33,8 @@ type Tarjeta = {
   enBarra?: true;
   /** Texto fijo cuando no hay cifra que pedir. */
   nota: string;
-  pide?: (token: string, orgId: string) => Promise<Dato>;
+  /** `null`: no hay nada que contar; se dice para qué es en vez de un cero gigante. */
+  pide?: (token: string, orgId: string) => Promise<Dato | null>;
 };
 
 const ENTERO = new Intl.NumberFormat('es-MX');
@@ -76,6 +77,7 @@ const TARJETAS: readonly Tarjeta[] = [
       const monto = Number(hoy.amount);
       const ordenes = Number(hoy.orders) || 0;
       if (!Number.isFinite(monto)) throw new Error('sin cifra');
+      if (monto === 0 && ordenes === 0) return null;
       return {
         cifra: formatTicketAmount(monto),
         unidad: 'cobrado hoy',
@@ -148,6 +150,7 @@ const TARJETAS: readonly Tarjeta[] = [
     pide: async (token) => {
       const r = resumir(leerLiquidaciones(await adminApi<unknown>('/admin/payouts', token)));
       if (r.variasMonedas) throw new Error('varias monedas');
+      if (r.porPagar === 0 && !r.abiertas) return null;
       return {
         cifra: formatTicketAmount(r.porPagar),
         unidad: 'por depositar',
@@ -299,7 +302,12 @@ export function Mas({ panel }: { panel: ContextoPanel }) {
       {q ? null : (
         <ul className="mods">
           {tarjetas.map((t) => (
-            <li key={t.id} className={t.enBarra && !pocas ? 'en-barra' : undefined}>
+            <li
+              key={t.id}
+              className={
+                t.enBarra && !pocas ? `en-barra${t.id === 'reportes' ? ' en-pie' : ''}` : undefined
+              }
+            >
               <TarjetaModulo modulo={t} token={token} orgId={organizationId} />
             </li>
           ))}

@@ -456,7 +456,7 @@
   }
 
   .fev .avance {
-    width: 80px;
+    width: 88px;
     flex: none;
     display: flex;
     flex-direction: column;
@@ -466,7 +466,7 @@
   .fev .st {
     font-style: normal;
     font-weight: 600;
-    white-space: nowrap;
+    text-wrap: balance;
   }
 
   .st.gris {
