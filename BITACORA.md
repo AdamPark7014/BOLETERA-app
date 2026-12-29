@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026, 13:10 (México) · claude-code (recintos reales) · Boaventura en el plano real; Tlaxcala y Apizaco cargados
+
+- **Adam (29-12 18:16 UTC):** «Pues ejecuta todo porfa», en respuesta a cargar los planos de Tlaxcala y Apizaco y a pasar Boaventura al plano real. 18:52 UTC: «Corta tu server y continúa trabajando sin server porfa»: se ensayó con un guion y la base de pruebas de siempre, sin levantar servidores.
+- **Cargados en producción:** Recinto Ferial de Tlaxcala (4 zonas, 16,000) y Plaza de Toros de Apizaco (6 zonas, 7,176). Son croquis: zonas y cupos de Palco4, medidas estimadas (dicho en el nombre del plano y en `medidasEstimadas`).
+- **Boaventura (función de prueba) en el plano real:** 5,495 butacas en 18 zonas; el teatro de 5,634 quedó guardado, sin borrar. Los 2 vendidos pasaron de VIP A-1/A-2 a Gran VIP A-10/A-11, con el mismo código. Precios: Gran VIP y VIP 2,400; Preferente y Zona Especial 1,800; Central, Lateral y Hospitality 1,350; Balcón inferior 950; superior 650.
+- **Verificado:** ensayo en local y en el servidor (deshecho) antes de aplicar; después, la API pública entrega las 18 zonas y «desde 650»; 2 vendidos y 5,493 libres. No se vio la tienda en pantalla: pide usuario y contraseña. El capataz no se corrió (solo datos, sin cambio de pantallas).
+- **Respaldo:** `/opt/blackticket/respaldos/blackticket-20261229-antes-boaventura.dump`. Guion: `recintos-reales-2026-12-28/servidor/cargar.ts` (sin `--aplicar` ensaya y deshace).
+- **Pendiente:** el comprador de esos 2 boletos no ha recibido nada; volver a entregarlos lo decide Adam. Los planos solo de pie se ven vacíos en 3D hasta publicar `1b9f7e06`. Faltan los 9 croquis y el Estacionamiento Explanada.
+- **Paridad:** Web, API, Android e iOS leen el mismo plano; no hubo cambio de código.
+
 ## 29-12-2026, 13:25 (México) · claude-code (primera venta real) · Revisión de solo lectura antes de la primera venta (en main, sin publicar)
 
 - **Pedido:** Adam (29-12, 12:16): «Pues ejecuta todo porfa», sobre poner la primera venta real como meta. Y 12:52: «Corta tu server y continúa trabajando sin server porfa»: este bloque no levantó ningún servidor local.

@@ -1,4 +1,5 @@
 # RELEVO
+> **29-12 13:10 México (recintos):** en producción, con el sí de Adam: Boaventura en el plano real (5,495; los 2 vendidos en Gran VIP A-10 y A-11, sin reenviar) y planos de Tlaxcala y Apizaco. El 3D de los recintos solo de pie necesita publicar `1b9f7e06`. Detalle en BITACORA.md.
 > 29-12 13:25 México · claude-code (primera venta real) · `GET platform/super/primera-venta`: revisión de solo lectura de lo que falta para cobrar de verdad. En main, sin publicar, sin migración. Lista de lo que toca a Adam en `C:\dev\.ai\conversaciones\black-ticket\PRIMERA-VENTA-REAL.md`. Detalle en BITACORA.md.
 > 29-12 02:45 México · claude-code (vigía de operación) · Registro de errores inesperados y avisos de fallas en `apps/api/src/modules/vigia` (`GET platform/super/errores`; avisos apagados sin `OPS_ALERTS_ENABLED` y `OPS_ALERT_EMAIL`). En main, sin publicar, sin migración. Detalle en BITACORA.md.
 > **29-12-2026 06:29 UTC (caja):** iPhone con letra máxima: «Cobrado» visto y bien; «Dar el boleto» sin foto porque el robot no abrió la hoja (prueba del hilo de la app). Sin publicar.
