@@ -3,6 +3,19 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 28-12-2026, cuarta vuelta de tienda y panel nuevos (apagados)
+
+- Commits 3f9ec22b (panel) y dfa65f23 (tienda). Sin publicar.
+- Panel: un solo estado por evento («Cobrado sin boletos»), cajas abiertas de días anteriores entre las decisiones de Hoy,
+  «Lo siguiente» prefiere lo que urge vender, Módulos sin tarjetas en cero y la gráfica llega hasta hoy.
+- Tienda: los niveles del plano se llaman como sus zonas (`nombreDeNivel`) y en teléfono no salen; cada precio dice cuántas
+  secciones lo cuestan; ficha en dos columnas a 700-1099 px; en tableta «Pagar» solo en la barra fija; el contador de
+  preventa empieza en la primera cifra que cuenta; Entrar sin logotipo repetido; Puntos de venta cuenta fechas.
+- Visor 3D (paquete compartido, también lo usa la tienda de siempre): sentado en la butaca el piso de la pista es oscuro,
+  la gente llega hasta el fondo y en teléfono son personas y no palitos. Imagen fija de la Arena Ciudad de México nueva.
+- Verificado: tipos, pruebas de tienda (296) y panel (270), fotos a 390, 820 y 1366.
+- Pendiente: volver a calificar con revisores nuevos.
+
 ## 28-12-2026 23:42 UTC · claude-code (hilo de la app móvil) · iPhone: «Mapa en 3D» comprobado y «Código a mano» con la letra al máximo
 
 - **«Mapa en 3D» en iPhone:** capturas de administración en verde (52379060986): la tarjeta sale en el Resumen, en claro y oscuro, y abre el recinto. Falta el sí de Adam para subirlo a su TestFlight.
