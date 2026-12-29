@@ -412,7 +412,7 @@ correr_fase() {
     done
   done
   nombre="$VARIANTE-fase$fase"
-  local intento=1
+  local intento=1 tope=3000 repetida=no colgadas
   while :; do
     rm -rf "$RESULTS_DIR/$nombre.xcresult"
     (
@@ -427,7 +427,7 @@ correr_fase() {
         -parallel-testing-enabled NO \
         -enableCodeCoverage NO \
         -test-timeouts-enabled YES \
-        -default-test-execution-time-allowance 3000 \
+        -default-test-execution-time-allowance "$tope" \
         -maximum-test-execution-time-allowance 3600 \
         "${FIRMA[@]}" 2>&1 | tee "$LOGS_DIR/$nombre-pruebas.log" | $PRETTY
       exit "${PIPESTATUS[0]}"
@@ -453,6 +453,28 @@ correr_fase() {
       fijar_barra_y_ubicacion
       intento=$((intento + 1))
       continue
+    fi
+    # A veces el simulador se queda esperando el teclado un minuto por toque: la prueba agota su tiempo, xcodebuild sigue con las
+    # demás y sus capturas faltan sin que nadie lo diga. Se avisa y se repite UNA vez solo lo que se quedó a medias.
+    colgadas=$(grep "exceeded execution time allowance" "$LOGS_DIR/$nombre-pruebas.log" \
+      | sed -n 's/.*CapturasUITests \(test[A-Za-z0-9]*\)\].*/\1/p' | sort -u | tr '\n' ' ')
+    if [ -n "$colgadas" ]; then
+      echo "::warning::[$VARIANTE · fase $fase] sin terminar por tiempo: $colgadas"
+      if [ "$repetida" = no ]; then
+        repetida=si
+        tope=1800
+        ONLY=()
+        for t in $colgadas; do
+          ONLY+=("-only-testing:BlackTicketUITests/CapturasUITests/$t")
+        done
+        nombre="$nombre-repetida"
+        xcrun simctl shutdown "$UDID" || true
+        sleep 5
+        xcrun simctl boot "$UDID" || true
+        xcrun simctl bootstatus "$UDID" -b || true
+        fijar_barra_y_ubicacion
+        continue
+      fi
     fi
     break
   done

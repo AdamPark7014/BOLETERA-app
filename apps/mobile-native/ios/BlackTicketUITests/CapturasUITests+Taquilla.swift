@@ -14,6 +14,7 @@ extension CapturasUITests {
     /// Desde la pantalla de éxito de una venta: abre «Dar el boleto» (y su QR) y «Anular venta» solo para fotografiarlas y las cierra.
     func hojasDelExito() {
         // Dar el boleto.
+        subirSobreNuevaVenta("taquilla.exito.dar-boleto")
         if tocarIdOTexto("taquilla.exito.dar-boleto", "Dar el boleto", exacto: true) {
             if buscar([porId("taquilla.dar-boleto.compartir")], timeout: 10) != nil {
                 // El recibo y el enlace de la compra llegan del servidor un instante después de abrir la hoja.
@@ -42,6 +43,7 @@ extension CapturasUITests {
         }
 
         // Anular venta: la hoja se abre y se cierra con «No anular».
+        subirSobreNuevaVenta("taquilla.exito.anular")
         if tocarIdOTexto("taquilla.exito.anular", "Anular venta", exacto: true) {
             if buscar([porId("taquilla.anular.confirmar")], timeout: 8) != nil {
                 pausa(1)
@@ -55,6 +57,21 @@ extension CapturasUITests {
             }
         } else {
             omitir("anular-hoja: la pantalla de éxito no trae «Anular venta»")
+        }
+    }
+
+    /// «Nueva venta» va fija abajo y, con la letra al máximo, tapa los botones de la venta: `tocable` los da por buenos y el
+    /// toque caía en ella. Sube la pantalla hasta dejar el botón entero por encima. En el mostrador no va fija: no hace nada.
+    func subirSobreNuevaVenta(_ identificador: String) {
+        let boton = porId(identificador)
+        let fija = porId("taquilla.exito.nueva-venta")
+        guard boton.waitForExistence(timeout: 4) else { return }
+        for _ in 0..<6 {
+            guard boton.exists, fija.exists else { return }
+            let techo = fija.frame.minY
+            guard techo > app.windows.firstMatch.frame.height * 0.6, boton.frame.maxY > techo - 8 else { return }
+            deslizarArriba(0.25)
+            pausa(0.7)
         }
     }
 

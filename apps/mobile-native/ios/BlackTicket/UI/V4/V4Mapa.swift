@@ -374,13 +374,18 @@ struct V4MapaLeyendaOcupacion: View {
                         .foregroundStyle(c.tx2)
                         .fixedSize(horizontal: true, vertical: false)
                 }
-                Text(resumen?.texto ?? "Cada sección se pinta según cuántos lugares le quedan: verde casi vacía, rojo casi llena.")
-                    .font(V4Rol.meta.font)
-                    .foregroundStyle(c.tx2)
-                    .fixedSize(horizontal: false, vertical: true)
+                // Sin cifras no se explica nada: la barra ya dice de qué color es vacía y de qué color es llena.
+                if let texto = resumen?.texto {
+                    Text(texto)
+                        .font(V4Rol.meta.font)
+                        .foregroundStyle(c.tx2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .padding(.horizontal, V4Espacio.margen)
+        // Con la letra al máximo la leyenda se comía el mapa entero.
+        .letraAcotada()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("mapa.completo.leyenda-ocupacion")
     }

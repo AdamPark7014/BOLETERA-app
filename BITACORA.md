@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 07:18 UTC · claude-code (hilo de la app móvil) · iPhone: mapa 3D con la letra al máximo y capturas que no se quedan a medias
+
+- **Mapa 3D, «Ocupación»:** con la letra al máximo la leyenda aplastaba el mapa. Su letra tiene tope y, sin cifras, ya no lleva párrafo (`V4Mapa.swift`).
+- **Barra del boleto (137e8c4c):** vista en capturas en dos renglones (52434032223).
+- **Capturas de Taquilla:** antes de tocar «Dar el boleto» y «Anular venta» se sube la pantalla para que «Nueva venta» no reciba el toque.
+- **Capturas de Puerta:** con la letra al máximo la prueba agotó sus 50 min en 52414162126 y 52434032223 y faltaron imágenes con el flujo en verde. XCTest espera un minuto por toque al abrir el teclado; parece del simulador, sin comprobar en un teléfono. `capturas-ios.sh` ahora avisa y repite una vez lo que se quede a medias.
+- **Verificación:** el Swift compila y pasa pruebas (52465013414). Falta verlo en capturas; el script solo se revisó de sintaxis.
+- **Paridad:** Web no aplica · API no cambia · Android no lleva ese párrafo · iOS hecho, por retratar.
+
 ## 29-12-2026 — Tienda grande y sistema único: séptima vuelta (apagados, sin publicar)
 
 - Ronda 12, dos revisores en frío: teléfono y tableta tienda 6.8 / panel 6.2; laptop y monitor tienda 7.0 / panel 6.8.
