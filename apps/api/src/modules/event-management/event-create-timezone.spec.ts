@@ -57,3 +57,68 @@ describe('EventManagementService.createEvent: zona horaria del evento', () => {
     expect(b.events[0].timezone).toBe('America/Mexico_City');
   });
 });
+
+/** Un precio por sección del plano: es el que se vende al publicar. */
+describe('EventManagementService.createEvent: precio por zona del plano', () => {
+  function make(sections: Array<{ slug: string; name: string; _count: { seats: number } }> | null) {
+    const db = {
+      event: { create: jest.fn(async ({ data }: Args) => ({ id: 'e1', ...data })) },
+      offer: {
+        create: jest.fn(),
+        createMany: jest.fn(async (_: { data: unknown[] }) => undefined),
+      },
+    };
+    const prisma = {
+      ...db,
+      venue: { findUnique: jest.fn(async () => ({ timezone: 'America/Mexico_City' })) },
+      venueLayout: { findFirst: jest.fn(async () => (sections ? { sections } : null)) },
+      $transaction: jest.fn(async (fn: (tx: typeof db) => unknown) => fn(db)),
+    };
+    return { service: new EventManagementService(prisma as never, {} as never, {} as never), db };
+  }
+  const plano = [
+    { slug: 'vip', name: 'VIP', _count: { seats: 40 } },
+    { slug: 'balcon', name: 'Balcón', _count: { seats: 160 } },
+  ];
+  const base = {
+    title: 'Concierto',
+    description: '',
+    type: 'single' as const,
+    startDate: new Date('2027-03-02T02:30:00.000Z'),
+    venueId: 'v1',
+    capacity: 1,
+    basePrice: 1,
+  };
+
+  it('guarda cada zona con su precio y saca cupo, desde y hasta del plano', async () => {
+    const { service, db } = make(plano);
+    await service.createEvent('org1', {
+      ...base,
+      zones: [
+        { zone: 'balcon', basePrice: 450 },
+        { zone: 'vip', basePrice: 1200 },
+      ],
+    });
+    const evento = db.event.create.mock.calls[0][0].data;
+    expect([evento.totalCapacity, Number(evento.minPrice), Number(evento.maxPrice)]).toEqual([
+      200, 450, 1200,
+    ]);
+    const ofertas = db.offer.createMany.mock.calls[0][0].data as Array<Record<string, unknown>>;
+    expect(ofertas.map((o) => [o.zone, o.name, Number(o.basePrice), o.totalQuantity])).toEqual([
+      ['vip', 'VIP', 1200, 40],
+      ['balcon', 'Balcón', 450, 160],
+    ]);
+  });
+
+  it('no crea nada si falta un precio, sobra una zona o el recinto no tiene plano', async () => {
+    const { service, db } = make(plano);
+    const crear = (zones: Array<{ zone: string; basePrice: number }>) =>
+      service.createEvent('org1', { ...base, zones });
+    await expect(crear([{ zone: 'vip', basePrice: 1200 }])).rejects.toThrow('Balcón');
+    await expect(crear([{ zone: 'otra', basePrice: 10 }])).rejects.toThrow('El plano del recinto');
+    await expect(
+      make(null).service.createEvent('org1', { ...base, zones: [{ zone: 'vip', basePrice: 5 }] })
+    ).rejects.toThrow('no tiene plano');
+    expect(db.event.create).not.toHaveBeenCalled();
+  });
+});

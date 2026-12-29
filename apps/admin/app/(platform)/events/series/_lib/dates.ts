@@ -67,9 +67,12 @@ export type PriceGroup = { key: string; label: string; ids: string[] };
  * Un campo por precio, no por sección: «Gradería 1er nivel · 104…110» al mismo precio es un solo
  * campo. Con `split` sale cada sección por separado.
  */
-export function priceGroups(zones: SeriesDate['zones'], split: boolean): PriceGroup[] {
+export function priceGroups(
+  zones: { id: string; name: string; basePrice: number }[],
+  split: boolean
+): PriceGroup[] {
   if (split) return zones.map((z) => ({ key: z.id, label: z.name, ids: [z.id] }));
-  const groups = new Map<string, { family: string; zones: SeriesDate['zones'] }>();
+  const groups = new Map<string, { family: string; zones: typeof zones }>();
   for (const zone of zones) {
     const family = zone.name.split(' · ')[0];
     const key = `${family}|${zone.basePrice}`;

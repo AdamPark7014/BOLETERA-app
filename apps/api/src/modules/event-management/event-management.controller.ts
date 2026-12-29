@@ -61,6 +61,8 @@ export class EventManagementController {
       basePrice: number;
       /** Zona de precio del alta. Con precio, el servicio persiste la Offer. */
       zoneName?: string;
+      /** Un precio por sección del plano (`zone` = su slug). */
+      zones?: Array<{ zone: string; basePrice: number }>;
       imageUrl?: string;
       timezone?: string;
       /** Ventana de venta: el asistente ya la pedía, ahora sí llega y se guarda. */

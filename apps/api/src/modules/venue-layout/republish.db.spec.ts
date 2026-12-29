@@ -1373,4 +1373,66 @@ suite('Republicar un plano · contra Postgres', () => {
     expect(resumen(body.asientos)).toEqual(['Pista (boletos generales: 1):apartado']);
     expect(await prisma.section.count({ where: { id: s.pista.id, slug: 'pista' } })).toBe(1);
   });
+
+  describe('precios al publicar por primera vez', () => {
+    /** Otro evento en el mismo recinto, con todas sus butacas en la categoría más barata del plano. */
+    async function publicar(ofertas: Array<{ zone: string; precio: number }>) {
+      const s = await seed();
+      await prisma.seat.updateMany({ where: { sectionId: s.vip.id }, data: { tier: 'economy' } });
+      const precios = ofertas.map((o) => o.precio);
+      const evento = await prisma.event.create({
+        data: {
+          slug: `${s.org.slug}-nuevo`,
+          organizationId: s.org.id,
+          venueId: s.venue.id,
+          title: 'Nuevo',
+          startsAt: new Date(Date.now() + 40 * 86_400_000),
+          timezone: 'America/Mexico_City',
+          totalCapacity: 6,
+          minPrice: precios.length ? Math.min(...precios) : 0,
+          maxPrice: precios.length ? Math.max(...precios) : 0,
+          offers: {
+            create: ofertas.map((o) => ({
+              name: o.zone,
+              zone: o.zone,
+              basePrice: o.precio,
+              totalQuantity: 6,
+              remainingQuantity: 6,
+              startDate: new Date(),
+              endDate: new Date(Date.now() + 40 * 86_400_000),
+            })),
+          },
+        },
+      });
+      await layouts().publishToEvent(evento.id, s.org.id);
+      const alaVenta = await prisma.offer.findMany({
+        where: { eventId: evento.id, isAvailable: true },
+        orderBy: { zone: 'asc' },
+      });
+      const { minPrice, maxPrice } = await prisma.event.findUniqueOrThrow({
+        where: { id: evento.id },
+      });
+      return {
+        zonas: Object.fromEntries(alaVenta.map((o) => [o.zone, Number(o.basePrice)])),
+        rango: [Number(minPrice), Number(maxPrice)],
+      };
+    }
+
+    it('un precio general vale para todo el plano: ninguna zona sale con descuento', async () => {
+      const r = await publicar([{ zone: 'General', precio: 650 }]);
+      expect(r).toEqual({ zonas: { vip: 650, pista: 650 }, rango: [650, 650] });
+    });
+
+    it('cada zona conserva el precio que se le escribió, aunque venga con su nombre', async () => {
+      const r = await publicar([
+        { zone: 'VIP', precio: 1200 },
+        { zone: 'pista', precio: 450 },
+      ]);
+      expect(r).toEqual({ zonas: { vip: 1200, pista: 450 }, rango: [450, 1200] });
+    });
+
+    it('sin ningún precio no publica', async () => {
+      await expect(publicar([])).rejects.toThrow('Falta el precio');
+    });
+  });
 });

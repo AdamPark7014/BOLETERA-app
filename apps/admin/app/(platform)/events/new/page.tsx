@@ -19,6 +19,7 @@ import {
 import { AnonymousView, NoOrgView, useSession } from '../_shared/api-state';
 import { AdminFrame } from '../_ticket/AdminFrame';
 import { CampoDinero, CampoFechaHora, CampoSeleccion, CampoTexto } from '../../_v5/campos';
+import { priceGroups } from '../series/_lib/dates';
 import { CabezaCrear } from './_v5/CabezaCrear';
 import s from './_v5/crear.module.scss';
 
@@ -39,7 +40,8 @@ type FormState = {
   venueId: string;
   capacity: string;
   basePrice: string;
-  zoneName: string;
+  /** Precio escrito por sección del plano (llave: su slug). */
+  prices: Record<string, string>;
   seriesCount: string;
   residencyCount: string;
   frequency: Frequency;
@@ -56,13 +58,18 @@ const EMPTY: FormState = {
   venueId: '',
   capacity: '',
   basePrice: '',
-  zoneName: 'General',
+  prices: {},
   seriesCount: '3',
   residencyCount: '8',
   frequency: 'weekly',
 };
 
-type MapState = { status: 'idle' | 'loading' | 'ok' | 'empty' | 'missing'; seats: number };
+type MapState = {
+  status: 'idle' | 'loading' | 'ok' | 'empty' | 'missing';
+  seats: number;
+  zonas: { id: string; name: string; basePrice: number }[];
+};
+const SIN_MAPA: MapState = { status: 'idle', seats: 0, zonas: [] };
 
 function asText(value: unknown, fallback = ''): string {
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
@@ -86,7 +93,10 @@ function readDraft(value: unknown): FormState | null {
     venueId: asText(record.venueId),
     capacity: asText(record.capacity),
     basePrice: asText(record.basePrice),
-    zoneName: asText(record.zoneName, 'General'),
+    prices:
+      record.prices && typeof record.prices === 'object'
+        ? Object.fromEntries(Object.entries(record.prices).map(([zona, p]) => [zona, asText(p)]))
+        : {},
     seriesCount: asText(record.seriesCount, '3'),
     residencyCount: asText(record.residencyCount, '8'),
     frequency:
@@ -116,11 +126,12 @@ function CreateBody() {
   const canCreate = hasCapability(session.role, 'events.manage');
   const [venues, setVenues] = useState<VenueOption[]>([]);
   const [form, setForm] = useState<FormState>(EMPTY);
-  const [map, setMap] = useState<MapState>({ status: 'idle', seats: 0 });
+  const [map, setMap] = useState<MapState>(SIN_MAPA);
   const [draftFound, setDraftFound] = useState<FormState | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempted, setAttempted] = useState(false);
+  const [separadas, setSeparadas] = useState(false);
 
   useEffect(() => {
     try {
@@ -154,16 +165,21 @@ function CreateBody() {
 
   useEffect(() => {
     if (!token || !form.venueId) {
-      setMap({ status: 'idle', seats: 0 });
+      setMap(SIN_MAPA);
       return;
     }
     let alive = true;
-    setMap({ status: 'loading', seats: 0 });
+    setMap({ ...SIN_MAPA, status: 'loading' });
     getVenueLayout(token, form.venueId)
       .then((data) => {
         if (!alive) return;
         const seats = data.layout?.mapData ? countSeats(data.layout.mapData) : 0;
-        setMap({ status: seats > 0 ? 'ok' : 'empty', seats });
+        const zonas = (data.layout?.mapData?.sections ?? []).map((seccion) => ({
+          id: seccion.slug,
+          name: seccion.name,
+          basePrice: 0,
+        }));
+        setMap({ status: seats > 0 ? 'ok' : 'empty', seats, zonas });
         // Sin cupo escrito, la oferta arranca con el aforo del mapa. Antes quedaba
         // en blanco y el único modo de llenarlo era pulsar + una vez por butaca.
         if (seats > 0) {
@@ -175,7 +191,7 @@ function CreateBody() {
       .catch((cause: unknown) => {
         if (!alive) return;
         const missing = cause instanceof ApiError && cause.isNotFound;
-        setMap({ status: missing ? 'missing' : 'empty', seats: 0 });
+        setMap({ ...SIN_MAPA, status: missing ? 'missing' : 'empty' });
       });
     return () => {
       alive = false;
@@ -247,11 +263,15 @@ function CreateBody() {
           ? 'El precio tiene que ser mayor que $0.00.'
           : undefined
       : undefined;
-  const zoneError = !form.zoneName.trim()
-    ? attempted
-      ? 'Escribe el nombre de la zona.'
-      : undefined
-    : undefined;
+  // Un evento único lleva el precio de cada zona del plano; una serie, uno para todas (luego se ajusta por fecha).
+  const porZona = form.type === 'single';
+  const grupos = priceGroups(map.zonas, separadas);
+  const sePuedeSeparar = !separadas && grupos.length < map.zonas.length;
+  const precioDe = (zona: string) => Number(form.prices[zona]);
+  const precios = map.zonas.map((zona) => precioDe(zona.id));
+  const tasadas = precios.filter((p) => p > 0);
+  const zonasListas = map.zonas.length > 0 && tasadas.length === map.zonas.length;
+  const sinPrecio = grupos.find((grupo) => !(precioDe(grupo.ids[0]!) > 0));
   const seriesError =
     form.type === 'series' && (seriesCount < 2 || seriesCount > 52)
       ? 'Una serie necesita entre 2 y 52 fechas.'
@@ -265,16 +285,17 @@ function CreateBody() {
     form.venueId !== '' &&
     start != null &&
     start.getTime() >= Date.now() &&
-    form.zoneName.trim().length > 0 &&
-    price > 0 &&
-    capacity > 0 &&
     map.status === 'ok' &&
-    capacity <= map.seats &&
+    (porZona ? zonasListas : price > 0 && capacity > 0 && capacity <= map.seats) &&
     !endError &&
     !salesError &&
     !seriesError;
 
-  const venueName = venues.find((venue) => venue.id === form.venueId)?.name ?? '—';
+  const ponerPrecio = (ids: string[], valor: string) =>
+    set('prices', {
+      ...form.prices,
+      ...Object.fromEntries(ids.map((id) => [id, valor.replace(/[^0-9.]/g, '')])),
+    });
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -294,8 +315,8 @@ function CreateBody() {
               ? 'new-event-venue'
               : !form.startDate || (start && start.getTime() < Date.now())
                 ? 'new-event-start'
-                : !form.zoneName.trim()
-                  ? 'new-event-zone'
+                : porZona
+                  ? `new-event-price-${sinPrecio?.key ?? ''}`
                   : !form.basePrice || !(Number(form.basePrice) > 0)
                     ? 'new-event-price'
                     : 'new-event-capacity';
@@ -346,9 +367,9 @@ function CreateBody() {
         startDate: start.toISOString(),
         endDate: end ? end.toISOString() : undefined,
         venueId: form.venueId,
-        capacity,
-        basePrice: price,
-        zoneName: form.zoneName.trim(),
+        capacity: map.seats,
+        basePrice: Math.min(...precios),
+        zones: map.zonas.map((zona) => ({ zone: zona.id, basePrice: precioDe(zona.id) })),
         // Sin ventana escrita, la venta abre al publicar y cierra cuando empieza la función: así la lista
         // de publicación no se atora en «Falta la ventana de venta» por un campo que estaba escondido.
         salesStartAt: (salesStart ?? new Date()).toISOString(),
@@ -445,7 +466,13 @@ function CreateBody() {
               id="new-event-venue"
               etiqueta="Recinto"
               obligatorio
-              pista={map.status === 'loading' ? 'Leyendo el mapa.' : undefined}
+              pista={
+                map.status === 'loading'
+                  ? 'Leyendo el plano.'
+                  : map.status === 'ok'
+                    ? `${venues.find((venue) => venue.id === form.venueId)?.city ?? ''} · ${map.seats.toLocaleString('es-MX')} lugares`
+                    : undefined
+              }
               value={form.venueId}
               error={venueError}
               onChange={(event) => set('venueId', event.target.value)}
@@ -454,7 +481,7 @@ function CreateBody() {
               {venueOptions(venues).map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
-                  {o.hint ? ` · ${o.hint}` : ''}
+                  {o.hint.includes('sin plano') ? ' · sin plano' : ''}
                 </option>
               ))}
             </CampoSeleccion>
@@ -467,35 +494,98 @@ function CreateBody() {
               error={startError}
               onChange={(event) => set('startDate', event.target.value)}
             />
-            <CampoTexto
-              id="new-event-zone"
-              etiqueta="Zona de venta"
-              obligatorio
-              pista="Cómo se llama este boleto: General, VIP… Después puedes agregar más zonas."
-              value={form.zoneName}
-              error={zoneError}
-              onChange={(event) => set('zoneName', event.target.value)}
-            />
-            <CampoDinero
-              id="new-event-price"
-              etiqueta="Precio base"
-              obligatorio
-              pista="Por boleto, sin cargo por servicio ni IVA; el comprador los ve sumados."
-              value={form.basePrice}
-              error={priceError}
-              onChange={(event) => set('basePrice', event.target.value.replace(/[^0-9.]/g, ''))}
-            />
-            <CampoTexto
-              id="new-event-capacity"
-              etiqueta="Boletos a la venta"
-              obligatorio
-              inputMode="numeric"
-              pista={mapaNota}
-              value={form.capacity}
-              error={capacityError}
-              onChange={(event) => set('capacity', event.target.value.replace(/\D/g, ''))}
-            />
+            {porZona ? null : (
+              <>
+                <CampoDinero
+                  id="new-event-price"
+                  etiqueta="Precio base"
+                  obligatorio
+                  pista="Por boleto, sin cargo por servicio ni IVA; el comprador los ve sumados."
+                  value={form.basePrice}
+                  error={priceError}
+                  onChange={(event) => set('basePrice', event.target.value.replace(/[^0-9.]/g, ''))}
+                />
+                <CampoTexto
+                  id="new-event-capacity"
+                  etiqueta="Boletos a la venta"
+                  obligatorio
+                  inputMode="numeric"
+                  pista={mapaNota}
+                  value={form.capacity}
+                  error={capacityError}
+                  onChange={(event) => set('capacity', event.target.value.replace(/\D/g, ''))}
+                />
+              </>
+            )}
           </div>
+
+          {porZona ? (
+            <fieldset className={s.zonas}>
+              <legend>Precio por zona</legend>
+              {map.status === 'ok' ? (
+                <>
+                  <p className={s.nota}>
+                    Por boleto, sin cargo por servicio ni IVA; el comprador los ve sumados.
+                  </p>
+                  <div className={s.rejilla}>
+                    {grupos.map((grupo) => {
+                      const valor = form.prices[grupo.ids[0]!] ?? '';
+                      return (
+                        <CampoDinero
+                          key={grupo.key}
+                          id={`new-event-price-${grupo.key}`}
+                          etiqueta={grupo.label}
+                          obligatorio
+                          value={valor}
+                          error={
+                            Number(valor) > 0
+                              ? undefined
+                              : valor !== ''
+                                ? 'El precio tiene que ser mayor que $0.00.'
+                                : attempted
+                                  ? 'Escribe el precio.'
+                                  : undefined
+                          }
+                          onChange={(event) => ponerPrecio(grupo.ids, event.target.value)}
+                        />
+                      );
+                    })}
+                  </div>
+                  {sePuedeSeparar || (tasadas.length > 0 && !zonasListas && grupos.length > 2) ? (
+                    <div className={s.acciones}>
+                      {tasadas.length > 0 && !zonasListas && grupos.length > 2 ? (
+                        <V4Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() =>
+                            ponerPrecio(
+                              map.zonas.filter((z) => !(precioDe(z.id) > 0)).map((z) => z.id),
+                              String(tasadas[0])
+                            )
+                          }
+                        >
+                          {`Poner ${formatTicketAmount(tasadas[0]!)} a las demás`}
+                        </V4Button>
+                      ) : null}
+                      {sePuedeSeparar ? (
+                        <V4Button type="button" variant="ghost" onClick={() => setSeparadas(true)}>
+                          Poner precio por sección
+                        </V4Button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </>
+              ) : (
+                <p className={s.nota}>
+                  {map.status === 'loading'
+                    ? 'Leyendo el plano del recinto.'
+                    : form.venueId
+                      ? 'Este recinto no tiene un plano con butacas. Complétalo en Recintos.'
+                      : 'Elige el recinto y aquí salen sus zonas.'}
+                </p>
+              )}
+            </fieldset>
+          ) : null}
 
           <details className={s.avanzado}>
             <summary>
@@ -588,8 +678,26 @@ function CreateBody() {
 
       {canCreate ? (
         <div className={s.barra}>
-          <span aria-live="polite">
-            {capacity > 0 && price > 0 ? (
+          <span
+            aria-live="polite"
+            data-vacia={(porZona ? tasadas.length : capacity > 0 && price > 0) ? undefined : ''}
+          >
+            {porZona && tasadas.length ? (
+              <>
+                <b>{map.seats.toLocaleString('es-MX')} lugares</b>
+                {' · '}
+                {tasadas.length < map.zonas.length ? (
+                  `faltan ${map.zonas.length - tasadas.length} precios`
+                ) : Math.min(...tasadas) === Math.max(...tasadas) ? (
+                  <b>{formatTicketAmount(tasadas[0]!)}</b>
+                ) : (
+                  <>
+                    <b>{formatTicketAmount(Math.min(...tasadas))}</b> a{' '}
+                    <b>{formatTicketAmount(Math.max(...tasadas))}</b>
+                  </>
+                )}
+              </>
+            ) : !porZona && capacity > 0 && price > 0 ? (
               <>
                 <b>{capacity.toLocaleString('es-MX')} boletos</b>
                 {' · '}
@@ -598,7 +706,6 @@ function CreateBody() {
             ) : (
               <>Llena lo mínimo y crea el borrador; nada sale a la venta todavía.</>
             )}
-            {form.venueId ? ` · ${venueName}` : ''}
           </span>
           <V4Button variant="primary" type="button" disabled={saving} onClick={() => void submit()}>
             {saving ? 'Creando…' : 'Crear evento'}

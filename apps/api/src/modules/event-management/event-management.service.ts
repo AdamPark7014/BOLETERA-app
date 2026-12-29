@@ -131,6 +131,8 @@ export class EventManagementService {
       basePrice: number;
       /** Zona de precio. El alta ya la pide; sin ella no hay Offer. */
       zoneName?: string;
+      /** Un precio por sección del plano (`zone` = su slug). Con esto, `zoneName`, `basePrice` y `capacity` salen del plano. */
+      zones?: Array<{ zone: string; basePrice: number }>;
       imageUrl?: string;
       timezone?: string;
       /**
@@ -163,7 +165,8 @@ export class EventManagementService {
       );
     }
 
-    const zone = typeof data.zoneName === 'string' ? data.zoneName.trim() : '';
+    const zonas = data.zones ? await this.zonasDelPlano(orgId, data.venueId, data.zones) : null;
+    const zone = !zonas && typeof data.zoneName === 'string' ? data.zoneName.trim() : '';
     const endsAt = data.endDate ? new Date(data.endDate) : null;
     if (endsAt && Number.isNaN(endsAt.getTime())) {
       throw new BadRequestException('endDate inválido');
@@ -177,7 +180,8 @@ export class EventManagementService {
       }
     }
 
-    const price = new Decimal(data.basePrice);
+    const precios = zonas?.map((z) => z.basePrice) ?? [data.basePrice];
+    const price = new Decimal(Math.min(...precios));
     // La zona del evento es la del recinto (las fechas se leen y se muestran en ella); si el panel manda una
     // `timezone` explícita, esa manda.
     const timezone = data.timezone
@@ -198,19 +202,35 @@ export class EventManagementService {
           timezone,
           status: EventStatus.DRAFT,
           image: data.imageUrl,
-          totalCapacity: data.capacity,
+          totalCapacity: zonas?.reduce((n, z) => n + z.butacas, 0) ?? data.capacity,
           currency: 'MXN',
           minPrice: price,
-          maxPrice: price,
+          maxPrice: new Decimal(Math.max(...precios)),
           metadata: {
             eventKind: data.type,
-            basePrice: data.basePrice,
+            basePrice: price.toNumber(),
             createdFrom: 'admin_panel',
           },
         },
         include: { venue: true, organization: true },
       });
 
+      if (zonas) {
+        await tx.offer.createMany({
+          data: zonas.map((z) => ({
+            eventId: created.id,
+            name: z.name,
+            zone: z.zone,
+            basePrice: new Decimal(z.basePrice),
+            currency: 'MXN',
+            totalQuantity: z.butacas,
+            remainingQuantity: z.butacas,
+            startDate: startsAt,
+            endDate: endsAt ?? startsAt,
+          })),
+        });
+        return created;
+      }
       if (!zone) return created;
 
       const offer = await tx.offer.create({
@@ -234,6 +254,40 @@ export class EventManagementService {
     this.art?.queueEvent(orgId, event.id);
     if (data.imageUrl) this.art?.queueExternalImages(orgId, event.id);
     return event;
+  }
+
+  /** Las secciones del plano vigente con el precio que se les puso. Todas llevan precio: ninguna se queda sin decir. */
+  private async zonasDelPlano(
+    orgId: string,
+    venueId: string,
+    precios: Array<{ zone: string; basePrice: number }>
+  ) {
+    const plano = await this.prisma.venueLayout.findFirst({
+      where: { venueId, isActive: true, venue: { organizationId: orgId } },
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        sections: {
+          orderBy: { sortOrder: 'asc' },
+          select: { slug: true, name: true, _count: { select: { seats: true } } },
+        },
+      },
+    });
+    if (!plano?.sections.length) throw new BadRequestException('El recinto no tiene plano.');
+    if (!Array.isArray(precios)) throw new BadRequestException('Escribe el precio de cada zona.');
+    const escrito = new Map(precios.map((p) => [p?.zone, Number(p?.basePrice)]));
+    const sobra = [...escrito.keys()].find((z) => !plano.sections.some((s) => s.slug === z));
+    if (sobra !== undefined) {
+      throw new BadRequestException(
+        'El plano del recinto cambió. Vuelve a elegir el recinto y revisa los precios.'
+      );
+    }
+    return plano.sections.map((s) => {
+      const basePrice = escrito.get(s.slug) ?? 0;
+      if (!Number.isFinite(basePrice) || basePrice <= 0) {
+        throw new BadRequestException(`Falta el precio de «${s.name}».`);
+      }
+      return { zone: s.slug, name: s.name, basePrice, butacas: s._count.seats };
+    });
   }
 
   /**

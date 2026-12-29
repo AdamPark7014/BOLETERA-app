@@ -851,12 +851,12 @@ function Ventas({
   );
 }
 
-const CORTO = new Intl.NumberFormat('es-MX', {
-  notation: 'compact',
-  maximumFractionDigits: 1,
-  style: 'currency',
-  currency: 'MXN',
-});
+// Sin `style: 'currency'`: así el signo quedaba al final («19.2 k$»).
+const MILES = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
+const CORTO = {
+  format: (n: number) =>
+    n >= 1_000_000 ? `$${MILES.format(n / 1_000_000)} M` : `$${MILES.format(n / 1000)} mil`,
+};
 
 function Canales({ datos, clave }: { datos: Datos; clave: DashboardRangeKey }) {
   const todas = channelRows(datos.executive.data?.revenueByChannel).filter((f) => f.revenue > 0);

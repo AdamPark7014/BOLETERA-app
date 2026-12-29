@@ -30,6 +30,8 @@ import { generateTicketCode } from '@boletera/crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { ChannelManagementService } from '../channel-management/channel-management.service';
 import { AuditService } from '../../common/audit.service';
+import { syncEventPriceRange } from '../../common/event-price-range';
+import { ofertasPorNombre, precioDeSeccionNueva } from '../../common/precios-del-plano';
 import { buildEgressPdfBuffer, egressPdfFilename } from './egress-pdf';
 import { egressOverviewCsv, egressReportCsv } from './egress-csv';
 import {
@@ -1597,12 +1599,6 @@ export class VenueLayoutService {
     const totalSeats = snapshotData.sections.reduce((n, s) => n + s.seats.length, 0);
     if (totalSeats === 0) throw new BadRequestException('No hay asientos en el mapa');
 
-    const tierPrices: Record<string, number> = {
-      premium: Number(event.maxPrice) || Number(event.minPrice) * 1.5,
-      standard: Number(event.minPrice) || 100,
-      economy: Number(event.minPrice) * 0.7 || 50,
-    };
-
     const result = await this.prisma.$transaction(async (tx) => {
       const vigente = await this.bloqueaPlano(tx, layout.id, 'publicar');
       if (event.seatMap) {
@@ -1752,11 +1748,41 @@ export class VenueLayoutService {
       const movidos: CupoMovido[] = [];
       const porContar: { offerId: string; butacas: number; slug: string }[] = [];
 
+      // Los precios se leen ya con el plano tomado. Una zona escrita con el nombre de una sección es esa sección.
+      const ofertas = (
+        await tx.offer.findMany({
+          where: { eventId },
+          select: {
+            id: true,
+            name: true,
+            zone: true,
+            basePrice: true,
+            isAvailable: true,
+            _count: { select: { tickets: true } },
+          },
+        })
+      ).map((o) => ({ ...o, precio: Number(o.basePrice) }));
+      const porNombre = ofertasPorNombre(
+        layout.sections,
+        // Las que ya tienen boletos o están cerradas no se mueven; sí cuentan como «ya tiene la suya».
+        ofertas.map((o) => (o.isAvailable && !o._count.tickets ? o : { ...o, precio: 0 }))
+      );
+      for (const [zone, id] of porNombre) {
+        await tx.offer.update({ where: { id }, data: { zone } });
+      }
+      const aLaVenta = ofertas.filter((o) => o.isAvailable && o.precio > 0).map((o) => o.precio);
+      const escritos = aLaVenta.length
+        ? aLaVenta
+        : [Number(event.minPrice), Number(event.maxPrice)];
+      const conOferta = new Set([...ofertas.map((o) => o.zone), ...porNombre.keys()]);
+
       for (const section of layout.sections) {
         const slug = section.slug;
         keepZones.push(slug);
-        const tier = section.seats[0]?.tier ?? 'standard';
-        const price = tierPrices[tier] ?? tierPrices.standard;
+        const price = precioDeSeccionNueva(section.seats[0]?.tier ?? 'standard', escritos);
+        if (price == null && !conOferta.has(slug)) {
+          throw new BadRequestException(`Falta el precio de «${section.name}».`);
+        }
         const qty = section.seats.length;
 
         const offer = await tx.offer.upsert({
@@ -1765,7 +1791,7 @@ export class VenueLayoutService {
             eventId,
             name: section.name,
             zone: slug,
-            basePrice: new Decimal(price),
+            basePrice: new Decimal(price ?? 0),
             totalQuantity: qty,
             remainingQuantity: qty,
             soldQuantity: 0,
@@ -1906,6 +1932,7 @@ export class VenueLayoutService {
         });
       }
 
+      await syncEventPriceRange(tx, eventId);
       const updatedEvent = await tx.event.update({
         where: { id: eventId },
         data: {

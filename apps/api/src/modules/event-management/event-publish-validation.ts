@@ -48,6 +48,8 @@ type BuildValidationInput = {
     offerCount: number;
     pricedOfferCount: number;
     unpricedOfferCount: number;
+    /** Secciones del plano sin precio propio: al publicar toman uno de los ya escritos. */
+    seccionesSinPrecio?: string[];
   };
   payment: {
     ready: boolean;
@@ -247,6 +249,17 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
           ? 'Falta el precio de 1 tipo de boleto.'
           : `Falta el precio de ${input.pricing.unpricedOfferCount} tipos de boleto.`,
         'Escríbelo en Precios. Tiene que ser mayor que cero.'
+      )
+    );
+  } else if (input.pricing.offerCount > 0 && input.pricing.seccionesSinPrecio?.length) {
+    const faltan = input.pricing.seccionesSinPrecio;
+    checks.push(
+      item(
+        'offers',
+        'Ofertas y precios',
+        'warning',
+        `${cuenta(faltan.length, 'zona del plano', 'zonas del plano')} sin precio propio: ${faltan.slice(0, 4).join(', ')}${faltan.length > 4 ? ` y ${faltan.length - 4} más` : ''}.`,
+        `Al publicar toman un precio que ya escribiste, desde ${pesos(input.pricing.minPrice)}. Revísalos después de publicar, antes de compartir el evento.`
       )
     );
   } else if (input.pricing.offerCount === 0) {

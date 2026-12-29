@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { validateBanorteProductionConfig } from '@boletera/payments';
 import { normalizeSeatMap, resolveGeometry, validateGeometry } from '@boletera/venue-engine';
+import { ofertasPorNombre } from '../../common/precios-del-plano';
 import { PrismaService } from '../prisma/prisma.service';
 import { VenueLayoutService } from '../venue-layout/venue-layout.service';
 import {
@@ -26,7 +27,10 @@ export class EventPublishValidationService {
       where: { id: eventId, organizationId },
       include: {
         venue: { select: { id: true, name: true } },
-        offers: { where: { isAvailable: true }, select: { id: true, basePrice: true } },
+        offers: {
+          where: { isAvailable: true },
+          select: { id: true, name: true, zone: true, basePrice: true },
+        },
         seatMap: { select: { id: true, publishedAt: true } },
         _count: { select: { tickets: true } },
       },
@@ -42,6 +46,7 @@ export class EventPublishValidationService {
       geometryWarnings: number;
       layoutPublishStatus: string | null;
     } | null = null;
+    let seccionesSinPrecio: string[] = [];
 
     if (event.venue) {
       try {
@@ -57,6 +62,14 @@ export class EventPublishValidationService {
         // capacity_mismatch se reporta en el check `capacity`, no como error de mapa.
         const otherIssues = geometry.issues.filter((i) => i.code !== 'capacity_mismatch');
         const seatCount = normalized.sections.reduce((n, s) => n + s.seats.length, 0);
+        const conPrecio = new Set(event.offers.map((o) => o.zone));
+        const porNombre = ofertasPorNombre(
+          normalized.sections,
+          event.offers.map((o) => ({ ...o, precio: Number(o.basePrice) }))
+        );
+        seccionesSinPrecio = normalized.sections
+          .filter((s) => !conPrecio.has(s.slug) && !porNombre.has(s.slug))
+          .map((s) => s.name);
         mapSummary = {
           sectionCount: normalized.sections.length,
           seatCount,
@@ -115,6 +128,7 @@ export class EventPublishValidationService {
         offerCount: event.offers.length,
         pricedOfferCount: pricedOffers.length,
         unpricedOfferCount: unpricedOffers.length,
+        seccionesSinPrecio,
       },
       payment: {
         ready: payment.ready,

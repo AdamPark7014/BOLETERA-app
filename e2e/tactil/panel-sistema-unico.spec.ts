@@ -33,10 +33,15 @@ test('Recorrido del panel: crear un evento y ver ventas', async ({ page }, info)
     );
     await page.screenshot({ path: `${base}.png` });
     await page.screenshot({ path: `${base}-entera.png`, fullPage: true });
-    const sobra = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
-    );
-    expect.soft(sobra, `${nombre}: se sale de lado`).toBeLessThanOrEqual(1);
+    const fuera = await page.evaluate(() => {
+      const ancho = document.documentElement.clientWidth;
+      if (document.documentElement.scrollWidth <= ancho + 1) return [];
+      return [...document.querySelectorAll('body *')]
+        .filter((el) => el.getBoundingClientRect().right > ancho + 1)
+        .slice(0, 6)
+        .map((el) => `${el.tagName} ${el.id} ${el.className} ${el.getBoundingClientRect().right}`);
+    });
+    expect.soft(fuera, `${nombre}: se sale de lado`).toEqual([]);
   };
 
   await page.goto(`${ADMIN_URL}/dashboard`);
@@ -57,8 +62,14 @@ test('Recorrido del panel: crear un evento y ver ventas', async ({ page }, info)
   await recinto.selectOption((await teatro.first().getAttribute('value')) ?? '');
   const dia = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10);
   await page.locator('#new-event-start').fill(`${dia}T20:00`);
-  await page.locator('#new-event-price').fill('650');
-  await expect(page.locator('#new-event-capacity')).not.toHaveValue('');
+  // El plano de la fixture tiene tres zonas: cada una con su precio.
+  for (const [zona, precio] of [
+    ['VIP', '1200'],
+    ['Platea', '800'],
+    ['Balcón', '450'],
+  ]) {
+    await page.getByLabel(new RegExp(`^${zona}`)).fill(precio!);
+  }
   await foto('crear-lleno');
   await crear.click();
 
