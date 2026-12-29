@@ -222,6 +222,7 @@ export function Calendario({
                     <b>
                       {n}
                       {n === 1 && i > 0 ? <small> {mesCorto(k)}</small> : null}
+                      {k === datos.hoy ? <small> Hoy</small> : null}
                     </b>{' '}
                     {info?.total ? (
                       <>
@@ -315,7 +316,9 @@ export function Calendario({
                               </p>
                             </div>
                             {e.precio !== null ? (
-                              <span className="h">{precioCorto(e.precio, e.moneda)}</span>
+                              <span className="h">
+                                <small>desde</small> {precioCorto(e.precio, e.moneda)}
+                              </span>
                             ) : null}
                           </Link>
                         </li>

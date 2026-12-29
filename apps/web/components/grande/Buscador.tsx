@@ -159,7 +159,8 @@ export function Buscador({
           <span className="busca-tx">Buscar</span>
         </button>
       </form>
-      {atajos.length ? (
+      {/* Uno solo quedaba suelto bajo el buscador: es una fila de atajos, no un botón. */}
+      {atajos.length > 1 ? (
         <div className="rapidas" data-scroll-x>
           {atajos.map((a) => (
             <a key={a.id} href={a.href}>

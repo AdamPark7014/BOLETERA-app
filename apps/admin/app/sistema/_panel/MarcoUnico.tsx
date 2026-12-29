@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BlackTicketRoot, V4Root } from '@boletera/ui';
 import { Glifo, Marco } from '@boletera/ui/src/sistema';
 import '@boletera/ui/src/styles/v4.scss';
-import { atrasDe, pestanaDe, pestanasPropias } from '@/lib/sistema-atras';
+import { atrasDe, pestanaDe, pestanasDeReportes, pestanasPropias } from '@/lib/sistema-atras';
 import { useSession } from '@/lib/use-session';
 import { TemaContext, useTituloVisible } from '../../(platform)/_v5/MarcoV5';
 import v5 from '../../(platform)/_v5/MarcoV5.module.scss';
@@ -20,7 +20,7 @@ import { useTemaV5 } from '../../(platform)/_v5/useTemaV5';
 import frame from '../../(platform)/events/_ticket/frame.module.scss';
 import { Buscador } from './Buscador';
 import s from './MarcoUnico.module.scss';
-import { useModulos } from './modulos';
+import { seccionesDe, useModulos } from './modulos';
 import { EnPanelNuevo } from './contexto';
 import { iconoDeRuta } from './color';
 import { navegacionDe, personaDe } from './navegacion';
@@ -53,11 +53,19 @@ export default function MarcoUnico({
   const [buscando, setBuscando] = useState(false);
   const tira = useRef<HTMLElement | null>(null);
   const base = navegacionDe(modulos, pestanaDe(ruta), ruta);
-  const pestanas = pestanasPropias(
-    hermanas,
-    base.filter((b) => !b.soloLateral).map((b) => b.href),
-    ruta
+  const suyas = new Set(
+    seccionesDe(sesion.role, modulos).flatMap((g) => g.items.map((i) => i.href))
   );
+  const pestanas =
+    pestanasDeReportes(ruta, {
+      reportes: suyas.has('/reports'),
+      analitica: suyas.has('/analytics'),
+    }) ??
+    pestanasPropias(
+      hermanas,
+      base.filter((b) => !b.soloLateral).map((b) => b.href),
+      ruta
+    );
   // La pestaña en la que se está siempre a la vista, no cortada al borde de la tira.
   useEffect(() => {
     const el = tira.current?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -168,7 +176,7 @@ export default function MarcoUnico({
                   <Link
                     key={h.id}
                     href={h.href}
-                    aria-current={h.id === actual ? 'page' : undefined}
+                    aria-current={h.id === actual || h.href === ruta ? 'page' : undefined}
                   >
                     {h.label}
                   </Link>

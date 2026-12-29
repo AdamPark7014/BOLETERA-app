@@ -1,6 +1,7 @@
 // Qué significa cada color del plano. Con un solo precio hay un solo color de «libre»; con varios, uno por precio.
 // Se prueba con node --test.
 
+import { zoneFamily } from '../zone-family.ts';
 import { tonoDeRampa, tonosEvento } from './tonos.ts';
 
 type OfertaDelPlano = { id: string; basePrice: string | number; allInPrice?: number | null };
@@ -40,6 +41,45 @@ export function tonosSobrios(ofertas: readonly OfertaDelPlano[]): Map<string, st
   return new Map(
     ofertas.map((o) => [o.id, SOBRIOS[escalones.indexOf(precioDe(o)) % SOBRIOS.length]!])
   );
+}
+
+/** «301» y «302» seguidas son «301 a 302»; las sueltas van con coma: «103 a 107, 114 a 118». */
+export function rangoDeSecciones(codigos: readonly string[]): string {
+  const nums = codigos.map(Number);
+  if (!nums.length || nums.some((n) => !Number.isInteger(n))) return codigos.join(', ');
+  const orden = [...new Set(nums)].sort((a, b) => a - b);
+  const tramos: [number, number][] = [];
+  for (const n of orden) {
+    const ultimo = tramos.at(-1);
+    if (ultimo && n === ultimo[1] + 1) ultimo[1] = n;
+    else tramos.push([n, n]);
+  }
+  return tramos.map(([a, b]) => (a === b ? `${a}` : `${a}\u00a0a\u00a0${b}`)).join(', ');
+}
+
+export type EscalonDeZona = PrecioDeColor & {
+  /** Qué secciones cuestan eso, por su número. Vacío si alguna no lo tiene. */
+  cuales: string;
+  /** Todas las de ese precio avisan «visibilidad limitada». */
+  limitada: boolean;
+};
+
+/** Los precios de una zona y qué secciones son de cada uno: «6 secciones» no le dice a nadie dónde se va a sentar. */
+export function escalonesDeZona(
+  ofertas: readonly (OfertaDelPlano & { name?: string | null; zone: string })[],
+  tonos: ReadonlyMap<string, string>
+): EscalonDeZona[] {
+  return leyendaDePrecios(ofertas, tonos).map((e) => {
+    const partes = ofertas
+      .filter((o) => precioDe(o) === e.precio)
+      .map((o) => zoneFamily(o.name || o.zone));
+    const codigos = partes.flatMap((p) => (p.code ? [p.code] : []));
+    return {
+      ...e,
+      cuales: codigos.length === partes.length ? rangoDeSecciones(codigos) : '',
+      limitada: partes.every((p) => p.note !== null),
+    };
+  });
 }
 
 export type PrecioDeColor = {

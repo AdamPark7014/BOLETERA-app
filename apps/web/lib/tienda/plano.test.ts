@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { leyendaDePrecios, tonosDelPlano } from './plano.ts';
+import { escalonesDeZona, leyendaDePrecios, rangoDeSecciones, tonosDelPlano } from './plano.ts';
 import { nombreDeNivel } from '../zone-family.ts';
 import { tonosEvento } from './tonos.ts';
 import { bandasDeFilas } from '../../components/seatmap/section-shapes.ts';
@@ -29,6 +29,33 @@ test('sin ofertas o sin precio no hay renglones', () => {
   assert.equal(tonosDelPlano([], 40).size, 0);
   assert.deepEqual(leyendaDePrecios([], new Map()), []);
   assert.deepEqual(leyendaDePrecios([o('a', 0)], new Map([['a', '#fff']])), []);
+});
+
+test('las secciones de un precio se nombran por tramos', () => {
+  assert.equal(rangoDeSecciones(['310', '311', '312']), '310\u00a0a\u00a0312');
+  assert.equal(
+    rangoDeSecciones(['114', '103', '104', '115', '120']),
+    '103\u00a0a\u00a0104, 114\u00a0a\u00a0115, 120'
+  );
+  assert.equal(rangoDeSecciones(['A', 'B']), 'A, B');
+});
+
+test('cada precio de la zona dice qué secciones son y si la vista es limitada', () => {
+  const z = (name: string, p: number) => ({ ...o(name, p), name, zone: name });
+  const zonas = [
+    z('Nivel 300 · 303', 900),
+    z('Nivel 300 · 304', 900),
+    z('Nivel 300 · 301 · Visibilidad limitada', 500),
+  ];
+  const t = new Map(zonas.map((x) => [x.id, x.id]));
+  assert.deepEqual(
+    escalonesDeZona(zonas, t).map((e) => [e.precio, e.cuales, e.limitada]),
+    [
+      [900, '303\u00a0a\u00a0304', false],
+      [500, '301', true],
+    ]
+  );
+  assert.equal(escalonesDeZona([z('Palco', 700)], new Map([['Palco', '#fff']]))[0]!.cuales, '');
 });
 
 test('el pasillo corta todas las filas por igual, aunque en unas sea de dos pasos y en otras de tres', () => {

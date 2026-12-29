@@ -42,12 +42,23 @@ export function pestanasPropias<T extends { href: string }>(
   otros: readonly string[],
   ruta: string
 ): T[] {
+  // Analítica se lee junto a Reportes (`pestanasDeReportes`): en Calendario y Pendientes solo cambiaba de módulo a la persona.
+  if (ruta !== '/analytics') pestanas = pestanas.filter((p) => p.href.split('?')[0] !== '/analytics');
   // Reportes es su propio módulo: el catálogo lo agrupa con Dinero, pero sus pestañas son las de Dinero, no las suyas.
   if (ruta === '/reports' && pestanas.some((p) => p.href.split('?')[0] === '/payouts')) return [];
   return pestanas.filter((p) => {
     const destino = p.href.split('?')[0]!;
     return destino === ruta || !otros.includes(destino);
   });
+}
+
+/** Reportes y Analítica son la misma lectura, de lo general al detalle: van juntas en cualquiera de las dos. */
+export function pestanasDeReportes(ruta: string, ve: { reportes: boolean; analitica: boolean }) {
+  if ((ruta !== '/reports' && ruta !== '/analytics') || !ve.reportes || !ve.analitica) return null;
+  return [
+    { id: 'reports', label: 'Resumen', href: '/reports' },
+    { id: 'analytics', label: 'Por evento', href: '/analytics' },
+  ];
 }
 
 export function pestanaDe(ruta: string): 'eventos' | 'ventas' | 'mas' {

@@ -38,6 +38,8 @@ export type Tarjeta = {
   cuando: string;
   ciudad: string;
   recinto: string;
+  /** En cuántos recintos se presenta: con más de uno, la tarjeta no puede nombrar solo el de la primera fecha. */
+  recintos: number;
   precio: number | null;
   moneda: string;
   agotado: boolean;
@@ -229,6 +231,12 @@ function cuandoDe(e: EventoApi, series?: Map<string, string[]>): { texto: string
 
 // ------------------------------------------------------------------ tarjetas
 
+/** El renglón del lugar: «Auditorio GNP, Puebla», o «2 recintos» cuando la gira pasa por varios. */
+export function lugarDe(t: { recinto: string; recintos: number; ciudad: string }): string {
+  if (t.recintos > 1) return `${t.recintos}\u00a0recintos`;
+  return [t.recinto, ciudadCorta(t.ciudad)].filter(Boolean).join(', ');
+}
+
 export function tarjetaDe(e: EventoApi, ahora: Date, series?: Map<string, string[]>): Tarjeta {
   const c = cartelDe(e, ahora);
   const p = partesFecha(e.startsAt, c.fecha.zona);
@@ -250,6 +258,7 @@ export function tarjetaDe(e: EventoApi, ahora: Date, series?: Map<string, string
     cuando: cuando.texto,
     ciudad: e.venue?.city?.trim() ?? '',
     recinto: e.venue?.name?.trim() ?? '',
+    recintos: cuando.fechas > 1 ? (e.series?.venueCount ?? 1) : 1,
     precio: e.saleState === 'closed' ? null : c.precio,
     moneda: c.moneda,
     agotado: c.agotado || e.saleState === 'soldout',
@@ -275,6 +284,9 @@ export function destacadaDe(e: EventoApi, ahora: Date, series?: Map<string, stri
     fechas: cuando.fechas,
     muestra: esMuestra(e),
     preventa: e.saleState === 'presale',
+    ...(cuando.fechas > 1 && (e.series?.venueCount ?? 1) > 1
+      ? { lugar: `${e.series!.venueCount}\u00a0recintos` }
+      : {}),
     ...(e.saleState === 'closed' ? { precio: null, cerrado: true } : {}),
   };
 }

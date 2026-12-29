@@ -275,7 +275,13 @@ export class DiscoveryService {
           venue: e.venue,
           organization: { name: e.organization.name, slug: e.organization.slug },
           /** Evento con varias fechas: la cartelera lo muestra una sola vez. */
-          series: e.series ? { ...e.series, dateCount: datesBySeries.get(e.series.id) ?? 1 } : null,
+          series: e.series
+            ? {
+                ...e.series,
+                dateCount: datesBySeries.get(e.series.id)?.dates ?? 1,
+                venueCount: datesBySeries.get(e.series.id)?.venues ?? 1,
+              }
+            : null,
           dateMark: markLabel(e.metadata),
           offerCount: offers.length,
           offers: offers.map((o) => ({
@@ -431,13 +437,19 @@ export class DiscoveryService {
   /** Cuántas fechas públicas próximas tiene cada evento con fechas. */
   private async upcomingDates(seriesIds: (string | null | undefined)[]) {
     const ids = [...new Set(seriesIds.filter((id): id is string => !!id))];
-    if (!ids.length) return new Map<string, number>();
+    const bySeries = new Map<string, { dates: number; venues: number }>();
+    if (!ids.length) return bySeries;
     const rows = await this.prisma.event.groupBy({
-      by: ['seriesId'],
+      by: ['seriesId', 'venueId'],
       where: { seriesId: { in: ids }, ...this.upcomingPublic() },
       _count: { _all: true },
     });
-    return new Map(rows.map((row) => [row.seriesId as string, row._count._all]));
+    for (const row of rows) {
+      const id = row.seriesId as string;
+      const prev = bySeries.get(id) ?? { dates: 0, venues: 0 };
+      bySeries.set(id, { dates: prev.dates + row._count._all, venues: prev.venues + 1 });
+    }
+    return bySeries;
   }
 
   private upcomingPublic(): Prisma.EventWhereInput {

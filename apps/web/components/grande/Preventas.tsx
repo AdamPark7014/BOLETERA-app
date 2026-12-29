@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { precioCorto } from '@/lib/tienda/precio';
-import type { Preventa } from '@/lib/tienda/portada';
+import { lugarDe, type Preventa } from '@/lib/tienda/portada';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
 import { colorDe } from './nombres';
@@ -71,7 +71,7 @@ export function Preventas({ lista, ahora }: { lista: Preventa[]; ahora: string }
                   <Nombre titulo={e.titulo} />
                 </h3>
                 <p>
-                  {e.cuando} · {[e.recinto, e.ciudad].filter(Boolean).join(', ')}
+                  {e.cuando} · {lugarDe(e)}
                 </p>
                 {e.precio !== null ? (
                   <p className="pre-p">

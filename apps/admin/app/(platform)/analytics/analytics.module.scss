@@ -180,6 +180,22 @@
 
 // Panel nuevo: el color del módulo en lo elegido y en las barras; en teléfono las tres cifras van en un solo bloque.
 :global([data-marco-unico]) {
+  // Los títulos de sección, con el peso de las demás pantallas; el nombre del evento no necesita subrayado.
+  .blockTitle {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 24px;
+  }
+
+  .eventRow .link {
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .eventRow .link:hover {
+    text-decoration: underline;
+  }
+
   .seg [role='radio'][aria-checked='true'] {
     background: var(--mod-deg, var(--text));
     color: #fff;

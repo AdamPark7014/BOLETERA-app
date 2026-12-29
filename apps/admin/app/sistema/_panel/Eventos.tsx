@@ -39,6 +39,7 @@ import {
 } from '../../(platform)/events/_lista/eventos';
 import { statusLabel } from '../../(platform)/events/_ticket/read';
 import type { ContextoPanel } from './Armazon';
+import { DiaArte } from './DiaArte';
 import { cuandoEn, dinero } from './formatos';
 import { glifoDeCategoria, matizDeCategoria } from './matiz';
 
@@ -528,6 +529,7 @@ function Tarjeta({
             sizes="56px"
             ancho={56}
             glifo={glifoDeCategoria(e.categoria)}
+            respaldo={e.empieza ? <DiaArte iso={e.empieza} zona={e.zona} /> : undefined}
           />
         </span>
         <span className="tx">
@@ -587,7 +589,7 @@ function Tarjeta({
       ) : puedeOrdenes && (cobrado == null || cobrado > 0) ? (
         <Link href={`/orders?evento=${encodeURIComponent(e.id)}`} className="fig">
           <span>
-            {cobrado != null ? 'Cobrado' : 'Ventas'}
+            {cobrado != null ? 'Vendido' : 'Ventas'}
             <Glifo nombre="caret-right" peso="bold" tam={16} />
           </span>
           {cobrado != null ? <b>{dinero(cobrado)}</b> : null}
@@ -637,7 +639,7 @@ function Acciones({
     { texto: 'Abrir evento', href: `/events/${e.id}` },
     ...(puedeEditar ? [{ texto: 'Editar', href: `/events/${e.id}/edit` }] : []),
     ...(puedeOrdenes
-      ? [{ texto: 'Órdenes del evento', href: `/orders?evento=${encodeURIComponent(e.id)}` }]
+      ? [{ texto: 'Ventas del evento', href: `/orders?evento=${encodeURIComponent(e.id)}` }]
       : []),
     ...(puedeAnalizar ? [{ texto: 'Estadísticas', href: `/events/${e.id}/analytics` }] : []),
   ];

@@ -1932,6 +1932,26 @@ html:has(.bts.panel[data-tema='oscuro']) body {
   svg {
     opacity: 0.92;
   }
+
+  .dia-arte {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    line-height: 1;
+
+    b {
+      color: inherit;
+      font-size: 18px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    small {
+      color: inherit;
+      font-size: 12px;
+      font-weight: 700;
+    }
+  }
 }
 
 // Laptop y monitor: buscador y periodo en un renglón y cifras en una franja, para ver ventas sin bajar.

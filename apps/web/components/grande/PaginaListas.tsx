@@ -15,6 +15,7 @@ import { aptaParaAnuncio, unaPorGira } from '@/lib/tienda/portada-curar';
 import {
   hrefCiudad,
   imagenRecinto,
+  lugarDe,
   turnosDeRecintos,
   ordenarCategorias,
   plegar,
@@ -160,7 +161,7 @@ function Destacados({ eventos, ahora }: { eventos: EventoApi[]; ahora: Date }) {
               <h3>
                 <Nombre titulo={t.titulo} />
               </h3>
-              <p>{[t.cuando, t.recinto, t.ciudad].filter(Boolean).join(' · ')}</p>
+              <p>{[t.cuando, lugarDe(t)].filter(Boolean).join(' · ')}</p>
               {!t.agotado && t.precio !== null ? (
                 <span className="btn btn-oro btn-ch">Desde {precioCorto(t.precio, t.moneda)}</span>
               ) : null}

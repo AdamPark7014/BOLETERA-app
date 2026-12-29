@@ -36,6 +36,7 @@ import { useAvisos } from '../../(platform)/events/_ticket/NotificationBell';
 import { EventoArte } from '../../(platform)/_listas/EventoArte';
 import { pctTexto } from '../../(platform)/events/_lista/eventos';
 import { iconoDeRuta } from '../_panel/color';
+import { DiaArte } from '../_panel/DiaArte';
 import { glifoDeCategoria, matizDeCategoria } from '../_panel/matiz';
 import { abre } from '../_panel/modulos';
 
@@ -894,10 +895,6 @@ function Proximos({
     <>
       <div key="titulo" className="tit2">
         <h2>Próximos eventos</h2>
-        <span className="marca-l">
-          <i />
-          Esperado
-        </span>
         <Link href="/events" className="liga">
           Ver todos
         </Link>
@@ -945,6 +942,7 @@ function Fila({
             sizes="40px"
             ancho={40}
             glifo={glifoDeCategoria(e.categoria)}
+            respaldo={<DiaArte iso={e.startsAt} />}
           />
         </span>
         <span className="tx">
@@ -957,7 +955,14 @@ function Fila({
           </span>
         </span>
         <span className="avance">
-          <i className={`st ${r.tono}`}>{r.texto}</i>
+          <i className={`st ${r.tono}`}>
+            {r.texto}
+            {r.esperado != null ? (
+              <small>
+                <span className="sep"> · </span>se esperaba {r.esperado} %
+              </small>
+            ) : null}
+          </i>
           <span className="pista">
             <u className={r.tono} style={{ width: `${pct}%` }} />
             {r.esperado != null ? <s style={{ width: `${r.esperado}%` }} /> : null}

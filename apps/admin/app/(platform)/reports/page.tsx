@@ -453,7 +453,7 @@ function ReportesBody() {
         <V4Card className={s.grande} data-sobre-mod="" aria-labelledby="rp-venta">
           <div className={s.encabezado}>
             <span className={s.etiqueta} id="rp-venta">
-              Venta · {PERIODO[periodo]}
+              {nuevo ? 'Ventas' : 'Venta'} · {PERIODO[periodo]}
             </span>
             <strong className={s.cifraGrande}>
               {filas.length || diario ? pesosDeCentavos(venta) : '—'}
@@ -501,10 +501,10 @@ function ReportesBody() {
 
         <div className={s.pila}>
           <V4Card className={s.cifra}>
-            <span className={s.etiqueta}>Órdenes</span>
+            <span className={s.etiqueta}>{nuevo ? 'Número de ventas' : 'Órdenes'}</span>
             <strong className={s.cifraMedia}>{cuenta(ordenes)}</strong>
             <span className={s.pie}>
-              {ordenes > 0 ? `en ${PERIODO[periodo]}` : 'Sin órdenes todavía'}
+              {ordenes > 0 ? `en ${PERIODO[periodo]}` : `Sin ${nuevo ? 'ventas' : 'órdenes'} todavía`}
             </span>
             {antes ? (
               <Cambio
@@ -516,13 +516,13 @@ function ReportesBody() {
             ) : null}
             {hasCapability(session.role, 'orders.view') ? (
               <V4Link as={Link} href="/orders" className={s.ir}>
-                Ver órdenes
+                {nuevo ? 'Ver ventas' : 'Ver órdenes'}
               </V4Link>
             ) : null}
           </V4Card>
           {nuevo ? (
             <V4Card className={s.cifra}>
-              <span className={s.etiqueta}>Promedio por orden</span>
+              <span className={s.etiqueta}>Promedio por venta</span>
               <strong className={s.cifraMedia}>
                 {ordenes > 0 ? pesosDeCentavos(Math.round(venta / ordenes)) : '—'}
               </strong>
@@ -602,7 +602,7 @@ function ReportesBody() {
                 <span role="columnheader">{vistaActual.columna}</span>
                 <span role="columnheader">Participación</span>
                 <span role="columnheader" className={s.der}>
-                  Órdenes
+                  {nuevo ? 'Ventas' : 'Órdenes'}
                 </span>
                 <span role="columnheader" className={s.der}>
                   Total

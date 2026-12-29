@@ -26,7 +26,8 @@ export type CardItem = {
     latitude: number | null;
     longitude: number | null;
   };
-  series: { id: string; name: string; dateCount: number } | null;
+  /** `venueCount`: en cuántos recintos están sus fechas próximas (una gira no es de un solo recinto). */
+  series: { id: string; name: string; dateCount: number; venueCount?: number } | null;
   salesStartAt: Date | null;
   saleState: SaleState;
   presale: PhaseWindow | null;

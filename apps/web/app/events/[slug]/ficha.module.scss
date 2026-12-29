@@ -627,19 +627,28 @@
 
 // Cada precio de la zona con el color que lleva en el plano.
 .zonaEscalones {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   grid-column: 1 / -1;
-  gap: 6px 16px;
-  margin-top: 8px;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgb(255 255 255 / 10%);
   color: rgb(255 255 255 / 86%);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 
+  // Un renglón por precio: color, qué secciones son y cuánto cuestan, con los precios en columna.
   > span {
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: baseline;
+  }
+
+  small {
+    display: block;
+    color: rgb(255 255 255 / 66%);
+    font-size: 13px;
   }
 
   i {
@@ -1725,12 +1734,7 @@
 
   @media (max-width: 760px) {
     .zonaEscalones {
-      gap: 6px 8px;
-      font-size: 13px;
-
-      > span {
-        gap: 5px;
-      }
+      font-size: 14px;
     }
   }
 
@@ -1866,4 +1870,11 @@
   :global(html[data-tienda='grande']) .dockSinMapa > .dkCta {
     margin-top: 24px;
   }
+}
+
+// El dibujo del encabezado no trae medida propia fuera de él.
+.recintoBotones :global(.ic) {
+  width: 20px;
+  height: 20px;
+  flex: none;
 }

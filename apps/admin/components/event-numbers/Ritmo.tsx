@@ -68,7 +68,7 @@ export function Ritmo({ days, hasta }: { days: readonly DiaVenta[]; hasta?: stri
         )}
       </div>
       <p className={styles.note}>
-        {`${num.format(days.length)} ${days.length === 1 ? 'día' : 'días'} con venta de ${num.format(todos.length)} · promedio ${(total / todos.length).toLocaleString('es-MX', { maximumFractionDigits: 1 })} boletos por día`}
+        {`Hubo ventas ${num.format(days.length)} de ${num.format(todos.length)} días · promedio ${(total / todos.length).toLocaleString('es-MX', { maximumFractionDigits: 1 })} boletos por día`}
       </p>
     </figure>
   );

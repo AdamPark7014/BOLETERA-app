@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { precioCorto } from '@/lib/tienda/precio';
 import {
   fotoDeArtista,
+  lugarDe,
   tarjetaDe,
   type EventoApi,
   type Tarjeta as Datos,
@@ -12,7 +13,7 @@ import {
 import { paginas } from '@/lib/tienda/busqueda';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
-import { categoriaDe, ciudadCorta, colorDe } from './nombres';
+import { categoriaDe, colorDe } from './nombres';
 import { Accion, Muestra, Nombre } from './comunes';
 
 export function Migas({ partes }: { partes: { texto: string; href?: string }[] }) {
@@ -80,7 +81,7 @@ function Tarjeta({ e, ahora }: { e: EventoApi; ahora: Date }) {
             ? `${t.cuando} · ${t.fechas}\u00a0funciones`
             : `${t.cuando} · ${t.hora}\u00a0h`}
         </p>
-        <p>{[t.recinto, ciudadCorta(t.ciudad)].filter(Boolean).join(', ')}</p>
+        <p>{lugarDe(t)}</p>
         <div className="l-pie">
           <span className="l-precio">
             {t.agotado ? 'Agotado' : null}
@@ -133,7 +134,7 @@ export function Filas({ eventos, dos = false }: { eventos: Datos[]; dos?: boolea
               <h3>
                 <Nombre titulo={e.titulo} />
               </h3>
-              <p>{[e.recinto, ciudadCorta(e.ciudad)].filter(Boolean).join(', ')}</p>
+              <p>{lugarDe(e)}</p>
               <p>
                 {e.fechas > 1 ? e.cuando : `${e.cuando} · ${e.hora}\u00a0h`}{' '}
                 {e.agotado ? <span className="etq etq-rojo">Agotado</span> : null}

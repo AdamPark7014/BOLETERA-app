@@ -14,6 +14,7 @@ import {
   type Respuesta,
   type Sugeridos,
 } from '@/lib/tienda/sugerencias';
+import { lugarDe } from '@/lib/tienda/portada';
 import { Nombre } from './comunes';
 import { Fija, Foto } from './Foto';
 import { claveCiudad, FOTO_CIUDAD } from './fotos';
@@ -100,7 +101,7 @@ export function ListaSugerencias({ datos, alElegir }: { datos: Sugeridos; alEleg
               <Nombre titulo={t.titulo} />
             </b>
             <small>
-              {t.cuando} · {[t.recinto, t.ciudad].filter(Boolean).join(', ')}
+              {t.cuando} · {lugarDe(t)}
             </small>
           </span>
         </Link>

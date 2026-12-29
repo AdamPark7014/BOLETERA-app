@@ -1638,7 +1638,13 @@ export function resumenLugares(items: ItemConLugares[]): string | null {
   if (!items.length) return null;
   const zonas = [...new Set(items.map((i) => i.offer?.name?.trim()).filter(Boolean))] as string[];
   const zona = zonas.length === 1 ? zonas[0]! : zonas.length > 1 ? `${zonas.length} zonas` : null;
-  const lugares = items.flatMap((i) => i.tickets ?? []).filter((t) => t.seatNumber);
+  // En orden de fila y número: «1 y 2», no «2 y 1» como se fueron apartando.
+  const enOrden = (a?: string | null, b?: string | null) =>
+    (a ?? '').localeCompare(b ?? '', 'es', { numeric: true });
+  const lugares = items
+    .flatMap((i) => i.tickets ?? [])
+    .filter((t) => t.seatNumber)
+    .sort((a, b) => enOrden(a.row, b.row) || enOrden(a.seatNumber, b.seatNumber));
   const total = items.reduce((a, i) => a + i.quantity, 0);
   if (!lugares.length) return zona;
   const filas = new Set(lugares.map((t) => t.row ?? ''));

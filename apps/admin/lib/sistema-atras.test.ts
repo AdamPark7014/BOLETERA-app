@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { atrasDe, MAS, pestanaDe, pestanasPropias } from './sistema-atras.ts';
+import { atrasDe, MAS, pestanaDe, pestanasDeReportes, pestanasPropias } from './sistema-atras.ts';
 
 test('atrás sube un nivel y las pantallas de un solo nivel vuelven a «Más»', () => {
   const casos: [string, string | null, string][] = [
@@ -49,4 +49,19 @@ test('un módulo no repite como pestaña lo que ya es botón de la barra', () =>
     ['/payouts', '/dinero/iva']
   );
   assert.deepEqual(pestanasPropias(familia, con, '/reports'), []);
+});
+
+test('Analítica va junto a Reportes, no en Calendario ni en Pendientes', () => {
+  const p = (href: string) => ({ href });
+  assert.deepEqual(
+    pestanasPropias([p('/tasks'), p('/analytics'), p('/calendar')], [], '/calendar').map((x) => x.href),
+    ['/tasks', '/calendar']
+  );
+  const todo = { reportes: true, analitica: true };
+  assert.deepEqual(
+    pestanasDeReportes('/analytics', todo)?.map((x) => x.href),
+    ['/reports', '/analytics']
+  );
+  assert.equal(pestanasDeReportes('/reports', { ...todo, analitica: false }), null);
+  assert.equal(pestanasDeReportes('/events', todo), null);
 });

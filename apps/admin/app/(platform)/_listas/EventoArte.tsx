@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { V4Icon } from '@boletera/ui';
 import { publicAsset } from '@/lib/web-url';
 import {
@@ -34,6 +34,7 @@ export function EventoArte({
   circulo,
   className,
   glifo = 'ticket',
+  respaldo,
 }: {
   artwork?: unknown;
   imagen?: string | null;
@@ -46,6 +47,8 @@ export function EventoArte({
   className?: string;
   /** El dibujo del respaldo cuando no hay foto: el de su categoría. */
   glifo?: string;
+  /** Lo que va en lugar del dibujo cuando no hay foto (el panel nuevo pone la fecha). */
+  respaldo?: ReactNode;
 }) {
   const [fallo, setFallo] = useState(false);
   const arte = arteDe(artwork);
@@ -106,7 +109,7 @@ export function EventoArte({
       data-evento=""
       style={{ ['--v4-ev-h' as string]: hue }}
     >
-      <V4Icon name={glifo} size={circulo ? 14 : 22} weight="fill" />
+      {respaldo ?? <V4Icon name={glifo} size={circulo ? 14 : 22} weight="fill" />}
     </span>
   );
 }

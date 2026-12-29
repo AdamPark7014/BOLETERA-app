@@ -422,6 +422,11 @@
 }
 
 // Mientras llega la disponibilidad: velo con brillo sobre el plano. Se distingue a simple vista de «ocupado».
+:global([data-cargando-3d]) .espera span {
+  // La vista 3D ya dice que se está preparando: dos letreros encimados parecían una falla.
+  display: none;
+}
+
 .espera {
   position: absolute;
   inset: 0;

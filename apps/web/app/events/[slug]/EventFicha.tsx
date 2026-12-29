@@ -9,6 +9,7 @@ import { SeatMapViewer } from '@/components/SeatMapViewer';
 import { Countdown } from '@/components/home/Countdown';
 import { ArteEvento } from '@/components/tienda/ArteEvento';
 import { Icono } from '@/components/tienda/Icono';
+import { Ico } from '@/components/grande/iconos';
 import { IconoModulo } from '@/components/tienda/IconoModulo';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
 import { categoryLabel, longWhen, priceLabel, sizedImage } from '@/lib/event-display';
@@ -18,7 +19,7 @@ import { creditoDe, tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tiend
 import { resolveOfferForSection } from '@boletera/venue-engine';
 import { resumirGrupo, totalesRecinto } from '@/lib/tienda/ficha';
 import { relleno } from '@/lib/tienda/tonos';
-import { leyendaDePrecios, tonosDelPlano, tonosSobrios } from '@/lib/tienda/plano';
+import { escalonesDeZona, leyendaDePrecios, tonosDelPlano, tonosSobrios } from '@/lib/tienda/plano';
 import { AL_ACERCARSE, precargarAlVer } from '@/lib/tienda/precarga-3d';
 import { MARGEN_BOTON, barraDeCompraVisible, botonQuedoArriba } from '@/lib/tienda/barra-compra';
 import { puntoPegado, unirConPunto } from '@/lib/tienda/separadores';
@@ -873,18 +874,21 @@ export function EventFicha(p: EventFichaProps) {
                   const color = varias
                     ? relleno(grupo.items.map((o) => tonos.get(o.id)))
                     : tonos.get(oferta.id);
+                  // Los mismos precios y colores que la leyenda del plano, para que las dos pantallas digan lo mismo.
+                  const escalones =
+                    grande && conMapa && varias && r.variosPrecios && !r.agotada
+                      ? escalonesDeZona(grupo.items, tonos)
+                      : [];
                   const nota = r.agotada
                     ? 'Agotada: lista de espera'
                     : r.pocas
                       ? 'Últimos lugares'
                       : varias
-                        ? `${grupo.items.length} secciones`
+                        ? // Con el desglose por precio debajo, contarlas otra vez sobra.
+                          escalones.length > 1
+                          ? null
+                          : `${grupo.items.length} secciones`
                         : unirConPunto([partes.note, edadMas]) || null;
-                  // Los mismos precios y colores que la leyenda del plano, para que las dos pantallas digan lo mismo.
-                  const escalones =
-                    grande && conMapa && varias && r.variosPrecios && !r.agotada
-                      ? leyendaDePrecios(grupo.items, tonos)
-                      : [];
                   return (
                     <li key={clave} data-extra={clavesBaratas.has(clave) ? undefined : 'si'}>
                       <button
@@ -918,7 +922,7 @@ export function EventFicha(p: EventFichaProps) {
                           ) : grande && r.libres !== null ? (
                             r.pocas ? (
                               `${r.libres === 1 ? 'Queda' : 'Quedan'} ${r.libres.toLocaleString('es-MX')}`
-                            ) : varias ? null : (
+                            ) : (
                               'Disponible'
                             )
                           ) : r.libres !== null ? (
@@ -930,18 +934,19 @@ export function EventFicha(p: EventFichaProps) {
                           ) : (
                             'Disponible'
                           )}
-                          {nota && !r.agotada
-                            ? grande && varias && !r.pocas && r.libres !== null
-                              ? nota
-                              : `\u00A0· ${nota}`
-                            : ''}
+                          {nota && !r.agotada ? `\u00A0· ${nota}` : ''}
                         </span>
                         {escalones.length > 1 ? (
                           <span className={f.zonaEscalones}>
                             {escalones.map((e) => (
                               <span key={e.precio}>
                                 <i style={{ background: e.color }} aria-hidden="true" />
-                                {e.secciones} {e.secciones === 1 ? 'sección' : 'secciones'}{' '}
+                                <span>
+                                  {e.cuales
+                                    ? `${e.secciones === 1 ? 'Sección' : 'Secciones'} ${e.cuales}`
+                                    : `${e.secciones} ${e.secciones === 1 ? 'sección' : 'secciones'}`}
+                                  {e.limitada ? <small>Visibilidad limitada</small> : null}
+                                </span>
                                 <b>{precio(e.precio)}</b>
                               </span>
                             ))}
@@ -1062,7 +1067,11 @@ export function EventFicha(p: EventFichaProps) {
                       target="_blank"
                       rel="noreferrer"
                     >
-                      <IconoModulo id="como_llegar" tam={32} fijo="oscuro" />
+                      {grande ? (
+                        <Ico id="pin" />
+                      ) : (
+                        <IconoModulo id="como_llegar" tam={32} fijo="oscuro" />
+                      )}
                       Cómo llegar
                     </a>
                   ) : null}

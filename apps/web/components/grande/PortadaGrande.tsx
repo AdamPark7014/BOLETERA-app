@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { partesFecha } from '@/lib/inicio/fechas';
 import type { DatosGrande } from '@/lib/tienda/grande-cargar';
-import type { Destacada, Portada, Tarjeta } from '@/lib/tienda/portada';
+import { lugarDe, type Destacada, type Portada, type Tarjeta } from '@/lib/tienda/portada';
 import { focoCss } from '@/components/inicio/Arte';
 import { fotoDeAnuncio } from '@/lib/tienda/portada-curar';
 import { Barra, type CategoriaBarra } from './Barra';
@@ -68,7 +68,7 @@ function categoriasDeBarra(p: Portada): CategoriaBarra[] {
         ? {
             href: t.href,
             titulo: t.titulo,
-            linea: [t.cuando, t.recinto].filter(Boolean).join(' · '),
+            linea: [t.cuando, lugarDe(t)].filter(Boolean).join(' · '),
             muestra: t.muestra,
             foto: fotoDeAnuncio(t.foto),
           }
@@ -193,7 +193,7 @@ export function PortadaGrande({
           <MasComprados lista={p.masComprados} calendario={Boolean(p.calendario)} />
         ) : null}
         {p.preventas.length ? <Preventas lista={p.preventas} ahora={ahora.toISOString()} /> : null}
-        <div className="solo-ancho">
+        <div className="con-cal">
           {p.calendario ? (
             <Calendario
               key={ciudad ?? 'todo'}

@@ -18,6 +18,7 @@ import {
   type Tarjeta,
   type Ultimo,
 } from '@/lib/tienda/portada';
+import { lugarDe } from '@/lib/tienda/portada';
 import { Flechas } from './Flechas';
 import { Fija, Foto } from './Foto';
 import { FOTO_CATEGORIA, FOTO_CIUDAD, claveCiudad } from './fotos';
@@ -431,7 +432,7 @@ export function Ultimos({ lista }: { lista: Ultimo[] }) {
                 <h3>
                   <Nombre titulo={e.titulo} />
                 </h3>
-                <p>{juntar(e.cuando, [e.recinto, corto(e.ciudad)].filter(Boolean).join(', '))}</p>
+                <p>{juntar(e.cuando, lugarDe(e))}</p>
                 <div className="zonas">
                   {e.zonas.map((z) => (
                     <span key={z}>{z}</span>

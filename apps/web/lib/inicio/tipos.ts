@@ -75,7 +75,7 @@ export type EventoInicio = {
   venue?: { name: string; city: string; slug?: string; timezone?: string | null } | null;
   offers?: OfertaInicio[];
   offerCount?: number;
-  series?: { id: string; name?: string; dateCount?: number } | null;
+  series?: { id: string; name?: string; dateCount?: number; venueCount?: number } | null;
   dateCount?: number;
   dateMark?: string | null;
   artwork?: ArteLite | null;

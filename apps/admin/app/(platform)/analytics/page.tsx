@@ -268,6 +268,9 @@ function AnaliticaBody() {
 }
 
 function Resumen({ data }: { data: PromoterDashboard }) {
+  // El panel nuevo le dice «ventas» a lo mismo en Hoy, Ventas, Reportes y aquí.
+  const nuevo = usePanelNuevo();
+  const [una, varias] = nuevo ? ['venta', 'ventas'] : ['orden', 'órdenes'];
   const metrics = data.metrics ?? {};
   const currency = (metrics.currency || 'MXN').toUpperCase();
   const topEvents = data.topEvents ?? [];
@@ -287,10 +290,10 @@ function Resumen({ data }: { data: PromoterDashboard }) {
       {/* Lo primero que se lee: cuánto entró y cuánto es de la boletera. Órdenes y boletos van al lado, más chicos. */}
       <div className={own.kpis}>
         <div className={`${own.kpi} ${own.kpiMain}`}>
-          <span>Ingresos brutos</span>
+          <span>{nuevo ? 'Ventas' : 'Ingresos brutos'}</span>
           <strong>{money(metrics.totalRevenue, currency)}</strong>
           <small>
-            {count(metrics.totalOrders)} órdenes · {count(metrics.totalTicketsSold)} boletos
+            {count(metrics.totalOrders)} {varias} · {count(metrics.totalTicketsSold)} boletos
           </small>
         </div>
         <div className={own.kpi}>
@@ -304,7 +307,7 @@ function Resumen({ data }: { data: PromoterDashboard }) {
           <small>{share(metrics.commission, metrics.totalRevenue)} de lo vendido</small>
         </div>
         <div className={own.kpi}>
-          <span>Orden promedio</span>
+          <span>{nuevo ? 'Promedio por venta' : 'Orden promedio'}</span>
           <strong>
             {metrics.totalOrders
               ? money((metrics.totalRevenue ?? 0) / metrics.totalOrders, currency)
@@ -312,21 +315,21 @@ function Resumen({ data }: { data: PromoterDashboard }) {
           </strong>
           <small>
             {metrics.totalOrders
-              ? `${((metrics.totalTicketsSold ?? 0) / metrics.totalOrders).toLocaleString('es-MX', { maximumFractionDigits: 1 })} boletos por orden`
-              : 'Sin órdenes'}
+              ? `${((metrics.totalTicketsSold ?? 0) / metrics.totalOrders).toLocaleString('es-MX', { maximumFractionDigits: 1 })} boletos por ${una}`
+              : `Sin ${varias}`}
           </small>
         </div>
       </div>
 
       <div className={own.block}>
         <div className={own.blockHead}>
-          <h2 className={own.blockTitle}>Eventos con más ingresos</h2>
+          <h2 className={own.blockTitle}>{nuevo ? 'Eventos que más venden' : 'Eventos con más ingresos'}</h2>
           <Link href="/events" className={own.link}>
             Ver eventos
           </Link>
         </div>
         {topEvents.length === 0 ? (
-          <p className={styles.quiet}>Ningún evento tiene órdenes en este periodo.</p>
+          <p className={styles.quiet}>Ningún evento tiene {varias} en este periodo.</p>
         ) : (
           <div className={styles.rows}>
             {topEvents.map((event) => (
@@ -344,7 +347,7 @@ function Resumen({ data }: { data: PromoterDashboard }) {
                   />
                 </span>
                 <p className={own.num}>
-                  {count(event.orders)} {event.orders === 1 ? 'orden' : 'órdenes'}
+                  {count(event.orders)} {event.orders === 1 ? una : varias}
                 </p>
                 <p className={own.amount}>{money(event.revenue, currency)}</p>
                 <p className={own.num}>{share(event.revenue, metrics.totalRevenue)}</p>

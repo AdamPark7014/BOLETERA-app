@@ -2995,3 +2995,28 @@ main[data-vacio]:has(~ .bgc-sigue) {
     width: 100%;
   }
 }
+
+/* El calendario sale en todas las pantallas: antes el teléfono lo mandaba a la portada sin nada que ver. */
+.btg #preventas + .con-cal > #calendario {
+  margin-top: 0;
+}
+/* Al llegar con el enlace, el título queda debajo del encabezado y de la fila de categorías. */
+.btg #calendario {
+  scroll-margin-top: calc(var(--hh, 76px) + 12px);
+}
+@media (max-width: 1099px) {
+  .btg #calendario {
+    scroll-margin-top: calc(var(--hh, 61px) + 66px);
+  }
+}
+/* «Hoy» junto al número: marcar el día sin decirlo obligaba a adivinar. */
+.btg .cal-rej button[data-hoy] b small {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+@media (max-width: 720px) {
+  .btg .cal-rej button[data-hoy] b small {
+    display: block;
+    text-align: center;
+  }
+}
