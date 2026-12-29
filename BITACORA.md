@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 04:16 UTC · claude-code (hilo de caja) · caja nueva: letra de Buscar en tableta
+
+- **Visto en fotos de b535963e a 820 (corrida 52444005666):** el folio sale completo, sin letra perdida. La letra de 13 se veía chica junto al resto; pasa a 15, falta verla en fotos.
+- **iPhone con letra máxima:** la corrida 52437355152 no trajo fotos porque pedí el perfil equivocado; se pidió otra vez con `perfiles=maxima` (52447215332).
+- Caja nueva apagada, sin publicar.
+
 ## 29-12-2026 03:49 UTC · claude-code (hilo de caja) · caja nueva: folio completo en tableta
 
 - **Falla de c5ae46d9, vista en fotos a 820 (corrida 52438510762) y corregida aquí:** al partirse el folio en la lista de Buscar, el segundo renglón perdía su primera letra («JFN» por «TJFN»). El margen recortado ahora no toca el texto, y en tableta la lista usa letra de 13 para que el folio quepa entero.

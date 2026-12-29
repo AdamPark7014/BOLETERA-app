@@ -1,4 +1,5 @@
 # RELEVO
+> **29-12-2026 04:16 UTC (caja):** caja nueva: folio completo en tableta, visto en fotos; su letra sube a 15. Faltan las fotos de iPhone con letra máxima (52447215332). Sin publicar.
 > **29-12-2026 03:49 UTC (caja):** caja nueva: corregido el folio que perdía una letra en tableta (falla de c5ae46d9); falta verlo en fotos. No publicar c5ae46d9 sin esto.
 > **29-12-2026 03:07 UTC (caja):** caja nueva con folios y datos sin partir en Buscar y Entregar; falta verla en fotos. Sin publicar.
 > **29-12-2026 02:56 UTC (caja):** iPhone, «Cobrado» y «Dar el boleto» con la letra al máximo, corregidos; falta verlos en fotos. Sin publicar.
