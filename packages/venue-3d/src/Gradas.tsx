@@ -49,7 +49,6 @@ export function Gradas({
       pasillo: aGeometria(datos.pasillo),
       luz: aGeometria(datos.luz),
       vidrio: aGeometria(datos.vidrio),
-      metal: aGeometria(datos.metal),
       boca: aGeometria(datos.boca),
     }),
     [datos]
@@ -74,11 +73,6 @@ export function Gradas({
         depthWrite: false,
         side: THREE.DoubleSide,
       }),
-      metal: new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.35,
-        metalness: 0.8,
-      }),
       boca: new THREE.MeshBasicMaterial({ color: '#040405' }),
     }),
     [m]
@@ -94,10 +88,9 @@ export function Gradas({
     <group>
       {geos.concreto ? <mesh geometry={geos.concreto} material={mats.concreto} /> : null}
       {geos.pasillo ? <mesh geometry={geos.pasillo} material={mats.pasillo} /> : null}
-      {geos.metal ? <mesh geometry={geos.metal} material={mats.metal} /> : null}
       {geos.boca ? <mesh geometry={geos.boca} material={mats.boca} /> : null}
       {geos.luz ? <mesh geometry={geos.luz} material={mats.luz} /> : null}
-      {/* El vidrio de los parapetos ya no se dibuja: de cerca (recinto chico) se leía como una franja clara sobre la gente. Quedan el pasamanos y sus montantes. */}
+      {/* El vidrio de los parapetos ya no se dibuja: de cerca (recinto chico) se leía como una franja clara sobre la gente. El pasamanos tampoco: sin el vidrio quedaba como una línea dorada suelta sobre la pista. */}
     </group>
   );
 }

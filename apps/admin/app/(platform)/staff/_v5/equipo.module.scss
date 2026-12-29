@@ -264,3 +264,36 @@
     color: var(--v4-tx-2);
   }
 }
+
+// Panel nuevo: las iniciales llevan el color de su área; con todas en beige no se distinguía a quien cobra de quien
+// administra.
+:global([data-marco-unico]) .equipo {
+  tr[data-area='administracion'] {
+    --area: #4f46e5;
+  }
+
+  tr[data-area='dinero'] {
+    --area: #0b8a5f;
+  }
+
+  tr[data-area='promotor'] {
+    --area: #c02670;
+  }
+
+  tr[data-area='recinto'] {
+    --area: #0f766e;
+  }
+
+  tr[data-area='taquilla'] {
+    --area: #b45309;
+  }
+
+  tr[data-area='acceso'] {
+    --area: #1d6fd8;
+  }
+
+  tr[data-area] .celdaPersona > div > :first-child {
+    background: var(--area);
+    color: #fff;
+  }
+}

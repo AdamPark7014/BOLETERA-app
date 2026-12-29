@@ -102,6 +102,7 @@ export function MiniPlano({
   const caja = useRef<HTMLSpanElement>(null);
   const [mapa, setMapa] = useState<ResumenMapa | null>(null);
   const [visible, setVisible] = useState(false);
+  const [leido, setLeido] = useState(false);
 
   // Solo se pide cuando la fila entra a la pantalla.
   useEffect(() => {
@@ -125,7 +126,9 @@ export function MiniPlano({
     if (!visible) return;
     let vivo = true;
     void leer(token, venueId).then((m) => {
-      if (vivo) setMapa(m);
+      if (!vivo) return;
+      setMapa(m);
+      setLeido(true);
     });
     return () => {
       vivo = false;
@@ -137,7 +140,8 @@ export function MiniPlano({
   if (!mapa || !c || !dibujable) {
     return (
       <span ref={caja} style={{ display: 'contents' }}>
-        {relleno}
+        {/* Mientras llega, el recuadro va liso: con las secciones escritas la lista parecía de dos estilos. */}
+        {leido ? relleno : null}
       </span>
     );
   }

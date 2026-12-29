@@ -168,7 +168,9 @@ export function iniciales(nombre: string): string {
   const partes = nombre
     .replace(/@.*/, '')
     .split(/[\s._-]+/)
-    .filter(Boolean);
+    .filter(Boolean)
+    // «Supervisor de taquilla» es ST, no SD.
+    .filter((p, i) => i === 0 || !/^(de|del|la|las|los|el|y)$/i.test(p));
   const dos = (partes.length > 1 ? [partes[0], partes[1]] : [partes[0] ?? '?']).map(
     (p) => p?.[0] ?? ''
   );

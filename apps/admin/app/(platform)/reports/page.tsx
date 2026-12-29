@@ -97,10 +97,13 @@ function sumar(filas: readonly FilaCanal[]): Totales {
   };
 }
 
-/** El mismo número de días justo antes, hasta la misma hora: hoy a medias se compara con un día a medias. */
-function rangoAnterior(rango: { from: string; to: string }, dias: number) {
-  const atras = (iso: string) => new Date(Date.parse(iso) - dias * 86_400_000).toISOString();
-  return { from: atras(rango.from), to: atras(rango.to) };
+/** Los mismos días justo antes, completos: igual que «Hoy». Cortado a la hora actual, las dos pantallas no cuadraban. */
+function rangoAnterior(rango: { from: string }, dias: number) {
+  const inicio = Date.parse(rango.from);
+  return {
+    from: new Date(inicio - dias * 86_400_000).toISOString(),
+    to: new Date(inicio - 1).toISOString(),
+  };
 }
 
 function fallo(cause: unknown): string {

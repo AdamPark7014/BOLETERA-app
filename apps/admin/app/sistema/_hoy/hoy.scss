@@ -742,3 +742,8 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+// Oscuro: el riel se perdía contra la tarjeta.
+.bts[data-tema='oscuro'] .fev .pista.pista {
+  background: color-mix(in srgb, var(--tx) 20%, transparent);
+}

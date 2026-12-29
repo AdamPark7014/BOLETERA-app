@@ -1988,3 +1988,11 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     display: none;
   }
 }
+
+// Oscuro: el riel de las barras de avance casi no se veía y la marca de lo esperado parecía suelta.
+.bts[data-tema='oscuro'] {
+  .barra,
+  [role='meter'] {
+    background: color-mix(in srgb, var(--tx) 20%, transparent);
+  }
+}

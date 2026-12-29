@@ -33,6 +33,8 @@ import {
   esRolDelCatalogo,
   filtrarPersonas,
   leerPersonas,
+  ordenarPersonas,
+  AREA_DE_ROL,
   motivoSinCambio,
   nombreCompleto,
   nombreRol,
@@ -123,7 +125,7 @@ function Contenido({
   const nuevo = usePanelNuevo();
   const [busca, setBusca] = useState('');
   const cambios = cambiosDeRol(personas, borrador);
-  const visibles = filtrarPersonas(personas, busca);
+  const visibles = filtrarPersonas(nuevo ? ordenarPersonas(personas) : personas, busca);
 
   async function guardar() {
     if (!orgId || cambios.length === 0 || guardando) return;
@@ -251,7 +253,11 @@ function Contenido({
                   const editable = administra && puedeModificar(rol, yo, p);
                   const nombre = nombreCompleto(p);
                   return (
-                    <tr key={p.id} data-baja={p.activa ? undefined : 'true'}>
+                    <tr
+                      key={p.id}
+                      data-baja={p.activa ? undefined : 'true'}
+                      data-area={AREA_DE_ROL[p.rol]}
+                    >
                       <td className={s.celdaPersona}>
                         <PersonaVista nombre={nombre} apoyo={p.email} />
                       </td>

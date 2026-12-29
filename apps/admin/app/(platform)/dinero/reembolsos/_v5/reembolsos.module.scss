@@ -386,6 +386,11 @@
   }
 }
 
+// Panel nuevo: la fecha del pedido en un solo renglón; en laptop chica se partía entre el día y la hora.
+:global([data-marco-unico]) .pedido > span:first-child {
+  white-space: nowrap;
+}
+
 // Panel nuevo en tablet: quién lo pidió y el botón ya no empujan la tabla fuera de su tarjeta.
 @media (min-width: 721px) and (max-width: 1100px) {
   :global([data-marco-unico]) {

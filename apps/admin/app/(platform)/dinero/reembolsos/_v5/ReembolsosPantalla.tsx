@@ -548,7 +548,9 @@ function Plazos({
         <p>
           {cierre !== original.settlement || politica.settlementSaved
             ? 'Plazo para enviar la devolución. El correo y la web leen este número.'
-            : 'Es el plazo de siempre. Cámbialo si cierras las devoluciones antes o después.'}
+            : nuevo
+              ? 'Para enviarle el dinero al comprador.'
+              : 'Es el plazo de siempre. Cámbialo si cierras las devoluciones antes o después.'}
         </p>
         {puedeEditar ? (
           <Paso
@@ -567,7 +569,9 @@ function Plazos({
         <p>
           {banco !== original.bank || politica.bankSaved
             ? 'Techo del banco emisor, en días hábiles. No se descuentan los festivos.'
-            : 'Es el plazo de siempre. Cámbialo si tu banco tarda más. No se descuentan los festivos.'}
+            : nuevo
+              ? 'Lo que tarda el banco en reflejarlo; los festivos no se descuentan.'
+              : 'Es el plazo de siempre. Cámbialo si tu banco tarda más. No se descuentan los festivos.'}
         </p>
         {puedeEditar ? (
           <Paso
@@ -586,7 +590,9 @@ function Plazos({
         <p>
           {transferencia !== original.transfer || politica.transferSaved
             ? 'La oferta nueva caduca en este plazo, en días corridos. Las que ya salieron conservan su fecha.'
-            : 'Es el plazo de siempre, en días corridos. Cámbialo si quieres dar más o menos tiempo.'}
+            : nuevo
+              ? 'Para aceptar un boleto que te pasaron, en días corridos.'
+              : 'Es el plazo de siempre, en días corridos. Cámbialo si quieres dar más o menos tiempo.'}
         </p>
         {puedeEditar ? (
           <Paso

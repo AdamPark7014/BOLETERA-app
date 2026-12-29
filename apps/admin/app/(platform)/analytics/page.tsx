@@ -19,6 +19,7 @@ import styles from '../events/_ticket/frame.module.scss';
 import { formatCount, formatWhen } from '../events/_ticket/read';
 import { claveDiaMx, diaMesAnio } from '../_listas/fechas';
 import { usePanelNuevo } from '../../sistema/_panel/contexto';
+import { cuando } from '../../sistema/_panel/formatos';
 import own from './analytics.module.scss';
 
 type Period = 'DAY' | 'WEEK' | 'MONTH' | '7d' | '30d' | '90d';
@@ -225,7 +226,10 @@ function AnaliticaBody() {
                       <p className={styles.rowTitle}>{event.title}</p>
                       {/* Varios eventos llevan el mismo título (gira, residencia): la fecha y la sala los distinguen. */}
                       <p className={styles.rowMeta}>
-                        {[event.startsAt ? formatWhen(event.startsAt) : null, event.venue?.name]
+                        {[
+                          event.startsAt ? (nuevo ? cuando : formatWhen)(event.startsAt) : null,
+                          event.venue?.name,
+                        ]
                           .filter(Boolean)
                           .join(' · ')}
                       </p>
@@ -247,7 +251,7 @@ function AnaliticaBody() {
                   </div>
                 ))}
                 {lista.length > tope ? (
-                  <p className={styles.quiet}>
+                  <p className={nuevo ? `${styles.quiet} ${own.pieLista}` : styles.quiet}>
                     Se muestran {tope} de {formatCount(lista.length)} eventos.{' '}
                     <Link className={own.link} href="/events">
                       Ver todos

@@ -4,6 +4,7 @@ import {
   cambiosDeRol,
   leerPersonas,
   motivoSinCambio,
+  ordenarPersonas,
   permisosTexto,
   puedeModificar,
   resumenCambios,
@@ -92,4 +93,18 @@ test('los textos de conteo y de permisos', () => {
   assert.equal(permisosTexto(0), 'No entra al panel');
   assert.equal(permisosTexto(1), '1 permiso');
   assert.equal(permisosTexto(23), '23 permisos');
+});
+
+test('ordena por área y luego por nombre, sin tocar la lista original', () => {
+  const lista = [
+    p('1', 'SCANNER'),
+    p('2', 'TAQUILLA', { nombre: 'Zoe' }),
+    p('3', 'ADMIN', { nombre: 'Luz' }),
+    p('4', 'TAQUILLA', { nombre: 'Bea' }),
+  ];
+  assert.deepEqual(
+    ordenarPersonas(lista).map((x) => x.id),
+    ['3', '4', '2', '1']
+  );
+  assert.equal(lista[0]?.id, '1');
 });

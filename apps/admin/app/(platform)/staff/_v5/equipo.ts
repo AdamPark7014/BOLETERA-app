@@ -180,6 +180,35 @@ export function filtrarPersonas(personas: Persona[], q: string): Persona[] {
   );
 }
 
+/** Área de cada rol: agrupa la lista y le da su color a las iniciales. */
+export const AREA_DE_ROL: Record<string, string> = {
+  SUPER_ADMIN: 'administracion',
+  ADMIN: 'administracion',
+  FINANCE: 'dinero',
+  PROMOTER: 'promotor',
+  AFFILIATE: 'promotor',
+  ARTIST: 'promotor',
+  VENUE_MANAGER: 'recinto',
+  TAQUILLA_ADMIN: 'taquilla',
+  TAQUILLA_SUPERVISOR: 'taquilla',
+  TAQUILLA: 'taquilla',
+  SCANNER: 'acceso',
+};
+const ORDEN_ROLES = Object.keys(AREA_DE_ROL);
+
+/** Quien administra primero y luego por área; dentro de cada rol, por nombre. */
+export function ordenarPersonas(personas: Persona[]): Persona[] {
+  const lugar = (p: Persona) => {
+    const i = ORDEN_ROLES.indexOf(p.rol);
+    return i < 0 ? ORDEN_ROLES.length : i;
+  };
+  return [...personas].sort(
+    (a, b) =>
+      lugar(a) - lugar(b) ||
+      nombreCompleto(a).localeCompare(nombreCompleto(b), 'es-MX', { numeric: true })
+  );
+}
+
 export function textoConteo(cantidad: number): string {
   return `${cantidad} ${cantidad === 1 ? 'persona' : 'personas'} con acceso al panel`;
 }
