@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026, 16:50 (México) · claude-code (primera venta real) · Evento «Prueba interna» creado en producción, solo con enlace
+
+- **Pedido:** Adam (29-12, 15:17): «Bueno continúa con todo porfa», sobre el evento privado de 10 pesos para la primera venta real.
+- **Qué se hizo:** con la versión 43c20110 ya publicada, se creó en la base de producción el evento «Prueba interna»: una zona «General» de 10 pesos, 5 boletos sin butaca, `visibility = unlisted`, no es de muestra. Se insertó directo en la base (evento, oferta y boletos, ids con prefijo `btprueba-`); el guion vive fuera del repo, en la carpeta de datos sembrados.
+- **Verificado en el servidor:** la ficha responde 200 con `unlisted: true` y venta abierta; no sale en la cartelera, el buscador, el autocompletado, el buscador inteligente, la portada ni el mapa del sitio (con control: el buscador sí encuentra el otro evento vigente); la página del evento responde 200 y lleva `noindex`.
+- **Ojo con el total:** el comprador paga 27.40 pesos, no 10: boleto 10, cargo por servicio 15 e IVA del cargo 2.40.
+- **No se hizo:** no se apartó ni se compró nada, y el cobro real sigue apagado. La liga del evento no se escribe aquí; está en las notas privadas del proyecto.
+- **Pendiente:** el sí de Adam para encender el cobro real, su compra y su devolución en el portal de CentumPay.
+- **Paridad:** no aplica (dato en producción, sin cambio de código).
 ## 29-12-2026 22:32 UTC · claude-code (hilo de diseño) · Publicada la versión 43c20110
 
 - **Adam (29-12 21:17 UTC):** «Bueno continúa con todo porfa». La coordinación lo leyó como el sí a publicar la compra con lo nuevo apagado y a que Adam la vea en su teléfono, y a incluir «Vender solo con el enlace» (`4b9ad156`). Imagen y fotos se hicieron en GitHub, sin servidor local.
