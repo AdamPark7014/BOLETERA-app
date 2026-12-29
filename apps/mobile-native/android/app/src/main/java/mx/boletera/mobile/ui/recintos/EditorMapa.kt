@@ -626,14 +626,26 @@ internal fun TarjetaPropuesta(vm: EditorVM, p: Propuesta, conBotones: Boolean = 
             is Propuesta.Edicion -> "Propuesta de la IA"
         }
         Text(titulo, style = V4Letra.Section, color = c.tx)
-        Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Bottom) {
+        val deHoy: @Composable () -> Unit = {
             if (ahora > 0) Column {
                 Text("Ahora", style = V4Letra.Meta, color = c.tx2)
                 Text(lugaresTexto(ahora), style = V4Letra.FigS, color = c.tx)
             }
+        }
+        val propuesto: @Composable () -> Unit = {
             Column {
                 Text("Propuesta", style = V4Letra.Meta, color = c.tx2)
                 Text(lugaresTexto(propuesta), style = V4Letra.FigL, color = c.goldText)
+            }
+        }
+        // Con letra grande no caben lado a lado: «800 lugares» se partía y las dos cifras quedaban a distinta altura.
+        if (letraGrande()) {
+            propuesto()
+            deHoy()
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Bottom) {
+                deHoy()
+                propuesto()
             }
         }
         when (p) {

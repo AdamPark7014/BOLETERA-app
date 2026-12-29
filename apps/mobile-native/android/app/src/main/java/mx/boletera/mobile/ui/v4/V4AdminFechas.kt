@@ -147,7 +147,7 @@ internal fun V4FechasPantalla(
                             if (s == null || s.fechas.isEmpty()) {
                                 V4Estado(
                                     V4Gl.CalendarPlusFill, "Una sola fecha",
-                                    "${ev.titulo} · ${FechaLocal.etiqueta(ev.inicioLocal).ifBlank { "Sin fecha" }}",
+                                    "${ev.titulo}\n${FechaLocal.etiqueta(ev.inicioLocal).ifBlank { "Sin fecha" }}",
                                     modulo = "agregar_calendario",
                                 )
                             } else {

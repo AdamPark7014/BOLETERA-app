@@ -1,7 +1,5 @@
 package mx.boletera.mobile.ui.admin.eventos
 
-import mx.boletera.mobile.ui.v4.sinPuntoAlInicio
-import mx.boletera.mobile.ui.comprador.letraGrande
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +40,7 @@ import mx.boletera.mobile.ui.admin.HojaDeGestion
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4Renglones
 import mx.boletera.mobile.ui.v4.V4AvisoDeCrear
 import mx.boletera.mobile.ui.v4.V4Boton
 import mx.boletera.mobile.ui.v4.V4CampoQueSeToca
@@ -167,7 +166,7 @@ internal fun V4CampoDeRecinto(
                             Text("Elegir recinto", color = c.tx3, style = V4Letra.Strong)
                         } else {
                             Text(elegido.nombre, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text("${elegido.subtitulo} · ${elegido.textoDelMapa}".sinPuntoAlInicio(), color = c.tx2, style = V4Letra.Meta, maxLines = if (letraGrande()) 4 else 2, overflow = TextOverflow.Ellipsis)
+                            V4Renglones("${elegido.subtitulo} · ${elegido.textoDelMapa}", color = c.tx2, style = V4Letra.Meta)
                         }
                     }
                     Box(Modifier.size(V4Dim.Tap), contentAlignment = Alignment.Center) { V4Icono(V4Gl.CaretDown, c.tx2, tam = 20.dp) }

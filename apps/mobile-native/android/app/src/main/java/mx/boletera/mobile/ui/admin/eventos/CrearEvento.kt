@@ -129,6 +129,7 @@ import mx.boletera.mobile.ui.v4.V4Tema
 import mx.boletera.mobile.ui.v4.V4Tono
 import mx.boletera.mobile.ui.v4.v4Sombra
 import mx.boletera.mobile.ui.v4.V4PildoraDeOrigen
+import mx.boletera.mobile.ui.v4.V4Renglones
 import mx.boletera.mobile.ui.v4.sinPuntoAlInicio
 
 private enum class RutaDeCreacion { ELEGIR, IA, REVISAR, MANUAL, LISTO }
@@ -948,13 +949,13 @@ private fun ResumenDelBorrador(b: BorradorDeEvento, recinto: String?, zona: Stri
     V4TarjetaDeFormulario(null, separacion = 10.dp) {
         Text("Así queda", color = c.tx3, style = V4Letra.Label)
         Text(b.titulo.ifBlank { "Sin título" }, color = c.tx, style = V4Letra.Section.copy(fontSize = 24.sp, lineHeight = 28.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
-        Text(
+        V4Renglones(
             listOfNotNull(
                 etiquetaDeCategoria(b.categoria),
                 FechaLocal.etiqueta(b.inicio).ifBlank { "Sin fecha" },
                 // La hora se dice en la del recinto: «Hora de Cancún» cuando no es la de Ciudad de México.
                 zona?.takeIf { FechaLocal.esValida(b.inicio) }?.let { AdminFechaZona.notaDeLocal(it, b.inicio) },
-            ).joinToString(" · ").sinPuntoAlInicio(),
+            ).joinToString(" · "),
             color = c.tx2,
             style = V4Letra.Body,
         )
@@ -1077,7 +1078,7 @@ private fun PantallaEventoCreado(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     V4Insignia("Borrador", V4Tono.Neutro)
                     Text(ev?.titulo ?: "Tu evento", color = c.tx, style = V4Letra.Section.copy(fontSize = 22.sp, lineHeight = 26.sp), maxLines = 4, overflow = TextOverflow.Ellipsis)
-                    ev?.let { Text(listOfNotNull(FechaLocal.etiqueta(it.inicioLocal), it.notaDeZona).joinToString(" · "), color = c.tx, style = V4Letra.Strong) }
+                    ev?.let { V4Renglones(listOfNotNull(FechaLocal.etiqueta(it.inicioLocal), it.notaDeZona).joinToString(" · "), color = c.tx, style = V4Letra.Strong) }
                     ev?.let { Text(it.recintoNombre, color = c.tx2, style = V4Letra.Label, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     if (funciones > 1) Text("Se crearon $funciones funciones.", color = c.ok, style = V4Letra.LabelStrong)
                 }

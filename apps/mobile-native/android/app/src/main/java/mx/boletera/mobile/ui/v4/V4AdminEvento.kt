@@ -572,7 +572,7 @@ private fun TarjetaDelMapa3D(lugar: String, onAbrir: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Mapa en 3D", color = s.tx, style = V4Letra.FigS.copy(fontSize = 18.sp, lineHeight = 22.sp))
-                    if (lugar.isNotBlank()) Text(lugar, color = s.tx2, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (lugar.isNotBlank()) V4Renglones(lugar, color = s.tx2, style = V4Letra.Meta)
                 }
                 Spacer(Modifier.width(8.dp))
                 V4Icono(V4Gl.CaretRight, s.tx, tam = 18.dp)

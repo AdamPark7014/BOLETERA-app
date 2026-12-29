@@ -688,7 +688,7 @@ private fun FuncionConFoto(e: EventoVista, ahora: Long, onAbrir: ((String) -> Un
             )
             Column(Modifier.fillMaxWidth().padding(top = 96.dp)) {
                 Text(e.titulo, color = Color.White, style = V4Letra.Title, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                if (lugar.isNotBlank()) Text(lugar, color = n.tx2, style = V4Letra.Label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (lugar.isNotBlank()) V4Renglones(lugar, color = n.tx2, style = V4Letra.Label)
                 if (e.capacidad > 0) {
                     Spacer(Modifier.height(10.dp))
                     Row {

@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 20:51 UTC · claude-code (hilo de la app móvil) · Administración en Android con letra grande: textos que se partían
+
+- **Revisión:** 84 pantallas de Administración con letra 2.0 (capturas 52597485502). La ciudad completa del mapa 3D ya se ve bien.
+- **Cambio:** recinto, ciudad, lugares y fecha bajan cada uno a su renglón en la lista de recintos, «Mapa en 3D», Hoy, crear evento y «Evento creado»; en Fechas la fecha va bajo el nombre; en la propuesta de plantilla «Ahora» y «Propuesta» van una bajo otra.
+- **Verificación:** compila y pasa pruebas (52608951365). Falta verlo en capturas.
+- **Paridad:** Web y API no aplican · Android hecho, por retratar · iOS por revisar en esas mismas pantallas.
+
 ## 29-12-2026 20:44 UTC · claude-code (hilo de caja) · iPhone con letra máxima: los tres detalles de ff29e7a1, vistos en fotos
 
 - **Corrida 52599865015** (`grupos=iphone-accesibilidad`, `perfiles=maxima`): folio por parejas en «Dar el boleto» y en «Anular venta»; «Recibo», folio y «Efectivo» en renglones separados; el monto se desvanece antes del reloj al desplazar.

@@ -2,6 +2,7 @@
 > **29-12-2026 20:44 UTC (caja):** taquilla de iPhone con letra máxima (ff29e7a1) vista en fotos y bien. Sin enviar a tiendas.
 > **29-12-2026 19:25 UTC (caja):** iPhone taquilla: folio por parejas en «Dar el boleto» y «Anular», y barra del reloj limpia al cobrar. Probado en iOS, falta foto. Sin enviar a tiendas.
 > **29-12-2026 19:22 UTC (caja):** en el servidor está `eaa33893` (antes 473bce49; volver atrás con ese `BT_TAG`). Cobro real, tienda/panel/caja nuevos y avisos de fallas, apagados. Lo posterior de main, sin publicar.
+> **29-12 20:51 UTC · app móvil:** Administración en Android con letra grande: recinto, ciudad y fecha ya no se parten; falta retratarlo y revisar lo mismo en iPhone.
 > **29-12 19:33 UTC · app móvil:** TestFlight tiene la 1.1.0 (16) con «Mapa en 3D» (con el sí de Adam; la siguiente necesita otro). En Android el recinto ya no se corta en el mapa 3D; falta retratarlo.
 > **29-12 13:10 México (recintos):** en producción, con el sí de Adam: Boaventura en el plano real (5,495; los 2 vendidos en Gran VIP A-10 y A-11, sin reenviar) y planos de Tlaxcala y Apizaco. El 3D de los recintos solo de pie necesita publicar `1b9f7e06`. Detalle en BITACORA.md.
 > 29-12 13:25 México · claude-code (primera venta real) · `GET platform/super/primera-venta`: revisión de solo lectura de lo que falta para cobrar de verdad. En main, sin publicar, sin migración. Lista de lo que toca a Adam en `C:\dev\.ai\conversaciones\black-ticket\PRIMERA-VENTA-REAL.md`. Detalle en BITACORA.md.
