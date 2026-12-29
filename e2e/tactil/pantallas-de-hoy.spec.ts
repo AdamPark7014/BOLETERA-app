@@ -1,7 +1,7 @@
 /** Fotos de tienda, panel y caja con los interruptores apagados, para mirarlas antes de publicar. */
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { ADMIN_URL, sesionPanel, TAQUILLA_URL, WEB_URL } from './entorno';
+import { ADMIN_URL, API_URL, sesionPanel, TAQUILLA_URL, WEB_URL } from './entorno';
 
 const SALIDA = process.env.TACTIL_SALIDA || 'capturas';
 
@@ -130,4 +130,45 @@ test('precios-varias-zonas', async ({ page }, info) => {
   await elegir([3]);
   await expect(barra.getByRole('button', { name: 'Aplicar precios' })).toBeVisible();
   await expect(barra.getByRole('button', { name: 'Aprobar y aplicar ahora' })).toHaveCount(0);
+});
+
+/** «Vender solo con el enlace»: fuera de la cartelera, pero su liga abre. Al final la fecha queda como estaba. */
+test('fecha-solo-con-enlace', async ({ page }, info) => {
+  const slug = 'gira-de-prueba-tactil-2';
+  const enCartelera = async () => {
+    const r = await page.request.get(`${API_URL}/discovery/events?limit=100`);
+    return (await r.text()).includes(`"${slug}"`);
+  };
+  await page.goto(`${ADMIN_URL}/events/series`);
+  await page.locator('a[href^="/events/series/"]').filter({ visible: true }).first().click();
+  const abrir = async () => {
+    await page.getByRole('button', { name: 'Editar', exact: true }).nth(1).click();
+    await expect(page.getByText('Mostrar en la cartelera')).toBeVisible();
+  };
+  const cartelera = page.getByRole('switch', { name: 'Mostrar en la cartelera' });
+  const enlace = page.getByRole('switch', { name: 'Vender solo con el enlace' });
+  const guardar = page.getByRole('button', { name: 'Guardar esta fecha' });
+
+  await abrir();
+  await expect(enlace).toHaveCount(0);
+  await cartelera.click();
+  await enlace.click();
+  await enlace.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(SALIDA, info.project.name, 'panel-fecha-solo-enlace.png') });
+  await guardar.click();
+  await expect(page.getByText('Solo con enlace').first()).toBeVisible();
+  await page.screenshot({
+    path: join(SALIDA, info.project.name, 'panel-fechas-con-etiqueta.png'),
+    fullPage: true,
+  });
+
+  await expect.poll(enCartelera, { timeout: 90_000 }).toBe(false);
+  expect((await page.request.get(`${WEB_URL}/events/${slug}`)).status()).toBe(200);
+
+  await page.reload();
+  await abrir();
+  await expect(enlace).toBeVisible();
+  await cartelera.click();
+  await guardar.click();
+  await expect.poll(enCartelera, { timeout: 90_000 }).toBe(true);
 });

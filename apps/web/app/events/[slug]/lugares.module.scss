@@ -2372,6 +2372,12 @@ button.inmCtl,
       display: none;
     }
 
+    // En 3D el recinto queda en la mitad de arriba: la lista baja al hueco libre, sobre «Toca una butaca».
+    .inm:has(.escena[data-vista='3d']) .inmPrecios {
+      top: auto;
+      bottom: calc(max(18px, env(safe-area-inset-bottom)) + 108px);
+    }
+
     // En el teléfono se acerca con dos dedos: «+» y «−» pasan al menú «⋯».
     .inm .escena[data-vista='plano'] :global([class*='__floatStack']) > button {
       display: none;
@@ -2405,6 +2411,13 @@ button.inmCtl,
 
 @media (min-width: 761px) {
   :global(html[data-tienda='grande']) .inm .escena :global([data-solo-tel]) {
+    display: none;
+  }
+}
+
+// Teléfono acostado: la lista tapaba el escenario y se cortaba abajo; «Zonas» trae los mismos precios.
+@media (min-width: 761px) and (max-height: 500px) {
+  :global(html[data-tienda='grande']) .inm:has(.escena[data-vista='3d']) .inmPrecios {
     display: none;
   }
 }
