@@ -142,10 +142,10 @@ struct TaquillaDarBoletoHoja: View {
                     .v4Rol(BtLetra.headline)
                     .foregroundStyle(colores.text1)
                     .accessibilityAddTraits(.isHeader)
-                Text(resumenDeLaVenta)
-                    .v4Rol(BtLetra.body)
+                V4Renglones(resumenDeLaVenta)
+                    .font(BtLetra.body.v4Font)
                     .foregroundStyle(colores.text2)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("\(cantidadDeBoletos), folio \(TaquillaFolio.paraVoz(datos.folio))")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button {
@@ -162,9 +162,16 @@ struct TaquillaDarBoletoHoja: View {
         }
     }
 
-    private var resumenDeLaVenta: String {
-        let cantidad: String = datos.boletos == 1 ? "1 boleto" : "\(datos.boletos) boletos"
-        return "\(cantidad) · folio \(datos.folio)"
+    private var cantidadDeBoletos: String { datos.boletos == 1 ? "1 boleto" : "\(datos.boletos) boletos" }
+
+    /// Con letra grande el folio va aparte y en pares de bloques («ORD WTD2 / XE3Y FCH8»), para que no se corte en un guion.
+    private var resumenDeLaVenta: [String] {
+        if !letraGrande { return [cantidadDeBoletos, "folio \(datos.folio)"] }
+        let bloques: [String] = TaquillaFolio.legible(datos.folio).components(separatedBy: TaquillaFolio.espacioFino)
+        let pares: [String] = stride(from: 0, to: bloques.count, by: 2).map { (i: Int) -> String in
+            bloques[i..<min(i + 2, bloques.count)].joined(separator: "\u{00A0}")
+        }
+        return [cantidadDeBoletos, "Folio"] + [pares.joined(separator: " ")]
     }
 
     /// Lo que ya pasó con el correo: enviado, o no hay y se da por otro lado.

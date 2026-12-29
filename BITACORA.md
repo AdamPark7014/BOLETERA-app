@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 02:56 UTC · claude-code (hilo de caja) · iPhone: «Cobrado» y «Dar el boleto» con la letra al máximo
+
+- **Qué cambió:** el resumen de «Cobrado» usa `V4Renglones` (nuevo `centrado`), sin punto colgado; en «Dar el boleto», con letra grande, el folio va aparte y en pares de bloques. Con letra normal se ve igual.
+- **Se queda como está:** el correo de Perfil ya se corta donde se acordó (`CorreoPerfilR8`: tras la arroba o antes de un punto).
+- **Pruebas:** parche compilado y con pruebas de iPhone en verde (corrida 52434862648). **Falta** verlo en fotos nuevas. Web, API y Android: no aplica. Sin publicar.
+
 ## 28-12-2026 02:20 UTC · claude-code (hilo de la app móvil) · iPhone: «Código a mano» comprobado y barra del boleto con la letra al máximo
 
 - **«Código a mano»:** capturas con la letra al máximo (52414162126): sale completo en claro y oscuro, con los botones encima del teclado.

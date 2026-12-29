@@ -365,20 +365,24 @@ extension String {
 /// Datos cortos separados por «·»: en un renglón si caben; si no, uno debajo del otro, sin dejar el punto colgando.
 struct V4Renglones: View {
     let partes: [String]
+    let centrado: Bool
 
-    init(_ partes: [String]) { self.partes = partes }
+    init(_ partes: [String], centrado: Bool = false) {
+        self.partes = partes
+        self.centrado = centrado
+    }
 
     var body: some View {
         let junto: String = partes.joined(separator: " · ")
         ViewThatFits(in: .horizontal) {
             Text(junto).lineLimit(1)
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: centrado ? .center : .leading, spacing: 0) {
                 ForEach(Array(partes.enumerated()), id: \.offset) { (_: Int, parte: String) in
                     Text(parte).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
-        .multilineTextAlignment(.leading)
+        .multilineTextAlignment(centrado ? .center : .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(junto)
     }

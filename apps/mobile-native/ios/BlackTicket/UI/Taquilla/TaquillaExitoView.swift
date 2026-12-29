@@ -318,10 +318,9 @@ struct TaquillaExitoView: View {
         partes.append(metodo.etiqueta)
         let cambioCero: String? = (cambio ?? 1) <= 0 ? TaquillaTextos.lineaDeCambio(metodo: metodo, cambio: cambio) : nil
         return VStack(alignment: izquierda ? .leading : .center, spacing: BtEspacio.s1) {
-            Text(TaquillaTextos.unir(partes))
-                .v4Rol(BtLetra.body)
+            V4Renglones(partes, centrado: !izquierda)
+                .font(BtLetra.body.v4Font)
                 .foregroundStyle(c.text2)
-                .multilineTextAlignment(izquierda ? .leading : .center)
             if let cambioCero {
                 Text(cambioCero)
                     .v4Rol(BtLetra.bodyStrong)
