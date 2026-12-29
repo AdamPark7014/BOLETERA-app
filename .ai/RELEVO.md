@@ -1,4 +1,5 @@
 # RELEVO
+> **29-12-2026 22:19 UTC (caja):** avisos de fallas por correo ENCENDIDOS en producción y probados (variables OPS_ALERT* en los dos .env, no quitarlas). Caja web nueva sigue apagada y sin publicar.
 > **29-12-2026 21:49 UTC (caja):** caja web nueva (apagada), segunda pasada: «Entregado» en su renglón y puntos parejos. Falta mirar sus fotos. Sin publicar.
 > 29-12 15:35 México · claude-code (primera venta real) · Eventos «solo con enlace» (`metadata.visibility = unlisted`): fuera de cartelera y buscadores, pero la liga vende. Interruptor en Fechas del panel. En main, sin publicar, sin migración, sin ver en pantalla. Detalle en BITACORA.md.
 > **29-12-2026 21:26 UTC (caja):** caja web nueva (apagada): `Partes` en toda la caja y menú con aire en «Entregar». Falta mirar fotos (`tactil.yml -f sistema=1`). Sin publicar.

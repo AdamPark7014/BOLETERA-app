@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 22:19 UTC · claude-code (hilo de caja) · Avisos de fallas encendidos en el servidor; caja nueva vista en claro y oscuro
+
+- **Avisos de fallas por correo: encendidos** (Adam, 29-12, «Si a ese», sobre el correo que recibe los avisos; la dirección está solo en los `.env`, no en el repo). Se agregaron `OPS_ALERTS_ENABLED` y `OPS_ALERT_EMAIL` al `.env` del servidor y a la copia local. Solo se recreó `bt-api`, en la misma versión 3a9b482f; el worker no lee esas variables. Cobro real sigue en 0.
+- **Comprobado:** un aviso de prueba con el vigía y el correo de la versión en vivo; el proveedor lo marcó entregado a las 21:54 UTC. Se mandó con un silencio simulado, así que no calla ningún aviso verdadero.
+- **Para apagarlos:** `OPS_ALERTS_ENABLED=false` en los dos `.env` y recrear `bt-api`.
+- **Caja nueva (apagada), fotos de 3909b49a (corrida 52621218805)** a 390, 820 y 844×390 en claro, y 390 y 820 en oscuro: «Entregado» en su renglón y puntos parejos. Salió un detalle de ese mismo cambio, el asiento en la pantalla de la terminal quedó gris, y se corrige en este commit. Sin fotos nuevas de esa línea.
+- **Paridad:** Web hecho. API solo configuración. Android e iOS sin cambio.
+
 ## 29-12-2026 21:59 UTC · claude-code (hilo de la app móvil) · Portada de Hoy en Android con letra grande
 
 - **Visto en capturas (52611194571, letra 2.0):** recintos, crear evento, «Evento creado», Fechas y la propuesta de plantilla ya acomodan bien sus textos. En la portada de Hoy la ciudad seguía partida.
