@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 03:49 UTC · claude-code (hilo de caja) · caja nueva: folio completo en tableta
+
+- **Falla de c5ae46d9, vista en fotos a 820 (corrida 52438510762) y corregida aquí:** al partirse el folio en la lista de Buscar, el segundo renglón perdía su primera letra («JFN» por «TJFN»). El margen recortado ahora no toca el texto, y en tableta la lista usa letra de 13 para que el folio quepa entero.
+- **Bien en teléfono (390):** folio sin topar con borrar, datos por partes enteras en Buscar y Entregar.
+- **Falta** ver la tableta en fotos. Caja nueva apagada, sin publicar. Android y iPhone: no aplica.
+
 ## 28-12-2026 (22:20 México) — Tienda y panel nuevos: tableta y puntos de venta (claude-code)
 
 - Panel en tableta: las pestañas de Clientes caben en un renglón, Analítica sin tarjeta suelta y con Reportes encendido en la

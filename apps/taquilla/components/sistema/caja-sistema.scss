@@ -33,14 +33,18 @@
     margin-left: -0.6em;
     clip-path: inset(0 0 0 0.6em);
 
+    // El margen va en la parte, no en el punto: si un dato largo ocupa dos renglones, el segundo tampoco se recorta.
     > span {
       display: inline-block;
+      box-sizing: border-box;
       max-width: 100%;
+      padding-left: 0.6em;
     }
 
     i {
       display: inline-block;
       width: 0.6em;
+      margin-left: -0.6em;
       font-style: normal;
       white-space: nowrap;
     }
@@ -685,6 +689,11 @@
     .ficha .quien > .av.g64,
     .lista .fila > .av {
       display: none;
+    }
+
+    // Con la venta abierta al lado, el folio cabe entero en la lista angosta.
+    .lista .fila .tx > .partes {
+      font-size: 13px;
     }
   }
 
