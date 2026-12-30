@@ -1,0 +1,73 @@
+// Los tres pasos de la compra. El carrito no vive dentro de la tienda: ahí valen los colores de respaldo.
+.pasos {
+  margin-block: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  gap: 6px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 20px 0 8px;
+    border: 1px solid var(--tv-line, var(--line));
+    border-radius: 24px;
+    background: var(--tv-card, var(--ink-raised));
+    color: var(--tv-t3, var(--text-tertiary));
+    font: 600 16px / 1 var(--tv-f-u, var(--font-geist));
+  }
+
+  b {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--tv-sunk, #24242a);
+    color: var(--tv-t2, var(--text-secondary));
+    font: 700 14px / 1 var(--tv-f-u, var(--font-geist));
+  }
+
+  li[data-ok] {
+    color: var(--tv-t1, var(--text));
+
+    b {
+      background: var(--tv-ok, #3dbd83);
+      color: #fff;
+    }
+  }
+
+  li[data-on] {
+    border-color: var(--tv-ink);
+    background: var(--tv-ink);
+    color: var(--tv-champ, var(--gold));
+
+    b {
+      background: var(--tv-champ, var(--gold));
+      color: #0b0b0d;
+    }
+  }
+}
+
+:global(html[data-bt-tema='oscuro']) .pasos li[data-on] {
+  border-color: var(--tv-champ, var(--gold));
+  background: var(--tv-champ, var(--gold));
+  color: #0b0b0d;
+
+  b {
+    background: #0b0b0d;
+    color: var(--tv-champ, var(--gold));
+  }
+}
+
+@media (max-width: 720px) {
+  .pasos li {
+    flex: 1 1 auto;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 10px 0 6px;
+    font-size: 14px;
+  }
+}

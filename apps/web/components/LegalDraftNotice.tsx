@@ -14,14 +14,21 @@ export function LegalDraftNotice({
     <div className={className} role="note">
       <strong>Documento en preparación</strong>
       <p>
-        Este texto todavía no es la versión definitiva. Faltan estos datos, que aparecen marcados
-        como «pendiente»:
+        Este texto todavía no es la versión definitiva. Lo que falta aparece marcado como
+        «pendiente».
       </p>
-      <ul>
-        {pendientes.map((p) => (
-          <li key={p}>{p}</li>
-        ))}
-      </ul>
+      <details>
+        <summary>
+          {pendientes.length === 1
+            ? 'Ver el dato que falta'
+            : `Ver los ${pendientes.length} datos que faltan`}
+        </summary>
+        <ul>
+          {pendientes.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      </details>
     </div>
   );
 }

@@ -571,7 +571,7 @@ export default function CuentaPage() {
     // Falta confirmar el correo: la sesión sigue viva y se dice cómo resolverlo.
     if (await pideConfirmarCorreo(res)) {
       setNeedsEmail(true);
-      showToast('err', 'Confirma tu correo para continuar: usa el aviso de arriba.');
+      showToast('err', 'Confirma tu correo para continuar: usa el aviso «Confirma tu correo».');
       return true;
     }
     if (res.status === 401 || res.status === 403) {
@@ -950,6 +950,19 @@ export default function CuentaPage() {
   );
 
   /** «Próximos»: el evento que sigue y la cartera; lo que llegó o se sigue va aparte, a la derecha. */
+  const avisoCorreo =
+    state === 'ready' && needsEmail && user?.email ? (
+      <ConfirmEmailNotice
+        email={user.email}
+        onVerified={() => {
+          setUser(getStoredUser());
+          setNeedsEmail(false);
+          showToast('ok', 'Correo confirmado. Ya ves tus compras y boletos recibidos.');
+          void reload();
+        }}
+      />
+    ) : null;
+
   const proximosIzq = (
     <>
       {state === 'ready' && proximo ? (
@@ -993,6 +1006,9 @@ export default function CuentaPage() {
         </section>
       ) : null}
 
+      {/* Debajo del próximo evento: arriba empujaba «Ver QR» fuera de la pantalla del teléfono. */}
+      {proximo ? avisoCorreo : null}
+
       {/* Sin compras propias y con boletos recibidos, esta sección iría vacía y solo sumaría un hueco. */}
       {state !== 'ready' || upcomingGroups.length > 0 || receivedCount === 0 ? (
         <section className={v.cartera} aria-labelledby="wallet-title">
@@ -1009,7 +1025,7 @@ export default function CuentaPage() {
               <h3>Aún no tienes boletos próximos</h3>
               <p>Cuando compres, tus boletos aparecen aquí, listos para la puerta.</p>
               <Link href="/" className={v.btnInk}>
-                Ver cartelera
+                Ver la cartelera
               </Link>
             </div>
           )}
@@ -1167,17 +1183,7 @@ export default function CuentaPage() {
               </nav>
             )}
 
-            {state === 'ready' && needsEmail && user?.email ? (
-              <ConfirmEmailNotice
-                email={user.email}
-                onVerified={() => {
-                  setUser(getStoredUser());
-                  setNeedsEmail(false);
-                  showToast('ok', 'Correo confirmado. Ya ves tus compras y boletos recibidos.');
-                  void reload();
-                }}
-              />
-            ) : null}
+            {tab === 'proximos' && proximo ? null : avisoCorreo}
 
             {state === 'expired' ? (
               <section
@@ -1359,7 +1365,7 @@ export default function CuentaPage() {
                     body="Aquí verás tus compras pasadas, canceladas o por pagar."
                     action={
                       <Link href="/" className={v.btnInk}>
-                        Ver cartelera
+                        Ver la cartelera
                       </Link>
                     }
                   />

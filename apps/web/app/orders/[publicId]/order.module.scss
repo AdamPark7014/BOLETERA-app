@@ -34,33 +34,6 @@
 }
 
 // —— Pasos 1 Carrito · 2 Pago · 3 Boletos ——
-.steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  font: var(--caption);
-  letter-spacing: var(--caption-tracking);
-}
-
-.stepDone,
-.stepTodo,
-.stepActive {
-  padding-bottom: 4px;
-}
-
-.stepDone {
-  color: var(--text-secondary);
-}
-
-.stepTodo {
-  color: var(--text-tertiary);
-}
-
-.stepActive {
-  color: var(--text);
-  border-bottom: 1px solid var(--gold);
-}
-
 // —— Encabezado de pago ——
 .hero {
   display: flex;
@@ -726,14 +699,6 @@
   gap: 40px;
 }
 
-.steps {
-  gap: 8px 24px;
-}
-
-.stepActive {
-  border-bottom-color: var(--text);
-}
-
 .primaryLink {
   @include bt.pill-primary;
   min-height: 48px;
@@ -844,38 +809,6 @@
     max-width: 1100px;
   }
 
-  .steps {
-    gap: 6px;
-    font: 600 16px / 1 var(--tv-f-u);
-    letter-spacing: 0;
-  }
-
-  .stepDone,
-  .stepTodo,
-  .stepActive {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 20px;
-    border: 1px solid var(--tv-line);
-    border-radius: 24px;
-    background: var(--tv-card);
-  }
-
-  .stepDone {
-    color: var(--tv-t1);
-  }
-
-  .stepTodo {
-    color: var(--tv-t3);
-  }
-
-  .stepActive {
-    border-color: var(--tv-ink);
-    background: var(--tv-ink);
-    color: var(--tv-champ);
-  }
-
   .hero h1,
   .empty h1 {
     margin: 0;
@@ -907,10 +840,4 @@
     border-radius: 24px;
     background: var(--tv-card);
   }
-}
-
-:global(html[data-bt-tema='oscuro']) .shell .stepActive {
-  border-color: var(--tv-champ);
-  background: var(--tv-champ);
-  color: #0b0b0d;
 }

@@ -19,6 +19,7 @@ import { ordenMuerta, soltarIntentoDeOrden } from '@/lib/checkout-attempt';
 import { DeferredPaymentPanel } from '../DeferredPaymentPanel';
 import { EmbeddedPaymentPanel, embeddablePaymentUrl } from '../EmbeddedPaymentPanel';
 import { OrderAccessGate } from '../OrderAccessGate';
+import { PasosCompra } from '@/components/PasosCompra';
 import styles from '../order.module.scss';
 
 /** Matiz dorado de la tienda: el paso de pago no conoce el arte del evento. */
@@ -315,13 +316,7 @@ function PagoContent() {
         <SiteHeader />
         <TiendaRaiz tono={TONO_PAGO} className={styles.shell}>
           <main id="contenido" tabIndex={-1} className={styles.page}>
-            <div className={styles.steps} aria-label="Progreso">
-              <span className={styles.stepDone}>Asientos</span>
-              <span className={styles.stepActive} aria-current="step">
-                Pago
-              </span>
-              <span className={styles.stepTodo}>Boletos</span>
-            </div>
+            <PasosCompra actual={2} />
             {open ? (
               <EmbeddedPaymentPanel
                 url={embedUrl}
@@ -394,13 +389,7 @@ function PagoContent() {
         <SiteHeader />
         <TiendaRaiz tono={TONO_PAGO} className={styles.shell}>
           <main className={styles.page}>
-            <div className={styles.steps} aria-label="Progreso">
-              <span className={styles.stepDone}>Asientos</span>
-              <span className={styles.stepActive} aria-current="step">
-                Pago
-              </span>
-              <span className={styles.stepTodo}>Boletos</span>
-            </div>
+            <PasosCompra actual={2} />
 
             <header className={styles.hero}>
               <h1>Falta un paso</h1>

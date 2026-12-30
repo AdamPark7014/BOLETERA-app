@@ -23,25 +23,6 @@
   gap: 32px;
 }
 
-.steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
-  font: var(--caption);
-  letter-spacing: var(--caption-tracking);
-}
-
-.stepActive {
-  color: var(--text);
-  border-bottom: 1px solid var(--gold);
-  padding-bottom: 4px;
-}
-
-.stepTodo {
-  color: var(--text-tertiary);
-  padding-bottom: 4px;
-}
-
 .hero {
   display: flex;
   flex-direction: column;
@@ -485,29 +466,6 @@
     text-transform: none;
   }
 
-  .steps {
-    gap: 8px;
-    font-size: 14px;
-  }
-
-  .stepActive,
-  .stepTodo {
-    display: inline-flex;
-    align-items: center;
-    min-height: 32px;
-    padding: 0 14px;
-    border: 1px solid #45424a;
-    border-radius: 999px;
-    color: #cbc6bb;
-  }
-
-  .stepActive {
-    border-color: #a47a2e;
-    background: #221c10;
-    color: #f6dfa4;
-    font-weight: 600;
-  }
-
   /* Vacío va seguido de la cartelera: el título cae en la misma línea que ella y que el encabezado. */
   .page[data-vacio] {
     max-width: 2360px;
@@ -538,7 +496,6 @@
 
   .hint,
   .multiNote,
-  .stepTodo,
   .factNote,
   .timer span {
     color: #cbc6bb;

@@ -6,12 +6,9 @@ import { useEffect, useState } from 'react';
 import { StageArt } from '@boletera/ui';
 import { shortWhen } from '@/lib/event-display';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
-import { authHeaders } from '@/lib/auth';
 import {
   DEVICE_REQUIRED_CODE,
-  deviceHeaders,
   fetchOrderResource,
-  orderApiUrl,
   readStoredOrderAccessToken,
 } from '@/lib/order-access';
 import { Icono } from './tienda/Icono';
@@ -206,8 +203,6 @@ export function OrderQrCards({
           return (
             <li key={t.id}>
               <Stub
-                publicId={publicId}
-                accessToken={accessToken}
                 event={event}
                 seat={seat}
                 index={index}
@@ -242,39 +237,7 @@ export function OrderQrCards({
   );
 }
 
-function calendarHref(event?: TicketEvent | null): string | null {
-  if (!event?.startsAt || !event.title) return null;
-  const start = new Date(event.startsAt);
-  const end = new Date(start.getTime() + 3 * 3600_000);
-  const stamp = (d: Date) =>
-    d
-      .toISOString()
-      .replace(/[-:]/g, '')
-      .replace(/\.\d{3}/, '');
-  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(event.title)}&dates=${stamp(start)}/${stamp(end)}&location=${encodeURIComponent(event.venueName || '')}`;
-}
-
-async function downloadTicketsPdf(publicId: string, accessToken?: string | null) {
-  const token = accessToken ?? readStoredOrderAccessToken(publicId);
-  // El token del enlace va en `accessToken`, no como Bearer (ese es para la sesión),
-  // y el pase del teléfono confirmado en su encabezado.
-  const res = await fetch(orderApiUrl(API, publicId, '/tickets.pdf', token), {
-    headers: { ...authHeaders(), ...deviceHeaders(publicId) },
-    credentials: 'include',
-  });
-  if (!res.ok) throw new Error('pdf');
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = `boletos-${publicId}.pdf`;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
 function Stub({
-  publicId,
-  accessToken,
   event,
   seat,
   index,
@@ -289,8 +252,6 @@ function Stub({
   allowResale = true,
   holderName,
 }: {
-  publicId?: string;
-  accessToken?: string | null;
   event?: TicketEvent | null;
   seat?: TicketSeat;
   index: number;
@@ -306,9 +267,6 @@ function Stub({
   allowResale?: boolean;
   holderName?: string | null;
 }) {
-  const [pdfBusy, setPdfBusy] = useState(false);
-  const [resendBusy, setResendBusy] = useState(false);
-  const [resendMsg, setResendMsg] = useState<string | null>(null);
   const general = !seat?.section && !seat?.row && !seat?.seatNumber;
   const facts = [
     ...(holderName ? [{ k: 'Titular', v: holderName }] : []),
@@ -324,7 +282,6 @@ function Stub({
   ];
   // «Visibilidad limitada» viaja pegado al nombre de la sección: se dice aparte, en una etiqueta, no dentro de ella.
   const viewNote = seat?.section ? seatNote([seat.section]) : null;
-  const cal = calendarHref(event);
   const dashOffset = RING_C * (1 - Math.max(0, Math.min(1, progress)));
 
   return (
@@ -431,12 +388,7 @@ function Stub({
 
       {!loading ? (
         <div className={styles.stubActions}>
-          {cal ? (
-            <a className={styles.stubButton} href={cal} target="_blank" rel="noreferrer">
-              <Icono nombre="calendarioMas" tam={18} />
-              Calendario
-            </a>
-          ) : null}
+          {/* PDF, reenviar y calendario son de toda la orden: van una vez, en «Acciones». */}
           {allowTransfer ? (
             <Link href="/cuenta?tab=transferir" className={styles.stubButton}>
               <Icono nombre="transferir" tam={18} />
@@ -448,57 +400,6 @@ function Stub({
               <Icono nombre="reventa" tam={18} />
               Revender
             </Link>
-          ) : null}
-          {publicId ? (
-            <button
-              type="button"
-              className={styles.stubButton}
-              disabled={pdfBusy}
-              onClick={() => {
-                setPdfBusy(true);
-                void downloadTicketsPdf(publicId, accessToken)
-                  .catch(() => undefined)
-                  .finally(() => setPdfBusy(false));
-              }}
-            >
-              <Icono nombre="pdf" tam={18} />
-              {pdfBusy ? 'Descargando…' : 'PDF'}
-            </button>
-          ) : null}
-          {/* El enlace de la taquilla no reenvía: el servidor lo rechaza. */}
-          {publicId && !accessToken?.startsWith('s1.') ? (
-            <button
-              type="button"
-              className={styles.stubButton}
-              disabled={resendBusy}
-              onClick={() => {
-                setResendBusy(true);
-                setResendMsg(null);
-                void fetchOrderResource<{ ok: boolean; sentTo?: string | null }>(
-                  API,
-                  publicId,
-                  '/resend',
-                  accessToken,
-                  { method: 'POST' }
-                )
-                  .then((result) => {
-                    if (result.ok) {
-                      setResendMsg(`Reenviado a ${result.data.sentTo ?? 'tu correo'}`);
-                    } else {
-                      setResendMsg(result.message || 'No se pudo reenviar');
-                    }
-                  })
-                  .finally(() => setResendBusy(false));
-              }}
-            >
-              <Icono nombre="correo" tam={18} />
-              {resendBusy ? 'Reenviando…' : 'Reenviar'}
-            </button>
-          ) : null}
-          {resendMsg ? (
-            <span className={styles.hint} role="status">
-              {resendMsg}
-            </span>
           ) : null}
         </div>
       ) : null}

@@ -23,6 +23,7 @@ import { withoutNote } from '@/lib/zone-family';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { fetchCartPricing, formatMoney, type CartPricing } from '@/lib/pricing';
 import { IconoModulo } from '@/components/tienda/IconoModulo';
+import { PasosCompra } from '@/components/PasosCompra';
 import styles from './cart.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -244,13 +245,7 @@ export default function CartPage() {
         data-vacio={items.length ? undefined : ''}
         data-uno={active.length === 1 ? '' : undefined}
       >
-        <nav className={styles.steps} aria-label="Progreso de compra">
-          <span className={styles.stepActive} aria-current="step">
-            Asientos
-          </span>
-          <span className={styles.stepTodo}>Pago</span>
-          <span className={styles.stepTodo}>Boletos</span>
-        </nav>
+        <PasosCompra actual={1} className={styles.steps} />
 
         <header className={styles.hero}>
           <h1>Tu apartado</h1>
@@ -264,7 +259,7 @@ export default function CartPage() {
               minHeight={360}
               action={
                 <TicketButton type="button" onClick={() => router.push('/')}>
-                  Ver cartelera
+                  Ver la cartelera
                 </TicketButton>
               }
             />

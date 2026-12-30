@@ -85,7 +85,8 @@
 .hero {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  // El título va muy cerrado (0.92): con 8 px el subtítulo quedaba pegado.
+  gap: 16px;
 
   h1 {
     @include bt.headline(56px);

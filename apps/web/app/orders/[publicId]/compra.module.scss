@@ -61,64 +61,7 @@
 }
 
 .pasos {
-  display: flex;
-  gap: 6px;
   margin-left: auto;
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 44px;
-    padding: 0 20px 0 8px;
-    border: 1px solid var(--tv-line);
-    border-radius: 24px;
-    background: var(--tv-card);
-    color: var(--tv-t3);
-    font: 600 16px / 1 var(--tv-f-u);
-  }
-
-  b {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    background: var(--tv-sunk);
-    color: var(--tv-t2);
-    font: 700 14px / 1 var(--tv-f-u);
-  }
-
-  li[data-ok] {
-    color: var(--tv-t1);
-
-    b {
-      background: var(--tv-ok);
-      color: #fff;
-    }
-  }
-
-  li[data-on] {
-    border-color: var(--tv-ink);
-    background: var(--tv-ink);
-    color: var(--tv-champ);
-
-    b {
-      background: var(--tv-champ);
-      color: #0b0b0d;
-    }
-  }
-}
-
-:global(html[data-bt-tema='oscuro']) .pasos li[data-on] {
-  border-color: var(--tv-champ);
-  background: var(--tv-champ);
-  color: #0b0b0d;
-
-  b {
-    background: #0b0b0d;
-    color: var(--tv-champ);
-  }
 }
 
 // ------------------------------------------------------------------ tarjeta de arriba
@@ -126,8 +69,9 @@
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 420px;
-  padding: clamp(28px, 4vw, 56px);
+  // Baja, para que el QR o los datos para pagar se vean sin bajar.
+  min-height: 0;
+  padding: clamp(24px, 2.6vw, 36px);
   border-radius: var(--tv-r6);
   overflow: hidden;
   isolation: isolate;
@@ -163,7 +107,7 @@
   display: grid;
   justify-items: start;
   gap: 10px;
-  max-width: 560px;
+  max-width: min(720px, 62%);
 }
 
 .estado {
@@ -199,7 +143,7 @@
 
   span {
     display: block;
-    font: 800 clamp(48px, 7.4vw, 96px) / 0.94 var(--tv-f-d);
+    font: 800 clamp(36px, 4.2vw, 60px) / 1 var(--tv-f-d);
     font-stretch: 112%;
     letter-spacing: -0.05em;
   }
@@ -217,16 +161,17 @@
 }
 
 .heroEvento {
-  margin-top: 10px;
+  margin-top: 4px;
   color: var(--tv-champ);
-  font: 800 clamp(24px, 3vw, 32px) / 1.08 var(--tv-f-d);
+  font: 800 clamp(22px, 2.2vw, 28px) / 1.08 var(--tv-f-d);
   font-stretch: 108%;
   letter-spacing: -0.04em;
 }
 
 .heroDatos {
-  display: grid;
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
   margin-top: 4px;
 
   li {
@@ -767,29 +712,31 @@ button.filaAcc {
 
   .pasos {
     flex-basis: 100%;
-
-    // Los tres pasos caben completos: el último ya no se corta en la orilla.
-    li {
-      flex: 1 1 auto;
-      justify-content: center;
-      gap: 8px;
-      padding: 0 10px 0 6px;
-      font-size: 14px;
-    }
   }
 
-  // El arte arriba, con la orilla que se funde hacia el texto; el texto debajo sobre base sólida.
+  // El arte asoma a la derecha, detrás del texto: arriba y completo empujaba el QR dos pantallas abajo.
   .hero {
-    align-items: flex-end;
-    min-height: 0;
-    padding: 300px 20px 24px;
+    padding: 20px;
+    border-radius: 28px;
   }
 
   .heroArte {
-    inset: 0 0 auto;
-    width: 100%;
-    height: 340px;
-    mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+    width: 60%;
+    opacity: 0.45;
+  }
+
+  .heroTxt {
+    max-width: 100%;
+  }
+
+  .heroDatos {
+    display: grid;
+  }
+
+  // Ya pagada: evento, fecha, recinto y total van en el boleto y en el desglose, justo abajo.
+  .hero[data-pagada] .heroEvento,
+  .hero[data-pagada] .heroDatos {
+    display: none;
   }
 
   .tarjeta,

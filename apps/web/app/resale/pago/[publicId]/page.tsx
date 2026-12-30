@@ -158,7 +158,7 @@ export default function ReventaPagoPage() {
             )}
             {pending && !expired ? (
               <span className={`${styles.mono} ${styles.pgId}`} aria-live="polite">
-                Apartado {clock}
+                Te quedan {clock}
               </span>
             ) : null}
           </div>

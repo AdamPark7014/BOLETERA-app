@@ -938,7 +938,14 @@
     position: static;
   }
 
+  // Los tres pasos, en su renglón bajo el título.
   .pasos {
+    flex: 1 0 100%;
+    order: 1;
+    margin: 0;
+  }
+
+  .guia {
     display: none;
   }
 
@@ -985,10 +992,14 @@
     padding: 0 16px 0 12px;
     gap: 8px;
     margin-left: auto;
+  }
 
-    small {
-      display: none;
-    }
+  .pasos li {
+    flex: 1 1 auto;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 10px 0 6px;
+    font-size: 14px;
   }
 
   .msiPlan {
@@ -1149,7 +1160,7 @@
   color: var(--tv-gold-ink);
 }
 
-// La compra corta y el botón junto al total son de la tienda en grande; en la de siempre no se pintan.
+// La compra corta sale en teléfono y tableta; el botón junto al total, solo en la tienda en grande.
 .corto,
 .pagarLado.pagarLado {
   display: none;
@@ -1584,6 +1595,42 @@
 
     .codigo ~ * {
       order: 6;
+    }
+  }
+}
+
+// Teléfono y tableta: qué compras va antes de pagar. El boleto completo quedaba debajo del botón y repetía el total.
+@media (max-width: 1100px) {
+  :global(html:not([data-tienda='grande'])) {
+    .corto {
+      display: grid;
+      gap: 6px;
+      padding: 20px 24px;
+      border: 1px solid var(--tv-line);
+      border-radius: 28px;
+      background: var(--tv-card);
+
+      h2 {
+        font: 800 20px / 1.2 var(--tv-f-d);
+        letter-spacing: -0.03em;
+        overflow-wrap: anywhere;
+      }
+
+      p {
+        color: var(--tv-t2);
+        font-size: 16px;
+        line-height: 1.4;
+      }
+
+      b {
+        font-size: 16px;
+        font-weight: 650;
+      }
+    }
+
+    .cortoTotal,
+    .boletoCol {
+      display: none;
     }
   }
 }

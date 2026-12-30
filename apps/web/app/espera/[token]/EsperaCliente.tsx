@@ -297,7 +297,7 @@ export function EsperaCliente({ token, inicial }: { token: string; inicial: View
                 </button>
               ) : (
                 <Link href="/" className={`${c.btn} ${c.btnInk} ${c.lg}`}>
-                  Ver cartelera
+                  Ver la cartelera
                 </Link>
               )
             }
@@ -317,7 +317,7 @@ export function EsperaCliente({ token, inicial }: { token: string; inicial: View
             }
             accion={
               <Link href="/" className={`${c.btn} ${c.btnInk} ${c.lg}`}>
-                Ver cartelera
+                Ver la cartelera
               </Link>
             }
           />

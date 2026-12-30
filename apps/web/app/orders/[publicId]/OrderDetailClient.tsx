@@ -12,6 +12,7 @@ import { tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
 import t from '@/components/tienda/tienda.module.scss';
 import { useTenantBrand } from '@/components/TenantBrand';
 import { OrderQrCards } from '@/components/OrderQrCards';
+import { PasosCompra } from '@/components/PasosCompra';
 import { SimulateDemoPaymentButton } from '@/components/SimulateDemoPaymentButton';
 import { fetchOrderResource, orderPath, resolveOrderAccessToken } from '@/lib/order-access';
 import { ordenMuerta, soltarIntentoDeOrden } from '@/lib/checkout-attempt';
@@ -387,7 +388,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
               { clave: 'cancelado', texto: 'Cancelada', icono: 'alerta' }
             : {
                 clave: 'pendiente',
-                texto: showDeferred ? 'Falta un paso' : 'Pendiente',
+                texto: showDeferred ? 'Por pagar' : 'Pendiente',
                 icono: 'reloj',
               };
   const vigente = completed && !eventCancelled;
@@ -397,9 +398,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
       ? 'Evento cancelado'
       : refunded || order.devolucion
         ? 'Reembolso'
-        : showDeferred
-          ? 'Falta un paso'
-          : 'Tu orden';
+        : 'Tu orden';
   const titulo = showDeferred ? 'Falta un paso' : vigente ? 'Tus boletos' : 'Tu orden';
   const volver = { href: '/cuenta', etiqueta: 'Ir a Mis boletos' };
 
@@ -425,30 +424,11 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
           <Icono nombre="atras" tam={22} />
         </Link>
         <p className={c.cabKick}>{kicker}</p>
-        <ol className={c.pasos} aria-label="Progreso">
-          <li data-ok="">
-            <b>
-              <Icono nombre="check" tam={14} />
-            </b>
-            Asientos
-          </li>
-          <li
-            {...(showDeferred
-              ? { 'data-on': '', 'aria-current': 'step' as const }
-              : { 'data-ok': '' })}
-          >
-            <b>{showDeferred ? 2 : <Icono nombre="check" tam={14} />}</b>
-            Pago
-          </li>
-          <li {...(showDeferred ? {} : { 'data-on': '', 'aria-current': 'step' as const })}>
-            <b>3</b>
-            Boletos
-          </li>
-        </ol>
+        <PasosCompra actual={showDeferred ? 2 : 3} className={c.pasos} />
       </div>
 
       <section className={t.envoltura} aria-labelledby="orden-titulo">
-        <div className={c.hero}>
+        <div className={c.hero} data-pagada={vigente ? '' : undefined}>
           <div className={c.heroArte}>
             <ArteEvento
               arte={arte}
@@ -602,7 +582,8 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
             </>
           )}
 
-          {!completed ? (
+          {/* Por pagar todavía no hay boletos: «Tus boletos (0)» no decía nada. */}
+          {!completed && !(showDeferred && !tickets.length) ? (
             <section className={c.tarjeta}>
               <h2>Tus boletos ({tickets.length})</h2>
               {(refunded || eventCancelled) && (

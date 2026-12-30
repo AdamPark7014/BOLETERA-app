@@ -1038,7 +1038,7 @@ function CheckoutForm() {
               <h1>No tienes un apartado activo</h1>
               <p>Elige tus asientos y aquí verás tu pago.</p>
               <Link href="/" className={`${t.btn} ${t.lg} ${t.tinta}`}>
-                Ver cartelera
+                Ver la cartelera
               </Link>
             </section>
           </main>
@@ -1117,7 +1117,7 @@ function CheckoutForm() {
                 <b>
                   <Icono nombre="check" tam={14} />
                 </b>
-                Lugares
+                Asientos
               </li>
               <li data-on="" aria-current="step">
                 <b>2</b>Pago

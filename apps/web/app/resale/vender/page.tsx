@@ -241,7 +241,7 @@ export default function ResaleSellPage() {
                   name="ticketCode"
                   value={ticketCode}
                   onChange={(e) => setTicketCode(e.target.value)}
-                  placeholder="BL-XXXX"
+                  placeholder="BLT-XXXX"
                   autoComplete="off"
                   required
                 />

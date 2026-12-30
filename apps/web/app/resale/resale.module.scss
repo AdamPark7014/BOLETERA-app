@@ -488,3 +488,11 @@
   color: #f6d08a;
   box-shadow: inset 0 0 0 1px rgba(242, 190, 92, 0.4);
 }
+// Teléfono (parado o acostado): el mismo tamaño de título que las demás páginas.
+@media (max-width: 720px), (max-height: 480px) {
+  .rvT h1 {
+    font-size: var(--bt-h1);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+}

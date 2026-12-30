@@ -65,8 +65,16 @@
 .page p,
 .page li {
   margin: 0 0 12px;
+  // Unos 72 caracteres por renglón: con la columna completa pasaban de 100.
+  max-width: 35em;
   color: var(--text-secondary);
   font: var(--body);
+}
+
+.page h1,
+.page h2,
+.page h3 {
+  text-wrap: balance;
 }
 
 .page strong {
@@ -137,6 +145,40 @@
 
   li {
     margin: 2px 0;
+  }
+
+  // La lista de lo que falta se abre al tocar: abierta llenaba la pantalla del teléfono.
+  summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--gold);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: '';
+      width: 8px;
+      height: 8px;
+      margin: -4px 0 0 10px;
+      border-right: 2px solid currentcolor;
+      border-bottom: 2px solid currentcolor;
+      transform: rotate(45deg);
+    }
+
+    &:hover {
+      color: var(--text);
+    }
+  }
+
+  details[open] summary::after {
+    margin-top: 6px;
+    transform: rotate(225deg);
   }
 }
 
