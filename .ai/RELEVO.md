@@ -1,4 +1,5 @@
 # RELEVO
+> **30-12-2026 21:37 UTC · claude-code (diseño):** en main, sin publicar: pago, cuenta, pedidos, membresías, abonos y reventa revisados en oscuro (`3f66f4e2`, `629b9ccb`, `55cc837e`). El fondo oscuro sigue sin visto bueno de Adam.
 > **30-12-2026 17:15 UTC · claude-code (diseño):** en main, sin publicar: toda la tienda en fondo oscuro (`14d807a7`; revertir ese commit devuelve la clara) y ajustes en `a0b9b57a`. Adam todavía no lo aprueba.
 > **30-12-2026 16:22 UTC · claude-code (diseño):** en main, sin publicar: octava ronda del capataz en la tienda (`4936c2bc`). Falta la novena medición y que Adam elija el fondo de la tienda.
 > **30-12-2026 15:25 UTC · claude-code (diseño):** en main, sin publicar: séptima ronda del capataz en la tienda (`16ee4907`). Falta la octava medición y que Adam elija el fondo de la tienda.

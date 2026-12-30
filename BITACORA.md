@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 21:37 UTC · claude-code (hilo de diseño) · Pago, cuenta, pedidos, membresías, abonos y reventa revisados en fondo oscuro
+
+- **Encargo:** del coordinador, mientras Adam decide el fondo: revisar en oscuro con datos de prueba y corregir, sin publicar.
+- **Cómo:** `e2e/tactil/tienda-cuenta.spec.ts` crea compradora, vendedora, compra, SPEI, reventa, membresía y abono, y fotografía 16 páginas a 390, 820, 844 y 1536 (`gh workflow run tactil.yml -f filtro="tienda publicada con cuenta"`).
+- **Qué cambió (`3f66f4e2`, `629b9ccb`, `55cc837e`):** las cinco pestañas de la cuenta y los tres pasos del pedido caben en el teléfono; nombre y correo completos en el pago; todo arranca en la orilla de la barra; carrito en dos columnas en laptop y un solo botón para seguir; etiquetas despegadas en «Vender boleto»; reventa en dorado (era azul) y el lugar se lee «Balcón, fila A, asiento 6»; la cartera muestra la foto del evento (salía un cuadro vacío); abonos sin cortar y con el año de su primera función; carrito, ayuda y avisos con el mismo negro y las mismas tarjetas que el resto.
+- **Verificado:** CI, Táctil completa y las dos series de fotos en verde en `629b9ccb`, revisadas a ojo. `55cc837e` (color de dos botones) queda corriendo en GitHub.
+- **Referencias:** ninguna aplica. **Paridad:** Web hecho; API, Android e iOS no aplica (acomodo de la web).
+- **Falta:** el visto bueno de Adam al fondo oscuro (para regresar, revertir `14d807a7`; el bloque oscuro de `globals.css` deja de actuar solo) y al nombre de la portada; medir otra vez; publicar, solo con 10 y un sí nuevo.
+
 ## 30-12-2026 17:15 UTC · claude-code (hilo de diseño) · Toda la tienda en fondo oscuro, en un cambio aparte
 
 - **Decisión:** la tomó el coordinador para no frenar el trabajo, con la recomendación de este hilo. **Adam todavía no la ha visto ni aprobado.** Para regresar a la tienda clara: revertir `14d807a7` (solo toca `app/layout.tsx` y una prueba).
