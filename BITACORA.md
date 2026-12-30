@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026, 19:00 (México) · claude-code (recintos reales) · Encimes del plano en laptop y tableta
+
+- **Encimes corregidos (`535d58c4`, pedido del coordinador):** de 761 a 1600 px la lista de precios se oculta al elegir lugar (tapaba el recinto); en tableta el recinto ya no parte la fecha en dos renglones sobre los niveles; de 1101 a 1300 px el plano deja margen a la lista y al nombre del evento.
+- **Verificado:** fotos en GitHub (corrida 52648053299, bien) y a ojo en 820, 1180, 1366 y 1536; la prueba mide que nombre y niveles no se crucen. Sin foto de un recinto con butacas numeradas. Capataz sin correr. Referencias: ninguna aplica. Paridad: solo estilos web, no aplica a API ni apps.
+- **Listo para después de publicar:** `servidor/cargar.cjs aspecto` (Tlaxcala y Apizaco, con respaldo) y `croquis-explanada.json`; probado solo contra una base simulada.
+
 ## 30-12-2026 00:46 UTC · claude-code (hilo de la app móvil) · Letra grande en iPhone y zonas sin butaca
 
 - **Visto en capturas de iPhone con letra grande (52619896312):** «Mapa comp…» cortado y «Explorar en 3D» encima de las zonas; accesos de Perfil en tarjetas altas casi vacías; punto colgando en el boleto de Inicio y en «Paga antes de»; «Necesito un lugar accesible» pegado a los bordes; la categoría del evento se perdía sobre fotos claras.
