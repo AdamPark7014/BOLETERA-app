@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 11:25 UTC · claude-code (hilo de diseño) · Tercera medición del capataz: la revisión a ojo de la tienda, corregida
+
+- **Origen:** la tercera medición dejó 1 grave (del hilo de los recintos) y una lista a ojo. Va en `32b972f4` y `e4c127f4`.
+- **Tienda:** carteles sin foto con la luz de escenario de la cartelera (antes, letra blanca sobre beige); cuatro columnas en tableta y teléfono acostado; «Elegir lugares» a la vista con el teléfono acostado; zonas en tres columnas solo si las llenan; con dos o tres precios, el segundo color ya no se confunde con el champaña; recinto sin plano a todo lo ancho; Artistas, Puntos de venta y el carrito vacíos enseñan lo que hay a la venta; pie oscuro en las páginas negras.
+- **API:** `/discovery/facets` cuenta una sola vez un evento con varias fechas, por ciudad, categoría y género, como la cartelera.
+- **Verificado:** CI y Táctil completas en verde en `e4c127f4`; 317 pruebas de la tienda; fotos vistas a ojo, también enteras en claro y oscuro.
+- **Preguntado a Adam:** dejar toda la tienda en fondo oscuro (hoy hay tres fondos: marfil aprobado el 24-12, gris y negro). Ejemplo: `C:\dev\datos\proyectos-claude\black-ticket\fondo-claro-u-oscuro.png`. Si dice que sí: `data-bt-tema="oscuro"` fijo en `app/layout.tsx` y que `SCRIPT_TEMA` no lo quite.
+- **Referencias:** ninguna aplica. **Paridad:** Web y API hecho; Android e iOS: acomodo no aplica; las cuentas por ciudad les llegan de la API.
+- **Falta:** cuarta medición; publicar, solo con 10 y un sí nuevo de Adam.
+
 ## 30-12-2026 10:41 UTC · claude-code (hilo de recintos) · Tercera medición de la tienda (main sin publicar)
 
 - **Sobre `ab180e96`, 13 páginas en 11 tamaños:** de 15 graves de diseño a 1, y 5 menores. Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_0420\`.
