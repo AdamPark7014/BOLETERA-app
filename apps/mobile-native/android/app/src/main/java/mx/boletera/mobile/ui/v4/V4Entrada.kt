@@ -241,13 +241,13 @@ private fun V4MensajeDeEntrada(texto: String, esError: Boolean) {
     }
 }
 
-/** «¿Primera vez? Crea tu cuenta»: una línea con la acción en champaña. Con letra grande baja de renglón sin cortarse. */
+/** «¿Primera vez? Crea tu cuenta»: una línea con la acción en champaña. Con letra grande la acción baja entera, sin partirse. */
 @Composable
 private fun V4PieDeEntrada(pregunta: String, accion: String, onClick: () -> Unit) {
     val c = LocalV4.current
     val texto = buildAnnotatedString {
         withStyle(SpanStyle(color = c.tx2)) { append("$pregunta ") }
-        withStyle(SpanStyle(color = c.goldText, fontWeight = FontWeight.SemiBold)) { append(accion) }
+        withStyle(SpanStyle(color = c.goldText, fontWeight = FontWeight.SemiBold)) { append(accion.replace(' ', '\u00A0')) }
     }
     Box(
         Modifier.fillMaxWidth().heightIn(min = V4Dim.Tap).clickable(role = Role.Button, onClick = onClick),

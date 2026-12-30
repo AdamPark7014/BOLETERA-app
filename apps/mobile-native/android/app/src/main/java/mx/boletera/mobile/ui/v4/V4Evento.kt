@@ -76,6 +76,7 @@ import mx.boletera.mobile.ui.comprador.diaYHora
 import mx.boletera.mobile.ui.comprador.direccionSinRepetir
 import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comprador.precio
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 
 /*
@@ -379,14 +380,19 @@ private fun V4EncabezadoDeLaFicha(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             V4BotonIcono(V4Gl.CaretLeft, "Volver", onVolver, sobreArte = sobreArte)
-            Text(
-                titulo,
-                color = c.tx,
-                style = V4Letra.Strong,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(horizontal = 12.dp).graphicsLayer { alpha = progreso() },
-            )
+            // Con letra grande el nombre no cabe en un renglón («Concierto de …»): va en dos, con la letra acotada para que
+            // la barra no crezca y los botones queden en su sitio.
+            val grande = letraGrande()
+            ConLetraAcotada(if (grande) 1.15f else Float.MAX_VALUE) {
+                Text(
+                    titulo,
+                    color = c.tx,
+                    style = V4Letra.Strong,
+                    maxLines = if (grande) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp).graphicsLayer { alpha = progreso() },
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 V4BotonIcono(
                     if (guardado) V4Gl.HeartFill else V4Gl.Heart,

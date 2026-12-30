@@ -73,7 +73,9 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.v4.V4Boton
 import mx.boletera.mobile.ui.v4.V4Estado
+import mx.boletera.mobile.ui.v4.V4EstiloBoton
 import mx.boletera.mobile.ui.v4.V4Gl
 
 /**
@@ -90,6 +92,7 @@ internal fun PromotoresPantalla(
     val alcance = rememberCoroutineScope()
     val carga = rememberCarga("eventos-de-promotores", 0L, alSinSesion, recordar = true) { admin.eventos() }
     var abierto by remember { mutableStateOf<EventoLista?>(null) }
+    var todosLosPasados by remember { mutableStateOf(false) }
 
     PantallaDeOrganizacion("Promotores", orgNombre, onCerrar) {
         when (val e = carga.estado) {
@@ -102,7 +105,12 @@ internal fun PromotoresPantalla(
                     V4Estado(glifo = V4Gl.Ticket, titulo = "Todavía no hay eventos", detalle = "Cada promotor se agrega a un evento.", modulo = "promotor")
                 }
                 if (vigentes.isNotEmpty()) FilasDeEventos("Próximos", vigentes) { abierto = it }
-                if (pasados.isNotEmpty()) FilasDeEventos("Pasados", pasados.take(10)) { abierto = it }
+                if (pasados.isNotEmpty()) {
+                    FilasDeEventos("Pasados", if (todosLosPasados) pasados else pasados.take(10)) { abierto = it }
+                    if (!todosLosPasados && pasados.size > 10) {
+                        V4Boton("Ver los ${pasados.size} pasados", { todosLosPasados = true }, estilo = V4EstiloBoton.Secundario)
+                    }
+                }
             }
         }
     }

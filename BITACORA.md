@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 07:55 UTC · claude-code (hilo de la app móvil) · Detalles del comprador y de Promotores; letra grande revisada
+
+- **Pedido:** Adam (30-12, 06:53 UTC): «Si continúa».
+- **iPhone, plano 2D:** una zona ancha y bajita (VIP, Mezanine) ya puede decir «VIP · $2,008.80» en un renglón; antes perdía el precio.
+- **Android:** el resumen «4 zonas · de $558 a $2,008.80» no se parte a media cifra; Promotores enseña todos los eventos pasados con un botón (antes solo diez).
+- **Android, letra 2.0:** «Crea tu cuenta» baja entero y el nombre del evento en la barra de la ficha va en dos renglones.
+- **Capturas revisadas de 79997cc4:** los nombres de zona del 3D ya caen sobre su zona en Android; 107 capturas de Android con letra 2.0.
+- **Verificación:** Android compila y pasa pruebas (52704691925); iPhone igual (52698467889). Capturas de este cambio: pendientes.
+- **Paridad:** Android e iOS hechos (cada arreglo donde faltaba) · web y API no aplican.
+
 ## 30-12-2026 07:51 UTC · claude-code (hilo de recintos) · Publicada la versión 79997cc4 y el mapa 3D en la página de cada recinto
 
 - **Adam (30-12 06:45 UTC):** «Sí, publica todo junto.» y «Y luego esperas a que llegue a 10 todo, ¿va?». Se publicó sin esperar el 10 de diseño; la siguiente publicación sí lo espera.

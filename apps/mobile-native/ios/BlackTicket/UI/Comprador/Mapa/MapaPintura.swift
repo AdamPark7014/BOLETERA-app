@@ -232,7 +232,11 @@ final class PinturaMapa: @unchecked Sendable {
             )
         }
         var lista: [VarianteMedida] = []
-        if precioTxt != nil { lista.append(forma(z.nombre, true)) }
+        if let precioTxt {
+            lista.append(forma(z.nombre, true))
+            // Una zona ancha y bajita no da para dos renglones, pero sí para «VIP · $2,009» en uno.
+            lista.append(forma("\(z.nombre) · \(precioTxt)", false))
+        }
         lista.append(forma(z.nombre, false))
         if z.nombreCorto != z.nombre {
             if precioTxt != nil { lista.append(forma(z.nombreCorto, true)) }

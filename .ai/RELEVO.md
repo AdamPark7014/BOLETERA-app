@@ -1,4 +1,5 @@
 # RELEVO
+> **30-12 07:55 UTC · app móvil:** detalles del comprador (precio en zonas bajitas del plano en iPhone, resumen de zonas y letra grande en Android) y Promotores con todos sus pasados. Sigue: capturas de estos cambios.
 > **30-12 (recintos):** publicada `79997cc4` con todo junto y los aspectos cargados. En main, sin publicar: el plano 3D en la página actual del recinto. Lo siguiente se publica hasta el 10 de diseño (Adam).
 > **30-12 (recintos):** en main, sin publicar: en el 3D cada nombre de zona cae sobre su zona, también las de pie. Publicar espera el sí de Adam; después del código se carga `aspectos.json`.
 > **30-12 06:44 UTC · app móvil:** iPhone: «Evento creado» igual que Android e ícono del módulo en los títulos de Crear evento y Recintos. Sigue: revisar sus capturas y las de Android con letra 2.0.
