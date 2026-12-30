@@ -324,10 +324,10 @@
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%);
 }
 .mh h1 {
-  // Maqueta v5: 46 px en el teléfono, 92 px desde 1536 (la misma escala en Membresías y en Abonos).
-  font: 800 clamp(46px, 6vw, 72px)/0.92 var(--bt-f-d);
+  // El mismo tamaño de título que las demás páginas.
+  font: 800 var(--bt-h1) / 1 var(--bt-f-d);
   font-stretch: 114%;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.04em;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -592,13 +592,6 @@
   }
 }
 // Teléfono (parado o acostado): el mismo tamaño de título que las demás páginas.
-@media (max-width: 720px), (max-height: 480px) {
-  .mh h1 {
-    font-size: var(--bt-h1);
-    line-height: 1;
-    letter-spacing: -0.04em;
-  }
-}
 // Teléfono acostado: la tarjeta va junto al título; debajo ocupaba la pantalla entera.
 @media (min-width: 721px) and (max-height: 480px) {
   .mh {

@@ -168,6 +168,11 @@
     box-shadow 0.25s,
     border-color 0.25s;
 }
+.sb:focus-within {
+  // El anillo no se anima: con teclado se ve desde el primer cuadro.
+  outline: 2px solid var(--bt-champ);
+  outline-offset: 2px;
+}
 .sb:focus-within,
 .sb.open {
   border-color: var(--bt-ink);

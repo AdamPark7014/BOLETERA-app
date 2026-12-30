@@ -149,10 +149,10 @@
     0 28px 56px -44px hsl(var(--ev-h) 80% 24% / 0.6);
 }
 .rvT h1 {
-  // Maqueta v5: la misma escala que Membresías y Abonos (48 px en el teléfono, 92 px desde 1536).
-  font: 800 clamp(44px, 6vw, 72px)/0.92 var(--bt-f-d);
+  // El mismo tamaño de título que las demás páginas.
+  font: 800 var(--bt-h1) / 1 var(--bt-f-d);
   font-stretch: 114%;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.04em;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -475,10 +475,3 @@
   box-shadow: inset 0 0 0 1px rgba(242, 190, 92, 0.4);
 }
 // Teléfono (parado o acostado): el mismo tamaño de título que las demás páginas.
-@media (max-width: 720px), (max-height: 480px) {
-  .rvT h1 {
-    font-size: var(--bt-h1);
-    line-height: 1;
-    letter-spacing: -0.04em;
-  }
-}

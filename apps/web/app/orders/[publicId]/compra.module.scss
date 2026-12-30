@@ -729,8 +729,10 @@ button.filaAcc {
   }
 
   .heroArte {
+    // El título pasa encima: la foto queda como luz de fondo, sin una cara detrás de las letras.
     width: 60%;
-    opacity: 0.45;
+    opacity: 0.28;
+    mask-image: linear-gradient(90deg, transparent 0, #000 90%);
   }
 
   .heroTxt {

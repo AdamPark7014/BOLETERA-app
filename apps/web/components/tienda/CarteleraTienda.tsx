@@ -60,13 +60,14 @@ function Tarjeta({ c, forma }: { c: Cartel; forma: FormaCartel }) {
             fuentes={[
               // La ancha del final es cartel vertical en teléfono y tableta.
               ...(forma === 'f'
-                ? [{ variante: 'web' as const, media: '(min-width: 1101px)', sizes: '33vw' }]
+                ? [{ variante: 'web' as const, media: '(min-width: 1101px)', sizes: '45vw' }]
                 : []),
               {
                 variante: forma === 'h' ? 'web' : 'poster',
                 // Las mismas columnas que `.cart`: dos en teléfono, cuatro en tableta y seis en escritorio.
+                // Las anchas recortan una foto 16:9 por los lados: se piden algo más anchas que su hueco.
                 sizes: forma
-                  ? '(max-width: 760px) 100vw, (max-width: 1100px) 50vw, 33vw'
+                  ? '(max-width: 760px) 100vw, (max-width: 1100px) 60vw, 45vw'
                   : '(max-width: 760px) 50vw, (max-width: 1100px) 25vw, 17vw',
               },
             ]}

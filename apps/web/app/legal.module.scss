@@ -478,3 +478,36 @@
     }
   }
 }
+
+/* Escritorio: el índice queda fijo a la izquierda y el texto conserva su ancho de lectura. */
+@media (min-width: 1101px) {
+  .page:has(> .toc) {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 820px);
+    column-gap: 90px;
+    align-items: start;
+
+    > * {
+      grid-column: 2;
+      min-width: 0;
+    }
+
+    // Ruta, título y fecha, a todo lo ancho.
+    > nav:first-child,
+    > h1,
+    > .updated {
+      grid-column: 1 / -1;
+    }
+
+    > .toc {
+      grid-column: 1;
+      grid-row: 4 / span 200;
+      position: sticky;
+      top: 96px;
+
+      ul {
+        display: block;
+      }
+    }
+  }
+}
