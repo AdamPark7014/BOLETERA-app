@@ -285,7 +285,7 @@ export default function ResaleSellPage() {
               className={`${c.btn} ${c.btnInk} ${c.lg} ${c.block}`}
               disabled={loading}
             >
-              {loading ? 'Publicando…' : 'Publicar listado'}
+              {loading ? 'Publicando…' : 'Publicar boleto'}
             </button>
             <p className={styles.vdL}>
               <Link href="/resale">

@@ -470,7 +470,9 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
             </h1>
             <p className={c.heroOrden}>
               Orden <code>{order.publicId}</code>
-              {ownEmail(order.buyerEmail) ? ` · ${order.buyerEmail}` : ''}
+              {ownEmail(order.buyerEmail) ? (
+                <span className={c.heroCorreo}>{order.buyerEmail}</span>
+              ) : null}
             </p>
             {order.devolucion ? (
               <p className={c.heroOrden}>

@@ -83,6 +83,13 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+// Cada campo respira: la etiqueta quedaba pegada al título o al campo de arriba.
+.vdF > label {
+  margin-top: 28px;
+}
+.vdF > button {
+  margin-top: 28px;
+}
 .vdS {
   border: 0;
   padding: 0;

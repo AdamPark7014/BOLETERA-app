@@ -100,7 +100,7 @@ export default async function ResalePage() {
       <div className={styles.px}>
         <div className={styles.wrap}>
           <Migas />
-          <section className={styles.rvH} style={{ '--ev-h': 212, '--k': 1 } as CSSProperties}>
+          <section className={styles.rvH} style={{ '--ev-h': 38, '--k': 1 } as CSSProperties}>
             <div className={styles.rvT}>
               <h1>Reventa oficial</h1>
               <p>
@@ -202,7 +202,7 @@ export default async function ResalePage() {
                   const cartel = event?.slug ? carteles.get(event.slug) : undefined;
                   const foco = cartel ? focoCss(cartel.foto, 'banner') : null;
                   const vars = {
-                    '--ev-h': cartel?.tono.h ?? 212,
+                    '--ev-h': cartel?.tono.h ?? 38,
                     '--k': cartel?.tono.k ?? 1,
                     '--fx': foco?.x ?? '50%',
                     '--fy': foco?.y ?? '35%',

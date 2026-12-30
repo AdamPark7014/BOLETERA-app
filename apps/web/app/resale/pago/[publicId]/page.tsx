@@ -24,6 +24,13 @@ type ResaleCheckout = {
   orderPublicId: string | null;
 };
 
+/** «Balcón · A · 6» se lee «Balcón, fila A, asiento 6»; la fila y el asiento no se parten entre renglones. */
+function lugar(seat: string): string {
+  const partes = seat.split(' · ');
+  if (partes.length !== 3) return seat;
+  return `${partes[0]}, fila\u00a0${partes[1]}, asiento\u00a0${partes[2]}`;
+}
+
 function secondsLeft(iso: string): number {
   return Math.max(0, Math.floor((new Date(iso).getTime() - Date.now()) / 1000));
 }
@@ -159,7 +166,7 @@ export default function ReventaPagoPage() {
           {checkout ? (
             <p className={styles.pgD}>
               {checkout.eventTitle}
-              {checkout.seat ? ` · ${checkout.seat}` : ''}
+              {checkout.seat ? ` · ${lugar(checkout.seat)}` : ''}
             </p>
           ) : null}
 

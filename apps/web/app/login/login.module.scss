@@ -197,8 +197,10 @@
   gap: 12px;
 }
 @media (max-width: 1100px) {
+  // El arte mide lo suyo y el formulario empieza justo debajo; el sobrante queda al final, no en medio.
   .lgn {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
   }
   .lgArt {
     height: 320px;
@@ -222,6 +224,7 @@
     width: 230px;
   }
   .lgF {
+    align-items: start;
     padding-block: 44px;
   }
 }

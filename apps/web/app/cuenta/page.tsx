@@ -1025,7 +1025,12 @@ export default function CuentaPage() {
                   </div>
                   {foto ? (
                     // eslint-disable-next-line @next/next/no-img-element -- miniatura ya optimizada por el API
-                    <img className={v.mini} src={foto} alt="" loading="lazy" />
+                    <img
+                      className={v.mini}
+                      src={foto}
+                      alt=""
+                      loading={index < 4 ? 'eager' : 'lazy'}
+                    />
                   ) : (
                     <span className={v.mini} aria-hidden="true" />
                   )}

@@ -140,6 +140,12 @@
   color-scheme: dark;
 }
 
+// Tienda publicada: los bloques arrancan en la misma orilla que la barra y el pie (1330 px por dentro).
+:global(html:not([data-tienda='grande'])) .raiz {
+  --tv-gut: var(--bt-margen);
+  --tv-wrap: min(1330px, 100% - 2 * var(--bt-margen));
+}
+
 // Sobre arte y tarjetas oscuras el foco es champaña aunque la página sea clara.
 .sobreOscuro {
   --tv-foco: #f3e2bf;

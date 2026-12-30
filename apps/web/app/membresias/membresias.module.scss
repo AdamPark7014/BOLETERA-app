@@ -201,7 +201,7 @@
 .mt.on {
   border-color: var(--bt-ink);
   background: var(--bt-card);
-  box-shadow: 0 0 0 5px rgba(216, 195, 163, 0.38);
+  box-shadow: 0 0 0 1.5px rgba(216, 195, 163, 0.38);
 }
 :global(html[data-bt-tema='oscuro']) .mt.on {
   border-color: var(--bt-champ);
@@ -394,7 +394,7 @@
 .mbp .mt:has(input:checked) {
   border-color: var(--bt-ink);
   background: var(--bt-card);
-  box-shadow: 0 0 0 5px rgba(216, 195, 163, 0.38);
+  box-shadow: 0 0 0 1.5px rgba(216, 195, 163, 0.38);
 }
 :global(html[data-bt-tema='oscuro']) .mbp .mt:has(input:checked) {
   border-color: var(--bt-champ);
@@ -509,7 +509,7 @@
 .pl:has(input:checked) {
   border-color: var(--bt-ink);
   box-shadow:
-    0 0 0 6px rgba(216, 195, 163, 0.42),
+    0 0 0 1.5px rgba(216, 195, 163, 0.42),
     0 30px 50px -36px rgba(11, 11, 13, 0.4);
 }
 .pl:has(input:checked) .mtR {

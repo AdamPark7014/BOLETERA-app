@@ -1142,14 +1142,25 @@
     font-size: clamp(40px, 12vw, 56px);
   }
 
+  // Las cinco a la vista, con el icono arriba: antes solo cabían dos y media.
   .tabs {
     width: auto;
     margin-top: 20px;
-    margin-inline: calc(var(--tv-gut) * -1);
-    padding-inline: var(--tv-gut);
-    border-radius: 0;
-    border-inline: 0;
-    background: transparent;
+    padding: 4px;
+    gap: 0;
+    border-radius: 22px;
+  }
+
+  .tab {
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    min-height: 60px;
+    padding: 8px 2px;
+    border-radius: 18px;
+    font-size: 14px;
+    letter-spacing: -0.01em;
   }
 
   .cols,

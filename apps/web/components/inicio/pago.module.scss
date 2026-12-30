@@ -32,7 +32,7 @@
 .demo {
   display: grid;
   gap: 12px;
-  margin-top: 4px;
+  margin-top: 24px;
 }
 
 .demo .fallo {
@@ -308,8 +308,16 @@
   background:
     radial-gradient(80% 90% at 80% 10%, rgba(216, 195, 163, 0.22), transparent 65%), #0b0b0d;
 }
-.pgSv .mStage {
-  margin: 0;
+// La tarjeta va chica en esta columna: el nombre cabe en un renglón y no toca el logo.
+.pgSv > div {
+  padding: 0;
+}
+.pgSv > div > div {
+  padding: 24px;
+}
+.pgSv div b {
+  font-size: 14px;
+  letter-spacing: 0.06em;
 }
 .pgSn {
   display: grid;

@@ -240,7 +240,7 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
           eventId: evento!.id,
           eventTitle: 'Gira de prueba táctil',
           slug: EVENTO,
-          startsAt: new Date(Date.now() + 61 * dia).toISOString(),
+          startsAt: (evento as { startsAt?: string }).startsAt,
           timezone: 'America/Mexico_City',
           venueName: 'Teatro de prueba táctil',
           venueCity: 'Ciudad de México',

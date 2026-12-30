@@ -66,7 +66,7 @@ export function DeferredPaymentPanel({
           showDeadline
           onExpire={onExpire}
           label="Tiempo para pagar"
-          hint="Tus lugares siguen apartados hasta entonces."
+          hint="Tus lugares siguen apartados hasta entonces"
           expiredHint="La referencia venció y los lugares volvieron a la venta. Si ya pagaste, escríbenos con tu referencia para revisarlo."
         />
       )}
