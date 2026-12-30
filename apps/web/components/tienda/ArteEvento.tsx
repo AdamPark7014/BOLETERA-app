@@ -23,6 +23,8 @@ type Props = {
   prioridad?: boolean;
   /** Anchos de pantalla que ocupa la imagen, para que el navegador elija el archivo. */
   sizes: string;
+  /** `sizes` del recorte del teléfono, si su hueco es más alto que la foto. */
+  sizesTelefono?: string;
   /** `sizes` de la imagen de respaldo (una foto horizontal en un hueco vertical pide más píxeles). */
   sizesRespaldo?: string;
   className?: string;
@@ -52,6 +54,7 @@ export function ArteEvento({
   alt,
   prioridad = false,
   sizes,
+  sizesTelefono = '100vw',
   sizesRespaldo,
   className,
   focoRespaldo = '50% 30%',
@@ -64,13 +67,13 @@ export function ArteEvento({
     const estilo = { '--pos-g': posG, '--pos-t': posT } as CSSProperties;
     return (
       <picture>
-        {chico ? <Fuentes a={chico} media="(max-width: 720px)" sizes="100vw" /> : null}
+        {chico ? <Fuentes a={chico} media="(max-width: 720px)" sizes={sizesTelefono} /> : null}
         {chico ? (
           <source
             media="(max-width: 720px)"
             type="image/jpeg"
             srcSet={srcsetDe(chico, 'jpg')}
-            sizes="100vw"
+            sizes={sizesTelefono}
           />
         ) : null}
         <Fuentes a={grande} sizes={sizes} />

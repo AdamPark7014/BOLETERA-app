@@ -114,7 +114,8 @@ export function Escenario({
             prioridad
             fuentes={[
               { variante: 'phone', media: '(max-width: 760px)', sizes: '100vw' },
-              { variante: 'web', sizes: '66vw' },
+              // La foto llena el alto de la portada (hasta 880 px): se pide por ese alto, no por su ancho.
+              { variante: 'web', sizes: 'max(66vw, 1565px)' },
             ]}
             // Banner apaisado recortado al alto de la portada: se pide por el alto (≈2.4 × alto de pantalla).
             legado={{ ancho: 1600, alto: 900, sizes: '(max-width: 760px) 140vh, max(66vw, 240vh)' }}
@@ -191,9 +192,19 @@ export function Recinto({
       {render ? (
         <div className={styles.r3Vista}>
           <picture>
-            <source media="(max-width: 760px)" srcSet={render.tel} />
+            <source
+              media="(max-width: 760px)"
+              srcSet={render.telSet}
+              sizes="107vw"
+              width={780}
+              height={900}
+            />
             <img
               src={render.ancha}
+              srcSet={render.anchaSet}
+              sizes="100vw"
+              width={1920}
+              height={1080}
               alt={`Recinto 3D: ${banda.recinto}`}
               loading="lazy"
               decoding="async"
@@ -213,7 +224,11 @@ export function Recinto({
             {libres > 0 ? ` · ${libres.toLocaleString('es-MX')} lugares libres` : ''}
           </p>
           {falta > 0 ? (
-            <div className={styles.cuenta} aria-label={`Faltan ${dias} días y ${horas} horas`}>
+            <div
+              className={styles.cuenta}
+              role="img"
+              aria-label={`Faltan ${dias} días y ${horas} horas`}
+            >
               <div aria-hidden="true">
                 <b>{dias}</b>
                 <span>días</span>
@@ -234,7 +249,14 @@ export function Recinto({
         </div>
         {render?.asiento ? (
           <div className={styles.desdeAsiento}>
-            <img src={render.asiento} alt={render.asientoAlt} loading="lazy" decoding="async" />
+            <img
+              src={render.asiento}
+              alt={render.asientoAlt}
+              width={1920}
+              height={1080}
+              loading="lazy"
+              decoding="async"
+            />
             <span>Vista de ejemplo · {render.asientoAlt}</span>
           </div>
         ) : null}

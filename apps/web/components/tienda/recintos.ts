@@ -3,12 +3,25 @@
  * Solo los recintos que ya tienen render; los demás muestran la banda sin imagen.
  */
 /** `evento`: el render trae al artista en la pantalla del escenario; solo vale para ese evento (prefijo del slug). */
-type Render = { ancha: string; tel: string; asiento?: string; asientoAlt: string; evento?: string };
+type Render = {
+  ancha: string;
+  tel: string;
+  /** Las mismas vistas al doble, para monitores grandes y pantallas retina (`srcset`). */
+  anchaSet: string;
+  telSet: string;
+  asiento?: string;
+  asientoAlt: string;
+  evento?: string;
+};
 
 const RENDERS: Record<string, Render> = {
   'auditorio metropolitano': {
     ancha: '/tienda/recintos/auditorio-metropolitano/ancha.webp',
     tel: '/tienda/recintos/auditorio-metropolitano/tel.webp',
+    anchaSet:
+      '/tienda/recintos/auditorio-metropolitano/ancha.webp 1920w, /tienda/recintos/auditorio-metropolitano/ancha-3840.webp 3840w',
+    telSet:
+      '/tienda/recintos/auditorio-metropolitano/tel.webp 780w, /tienda/recintos/auditorio-metropolitano/tel-1560.webp 1560w',
     asiento: '/tienda/recintos/auditorio-metropolitano/asiento.webp',
     asientoAlt: 'Luneta central, fila H',
     evento: 'daniel-boaventura',

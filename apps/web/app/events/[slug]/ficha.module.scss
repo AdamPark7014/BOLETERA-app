@@ -648,7 +648,7 @@
   small {
     display: block;
     color: rgb(255 255 255 / 66%);
-    font-size: 13px;
+    font-size: 14px;
   }
 
   i {
@@ -1604,8 +1604,13 @@
     }
   }
 
+  // En el teléfono son secciones seguidas, no tarjetas: la descripción larga ocupaba más de media pantalla encajonada.
   .saberCard {
-    padding: 24px 20px 24px;
+    padding: 24px 0;
+    border: 0;
+    border-top: 1px solid var(--tv-line);
+    border-radius: 0;
+    background: transparent;
 
     h3 {
       margin-bottom: 16px;
@@ -1714,7 +1719,7 @@
 
   .dkTitulo {
     margin: 0;
-    font-size: clamp(24px, 2.4vw, 30px);
+    font-size: 24px;
   }
 
   > .dkZonas {
@@ -1750,7 +1755,7 @@
 .dkResumen {
   margin: 0;
   color: rgb(255 255 255 / 70%);
-  font-size: 15px;
+  font-size: 16px;
 
   b {
     color: #fff;

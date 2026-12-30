@@ -6,7 +6,7 @@
 import { join } from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { esperarHidratado } from './comprobaciones';
-import { API_URL, EXIGIR, WEB_GRANDE_URL } from './entorno';
+import { API_URL, EXIGIR, WEB_GRANDE_URL, WEB_URL } from './entorno';
 import { medirFotoPrincipal, puntoEnPantalla } from './foco';
 import { barraDeSeleccion, elegirUnAsiento, esperarPlano } from './plano';
 
@@ -265,6 +265,70 @@ test('fotos de las listas: artistas y resultados', async ({ page }) => {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth
       );
       expect.soft(sobra, `${ruta} a ${ancho}: se sale de lado`).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(600_000);
+  const eventos = (await (
+    await pedir(request, `${API_URL}/discovery/events?limit=20`)
+  ).json()) as (EnLista & { venue?: { slug?: string } | null })[];
+  const evento = eventos[0]!;
+  const rutas: [string, string][] = [
+    ['inicio', ''],
+    ['evento', `events/${evento.slug}`],
+    ['events', 'events'],
+    ['venues', 'venues'],
+    ['ciudades', 'ciudades'],
+    ['ayuda', 'ayuda'],
+    ['buscar', 'buscar'],
+    ['login', 'login'],
+    ...(evento.venue?.slug
+      ? ([['recinto', `venues/${evento.venue.slug}`]] as [string, string][])
+      : []),
+  ];
+  const foto = (nombre: string) =>
+    page.screenshot({
+      path: join(process.env.TACTIL_SALIDA || 'capturas', 'tienda-publicada', `${nombre}.png`),
+    });
+  for (const [ancho, alto] of [
+    [390, 844],
+    [844, 390],
+    [820, 1180],
+    [1536, 864],
+    [2560, 1440],
+  ] as const) {
+    await page.setViewportSize({ width: ancho, height: alto });
+    for (const [nombre, ruta] of rutas) {
+      await page.goto(`${WEB_URL}/${ruta}`);
+      await page.waitForTimeout(2000);
+      await foto(`${nombre}-${ancho}`);
+      const { sobra, titulo } = await page.evaluate(() => ({
+        sobra: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        titulo: document.querySelector('h1')?.getBoundingClientRect().top ?? 0,
+      }));
+      expect.soft(sobra, `${nombre} a ${ancho}: se sale de lado`).toBeLessThanOrEqual(1);
+      expect
+        .soft(titulo, `${nombre} a ${ancho}: el título no se ve al abrir`)
+        .toBeLessThan(alto * 0.8);
+      // Una cartelera con una sola función (como la publicada): la tarjeta no ocupa varias pantallas.
+      if (['events', 'venues', 'ciudades'].includes(nombre)) {
+        const alta = await page.evaluate(() => {
+          const lista = [...document.querySelectorAll('main ul')].find((u) =>
+            u.querySelector(':scope > li img, :scope > li svg')
+          );
+          if (!lista) return 0;
+          [...lista.children].slice(1).forEach((li) => li.remove());
+          return lista.getBoundingClientRect().height;
+        });
+        await page.waitForTimeout(800);
+        await foto(`${nombre}-uno-${ancho}`);
+        expect.soft(alta, `${nombre} a ${ancho}: una sola tarjeta es enorme`).toBeLessThan(700);
+      }
     }
   }
 });

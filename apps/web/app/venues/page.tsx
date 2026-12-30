@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { IndiceRecintos } from '@/components/grande/PaginaIndices';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
-import { columnasCss } from '@/lib/columnas';
+import { columnasCss, TAMANO_FICHA } from '@/lib/columnas';
 import { fotosDeCartelera } from '@/lib/fotos-cartelera';
 import { initialsOf } from '@/lib/initials';
 import { buildHubMetadata } from '@/lib/seo';
@@ -119,7 +119,7 @@ export default async function VenuesPage({
                         src={(v.image ?? porRecinto.get(v.slug)) as string}
                         alt=""
                         fill
-                        sizes="(max-width: 720px) 160px, 640px"
+                        sizes={TAMANO_FICHA}
                       />
                     ) : (
                       <>

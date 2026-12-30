@@ -1,16 +1,8 @@
-import { Archivo, Pinyon_Script, Roboto, Roboto_Mono } from 'next/font/google';
+import { Archivo, Pinyon_Script, Roboto_Mono } from 'next/font/google';
 import localFont from 'next/font/local';
 
-// Tipografía Black Ticket (maqueta 14-11-2026): Roboto para texto, Archivo
-// condensado para titulares y cifras, Pinyon Script para el «Black» del logo.
+// Tipografía Black Ticket: Geist para texto, Archivo para titulares y cifras, Pinyon Script para el «Black» del logo.
 // Cada familia publica su variable CSS; los tokens de @boletera/ui las leen.
-const roboto = Roboto({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '900'],
-  variable: '--font-roboto',
-  display: 'swap',
-});
-
 const archivo = Archivo({
   subsets: ['latin'],
   axes: ['wdth'],
@@ -25,8 +17,8 @@ const script = Pinyon_Script({
   display: 'swap',
 });
 
-// Geist: la letra de la tienda v5. La usan el encabezado y el pie de todas las páginas, para que las pantallas ya pasadas a la
-// tienda (Inicio, Evento, Elegir lugares, Pago) no mezclen una tercera familia con Roboto. Es el mismo archivo de la tienda.
+// Geist: la letra de toda la tienda (con Roboto en los listados había tres familias por página; capataz 30-12-2026).
+// Los estilos compartidos aún leen --font-roboto: globals.css la apunta a esta.
 const geist = localFont({
   src: '../public/fonts/tienda/Geist.woff2',
   variable: '--font-geist',
@@ -40,6 +32,6 @@ const mono = Roboto_Mono({
   display: 'swap',
 });
 
-export const blackTicketFontVars = [roboto, archivo, script, mono, geist]
+export const blackTicketFontVars = [archivo, script, mono, geist]
   .map((font) => font.variable)
   .join(' ');

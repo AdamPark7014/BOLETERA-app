@@ -14,9 +14,11 @@ body {
 }
 
 body {
+  /* Una sola letra de texto en toda la tienda: los estilos compartidos la leen con el nombre de antes. */
+  --font-roboto: var(--font-geist);
   color: #ffffff;
   background: #000000;
-  font-family: var(--font-roboto, 'Roboto'), 'Helvetica Neue', system-ui, sans-serif;
+  font-family: var(--font-geist), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -145,6 +147,16 @@ main:focus-visible {
   --bt-h3: 22px;
 }
 
+/* El mismo título en todas las páginas (Archivo ancho, tipo oración), como en Inicio y Evento: los listados iban en
+   condensada y mayúsculas y parecían de otro sitio (capataz 30-12-2026). */
+[data-black-ticket] {
+  --headline-stretch: 112%;
+  --bt-tit-peso: 800;
+  --bt-tit-caja: none;
+  --bt-tit-aire: -0.02em;
+  --bt-tit-palabra: 0;
+}
+
 @media (max-width: 1180px) {
   :root {
     --bt-h1: 40px;
@@ -233,23 +245,16 @@ main:focus-visible {
 /* Tienda en grande: un solo título en todas las pantallas (Archivo ancho, tipo oración), también en Ayuda, el carrito y
    los avisos legales; y el encabezado nuevo ocupa su lugar, así que nadie reserva el hueco del que iba fijo. */
 html[data-tienda='grande'] [data-black-ticket] {
-  --headline-stretch: 112%;
-  --bt-tit-peso: 800;
-  --bt-tit-caja: none;
-  --bt-tit-aire: -0.02em;
-  --bt-tit-palabra: 0;
   /* El mismo botón dorado que la portada. */
   --bt-pro-gold-fill: linear-gradient(180deg, #f8e3aa 0%, #dcb86c 46%, #b88b3b 100%);
   --bt-pro-gold-fill-hover: linear-gradient(180deg, #fbecc4 0%, #e6c57e 46%, #c69a49 100%);
   --bt-pro-on-gold: #1a1205;
 }
-/* Una sola letra de texto (Geist): las pantallas de siempre ya no traen una tercera familia. */
 html[data-tienda='grande'] .app-shell {
   background: #08080a;
 }
 html[data-tienda='grande'] body {
   background: #08080a;
-  --font-roboto: var(--font-geist);
 }
 html[data-tienda='grande'] .btg-trozo ~ main {
   --bt-hdr: 0px;

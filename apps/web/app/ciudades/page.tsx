@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { IndiceCiudades } from '@/components/grande/PaginaIndices';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
-import { columnasCss } from '@/lib/columnas';
+import { columnasCss, TAMANO_FICHA } from '@/lib/columnas';
 import { fotosDeCartelera } from '@/lib/fotos-cartelera';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
@@ -89,7 +89,7 @@ export default async function CiudadesPage() {
                     <div className={styles.art}>
                       {foto ? (
                         /* Decorativa: el nombre de la ciudad va en texto debajo. */
-                        <Image src={foto} alt="" fill sizes="(max-width: 720px) 160px, 640px" />
+                        <Image src={foto} alt="" fill sizes={TAMANO_FICHA} />
                       ) : (
                         <StageArt seed={c.name} fade={false} />
                       )}

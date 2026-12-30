@@ -16,3 +16,9 @@ export function columnas(n: number, max: number): number {
 export function columnasCss(n: number, tableta = 3, escritorio = 5): Record<string, number> {
   return { '--cols-t': columnas(n, tableta), '--cols-d': columnas(n, escritorio) };
 }
+
+/**
+ * `sizes` de la foto de una ficha de recinto o ciudad. La portada es un banner apaisado (≈ 2.4 a 1) recortado por el alto:
+ * se pide por el ancho que hace falta para llenar ese alto, no por el ancho de la ficha (capataz, `imagen-estirada`).
+ */
+export const TAMANO_FICHA = '(max-width: 720px) 200px, (max-width: 1100px) 100vw, 1200px';

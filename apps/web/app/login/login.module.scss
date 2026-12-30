@@ -71,8 +71,8 @@
   width: min(440px, 100%);
 }
 .lgIn h1 {
-  // Maqueta v5: 44 px en el teléfono, 64 px desde 1536. «Crear cuenta» a 64 px mide ≈ 431 px: cabe en los 440 del formulario.
-  font: 800 clamp(44px, 4.2vw, 64px)/0.96 var(--bt-f-d);
+  // El mismo título que en las demás páginas (--bt-h1).
+  font: 800 var(--bt-h1)/1 var(--bt-f-d);
   font-stretch: 114%;
   letter-spacing: -0.055em;
   margin-bottom: 36px;

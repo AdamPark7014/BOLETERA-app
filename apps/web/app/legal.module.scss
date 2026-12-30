@@ -32,6 +32,14 @@
 // Texto largo: el contenedor es ancho, la lectura no (≈ 75 caracteres).
 .page > * {
   max-width: 820px;
+
+  // Monitor 2K o ultrawide: los temas de Ayuda y sus enlaces no quedan como una columna de teléfono en medio.
+  &.temas,
+  &.footerLinks {
+    @media (min-width: 2200px) {
+      max-width: 1240px;
+    }
+  }
 }
 
 .updated {
