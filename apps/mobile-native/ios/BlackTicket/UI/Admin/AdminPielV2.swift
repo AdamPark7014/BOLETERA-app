@@ -81,10 +81,16 @@ struct AdminHojaMarco<Contenido: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     if let subtitulo, !subtitulo.isEmpty {
-                        Text(subtitulo)
-                            .btRol(BtLetra.callout)
-                            .foregroundStyle(colores.text2)
-                            .lineLimit(2)
+                        // «Hoy: 10 % · mín $15 · máx $250»: si no cabe, un dato por renglón; ningún monto queda solo.
+                        Group {
+                            if subtitulo.contains(" · ") {
+                                V4Renglones(linea: subtitulo)
+                            } else {
+                                Text(subtitulo).lineLimit(2)
+                            }
+                        }
+                        .font(BtLetra.callout.v4Font)
+                        .foregroundStyle(colores.text2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

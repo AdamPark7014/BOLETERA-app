@@ -642,10 +642,9 @@ struct V4AbonoImporte: View {
                     .foregroundStyle(c.tx)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                Text(detalle ?? "\(Abonos.textoCantidad(compra.cantidad)) · \(compra.nombre)")
+                V4Renglones(detalle.map { [$0] } ?? [Abonos.textoCantidad(compra.cantidad), compra.nombre])
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx2)
-                    .fixedSize(horizontal: false, vertical: true)
                 if pendiente {
                     Rectangle().fill(c.line).frame(height: 1)
                     fila("Forma de pago", Abonos.etiquetaMetodo(compra.metodo), c)

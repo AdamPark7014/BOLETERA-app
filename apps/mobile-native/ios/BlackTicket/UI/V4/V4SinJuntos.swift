@@ -34,10 +34,9 @@ struct V4SinJuntosHoja: View {
                                 HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s3) {
                                     V4Glifo("armchair", .regular, tam: 20)
                                         .foregroundStyle(c.goldText)
-                                    Text(pendiente.lineas[posicion])
-                                        .v4(.cuerpo)
+                                    V4Renglones(linea: pendiente.lineas[posicion])
+                                        .font(V4Rol.cuerpo.font)
                                         .foregroundStyle(c.tx)
-                                        .fixedSize(horizontal: false, vertical: true)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                             }

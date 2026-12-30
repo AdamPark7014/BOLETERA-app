@@ -529,6 +529,8 @@ final class CapturasUITests: XCTestCase {
         }
 
         if irAPestana("Buscar") {
+            // La lista de eventos se buscó antes desde aquí y dejó la pantalla a medio deslizar.
+            subirAlInicio()
             capturar("buscar")
             if let campo = campoDeBusqueda(), campo.exists {
                 tocar(campo)

@@ -22,6 +22,8 @@ final class CompraJuntosLogicaTests: XCTestCase {
     func testLaUltimaPalabraNoQuedaSola() {
         XCTAssertEqual("Listo para cuando abra la venta.".sinPalabraSola, "Listo para cuando abra la\u{00A0}venta.")
         XCTAssertEqual("Aún no hay".sinPalabraSola, "Aún no hay")
+        let largo: String = "Para regalar un boleto, ábrelo y toca «Transferir»."
+        XCTAssertEqual(largo.sinPalabraSola, largo)
         XCTAssertEqual("".sinPalabraSola, "")
     }
 

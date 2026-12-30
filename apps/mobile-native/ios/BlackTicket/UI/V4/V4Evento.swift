@@ -961,6 +961,7 @@ struct V4EventoBarraAccion: View {
                         resumenDeLaCompra(lineaApoyo, apoyo: apoyo, total: total, c)
                         botonDesglose(c)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 // Con letra grande el botón no repite cuántos boletos (ya lo dice el resumen de arriba): en tres renglones tapaba media ficha.
                 comprar(

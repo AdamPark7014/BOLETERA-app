@@ -175,7 +175,7 @@ internal fun ReembolsosPantalla(
                             V4Estado(
                                 glifo = V4Gl.Check,
                                 titulo = if (filtro == FiltroDeReembolsos.POR_CERRAR) "Nada por cerrar" else "Sin reembolsos",
-                                detalle = if (filtro == FiltroDeReembolsos.POR_CERRAR) "Todos los reembolsos pedidos ya están cerrados." else "Cuando se pida un reembolso aparecerá aquí.",
+                                detalle = if (filtro == FiltroDeReembolsos.POR_CERRAR) "Todos los reembolsos están cerrados." else "Cuando se pida un reembolso aparecerá aquí.",
                                 modulo = "reembolsos",
                             )
                         }

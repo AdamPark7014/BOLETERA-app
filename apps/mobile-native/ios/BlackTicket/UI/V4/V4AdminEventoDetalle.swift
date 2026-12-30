@@ -1119,19 +1119,22 @@ struct V4AdminFilaZona: View {
     private var contenido: some View {
         let c: V4Colores = piel.v4
         return VStack(alignment: .leading, spacing: V4Espacio.s2) {
-            HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
-                Text(zona.nombre)
-                    .font(V4Rol.fuerte.font)
-                    .foregroundStyle(c.tx)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                if AdminZonaAgotada.esAgotada(zona) {
-                    V4Chip(texto: AdminZonaAgotada.etiqueta, tono: .ok)
+            // Si el nombre, el estado y el porcentaje no caben juntos, el nombre se queda con su renglón («Balcó / n» con letra grande).
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
+                    nombre(c).lineLimit(1)
+                    estado
+                    Spacer(minLength: V4Espacio.s2)
+                    porcentaje(c)
                 }
-                Spacer(minLength: V4Espacio.s2)
-                Text(Formato.pctTexto(zona.porcentajeVendido))
-                    .v4(.cifraS)
-                    .foregroundStyle(c.tx)
+                VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                    nombre(c).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: V4Espacio.s2) {
+                        estado
+                        Spacer(minLength: V4Espacio.s2)
+                        porcentaje(c)
+                    }
+                }
             }
             V4AdminBarraAvance(avance: zona.fraccionVendida, color: color)
             V4AdminBoletosEIngreso(
@@ -1142,6 +1145,27 @@ struct V4AdminFilaZona: View {
         .padding(.vertical, V4Espacio.s3)
         .frame(maxWidth: .infinity, minHeight: V4Espacio.toque, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    private func nombre(_ c: V4Colores) -> some View {
+        Text(zona.nombre)
+            .font(V4Rol.fuerte.font)
+            .foregroundStyle(c.tx)
+            .multilineTextAlignment(.leading)
+    }
+
+    @ViewBuilder
+    private var estado: some View {
+        if AdminZonaAgotada.esAgotada(zona) {
+            V4Chip(texto: AdminZonaAgotada.etiqueta, tono: .ok)
+        }
+    }
+
+    private func porcentaje(_ c: V4Colores) -> some View {
+        Text(Formato.pctTexto(zona.porcentajeVendido))
+            .v4(.cifraS)
+            .foregroundStyle(c.tx)
+            .lineLimit(1)
     }
 }
 
@@ -1159,18 +1183,23 @@ private struct V4AdminCabeceraDeGrupo: View {
             HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
                 V4Glifo(abierto ? "caret-down" : "caret-right", .negrita, tam: 14)
                     .foregroundStyle(c.tx3)
-                Text(grupo.nombre)
-                    .font(V4Rol.fuerte.font)
-                    .foregroundStyle(c.tx)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                Text("\(grupo.zonas.count) zonas")
-                    .font(V4Rol.meta.font)
-                    .foregroundStyle(c.tx3)
+                // El nombre y cuántas zonas trae: juntos si caben; si no, uno debajo del otro.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
+                        nombre(c).lineLimit(1)
+                        cuantas(c)
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        nombre(c).fixedSize(horizontal: false, vertical: true)
+                        cuantas(c)
+                    }
+                }
                 Spacer(minLength: V4Espacio.s2)
                 Text(Formato.pctTexto(grupo.porcentaje))
                     .v4(.cifraS)
                     .foregroundStyle(c.tx)
+                    .lineLimit(1)
+                    .fixedSize()
             }
             V4AdminBarraAvance(avance: Double(grupo.porcentaje) / 100, color: color)
             V4AdminBoletosEIngreso(
@@ -1181,6 +1210,20 @@ private struct V4AdminCabeceraDeGrupo: View {
         .padding(.vertical, V4Espacio.s3)
         .frame(maxWidth: .infinity, minHeight: V4Espacio.toque, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    private func nombre(_ c: V4Colores) -> some View {
+        Text(grupo.nombre)
+            .font(V4Rol.fuerte.font)
+            .foregroundStyle(c.tx)
+            .multilineTextAlignment(.leading)
+    }
+
+    private func cuantas(_ c: V4Colores) -> some View {
+        Text("\(grupo.zonas.count) zonas")
+            .font(V4Rol.meta.font)
+            .foregroundStyle(c.tx3)
+            .lineLimit(1)
     }
 }
 
@@ -1252,20 +1295,22 @@ struct V4AdminVentasPorDia: View {
                     }
                     VStack(spacing: V4Espacio.s3) {
                         ForEach(lista) { (d: AdminDiaVenta) in
-                            HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s3) {
-                                Text(d.etiqueta)
-                                    .font(V4Rol.cuerpo.font)
-                                    .foregroundStyle(c.tx2)
-                                Spacer(minLength: V4Espacio.s2)
-                                Text(AdminFormato.boletos(d.boletos))
-                                    .font(V4Rol.meta.font)
-                                    .foregroundStyle(c.tx3)
-                                Text(Formato.pesos(d.ingreso))
-                                    .font(V4Rol.fuerte.font)
-                                    .monospacedDigit()
-                                    .foregroundStyle(c.tx)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.7)
+                            ViewThatFits(in: .horizontal) {
+                                HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s3) {
+                                    dia(d, c)
+                                    Spacer(minLength: V4Espacio.s2)
+                                    boletos(d, c)
+                                    dinero(d, c)
+                                }
+                                // Con letra grande los boletos bajan completos, en vez de partirse en una columna angosta.
+                                VStack(alignment: .leading, spacing: 0) {
+                                    HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s3) {
+                                        dia(d, c)
+                                        Spacer(minLength: V4Espacio.s2)
+                                        dinero(d, c).minimumScaleFactor(0.7)
+                                    }
+                                    boletos(d, c)
+                                }
                             }
                             .accessibilityElement(children: .combine)
                         }
@@ -1273,5 +1318,27 @@ struct V4AdminVentasPorDia: View {
                 }
             }
         }
+    }
+
+    private func dia(_ d: AdminDiaVenta, _ c: V4Colores) -> some View {
+        Text(d.etiqueta)
+            .font(V4Rol.cuerpo.font)
+            .foregroundStyle(c.tx2)
+            .lineLimit(1)
+    }
+
+    private func boletos(_ d: AdminDiaVenta, _ c: V4Colores) -> some View {
+        Text(AdminFormato.boletos(d.boletos))
+            .font(V4Rol.meta.font)
+            .foregroundStyle(c.tx3)
+            .lineLimit(1)
+    }
+
+    private func dinero(_ d: AdminDiaVenta, _ c: V4Colores) -> some View {
+        Text(Formato.pesos(d.ingreso))
+            .font(V4Rol.fuerte.font)
+            .monospacedDigit()
+            .foregroundStyle(c.tx)
+            .lineLimit(1)
     }
 }

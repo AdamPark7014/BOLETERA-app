@@ -334,10 +334,9 @@ struct AbonoImporteTarjeta: View {
                     .font(Tipografia.cifra(28))
                     .foregroundStyle(piel.tinta)
             }
-            Text("\(Abonos.textoCantidad(compra.cantidad)) · \(compra.nombre)")
+            V4Renglones([Abonos.textoCantidad(compra.cantidad), compra.nombre])
                 .font(Tipo.secundario)
                 .foregroundStyle(piel.tintaSuave)
-                .fixedSize(horizontal: false, vertical: true)
             if pendiente {
                 fila("Forma de pago", Abonos.etiquetaMetodo(compra.metodo))
                 if let vence = compra.venceEn {

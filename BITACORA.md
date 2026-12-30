@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 12:50 UTC · claude-code (hilo de la app móvil) · iPhone con letra grande: textos que se partían
+
+- **Capturas revisadas:** iPhone 16 Pro con letra grande, administración (36) y comprador (64), corrida 52729818230. 11 omitidas, ninguna por un fallo de diseño: la mayoría por datos de prueba o sin asistente.
+- **iPhone, administración:** en Zonas el nombre ya no se parte («Balcó / n») ni el porcentaje; en Ventas por día los boletos bajan completos; el subtítulo de las hojas de cobro va un dato por renglón.
+- **iPhone, comprador:** filtros «Solo accesibles» y «Todas las zonas» sin partirse; resumen y «Ver desglose» alineados a la izquierda en la barra de compra; «No hay lugares juntos» y el importe del abono sin « · » colgado; textos vacíos sin el hueco antes de «Transferir».
+- **Android:** fila de Clientes un dato por renglón. En las dos: «Todos los reembolsos están cerrados.»
+- **Capturador:** Buscar se toma desde arriba (salía a medio deslizar).
+- **Verificación:** iPhone compila y pasa pruebas (52750412589); Android igual (52729798105). Capturas de estos arreglos: pendientes.
+- **Paridad:** Android e iOS hechos · web y API no aplican.
+- **TestFlight:** sin respuesta de Adam; no se sube sin su sí.
+
 ## 30-12-2026 12:18 UTC · claude-code (hilo de diseño) · Cuarta medición del capataz: lo de la tienda, corregido
 
 - **Origen:** la cuarta medición dejó 2 graves y 5 menores. Va en `3529f8dc` y `bd53a844`.

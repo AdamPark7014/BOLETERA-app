@@ -352,12 +352,13 @@ extension String {
     var sinPuntoAlInicio: String { replacingOccurrences(of: " · ", with: "\u{00A0}· ") }
 
     /// En una frase de varios renglones, la última palabra nunca queda sola: baja acompañada de la anterior («abra la / venta.»).
+    /// Si las dos juntas son largas («toca «Transferir».») no se pegan: dejaban un hueco en el renglón de arriba.
     /// Las frases cortas y los finales largos se quedan como están. Quien lo pinte deja el texto original en VoiceOver.
     var sinPalabraSola: String {
         let palabras: [Substring] = split(separator: " ")
         guard palabras.count >= 5, let ultimo = lastIndex(of: " ") else { return self }
         let cola: Int = palabras[palabras.count - 1].count + palabras[palabras.count - 2].count
-        guard cola <= 20 else { return self }
+        guard cola <= 14 else { return self }
         return String(self[..<ultimo]) + "\u{00A0}" + String(self[index(after: ultimo)...])
     }
 }

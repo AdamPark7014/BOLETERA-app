@@ -63,7 +63,9 @@ import mx.boletera.mobile.ui.v4.v4CorreoAlPintar
 import mx.boletera.mobile.ui.v4.V4CampoBusqueda
 import mx.boletera.mobile.ui.v4.V4ChipFiltro
 import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Piel
+import mx.boletera.mobile.ui.v4.V4Renglones
 import mx.boletera.mobile.ui.v4.v4MatizDe
 
 /** Cuántas órdenes recientes se juntan para armar el directorio: 4 páginas del API. Más allá, se busca por nombre, correo o folio. */
@@ -215,11 +217,12 @@ private fun FilaDeComprador(c: Comprador, onClick: () -> Unit) {
                 Texto(c.titulo, peso = FontWeight.SemiBold, maxLineas = if (apilada) 3 else 1)
                 c.correo?.let { if (c.titulo != it) Texto(it.v4CorreoAlPintar(), tam = 14.sp, color = piel.tintaSuave, maxLineas = if (apilada) 3 else 1) }
                 val ultima = FormatoEquipo.fechaHora24(c.ultimaCompra)
-                Texto(
-                    listOfNotNull(cuantos(c.ordenes.size, "orden", "órdenes"), c.boletos.takeIf { it > 0 }?.let { FormatoEquipo.boletos(it) }, ultima.takeIf { it.isNotBlank() }).joinToString("\u00A0· ") { it.replace(' ', '\u00A0') },
-                    tam = 12.sp,
+                val compras = listOfNotNull(cuantos(c.ordenes.size, "orden", "órdenes"), c.boletos.takeIf { it > 0 }?.let { FormatoEquipo.boletos(it) }).joinToString(", ")
+                // Si no caben, la última compra baja completa a su renglón, sin dejar el punto colgando.
+                V4Renglones(
+                    listOfNotNull(compras, ultima.takeIf { it.isNotBlank() }).joinToString(" · "),
                     color = piel.tintaSuave,
-                    maxLineas = if (apilada) 4 else 2,
+                    style = V4Letra.Label.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal),
                 )
                 if (apilada) Cifra(FormatoEquipo.pesos(c.gastado), 18.sp, piel.tinta)
             }

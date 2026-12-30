@@ -107,7 +107,8 @@ struct V4ListaDeLugaresHoja: View {
 
     private func filtros(_ c: V4Colores) -> some View {
         VStack(alignment: .leading, spacing: V4Espacio.s2) {
-            HStack(spacing: V4Espacio.s2) {
+            // Los chips no se parten por dentro: si no caben juntos, el segundo baja completo.
+            CompradorFlujo {
                 chip("Solo accesibles", activo: soloAccesibles, id: "lista-lugares.solo-accesibles") {
                     soloAccesibles.toggle()
                 }
@@ -131,7 +132,7 @@ struct V4ListaDeLugaresHoja: View {
         return Button(action: accion) {
             HStack(spacing: V4Espacio.s1) {
                 if activo { V4Glifo("check", .negrita, tam: 14) }
-                Text(titulo).font(V4Rol.etiqueta.font)
+                Text(titulo).font(V4Rol.etiqueta.font).lineLimit(1)
             }
             .foregroundStyle(activo ? c.onInk : c.tx)
             .padding(.horizontal, V4Espacio.s3)
