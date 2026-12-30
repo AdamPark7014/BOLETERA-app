@@ -23,6 +23,7 @@ import mx.boletera.mobile.data.cobradoSinBoleto
 import mx.boletera.mobile.data.dinero
 import mx.boletera.mobile.data.ColaOffline
 import mx.boletera.mobile.data.VentaEnCola
+import mx.boletera.mobile.data.AlmacenPrefsDeAnteriores
 import mx.boletera.mobile.data.ApiClient
 import mx.boletera.mobile.data.CobroConTerminal
 import mx.boletera.mobile.data.CobrosEnTerminal
@@ -32,6 +33,7 @@ import mx.boletera.mobile.data.PosTerminal
 import mx.boletera.mobile.data.PosTurnoLocal
 import mx.boletera.mobile.data.SessionStore
 import mx.boletera.mobile.data.TaquillaLocal
+import mx.boletera.mobile.data.VentasSinRespuesta
 import mx.boletera.mobile.data.preferenciasDeSesionDePrueba
 import org.json.JSONObject
 import org.junit.After
@@ -207,7 +209,8 @@ class TaquillaCobroTerminalVmTest {
 
     @Before
     fun preparar() {
-        listOf("sesion-de-prueba", "boletera_taquilla", "boletera_taquilla_terminal", "boletera_taquilla_devoluciones")
+        listOf("sesion-de-prueba", "boletera_taquilla", "boletera_taquilla_terminal", "boletera_taquilla_devoluciones",
+            "boletera_taquilla_anteriores")
             .forEach { contexto.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
         preferenciasDeSesionDePrueba = { it.getSharedPreferences("sesion-de-prueba", Context.MODE_PRIVATE) }
         servidor.responder = ::contestar
@@ -301,6 +304,54 @@ class TaquillaCobroTerminalVmTest {
         assertTrue("el mixto se ensaya como mixto", venta.optBoolean("mixed"))
         assertEquals(2, venta.getJSONArray("holdIds").length())
         assertEquals(emptyList<Pedido>(), cobros())
+    }
+
+    /** Efectivo que se manda y el servidor truena: no se sabe si quedó. */
+    private fun efectivoSinRespuesta(vm: TaquillaViewModel): String {
+        cobrarEnEfectivo(vm, 500 to "{}")
+        esperar("la falla") { cobros().size == 1 && !vm.cobrando }
+        return claveDe(cobros()[0])
+    }
+
+    private fun anterioresDe(p: Pedido): List<String> =
+        JSONObject(p.cuerpo).getJSONObject("checkoutData").optJSONArray("ventasSinRespuesta")
+            ?.let { a -> (0 until a.length()).map(a::getString) }.orEmpty()
+
+    @Test
+    fun siElEfectivoSinRespuestaSiQuedoLaTerminalNoSeAbreHastaVolverAEmpezar() {
+        val vm = vista()
+        val vieja = efectivoSinRespuesta(vm)
+        vm.cerrarCobro()
+        ensayoDe = { 409 to """{"code":"VENTA_ANTERIOR_REGISTRADA","clientSaleId":"$vieja","message":"La venta anterior sí quedó: ORD-1."}""" }
+        // Con la hoja abierta la venta sin respuesta no se toca: se cambia de forma de pago fuera de ella.
+        vm.elegirMetodo(MetodoPago.TARJETA)
+        esperar("la hoja, ya con el total de tarjeta") {
+            vm.abrirCobro()
+            vm.hojaCobro
+        }
+        esperar("el aviso") { vm.errorVerificacion?.contains("sí quedó") == true }
+        val ensayo = servidor.pedidos.last { it.ruta == "taquilla/checkout/ensayo" }
+        assertEquals(listOf(vieja), anterioresDe(ensayo))
+        vm.abrirTerminal()
+        assertNull(vm.cobroAbierto)
+        // Ya se le dijo: al cerrar y abrir otra venta no se vuelve a preguntar por ella.
+        vm.cerrarCobro()
+        ensayoDe = null
+        vm.abrirCobroCon(MetodoPago.TARJETA)
+        esperar("el total confirmado") { vm.totalConfirmado }
+        assertEquals(emptyList<String>(), anterioresDe(servidor.pedidos.last { it.ruta == "taquilla/checkout/ensayo" }))
+        assertEquals("no se cobró otra", 1, cobros().size)
+    }
+
+    @Test
+    fun elEfectivoSinRespuestaSobreviveACerrarLaAppYElSiguienteCobroLoAclara() {
+        val vieja = efectivoSinRespuesta(vista())
+        val vm = vista()
+        cobrarEnEfectivo(vm, vendida())
+        esperar("la venta") { vm.exito != null }
+        val preguntadas = servidor.pedidos.filter { it.ruta.startsWith("taquilla/checkout") }.flatMap(::anterioresDe)
+        assertTrue(vieja in preguntadas)
+        assertEquals(emptyList<String>(), VentasSinRespuesta(AlmacenPrefsDeAnteriores(contexto, "u1")).menos(null))
     }
 
     private fun total(cifra: Int) = 200 to """{"subtotal":$cifra,"total":$cifra,"cashDue":null,"partsMatch":true}"""

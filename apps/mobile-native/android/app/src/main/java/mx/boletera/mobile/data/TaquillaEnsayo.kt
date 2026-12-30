@@ -45,9 +45,11 @@ object EnsayoDeCobro {
         venta: PosVenta,
         holdIds: List<String>,
         total: Double? = null,
+        ventasSinRespuesta: List<String> = emptyList(),
     ): JSONObject = cuerpoDeCobro(
         terminalId, sessionId, cashierId, venta, "", recibido = null, cambio = null,
         total = total?.takeIf { venta.conDosPartes(it) }, holdIds = holdIds,
+        ventasSinRespuesta = ventasSinRespuesta,
     )
         .also {
             val datos = it.getJSONObject("checkoutData")

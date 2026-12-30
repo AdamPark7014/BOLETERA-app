@@ -546,6 +546,51 @@ final class TaquillaIntentoTests: XCTestCase {
         XCTAssertEqual(i.id(para: "A", nuevo: { "id-9" }), "id-1")
     }
 
+    func testElCobroSinRespuestaNoSePierdeAlCambiarLaVenta() {
+        var i = TaquillaIntento()
+        _ = i.id(para: "A", nuevo: { "id-1" })
+        i.marcarIncierto()
+        XCTAssertEqual(i.anteriores(para: "A"), [], "La misma venta se reintenta con su clave")
+        XCTAssertEqual(i.anteriores(para: "B"), ["id-1"])
+        XCTAssertEqual(i.id(para: "B", nuevo: { "id-2" }), "id-2")
+        XCTAssertEqual(i.anteriores(para: "B"), ["id-1"])
+        i.terminar()
+        XCTAssertEqual(i.anteriores(para: "C"), ["id-1"], "Un rechazo de la nueva no aclara la vieja")
+        i.aclarar(["id-1"])
+        XCTAssertEqual(i.anteriores(para: "C"), [])
+        XCTAssertEqual(i, TaquillaIntento())
+    }
+
+    func testLaDichaSeOlvidaAlCerrarElCobro() {
+        var i = TaquillaIntento()
+        _ = i.id(para: "A", nuevo: { "id-1" })
+        i.marcarIncierto()
+        i.decir("id-1")
+        XCTAssertEqual(i.anteriores(para: "B"), ["id-1"])
+        i.olvidarDichas()
+        XCTAssertEqual(i, TaquillaIntento())
+    }
+
+    func testLeeElIntentoGuardadoPorUnaVersionAnterior() throws {
+        let viejo = Data(#"{"firma":"A","clientSaleId":"id-1","incierto":true}"#.utf8)
+        let i = try JSONDecoder().decode(TaquillaIntento.self, from: viejo)
+        XCTAssertEqual(i.anteriores(para: "B"), ["id-1"])
+    }
+
+    func testEnQueQuedoLaVentaAnterior() {
+        func error(_ code: String) -> ApiError {
+            return ApiError(
+                codigo: 409, mensaje: "Mensaje", mensajeServidor: nil, razon: nil, codigoError: code, reintentarEnSegundos: nil,
+                cuerpo: Data("{\"code\":\"\(code)\",\"clientSaleId\":\"id-1\",\"message\":\"Sí quedó.\"}".utf8)
+            )
+        }
+        let quedo = TaquillaVentaAnterior.desde(error("VENTA_ANTERIOR_REGISTRADA"))
+        XCTAssertEqual(quedo?.clave, "id-1")
+        XCTAssertEqual(quedo?.aviso, "Sí quedó. " + TaquillaVentaAnterior.cierraEsteCobro)
+        XCTAssertNil(TaquillaVentaAnterior.desde(error("VENTA_ANTERIOR_EN_PROCESO"))?.clave)
+        XCTAssertNil(TaquillaVentaAnterior.desde(error("ORDER_PENDING")))
+    }
+
     func testMarcarInciertoSinIdNoHaceNada() {
         var i = TaquillaIntento()
         i.marcarIncierto()

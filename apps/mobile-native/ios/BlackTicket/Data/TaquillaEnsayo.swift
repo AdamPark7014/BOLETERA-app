@@ -13,7 +13,7 @@ enum TaquillaEnsayo {
     /// marcado (`mixed`): sin eso el servidor lo cotizaba como efectivo y luego cobraba como mixto.
     static func cuerpo(
         terminalId: String, sessionId: String, cajeroId: String?, venta: TaquillaVenta, comprador: TaquillaComprador,
-        holdIds: [String], total: Double? = nil
+        holdIds: [String], total: Double? = nil, ventasSinRespuesta: [String] = []
     ) -> [String: Any] {
         // Un mixto con sus dos partes (contra el total que se ve): el servidor dice si suman y cuánto queda en efectivo.
         let efectivo: Double = venta.efectivoMixto ?? 0
@@ -21,7 +21,7 @@ enum TaquillaEnsayo {
         var cuerpo = TaquillaCuerpos.cobro(
             terminalId: terminalId, sessionId: sessionId, cajeroId: cajeroId, venta: venta, clientSaleId: "",
             recibido: nil, cambio: nil, comprador: comprador, pin: nil, motivo: nil, total: conDosPartes ? total : nil,
-            holdIds: holdIds
+            holdIds: holdIds, ventasSinRespuesta: ventasSinRespuesta
         )
         if var datos = cuerpo["checkoutData"] as? [String: Any] {
             datos.removeValue(forKey: "clientSaleId")
@@ -36,6 +36,7 @@ enum TaquillaEnsayo {
         var cuerpo = cuerpo
         if var datos = cuerpo["checkoutData"] as? [String: Any] {
             datos.removeValue(forKey: "totalEnsayado")
+            datos.removeValue(forKey: "ventasSinRespuesta")
             cuerpo["checkoutData"] = datos
         }
         return cuerpo

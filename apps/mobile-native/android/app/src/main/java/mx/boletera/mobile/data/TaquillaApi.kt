@@ -655,6 +655,8 @@ internal fun cuerpoDeCobro(
      * La venta sin señal y la cortesía nunca lo llevan.
      */
     totalEnsayado: Double? = null,
+    /** Cobros anteriores sin respuesta: el servidor los aclara antes de cobrar este (ver `TaquillaVentaAnterior.kt`). */
+    ventasSinRespuesta: List<String> = emptyList(),
 ): JSONObject {
     val datos = JSONObject()
         .put("eventId", venta.eventId)
@@ -697,6 +699,7 @@ internal fun cuerpoDeCobro(
         if (expectedTotal != null && expectedTotal >= 0.0) datos.put("expectedTotal", redondear2(expectedTotal))
         if (totalEnsayado != null && totalEnsayado >= 0.0) datos.put("totalEnsayado", redondear2(totalEnsayado))
     }
+    if (ventasSinRespuesta.isNotEmpty()) datos.put("ventasSinRespuesta", JSONArray(ventasSinRespuesta))
     val tipos = tiposDeCobroJson(venta.tipos)
     if (tipos.length() > 0) datos.put("buyerTypes", tipos)
     // T8: los lugares que se apartaron al abrir el cobro; la orden los consume en vez de apartar otros.
@@ -797,9 +800,11 @@ class TaquillaApi(private val api: ApiClient) {
         holdIds: List<String> = emptyList(),
         expectedTotal: Double? = null,
         totalEnsayado: Double? = null,
+        ventasSinRespuesta: List<String> = emptyList(),
     ): PosCobro {
         val cuerpo = cuerpoDeCobro(
             terminalId, sessionId, cashierId, venta, clientSaleId, recibido, cambio, total, holdIds, expectedTotal, totalEnsayado,
+            ventasSinRespuesta,
         )
         val cobro = parsePosCobro(api.post("taquilla/checkout", cuerpo))
         // Si el servidor no repite lo recibido, se conserva lo que se tecleó en pantalla. El cambio NO se rellena con el de
@@ -815,8 +820,10 @@ class TaquillaApi(private val api: ApiClient) {
         venta: PosVenta,
         holdIds: List<String>,
         total: Double? = null,
+        ventasSinRespuesta: List<String> = emptyList(),
     ): EnsayoDelServidor? = try {
-        val r = api.post(EnsayoDeCobro.RUTA, EnsayoDeCobro.cuerpo(terminalId, sessionId, cashierId, venta, holdIds, total), plazoCorto = true)
+        val cuerpo = EnsayoDeCobro.cuerpo(terminalId, sessionId, cashierId, venta, holdIds, total, ventasSinRespuesta)
+        val r = api.post(EnsayoDeCobro.RUTA, cuerpo, plazoCorto = true)
         val o = JSONObject(r)
         EnsayoDelServidor(parseCartQuote(r), o.optNumeroOrNull("cashDue"), o.optBoolean("partsMatch", true))
     } catch (e: ApiException) {

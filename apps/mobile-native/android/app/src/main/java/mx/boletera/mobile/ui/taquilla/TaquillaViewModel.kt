@@ -278,6 +278,9 @@ class TaquillaViewModel(
     /** `clientSaleId` del cobro en curso: el mismo mientras la venta no cambie, para no cobrar doble. */
     private var intento by mutableStateOf<Pair<String, String>?>(null)
 
+    /** Cobros mandados que nadie contestó: el servidor los aclara antes de cobrar otro. */
+    private val sinRespuesta = VentasSinRespuesta(AlmacenPrefsDeAnteriores(contexto, userId))
+
     // ── Los tres 409 del cobro (21-12-2026): total cambiado, por devolver y venta fallida ──
 
     private val devoluciones = DevolucionesPendientes(AlmacenPrefsDeDevoluciones(contexto), organizationId)
@@ -1973,8 +1976,16 @@ class TaquillaViewModel(
         verificando = false
         avisoDeCobro = null
         serieDeHoja++
+        soltarIntentoDe(sinRespuesta.olvidarDichas())
         // T8: los lugares apartados se devuelven al instante, no a los 5 minutos.
         liberarLugares()
+    }
+
+    /** El servidor ya dijo en qué quedaron: si el intento era una de esas, la venta que siga lleva otra clave. */
+    private fun soltarIntentoDe(claves: Collection<String>) {
+        if (intento?.second !in claves) return
+        intento = null
+        enviadaSinConfirmar = null
     }
 
     private fun claveActual(): String? =
@@ -2076,7 +2087,11 @@ class TaquillaViewModel(
                     // Antes de enseñar la cifra de la terminal el servidor confirma (y alarga) el apartado.
                     if (conTerminal && !confirmarApartadoParaCobrar(s.sessionId, lugares, renovar)) return@launch
                     ensayo = try {
-                        api.ensayar(t.id, s.sessionId, userId, venta, lugares, anterior)
+                        val anteriores = sinRespuesta.menos(intento?.takeIf { it.first == venta.firma() }?.second)
+                        api.ensayar(t.id, s.sessionId, userId, venta, lugares, anterior, anteriores)?.also {
+                            sinRespuesta.aclarar(anteriores)
+                            soltarIntentoDe(anteriores)
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Throwable) {
@@ -2140,7 +2155,11 @@ class TaquillaViewModel(
                         // En efectivo se sigue con `expectedTotal`: el servidor no cobra de más. Con la cifra de otra forma
                         // de pago no se puede: se dice por qué y queda «Reintentar».
                         !conTerminal -> if (familiaCotizada == familia) null else err.mensaje.ifBlank { TotalConfirmado.NO_SE_PUDO }
-                        else -> EnsayoDeCobro.mensaje(e)
+                        else -> {
+                            val quedo = ventaAnteriorDe(e)
+                            quedo?.clave?.let(sinRespuesta::decir)
+                            quedo?.aviso ?: EnsayoDeCobro.mensaje(e)
+                        }
                     }
                 }
             } finally {
@@ -2287,7 +2306,10 @@ class TaquillaViewModel(
         val holdIds = ApartadoDeVenta.holdIds(apartado.activo, ventaApartada, claveEnviada)
         cobrando = true
         errorCobro = null
+        val anteriores = sinRespuesta.menos(clientSaleId)
+        sinRespuesta.enviar(clientSaleId)
         viewModelScope.launch {
+            var fallo = false
             try {
                 val cobro = api.cobrar(
                     terminalId = t.id,
@@ -2301,9 +2323,11 @@ class TaquillaViewModel(
                     holdIds = holdIds,
                     expectedTotal = esperado,
                     totalEnsayado = totalEnsayado,
+                    ventasSinRespuesta = anteriores,
                 )
                 totalCambiado = null
                 intento = null
+                sinRespuesta.aclarar(anteriores + clientSaleId)
                 // Los lugares apartados los consumió la orden: no hay nada que liberar. Si no iban con ella, se devuelven.
                 if (holdIds.isEmpty()) {
                     liberarLugares()
@@ -2354,6 +2378,15 @@ class TaquillaViewModel(
                 // cobrado sin boletos. Se lee antes que todo lo demás.
                 val conflicto = (e as? ApiException)?.let { conflictoDeApi(it) }
                 enviadaSinConfirmar = null
+                fallo = true
+                // Un cobro anterior sin respuesta sí quedó (o sigue en proceso): este no se cobró.
+                ventaAnteriorDe(e)?.let { quedo ->
+                    intento = null
+                    quedo.clave?.let(sinRespuesta::decir)
+                    errorCobro = quedo.aviso
+                    Retroalimentacion.fallo(contexto)
+                    return@launch
+                }
                 if (conflicto != null) {
                     atenderConflictoDeCobro(conflicto, venta, esperado, cambio, clientSaleId, firma, referencia, totalEnsayado != null)
                     Retroalimentacion.fallo(contexto)
@@ -2428,6 +2461,8 @@ class TaquillaViewModel(
                 }
                 Retroalimentacion.fallo(contexto)
             } finally {
+                // Contestó de forma definitiva: ya no hay nada que aclarar de esta clave.
+                if (fallo && enviadaSinConfirmar != firma) sinRespuesta.aclarar(listOf(clientSaleId))
                 cobrando = false
             }
         }
@@ -3428,6 +3463,9 @@ class TaquillaViewModel(
             ),
         )
         refrescarCola()
+        // Ya va en la cola con su clave: la aclara el envío.
+        intento?.let { sinRespuesta.aclarar(listOf(it.second)) }
+        enviadaSinConfirmar = null
         intento = null
         errorCobro = null
         hojaCobro = false

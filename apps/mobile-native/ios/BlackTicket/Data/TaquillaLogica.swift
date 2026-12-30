@@ -348,6 +348,10 @@ struct TaquillaIntento: Codable, Equatable {
     private(set) var firma: String?
     private(set) var clientSaleId: String?
     private(set) var incierto: Bool
+    /// Claves de cobros anteriores sin respuesta. Opcionales: lo guardado por una versión anterior no las trae.
+    private var sinRespuesta: [String]?
+    /// De esas, las que ya se le dijeron al cajero: se olvidan al cerrar ese cobro, no antes.
+    private var dichas: [String]?
 
     init(firma: String? = nil, clientSaleId: String? = nil, incierto: Bool = false) {
         self.firma = firma
@@ -359,6 +363,7 @@ struct TaquillaIntento: Codable, Equatable {
     mutating func id(para firma: String, nuevo: () -> String = { UUID().uuidString }) -> String {
         if let actual = clientSaleId, self.firma == firma { return actual }
         let creado = nuevo()
+        if incierto, let vieja = clientSaleId { sinRespuesta = Array(((sinRespuesta ?? []) + [vieja]).suffix(10)) }
         self.firma = firma
         self.clientSaleId = creado
         self.incierto = false
@@ -389,6 +394,53 @@ struct TaquillaIntento: Codable, Equatable {
 
     mutating func cancelar() {
         if !incierto { terminar() }
+    }
+
+    /// Los cobros que nadie contestó, para que el servidor los aclare antes de cobrar la venta de `firma`.
+    func anteriores(para firma: String) -> [String] {
+        var claves: [String] = sinRespuesta ?? []
+        if incierto, self.firma != firma, let actual = clientSaleId { claves.append(actual) }
+        return claves
+    }
+
+    /// El servidor ya dijo en qué quedaron: dejan de preguntarse. Si el intento era una de esas, se suelta.
+    mutating func aclarar(_ claves: [String]) {
+        let quedan: [String] = (sinRespuesta ?? []).filter { !claves.contains($0) }
+        sinRespuesta = quedan.isEmpty ? nil : quedan
+        if let actual = clientSaleId, claves.contains(actual) { terminar() }
+    }
+
+    mutating func decir(_ clave: String) {
+        dichas = (dichas ?? []) + [clave]
+    }
+
+    mutating func olvidarDichas() {
+        aclarar(dichas ?? [])
+        dichas = nil
+    }
+}
+
+/// El 409 que dice en qué quedó un cobro anterior sin respuesta: el nuevo no se hizo.
+struct TaquillaVentaAnterior: Equatable {
+    static let cierraEsteCobro = "Si es otra venta, cierra este cobro y vuelve a abrirlo."
+
+    let aviso: String
+    /// La que ya tiene respuesta; `nil` = sigue en proceso.
+    let clave: String?
+
+    static func desde(_ error: Error) -> TaquillaVentaAnterior? {
+        guard let api = error as? ApiError, api.codigo == 409, let crudo = api.cuerpo,
+              let datos = (try? JSONSerialization.jsonObject(with: crudo)) as? [String: Any],
+              let codigo = datos["code"] as? String else { return nil }
+        let dice: String = (datos["message"] as? String) ?? api.mensaje
+        switch codigo {
+        case "VENTA_ANTERIOR_EN_PROCESO":
+            return TaquillaVentaAnterior(aviso: dice, clave: nil)
+        case "VENTA_ANTERIOR_REGISTRADA", "VENTA_ANTERIOR_POR_DEVOLVER":
+            return TaquillaVentaAnterior(aviso: dice + " " + cierraEsteCobro, clave: datos["clientSaleId"] as? String)
+        default:
+            return nil
+        }
     }
 }
 
@@ -483,7 +535,8 @@ enum TaquillaCuerpos {
         total: Double? = nil,
         holdIds: [String]? = nil,
         totalEsperado: Double? = nil,
-        totalEnsayado: Double? = nil
+        totalEnsayado: Double? = nil,
+        ventasSinRespuesta: [String] = []
     ) -> [String: Any] {
         var datos: [String: Any] = [
             "eventId": venta.eventId,
@@ -534,6 +587,8 @@ enum TaquillaCuerpos {
                 datos["totalEnsayado"] = TaquillaDinero.redondear2(totalEnsayado)
             }
         }
+        // Cobros anteriores sin respuesta: el servidor los aclara antes de cobrar este.
+        if !ventasSinRespuesta.isEmpty { datos["ventasSinRespuesta"] = ventasSinRespuesta }
         let tipos = tiposDeCobro(venta.tipos)
         if !tipos.isEmpty { datos["buyerTypes"] = tipos }
         // TQ6-02: los asientos que se apartaron al abrir el cobro; la orden los consume en vez de apartar otros.

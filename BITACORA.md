@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 04:24 UTC · claude-code (hilo de caja) · Venta de caja a cargo del servidor, parte 2: las apps
+
+- **Qué cambió:** iPhone (`TaquillaIntento`, `TaquillaVentaAnterior`) y Android (`TaquillaVentaAnterior.kt`) guardan en el teléfono la clave del cobro que nadie contestó, aunque el cajero cambie la venta, y la mandan en `ventasSinRespuesta` con el ensayo y con el cobro siguiente. Si el servidor dice que aquel cobro sí quedó, el nuevo no se hace: sale el folio y el monto, y la caja sigue al cerrar esa hoja y abrirla de nuevo. Con tarjeta se aclara en el ensayo, antes de tocar la terminal. En Android la clave se guarda antes de mandar el cobro, así que también sobrevive si el sistema cierra la app a medio cobro.
+- **Pruebas:** corridas del parche en GitHub, Android 52675708773 e iPhone 52669994465, en verde. Sin probar en un teléfono con terminal.
+- **Devoluciones de la caja web de hoy (revisado, sin tocar):** solo quedan en el aparato. La caja web nueva (apagada) ya las guarda en el servidor. Ponerlo también en la de hoy descuadraría el corte: el servidor restaría el efectivo devuelto de un cobro que esa caja no reporta, y su pantalla de corte no sabe pedir el PIN que hace falta. Se resuelve al encender la caja nueva, que decide Adam.
+- **Orden:** el servidor con la parte 1 se publica antes que estas apps.
+- **Paridad:** API hecho (parte 1). Android e iOS hechos en main, sin publicar. Web no aplica: ya bloquea la venta doble.
+
 ## 30-12-2026 04:00 UTC · claude-code (hilo de caja) · Venta de caja a cargo del servidor, parte 1
 
 - **Pedido:** Adam, 30-12, «Continúa mejorando el sistema». Se empezó por la venta de caja: que la decida el servidor y no el aparato.

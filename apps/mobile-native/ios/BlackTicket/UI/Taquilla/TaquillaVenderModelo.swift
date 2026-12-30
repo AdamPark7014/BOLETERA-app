@@ -1525,10 +1525,15 @@ final class TaquillaVenderModelo {
                     let listo: Bool = await confirmarApartadoParaCobrar(turno.sessionId, lugares, servicio: servicio)
                     if !listo { return false }
                 }
+                let anteriores: [String] = intento.anteriores(para: venta.firma)
                 ensayada = try await servicio.ensayar(TaquillaEnsayo.cuerpo(
                     terminalId: terminal.id, sessionId: turno.sessionId, cajeroId: uid, venta: venta, comprador: comprador,
-                    holdIds: lugares, total: cotizacion?.total
+                    holdIds: lugares, total: cotizacion?.total, ventasSinRespuesta: anteriores
                 ))
+                if ensayada != nil, !anteriores.isEmpty {
+                    intento.aclarar(anteriores)
+                    guardarIntento()
+                }
             }
             let c: TaquillaCotizacion
             if let ensayada {
@@ -1584,7 +1589,7 @@ final class TaquillaVenderModelo {
                 errorVerificacion = TaquillaErrores.aviso(error, porOmision: TaquillaTotalVerificado.noSePudo)
             } else if conTerminal {
                 // En efectivo se sigue con `expectedTotal`: el servidor no cobra de más.
-                errorVerificacion = TaquillaEnsayo.mensaje(error)
+                errorVerificacion = avisoDeAnterior(error) ?? TaquillaEnsayo.mensaje(error)
             }
             return false
         }
@@ -1716,6 +1721,7 @@ final class TaquillaVenderModelo {
 
         let clientSaleId = intento.id(para: venta.firma)
         guardarIntento()
+        let anteriores: [String] = intento.anteriores(para: venta.firma)
         // El total que el cajero tenía en pantalla al tocar Cobrar: viaja como `expectedTotal`. Si el servidor lo ve mayor, no
         // cobra y contesta 409 `ORDER_TOTAL_CHANGED` (la cortesía no cobra nada y no lo manda).
         let totalVisto: Double = totalEsperado ?? cotizada.total
@@ -1740,7 +1746,8 @@ final class TaquillaVenderModelo {
             total: cotizada.total,
             holdIds: apartadosVigentes,
             totalEsperado: venta.metodo == .cortesia ? nil : totalVisto,
-            totalEnsayado: delEnsayo && venta.metodo != .cortesia ? totalVisto : nil
+            totalEnsayado: delEnsayo && venta.metodo != .cortesia ? totalVisto : nil,
+            ventasSinRespuesta: anteriores
         )
         // T5: con la señal ya perdida y un total estimado, no se espera a la red: la venta se guarda y se envía sola.
         if cotizacionEstimada && caja.sinSenal {
@@ -1753,6 +1760,7 @@ final class TaquillaVenderModelo {
         do {
             let resultado = try await servicio.cobrar(cuerpo)
             intento.terminar()
+            intento.aclarar(anteriores)
             guardarIntento()
             // Los asientos apartados ya son de la orden: no se liberan (si no iban con ella, se devuelven). Y un cobro sin
             // confirmar de esta venta quedó resuelto.
@@ -1776,6 +1784,14 @@ final class TaquillaVenderModelo {
             prepararCierreDeVenta(resultado: resultado, cotizada: cotizada, venta: venta, recibidoTexto: recibidoTexto)
             Retroalimentacion.cobroListo()
         } catch {
+            // Un cobro anterior sin respuesta sí quedó (o sigue en proceso): este no se cobró.
+            if let aviso = avisoDeAnterior(error) {
+                intento.terminar()
+                guardarIntento()
+                avisoCobro = aviso
+                Retroalimentacion.fallo()
+                return
+            }
             // Efectivo contra una venta que el API ya cerró: lo que haya que devolver queda escrito antes de soltarla.
             if venta.metodo == .efectivo, let codigo = CobroConTerminal.codigoFinal(error),
                codigo == CobroConTerminal.codigoAnulada || codigo == CobroConTerminal.codigoPorDevolver
@@ -2454,6 +2470,16 @@ final class TaquillaVenderModelo {
         Retroalimentacion.fallo()
     }
 
+    /// Lo que dice el servidor de un cobro anterior; `nil` si el error es de otra cosa. Dicho, se olvida al cerrar la hoja.
+    private func avisoDeAnterior(_ error: Error) -> String? {
+        guard let quedo = TaquillaVentaAnterior.desde(error) else { return nil }
+        if let clave = quedo.clave {
+            intento.decir(clave)
+            guardarIntento()
+        }
+        return quedo.aviso
+    }
+
     private func guardarIntento() {
         guard let caja = self.caja, let uid = caja.usuarioId else { return }
         caja.almacen.guardarIntento(intento, usuarioId: uid)
@@ -2479,6 +2505,7 @@ final class TaquillaVenderModelo {
         olvidarVerificacion()
         serieDeHoja += 1
         errorVerificacion = nil
+        intento.olvidarDichas()
         intento.cancelar()
         guardarIntento()
         avisoCobro = nil
