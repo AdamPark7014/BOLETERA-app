@@ -12,6 +12,8 @@ import {
   TicketState,
   formatEventDateTime,
 } from '@boletera/ui';
+import type { CardEvent } from '@/components/home/EventCard';
+import { ProximosEventos } from '@/components/home/ProximosEventos';
 import { SiteHeader } from '@/components/SiteHeader';
 import { normalizeCartItem, secondsUntil, useCartStore, type CartItem } from '@/lib/cart-store';
 import { formatCountdown } from '@/lib/payment-window';
@@ -128,6 +130,19 @@ export default function CartPage() {
     return () => clearInterval(id);
   }, []);
 
+  // Sin boletos apartados, lo que hay a la venta (la tienda en grande ya pone su cartelera debajo).
+  const vacio = rawItems.length === 0;
+  const [enVenta, setEnVenta] = useState<CardEvent[]>([]);
+  useEffect(() => {
+    if (!vacio || document.documentElement.dataset.tienda === 'grande') return;
+    const controller = new AbortController();
+    fetch(`${API}/discovery/events?limit=20`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((lista: CardEvent[]) => setEnVenta(Array.isArray(lista) ? lista : []))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [vacio]);
+
   const slugsKey = rawItems
     .filter((i) => !i.image)
     .map((i) => i.slug)
@@ -242,16 +257,19 @@ export default function CartPage() {
         </header>
 
         {!items.length ? (
-          <TicketState
-            title="Aún no apartas boletos"
-            icon={<IconoModulo id="boletos" tam={96} />}
-            minHeight={360}
-            action={
-              <TicketButton type="button" onClick={() => router.push('/')}>
-                Ver cartelera
-              </TicketButton>
-            }
-          />
+          <>
+            <TicketState
+              title="Aún no apartas boletos"
+              icon={<IconoModulo id="boletos" tam={96} />}
+              minHeight={360}
+              action={
+                <TicketButton type="button" onClick={() => router.push('/')}>
+                  Ver cartelera
+                </TicketButton>
+              }
+            />
+            <ProximosEventos eventos={enVenta} />
+          </>
         ) : (
           <div className={styles.grid}>
             <section className={styles.list} aria-label="Reservas en carrito">

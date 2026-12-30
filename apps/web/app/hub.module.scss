@@ -42,6 +42,11 @@
     }
   }
 
+  /* El primero arranca en la orilla del título; centrado en sus 44 px quedaba 6 px corrido. */
+  > a:first-child {
+    justify-content: flex-start;
+  }
+
   [aria-current='page'] {
     color: var(--text);
   }
@@ -804,10 +809,6 @@
     }
   }
 
-  .fichaSola .metaBlock {
-    max-width: 720px;
-  }
-
   .fichaRecinto .metaLinks,
   .fichaSola .metaLinks {
     display: flex;
@@ -842,6 +843,26 @@
 }
 
 @media (min-width: 1100px) {
+  /* Sin plano: los datos en un solo renglón a todo lo ancho; la tarjeta a media página dejaba un hueco negro al lado. */
+  .fichaSola .metaBlock {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px 40px;
+    padding: 24px;
+
+    p {
+      flex: 1 1 200px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .metaLinks {
+      flex: 0 1 240px;
+    }
+  }
+
   .fichaRecinto {
     display: grid;
     grid-template-columns: minmax(0, 380px) minmax(0, 1fr);

@@ -1730,6 +1730,21 @@
     margin-bottom: 0;
   }
 
+  // Escritorio: tres columnas solo si las zonas las llenan; si no, dos. Nunca una columna vacía al lado de una zona.
+  @media (min-width: 1101px) {
+    > .dkZonas {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    > .dkZonas:has(> li:nth-child(3n):last-child) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+
+      > li:last-child {
+        grid-column: auto;
+      }
+    }
+  }
+
   // Hasta tableta las filas iguales dejaban huecos entre zonas de distinto alto.
   @media (max-width: 1100px) {
     > .dkZonas {

@@ -33,4 +33,26 @@ describe('DiscoveryService.listEvents · eventos pasados', () => {
     const arg = findMany.mock.calls[0][0];
     expect(arg.where.startsAt?.gte).toBeUndefined();
   });
+
+  it('un evento con varias fechas cuenta una sola vez en ciudades y categorías', async () => {
+    const e = (seriesId: string | null, city: string) => ({
+      seriesId,
+      category: 'MUSIC',
+      genre: 'Rock',
+      venue: { city },
+    });
+    findMany.mockResolvedValue([
+      e('gira', 'Puebla'),
+      e('gira', 'Puebla'),
+      e('gira', 'Mérida'),
+      e(null, 'Puebla'),
+    ]);
+    const body = await service.facets('org-1');
+    expect(body.cities).toEqual([
+      { name: 'Puebla', count: 2 },
+      { name: 'Mérida', count: 1 },
+    ]);
+    expect(body.categories).toEqual([{ key: 'MUSIC', count: 2 }]);
+    expect(body.genres).toEqual([{ category: 'MUSIC', name: 'Rock', count: 2 }]);
+  });
 });

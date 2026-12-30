@@ -928,19 +928,32 @@ export class DiscoveryService {
       select: {
         category: true,
         genre: true,
+        seriesId: true,
         venue: { select: { city: true } },
       },
     });
+
+    // Un evento con varias fechas cuenta una vez por ciudad, categoría o género, como sale en la cartelera.
+    const vistos = new Set<string>();
+    const nuevo = (seriesId: string | null, grupo: string) => {
+      if (!seriesId) return true;
+      const clave = `${seriesId}|${grupo}`;
+      if (vistos.has(clave)) return false;
+      vistos.add(clave);
+      return true;
+    };
 
     const cityMap = new Map<string, number>();
     const categoryMap = new Map<string, number>();
     const genreMap = new Map<string, { category: string; name: string; count: number }>();
     for (const e of events) {
       const city = e.venue?.city?.trim();
-      if (city) cityMap.set(city, (cityMap.get(city) ?? 0) + 1);
-      if (e.category) categoryMap.set(e.category, (categoryMap.get(e.category) ?? 0) + 1);
+      if (city && nuevo(e.seriesId, `ciudad:${city}`))
+        cityMap.set(city, (cityMap.get(city) ?? 0) + 1);
+      if (e.category && nuevo(e.seriesId, `categoria:${e.category}`))
+        categoryMap.set(e.category, (categoryMap.get(e.category) ?? 0) + 1);
       const name = e.genre?.trim();
-      if (name && e.category) {
+      if (name && e.category && nuevo(e.seriesId, `genero:${e.category}|${name}`)) {
         const key = `${e.category}|${name}`;
         const genre = genreMap.get(key) ?? { category: e.category, name, count: 0 };
         genre.count += 1;

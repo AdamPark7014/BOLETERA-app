@@ -60,7 +60,8 @@ export function tonosEvento(
   ofertas.forEach((o, i) => {
     const rango = escalones.indexOf(precios[i]!);
     if (rango === 0) tonos.set(o.id, CHAMPANA_ZONA);
-    else tonos.set(o.id, tonoDeRampa(hue, resto <= 1 ? 0 : (rango - 1) / (resto - 1), k));
+    // Con dos o tres precios la rampa arranca a la mitad: en un evento dorado el segundo quedaba junto al champaña.
+    else tonos.set(o.id, tonoDeRampa(hue, resto <= 2 ? rango / 2 : (rango - 1) / (resto - 1), k));
   });
   return tonos;
 }

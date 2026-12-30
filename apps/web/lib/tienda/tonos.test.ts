@@ -63,6 +63,13 @@ test('las zonas se distinguen por matiz y no solo por brillo', () => {
   }
 });
 
+test('con tres precios en un evento dorado, el segundo no se confunde con el champaña', () => {
+  const t = tonosEvento([o('vip', 1339), o('platea', 892), o('balcon', 502)], 38);
+  const salto = Math.abs(matizDe(t.get('vip')!) - matizDe(t.get('platea')!));
+  assert.ok(salto >= 25, `salto de matiz ${salto}`);
+  assert.notEqual(t.get('platea'), t.get('balcon'));
+});
+
 test('la zona más barata sigue siendo clara sobre fondo oscuro', () => {
   const luz = (hex: string) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

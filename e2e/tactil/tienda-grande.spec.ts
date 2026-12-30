@@ -289,6 +289,9 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
     ['ayuda', 'ayuda'],
     ['buscar', 'buscar'],
     ['login', 'login'],
+    ['cart', 'cart'],
+    ['artistas', 'artistas'],
+    ['puntos-de-venta', 'puntos-de-venta'],
     ...(evento.venue?.slug
       ? ([['recinto', `venues/${evento.venue.slug}`]] as [string, string][])
       : []),
@@ -334,6 +337,16 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
         );
         expect.soft(cartel, 'events a 844: el cartel no cabe en la pantalla').toBeLessThan(alto);
       }
+      // Teléfono acostado: el botón de compra se ve al abrir el evento.
+      if (ancho === 844 && nombre.startsWith('evento')) {
+        const boton = await page
+          .getByRole('button', { name: /Elegir (lugares|boletos)/ })
+          .first()
+          .boundingBox();
+        expect
+          .soft((boton?.y ?? 0) + (boton?.height ?? 0), `${nombre} a 844: la compra queda abajo`)
+          .toBeLessThanOrEqual(alto);
+      }
       // El recinto en 3D de la ficha no se sale de su tarjeta (a 820 el botón quedaba en la orilla).
       if (nombre.startsWith('evento')) {
         const seSale = await page.evaluate(() => {
@@ -358,6 +371,31 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
         await page.waitForTimeout(800);
         await foto(`${nombre}-uno-${ancho}`);
         expect.soft(alta, `${nombre} a ${ancho}: una sola tarjeta es enorme`).toBeLessThan(700);
+      }
+    }
+  }
+  // La página entera, en claro y en oscuro, para comparar los dos fondos.
+  for (const tema of ['claro', 'oscuro']) {
+    await page.evaluate((t) => localStorage.setItem('bt-tema', t), tema);
+    for (const [ancho, alto] of [
+      [390, 844],
+      [844, 390],
+      [1536, 864],
+    ] as const) {
+      await page.setViewportSize({ width: ancho, height: alto });
+      for (const [nombre, ruta] of rutas.filter(([n]) =>
+        ['inicio', 'evento-3d', 'buscar', 'login'].includes(n)
+      )) {
+        await page.goto(`${WEB_URL}/${ruta}`);
+        await page.waitForTimeout(1500);
+        await page.screenshot({
+          fullPage: true,
+          path: join(
+            process.env.TACTIL_SALIDA || 'capturas',
+            'tienda-publicada',
+            `entera-${tema}-${nombre}-${ancho}.png`
+          ),
+        });
       }
     }
   }

@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { IndiceArtistas } from '@/components/grande/PaginaIndices';
+import type { CardEvent } from '@/components/home/EventCard';
+import { ProximosEventos } from '@/components/home/ProximosEventos';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import { shortWhen } from '@/lib/event-display';
@@ -63,6 +65,10 @@ export default async function ArtistsPage({
   } catch {
     failed = true;
   }
+  const eventos =
+    !failed && artists.length === 0
+      ? await api<CardEvent[]>('/discovery/events?limit=20').catch(() => [])
+      : [];
 
   return (
     <>
@@ -93,6 +99,16 @@ export default async function ArtistsPage({
           <TicketState
             kind="empty"
             title="Aún no hay artistas con fechas"
+            icon={
+              // eslint-disable-next-line @next/next/no-img-element -- webp ya optimizado
+              <img
+                src="/iconos-v5/musica-oscuro-192.webp"
+                alt=""
+                width={96}
+                height={96}
+                decoding="async"
+              />
+            }
             body="Cuando un evento anuncie a sus artistas, aparecerán aquí."
             action={
               <Link href="/" className="bt-action">
@@ -141,6 +157,7 @@ export default async function ArtistsPage({
             ))}
           </ul>
         )}
+        <ProximosEventos eventos={eventos} />
       </main>
     </>
   );

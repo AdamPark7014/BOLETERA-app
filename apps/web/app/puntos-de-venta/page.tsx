@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import type { CardEvent } from '@/components/home/EventCard';
+import { ProximosEventos } from '@/components/home/ProximosEventos';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import { longWhen } from '@/lib/event-display';
@@ -54,6 +56,10 @@ export default async function PointsOfSalePage() {
   }
   const grande = await tiendaGrande();
   const total = data.cities.reduce((sum, c) => sum + c.points.length, 0);
+  const eventos =
+    !failed && !grande && total === 0
+      ? await api<CardEvent[]>('/discovery/events?limit=20').catch(() => [])
+      : [];
 
   return (
     <>
@@ -84,6 +90,16 @@ export default async function PointsOfSalePage() {
           <TicketState
             kind="empty"
             title="Por ahora la venta es solo en línea"
+            icon={
+              // eslint-disable-next-line @next/next/no-img-element -- webp ya optimizado
+              <img
+                src="/iconos-v5/como_llegar-oscuro-192.webp"
+                alt=""
+                width={96}
+                height={96}
+                decoding="async"
+              />
+            }
             body="Cuando un recinto abra su taquilla para los próximos eventos, aparecerá aquí con su horario."
             action={
               <Link href="/" className="bt-action">
@@ -165,6 +181,7 @@ export default async function PointsOfSalePage() {
             ))}
           </div>
         )}
+        <ProximosEventos eventos={eventos} />
       </main>
     </>
   );

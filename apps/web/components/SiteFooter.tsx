@@ -12,6 +12,10 @@ const CON_PIE_GRANDE =
 const PIE_COMPLETO =
   /^\/(puntos-de-venta|terminos|privacidad|eliminar-cuenta|abonos|membresias|resale)$/;
 
+/** Páginas de fondo negro: ahí el pie marfil parecía de otro sitio. */
+const PAGINA_NEGRA =
+  /^\/(events|cart|ayuda|puntos-de-venta|terminos|privacidad|eliminar-cuenta|(venues|ciudades|artistas|categoria)(\/[^/]+)?)$/;
+
 /** Pie único de la tienda en todas las páginas menos el Inicio, que lo trae dentro. */
 export function SiteFooter({ grande = false }: { grande?: boolean }) {
   const pathname = usePathname() ?? '/';
@@ -19,5 +23,5 @@ export function SiteFooter({ grande = false }: { grande?: boolean }) {
   // El Inicio trae su pie dentro de la portada; las demás páginas usan el mismo pie único de la tienda.
   if (pathname === '/' || (grande && CON_PIE_GRANDE.test(pathname))) return null;
   if (piezas && PIE_COMPLETO.test(pathname)) return <>{piezas.pie}</>;
-  return <PieTienda />;
+  return <PieTienda oscuro={PAGINA_NEGRA.test(pathname)} />;
 }

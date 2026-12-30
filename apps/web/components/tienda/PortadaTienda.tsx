@@ -330,7 +330,7 @@ export function PortadaTienda({
           <>
             <Escenario d={principal} varios={varios} />
             {varios ? (
-              <CarteleraTienda titulo="Cartelera" eventos={resto} vacio="" />
+              <CarteleraTienda titulo="Cartelera" eventos={resto} vacio="" conPrincipal />
             ) : datos.recinto ? (
               <Recinto banda={datos.recinto} d={principal} ahoraIso={datos.ahoraIso} />
             ) : null}

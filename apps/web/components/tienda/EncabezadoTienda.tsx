@@ -149,10 +149,10 @@ function EncabezadoDeSiempre({ variante = 'solido', categorias }: Props) {
 }
 
 /** Pie único de la tienda. */
-export function PieTienda() {
+export function PieTienda({ oscuro = false }: { oscuro?: boolean }) {
   const anio = new Date().getFullYear();
   return (
-    <footer className={styles.pie}>
+    <footer className={styles.pie} data-oscuro={oscuro ? '' : undefined}>
       <div className={`${styles.w} ${styles.pieIn}`}>
         <span>© {anio} Black Ticket</span>
         <nav aria-label="Ayuda y avisos legales">

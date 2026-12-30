@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { StageArt } from '@boletera/ui';
 import { FotoEvento, focoCss } from '@/components/inicio/Arte';
 import { ETIQUETA_CATEGORIA } from '@/lib/inicio/textos';
 import type { Cartel } from '@/lib/inicio/tipos';
@@ -65,10 +66,12 @@ function Tarjeta({ c, forma }: { c: Cartel; forma: '' | 'g' | 'h' }) {
             legado={{ ancho: 800, alto: 1000, sizes: '(max-width: 760px) 300vw, 100vw' }}
           />
         ) : (
-          // Sin foto: el nombre del evento sobre el color de su tema, nunca un hueco vacío.
-          <span className={styles.picVacia} aria-hidden="true">
-            {c.titulo}
-          </span>
+          // Sin foto: la misma luz de escenario que en la cartelera completa; el nombre va abajo, una sola vez.
+          <StageArt
+            seed={c.href.split('/').pop() ?? c.id}
+            className={styles.picArte}
+            fade={false}
+          />
         )}
         {c.estado ? (
           <span className={styles.picEstado} data-agotado={c.agotado ? '' : undefined}>
@@ -80,8 +83,8 @@ function Tarjeta({ c, forma }: { c: Cartel; forma: '' | 'g' | 'h' }) {
         <b>{c.titulo}</b>
         <span>
           {c.fecha.chip} · {c.fecha.hora}
-          {c.lugar ? ` · ${c.lugar}` : ''}
         </span>
+        {c.lugar ? <span>{c.lugar}</span> : null}
       </div>
     </Link>
   );
@@ -101,11 +104,14 @@ export function CarteleraTienda({
   eventos,
   vacio,
   h1 = false,
+  conPrincipal = false,
 }: {
   titulo: string;
   eventos: Cartel[];
   vacio: string;
   h1?: boolean;
+  /** El evento de la portada va arriba y no se repite aquí: la cuenta dice «más» para cuadrar con las demás páginas. */
+  conPrincipal?: boolean;
 }) {
   const [cat, setCat] = useState<string | null>(null);
   const cats = useMemo(() => {
@@ -157,6 +163,7 @@ export function CarteleraTienda({
           </Titulo>
           <small aria-live="polite">
             {visibles.length === 1 ? '1 evento' : `${visibles.length} eventos`}
+            {conPrincipal ? ' más' : ''}
           </small>
         </div>
         {visibles.length > 0 ? (
