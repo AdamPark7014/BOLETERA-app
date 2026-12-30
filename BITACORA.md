@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026, 21:36 (México) · claude-code (recintos reales) · Explanada cargada y plano en cada recinto
+
+- **Producción (datos), con el sí de Adam del 29-12:** cargado el Estacionamiento Explanada (8 zonas, 6,400 lugares) y actualizados Tlaxcala (cielo abierto) y Apizaco (cielo abierto y ruedo de tierra). En vivo estaba `535d58c4`. Respaldos en el servidor, `respaldos/`: `blackticket-20261230-antes-recintos.dump` (completo) y `planos-20261230-antes-aspecto.json`. Comprobado en la base; no a ojo en la tienda (pide usuario y contraseña). Medidas estimadas.
+- **Hallazgo:** 37 de 83 recintos tienen plano en uso y solo 1 lo enseñaba, porque la página lo pedía por un evento próximo.
+- **Arreglo (`ffd6ed5e`, SIN publicar):** `GET discovery/plans/:layoutId` (público, solo geometría del plano en uso; 404 si no hay). La página del recinto lo usa cuando no hay función; un cuadrito por lugar también en zonas de pie; «Pista» en vez de «Escenario» si es pista; el tamaño del cuadrito sale de la butaca vecina más cercana (Antigua Calera y Centanni salían como manchones). `/venues/:slug/3d` decía «en preparación»: ahora lleva al plano.
+- **Verificado:** 251 pruebas de la tienda y 9 del perfil público; CI de `ffd6ed5e` bien; fotos 52670495515 bien y a ojo en 390, 820 y 1536; los 37 planos reales dibujados y vistos uno por uno. Capataz sin correr.
+- **Datos por corregir:** Teatro Principal dice 99,999 lugares y su plano trae 650; el escenario del Centro Cultural Universitario Tlaxcala quedó lejos de las butacas.
+- Referencias: ninguna aplica. Paridad: Web y API hecho; Android e iOS pendientes, los tomó el hilo de la app.
+
 ## 30-12-2026 03:35 UTC · claude-code (hilo de la app móvil) · «Crear evento» pide un precio por cada zona del recinto
 
 - **Pedido:** Adam (30-12, 02:54 UTC): «Continúa mejorando el sistema». Las apps pedían un solo precio; el panel web ya pedía uno por zona.

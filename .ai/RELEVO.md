@@ -1,4 +1,5 @@
 # RELEVO
+> **29-12 21:36 México (recintos):** Explanada cargada, Tlaxcala y Apizaco actualizados en producción. `ffd6ed5e` (los 37 recintos con plano lo enseñan aunque no tengan funciones) está en main SIN publicar: falta el sí de Adam. Teatro Principal dice 99,999 lugares; su plano, 650.
 > 29-12 21:40 México · claude-code (mejoras del sistema) · Las fallas de tienda, panel y taquilla llegan al vigía: puerta pública `POST /vigia/fallas` (sin mensaje ni datos de personas, ruta como patrón), cuenta y aviso aparte, cliente en `packages/shared/src/registro-fallas.ts`. Apps pendientes (contrato pasado a su hilo). En main, sin publicar, sin ver en navegador. Taquilla no pasa tipos por trabajo ajeno a medias en venta/CobroTerminal. Detalle en BITACORA.md.
 > **30-12 03:35 UTC · app móvil:** «Crear evento» pide un precio por zona del plano en Android e iPhone (API con `zone` por sección, sin publicar). Sigue: capturas de admin en los dos teléfonos.
 > **30-12 01:51 UTC · app móvil:** fechas del comprador parejas en iPhone y tres pasos de captura corregidos. Faltan capturas de iPhone: letra grande (52649130453) y comprador (plano por zonas, lugar accesible, sin juntos).
