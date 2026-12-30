@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { FollowButton } from '@/components/FollowButton';
 import { PaginaRecinto, type RecintoDetalle } from '@/components/grande/PaginaRecinto';
+import { PlanoRecinto } from '@/components/grande/recinto/PlanoRecinto';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import { esNoEncontrado } from '@/lib/tienda/errores-api';
@@ -12,6 +13,8 @@ import { fetchTenantCurrent } from '@/lib/tenant';
 import { tiendaGrande } from '@/lib/tienda/interruptor';
 import { sinCreditoDeFoto } from '@/lib/tienda/portada';
 import styles from '../../hub.module.scss';
+import { rutaDelPlano } from '@/lib/tienda/paginas';
+import planoStyles from './plano.module.scss';
 import { onePerEvent } from '@/lib/event-dates';
 import { EventCard, type CardEvent } from '@/components/home/EventCard';
 import homeStyles from '@/components/home/home.module.scss';
@@ -35,6 +38,8 @@ type VenueDetail = {
   /** Horario de taquilla; vacío = solo venta en línea. */
   boxOfficeHours?: string | null;
   totalCapacity?: number;
+  /** Planos publicados: el de su próxima función o, si no tiene, el que el recinto tiene en uso. */
+  plans?: { layoutId: string; eventId?: string | null }[];
   events: (EventHit & Pick<CardEvent, 'series' | 'dateCount' | 'dateMark'>)[];
 };
 
@@ -80,6 +85,7 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
     return <PaginaRecinto recinto={venue as unknown as RecintoDetalle} />;
   }
 
+  const rutaMapa = rutaDelPlano(venue.plans);
   const mapsUrl =
     venue.latitude != null && venue.longitude != null
       ? `https://www.google.com/maps/search/?api=1&query=${venue.latitude},${venue.longitude}`
@@ -144,6 +150,15 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
             ) : null}
           </p>
         </section>
+
+        {rutaMapa ? (
+          <section id="plano" className={planoStyles.plano} aria-labelledby="titulo-plano">
+            <h2 id="titulo-plano" className={styles.sectionTitle}>
+              Plano del recinto
+            </h2>
+            <PlanoRecinto nombre={venue.name} rutaMapa={rutaMapa} />
+          </section>
+        ) : null}
 
         <h2 className={styles.sectionTitle}>Próximos eventos</h2>
         {venue.events.length === 0 ? (

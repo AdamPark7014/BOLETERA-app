@@ -1,4 +1,5 @@
 # RELEVO
+> **30-12 (recintos):** publicada `79997cc4` con todo junto y los aspectos cargados. En main, sin publicar: el plano 3D en la página actual del recinto. Lo siguiente se publica hasta el 10 de diseño (Adam).
 > **30-12 (recintos):** en main, sin publicar: en el 3D cada nombre de zona cae sobre su zona, también las de pie. Publicar espera el sí de Adam; después del código se carga `aspectos.json`.
 > **30-12 06:44 UTC · app móvil:** iPhone: «Evento creado» igual que Android e ícono del módulo en los títulos de Crear evento y Recintos. Sigue: revisar sus capturas y las de Android con letra 2.0.
 > **30-12 05:58 UTC · claude-code (diseño):** en main, sin publicar: las zonas de pie nacen con su cupo y publicar genera sus boletos (`92fabd12`; sin migraciones; 2,367 pruebas del API y 43 contra Postgres). En producción no hay eventos afectados. No crear en vivo un evento con zonas de pie hasta publicarlo.

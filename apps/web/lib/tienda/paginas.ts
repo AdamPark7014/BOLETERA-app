@@ -114,3 +114,13 @@ export function pasadosDe(lista: PasadoApi[] | null | undefined): Pasado[] {
       };
     });
 }
+
+/** De dónde sale el mapa de un recinto: su próxima función con plano o, si no tiene, el plano que tiene en uso. */
+export function rutaDelPlano(
+  planos: { layoutId: string; eventId?: string | null }[] | null | undefined
+): string | null {
+  const evento = planos?.find((p) => p.eventId)?.eventId;
+  if (evento) return `/inventory/${evento}/map`;
+  const enUso = planos?.[0]?.layoutId;
+  return enUso ? `/discovery/plans/${enUso}` : null;
+}

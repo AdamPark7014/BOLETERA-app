@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 07:51 UTC · claude-code (hilo de recintos) · Publicada la versión 79997cc4 y el mapa 3D en la página de cada recinto
+
+- **Adam (30-12 06:45 UTC):** «Sí, publica todo junto.» y «Y luego esperas a que llegue a 10 todo, ¿va?». Se publicó sin esperar el 10 de diseño; la siguiente publicación sí lo espera.
+- **Publicado (07:41 UTC):** `79997cc4` en tienda, panel, taquilla, API, worker y portero. Sin migraciones. CI, Táctil e imagen del servidor en verde. Respaldo en el servidor: `respaldos/blackticket-20261230-0741-antes-79997cc4.dump`. Regreso: `535d58c4`.
+- **Datos, después del código:** aspecto en 124 planos de 33 recintos, escenario del CCU Tlaxcala y el aspecto en el mapa de la función de prueba. Cupos y butacas sin cambio. Respaldos y SQL en la carpeta de datos del proyecto, no en el repo.
+- **Comprobado en vivo:** los 37 planos leídos del servidor y dibujados a tamaño de teléfono; el mapa 3D de la función de prueba abierto en la tienda. Sin probar a mano: caja, puertas, evento nuevo de pie, teléfono real.
+- **La subida se corta:** la conexión se cayó dos veces al mandar la imagen de una sola vez. Funcionó con sftp y `put -a`, que sigue donde iba, y luego `docker load`; `desplegar.sh` reconoce la imagen ya cargada.
+- **En main, sin publicar:** la página actual de cada recinto ya enseña su plano 2D y 3D; antes solo salía en la tienda en grande, que está apagada. Falta verlo en capturas.
+- **Paridad:** web hecho; API, Android e iOS no aplica (las apps ya enseñan el plano). **Referencias:** ninguna aplica (se reutiliza el plano propio).
+
 ## 30-12-2026 06:45 UTC · claude-code (hilo de recintos) · Cada nombre de zona cae sobre su zona en el 3D del teléfono
 
 - **Pedido:** hilo de la app móvil, con capturas de Foro Central: «Platea» caía sobre VIP, «Balcón» sobre Platea y «Mezanine» sobre la pista de pie.

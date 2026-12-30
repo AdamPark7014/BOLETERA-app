@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { paradasDeArtista, parecidos } from './paginas.ts';
+import { paradasDeArtista, parecidos, rutaDelPlano } from './paginas.ts';
 import { fechasDeGira, type EventoApi } from './portada.ts';
 
 // Viernes 25-12-2026 a mediodía en México.
@@ -74,4 +74,14 @@ test('una gira con la primera noche agotada lleva a la que todavía se compra', 
   const agotada = { offers: [{ name: 'VIP', remainingQuantity: 0 }] };
   const [fila] = fechasDeGira([funcion(1, 'A', agotada), funcion(2, 'A')], AHORA);
   assert.deepEqual([fila!.noches, fila!.estado, fila!.href], [2, 'comprar', '/events/muestra-e2']);
+});
+
+test('el plano del recinto sale de su función con plano y, sin función, del que tiene en uso', () => {
+  assert.equal(
+    rutaDelPlano([{ layoutId: 'a' }, { layoutId: 'b', eventId: 'e1' }]),
+    '/inventory/e1/map'
+  );
+  assert.equal(rutaDelPlano([{ layoutId: 'a', eventId: null }]), '/discovery/plans/a');
+  assert.equal(rutaDelPlano([]), null);
+  assert.equal(rutaDelPlano(undefined), null);
 });

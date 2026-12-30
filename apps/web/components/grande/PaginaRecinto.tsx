@@ -6,7 +6,7 @@ import { renderRecinto } from '@/components/tienda/recintos';
 import { onePerEvent } from '@/lib/event-dates';
 import { numero } from '@/lib/inicio/fechas';
 import { recintosContados } from '@/lib/tienda/conteos';
-import { pasadosDe, type PasadoApi } from '@/lib/tienda/paginas';
+import { pasadosDe, rutaDelPlano, type PasadoApi } from '@/lib/tienda/paginas';
 import { facetasDeBusqueda, intentar } from '@/lib/tienda/grande-cargar';
 import {
   hrefCiudad,
@@ -123,13 +123,7 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
     enlace?: { href: string; texto: string };
   }[];
   // El plano de su próxima función o, si no tiene, el que el recinto tiene en uso.
-  const eventoConPlano = recinto.plans?.find((p) => p.eventId)?.eventId ?? null;
-  const planoEnUso = recinto.plans?.[0]?.layoutId ?? null;
-  const rutaMapa = eventoConPlano
-    ? `/inventory/${eventoConPlano}/map`
-    : planoEnUso
-      ? `/discovery/plans/${planoEnUso}`
-      : null;
+  const rutaMapa = rutaDelPlano(recinto.plans);
   const pasados = pasadosDe(recinto.pastEvents);
   // La cuenta de la búsqueda; la lista de funciones llega recortada a 40 y no sirve para contar.
   const enCartelera =
@@ -193,11 +187,7 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
       </Cabecera>
 
       {rutaMapa ? (
-        <Bloque
-          id="plano"
-          titulo="Plano del recinto"
-          sub="Míralo desde arriba o gíralo en 3D."
-        >
+        <Bloque id="plano" titulo="Plano del recinto" sub="Míralo desde arriba o gíralo en 3D.">
           <PlanoRecinto nombre={recinto.name} rutaMapa={rutaMapa} />
         </Bloque>
       ) : null}
