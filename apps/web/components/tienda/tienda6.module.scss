@@ -186,6 +186,31 @@
   flex: 1;
 }
 
+// El buscador va al centro de la barra: entre el logo y los botones, de distinto ancho, quedaba corrido a la izquierda.
+@media (min-width: 761px) {
+  .hd:has(> .buscar):not(:has(> .hdCats)) {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, 460px) minmax(max-content, 1fr);
+
+    > .hdLogo {
+      justify-self: start;
+    }
+
+    > .buscar {
+      width: 100%;
+    }
+
+    > .acc {
+      justify-self: end;
+    }
+  }
+}
+
+// Sola al final de la barra (en Entrar), la letra de «Mis boletos» llega al margen, como en las demás páginas.
+.accBoletos:last-child {
+  margin-right: -16px;
+}
+
 .buscar {
   flex: 1;
   max-width: 460px;

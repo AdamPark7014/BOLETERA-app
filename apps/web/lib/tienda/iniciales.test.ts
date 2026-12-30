@@ -7,13 +7,17 @@ test('las iniciales salen de lo que distingue al nombre', () => {
   assert.equal(initialsOf('Arena Monterrey'), 'MO');
 });
 
-test('dos recintos con las mismas iniciales se distinguen por su primera letra', () => {
+test('en una lista, cada recinto lleva las iniciales de su nombre', () => {
   assert.deepEqual(
-    initialsDistintas([
-      'Teatro de prueba táctil',
-      'Foro de prueba táctil',
-      'Auditorio Metropolitano',
-    ]),
-    ['TP', 'FP', 'ME']
+    initialsDistintas(['Teatro de prueba', 'Foro de prueba', 'Auditorio Metropolitano']),
+    ['TP', 'FP', 'AM']
   );
+});
+
+test('dos recintos con las mismas iniciales se distinguen', () => {
+  assert.deepEqual(initialsDistintas(['Arena Monterrey', 'Auditorio Metropolitano', 'Foro Sol']), [
+    'MO',
+    'ME',
+    'FS',
+  ]);
 });

@@ -1752,6 +1752,17 @@
     }
   }
 
+  // Tres zonas en tableta: tres columnas, no dos arriba y una al doble de ancho.
+  @media (min-width: 761px) and (max-width: 1100px) {
+    > .dkZonas:has(> li:nth-child(3):last-child) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+
+      > li:last-child {
+        grid-column: auto;
+      }
+    }
+  }
+
   // Hasta tableta las filas iguales dejaban huecos entre zonas de distinto alto.
   @media (max-width: 1100px) {
     > .dkZonas {

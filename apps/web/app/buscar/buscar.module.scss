@@ -496,6 +496,20 @@
   background: var(--bt-card);
   box-shadow: 0 0 0 1px var(--bt-line);
   font: 600 18px/1.2 var(--bt-f-u);
+  transition:
+    box-shadow 0.2s,
+    transform 0.25s var(--bt-ease);
+}
+.expl a:hover {
+  box-shadow:
+    0 0 0 1px var(--bt-line2),
+    0 24px 40px -28px rgba(11, 11, 13, 0.4);
+  transform: translateY(-2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .expl a:hover {
+    transform: none;
+  }
 }
 .expl .ib {
   width: 50px;

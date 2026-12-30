@@ -617,6 +617,11 @@
 
 /* Sin foto, las iniciales distinguen a cada artista o recinto: las luces solas se veían iguales en todas las tarjetas. */
 @media (min-width: 721px) {
+  // Con siglas, las luces van sin confeti: un papel claro caía entre las letras y se leía «C-M».
+  .art:has(.mono) svg > rect:not(:first-of-type) {
+    display: none;
+  }
+
   .art .mono {
     position: absolute;
     inset: 0;
@@ -709,7 +714,7 @@
     .tileCta {
       display: inline-flex;
       align-items: center;
-      align-self: end;
+      align-self: start;
       min-height: 48px;
       margin-top: 24px;
       padding: 0 24px;
