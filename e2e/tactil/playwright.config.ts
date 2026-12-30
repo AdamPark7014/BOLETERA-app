@@ -122,6 +122,12 @@ export default defineConfig({
           { name: 'espejo', testMatch: /espejo-tienda\.spec\.ts/, use: { channel: 'chrome' } },
         ]
       : []),
+    // Pago, cuenta, pedidos, membresías y reventa con una compra de prueba: después de las que miran la cartelera.
+    {
+      name: 'tienda-cuenta-390x844',
+      testMatch: /tienda-cuenta\.spec\.ts/,
+      use: { ...iphone, viewport: { width: 390, height: 844 } },
+    },
     // La caja sin red (venta en cola, corte con gerente) y el apartado renovable, en tablet acostada: ahí la caja
     // aparta antes de cobrar. Al final: cierra turnos.
     {
