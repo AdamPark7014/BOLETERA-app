@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 15:25 UTC · claude-code (hilo de diseño) · Séptima medición del capataz: once detalles a ojo, corregidos
+
+- **Origen:** la séptima medición dejó 0 graves y once detalles a ojo. Va en `16ee4907`.
+- **Qué cambió:** «Explorar» sale en Buscar en todos los anchos y el selector dice «Todas las ciudades»; el atajo «/» no sale en pantallas táctiles; Puntos de venta cambia el subtítulo cuando no hay taquillas; en Entrar, «Olvidé la contraseña» baja debajo del campo en táctil y se quitó el logo repetido; el evento usa los márgenes de la barra y el pie, y su botón del plano la orilla de las zonas; el reembolso lleva el ícono de tarjeta; la fecha del cartel tiene borde y tono propios; recinto y ciudad van cada uno en su renglón; «Últimos boletos» es del mismo dorado en portada y cartelera; la gira sola lleva marco también con el teléfono acostado; Ayuda, con la misma sangría en sus dos listas y la ruta en gris.
+- **Verificado:** CI, Táctil completa y fotos en verde, revisadas a ojo a 390, 820, 844 y 1536. El ícono del reembolso y el evento a 1366 y 1920 no los vi en foto.
+- **Referencias:** ninguna aplica. **Paridad:** Web hecho; API, Android e iOS no aplica (acomodo de la web).
+- **Falta:** octava medición; que Adam elija el fondo de la tienda y el tamaño del nombre en la portada; publicar, solo con 10 y un sí nuevo.
+
 ## 30-12-2026 15:01 UTC · claude-code (hilo de recintos) · Séptima medición de la tienda (main sin publicar): 0 graves
 
 - **Sobre `c7fa61f8`, 13 páginas en 11 tamaños:** 0 graves y 4 menores de diseño: tres por el nombre grande de la portada (espera a Adam) y uno por la foto de portada, que en la prueba mide 1920 px. Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_0839\`. Siguen aparte los 50 avisos de navegación y compra que la copia no puede probar.
