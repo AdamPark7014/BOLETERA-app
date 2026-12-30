@@ -248,6 +248,14 @@ for (const [tienda, url] of [
     await expect(page.getByRole('button', { name: 'Continuar al pago' })).toBeEnabled();
     await page.waitForTimeout(1500);
     await foto('zona-elegida');
+    // Tableta: el nombre del evento no se encima con la fila de niveles.
+    const cruce = await page.evaluate(() => {
+      const caja = (q: string) => document.querySelector(q)?.getBoundingClientRect();
+      const ev = caja("[class*='inmEv']");
+      const niveles = caja("[class*='__sections']");
+      return ev && niveles?.height ? ev.bottom - niveles.top : 0;
+    });
+    expect.soft(cruce, 'el nombre del evento se encima con los niveles').toBeLessThanOrEqual(2);
     await vista.getByRole('button', { name: '3D' }).click();
     await page.waitForTimeout(25_000);
     await foto('3d');

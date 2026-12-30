@@ -2236,7 +2236,8 @@ button.inmCtl,
     white-space: normal;
   }
 
-  :global(html[data-tienda='grande']) .inmRecinto {
+  // El recinto partía la fecha en dos renglones y el nombre se encimaba con los niveles; ya está en la ficha.
+  .inmRecinto {
     display: none;
   }
 }
@@ -2295,15 +2296,8 @@ button.inmCtl,
     bottom: 120px;
   }
 
-  // Con el total a la vista, la lista sube: en laptop chocaba con él.
+  // Tableta y laptop con lugares elegidos: el precio ya está en el total, y la lista tapaba una esquina del recinto.
   @media (min-width: 761px) and (max-width: 1600px) {
-    &[data-total] {
-      bottom: 120px;
-    }
-  }
-
-  // Tableta con lugares elegidos: ahí va «Ver desde aquí» y el precio ya está en el total.
-  @media (min-width: 761px) and (max-width: 1100px) {
     &[data-total] {
       display: none;
     }
@@ -2576,5 +2570,17 @@ button.inmCtl,
     .escena[data-vista='plano'] :global([class*='__viewport']) {
       margin-top: 0;
     }
+  }
+}
+
+// Laptop chica, plano: la lista de precios ocupa la esquina de abajo; el dibujo termina antes de llegar a ella.
+@media (min-width: 1101px) and (max-width: 1300px) {
+  .inm:has(.inmPrecios:not([data-total])) .inmEscena > .escena[data-vista='plano'] {
+    padding-bottom: 172px;
+  }
+
+  // Con los pasos de la compra debajo, el nombre del evento pisaba la fila de niveles.
+  :global(html[data-tienda='grande']) .inmEscena > .escena[data-vista='plano'] {
+    padding-top: 84px;
   }
 }
