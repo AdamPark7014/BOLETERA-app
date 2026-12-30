@@ -400,7 +400,8 @@ export function SeatMapViewer({
   /** Tienda en grande, teléfono: a lo ancho y, si aun así queda chico, hasta 1.25 veces (las puntas se arrastran). */
   const encuadre = () => {
     const el = gestures.containerRef.current;
-    if (!grande || vistaPrevia || !el || el.clientWidth >= 520) return fitBounds;
+    // Un plano solo de zonas cabe entero: acercarlo cortaba las de las orillas.
+    if (!grande || vistaPrevia || !el || el.clientWidth >= 520 || !seats.length) return fitBounds;
     const alto = (fitBounds.height * el.clientWidth) / fitBounds.width;
     const veces = Math.min(1.25, Math.max(1, (el.clientHeight * 0.55) / alto));
     const width = fitBounds.width / veces;

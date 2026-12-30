@@ -2076,7 +2076,7 @@ function Scene({
             : theme.background,
         ]}
       />
-      {realista ? (
+      {realista || aireLibre ? (
         <FondoDegradado
           arriba={
             luminancia(theme.background) < 0.3 ? (aireLibre ? '#060d22' : '#02030a') : '#e4e6ea'
@@ -2319,7 +2319,7 @@ function Scene({
           metro={metro}
         />
       ) : null}
-      {realista && aireLibre && soloDePie ? (
+      {aireLibre && soloDePie ? (
         <Exterior cx={bounds0.cx} cz={bounds0.cz} rx={bounds0.rx} rz={bounds0.rz} metro={metro} />
       ) : null}
       {radioRuedo > 0 && stagePose ? (
@@ -2332,6 +2332,7 @@ function Scene({
           lugares={puestos}
           aMundo={toWorld}
           ocupado={theme.materials.taken}
+          vivo={realista}
           colorOcupacion={occupancyMode ? occupancyColor : undefined}
           onPickZone={onPickGaZone}
         />
@@ -3327,7 +3328,8 @@ export function Venue3DViewer({
                 (heatMode === 'price' && precioPorZona) ||
                 zonasBySeat !== null)
             }
-            aireLibre={realista && aireLibre}
+            // El plano solo de zonas también sale a cielo abierto en el teléfono: sin él se le dibujaba la pared de una sala.
+            aireLibre={(realista || soloDePie) && aireLibre}
             pisoDeZona={zonasBySeat !== null}
             stageKind={stage?.kind}
             soloDePie={soloDePie}

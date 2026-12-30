@@ -2558,3 +2558,23 @@ button.inmCtl,
     display: none;
   }
 }
+
+// Teléfono acostado, plano: con la lista de precios encima y 520 px de alto, medio recinto quedaba fuera de la pantalla.
+// Cada zona ya trae su precio escrito.
+@media (min-width: 761px) and (max-height: 500px) {
+  :global(html[data-tienda='grande']) .inm:has(.escena[data-vista='plano']) {
+    min-height: 420px;
+  }
+
+  :global(html[data-tienda='grande']) .inm:has(.escena[data-vista='plano']):has(.inmPrecios) {
+    --mini-baja: 0px;
+
+    .inmPrecios {
+      display: none;
+    }
+
+    .escena[data-vista='plano'] :global([class*='__viewport']) {
+      margin-top: 0;
+    }
+  }
+}

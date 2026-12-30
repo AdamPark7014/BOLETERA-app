@@ -134,6 +134,7 @@ function losetaDePie() {
 
 const _d = new THREE.Object3D();
 const _c = new THREE.Color();
+const _hsl = { h: 0, s: 0, l: 0 };
 
 /** Un cuadrito por lugar, del color de su zona; los vendidos, apagados. Las gradas llevan además su escalonado. */
 export function LugaresZona({
@@ -142,6 +143,7 @@ export function LugaresZona({
   lugares,
   aMundo,
   ocupado,
+  vivo = false,
   colorOcupacion,
   onPickZone,
 }: {
@@ -151,6 +153,8 @@ export function LugaresZona({
   aMundo: MapToWorld;
   /** Color de un lugar vendido. */
   ocupado: string;
+  /** Dibujo realista: su luz cálida lava los tonos claros; se aviva el color para que sea el de la lista de precios. */
+  vivo?: boolean;
   /** Capa «Ocupación»: la zona entera toma el color de qué tan llena está. */
   colorOcupacion?: (ratio: number) => string;
   onPickZone?: (zone: GaZone3D) => void;
@@ -212,7 +216,12 @@ export function LugaresZona({
         _d.scale.set(paso, paso, c.grada ? fondo * 0.82 : paso);
         _d.updateMatrix();
         malla.setMatrixAt(i[tipo], _d.matrix);
-        _c.set(!colorOcupacion && k < zona.sold ? ocupado : libre);
+        const vendido = !colorOcupacion && k < zona.sold;
+        _c.set(vendido ? ocupado : libre);
+        if (vivo && !vendido) {
+          _c.getHSL(_hsl);
+          _c.setHSL(_hsl.h, Math.min(1, _hsl.s * 1.6), _hsl.l * 0.8);
+        }
         // Una variación mínima entre lugares: de lejos se cuentan, no se funden en una mancha.
         _c.multiplyScalar(0.48 + (((k * 7919) % 100) / 100) * 0.1);
         malla.setColorAt(i[tipo]++, _c);
@@ -225,7 +234,7 @@ export function LugaresZona({
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
-  }, [zonas, colocadas, lugares, aMundo, ocupado, colorOcupacion]);
+  }, [zonas, colocadas, lugares, aMundo, ocupado, vivo, colorOcupacion]);
 
   return (
     <group>
