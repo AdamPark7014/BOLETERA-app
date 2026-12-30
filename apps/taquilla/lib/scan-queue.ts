@@ -46,6 +46,9 @@ export type ScanConflict = {
   firstScanAt: string | null;
   firstScanZoneId: string | null;
   firstScanBy: string | null;
+  /** Nombres para la pantalla; faltan en lo guardado antes y si el servidor no los conoce. */
+  firstScanZoneName?: string | null;
+  firstScanByName?: string | null;
   /** 'conflict' = ya estaba usado · 'rejected' = el API lo descartó · 'unverified' = entró sin comprobar. */
   kind: 'conflict' | 'rejected' | 'unverified';
   reason?: string;
@@ -62,6 +65,8 @@ type SyncResponse = {
     firstScanAt: string | null;
     firstScanZoneId: string | null;
     firstScanBy: string | null;
+    firstScanZoneName?: string | null;
+    firstScanByName?: string | null;
   }>;
   rejected?: Array<{ ticketId: string; reason: string }>;
   unverified?: Array<{ ticketId: string; scannedAt: string }>;
@@ -136,6 +141,8 @@ export async function syncScans(zoneFallback?: string): Promise<SyncOutcome> {
       firstScanAt: c.firstScanAt,
       firstScanZoneId: c.firstScanZoneId,
       firstScanBy: c.firstScanBy,
+      firstScanZoneName: c.firstScanZoneName,
+      firstScanByName: c.firstScanByName,
       kind: 'conflict',
       seenAt,
     }));

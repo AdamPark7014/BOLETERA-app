@@ -19,6 +19,7 @@ import {
   recordLocalScan,
   type ManifestMeta,
 } from '@/lib/manifest';
+import { detallePrimerPaso, enPuerta, quienEscaneo } from '@/lib/primer-escaneo';
 import { decidirSinRed } from '@/lib/puerta-sin-red';
 import {
   clearConflicts,
@@ -587,8 +588,8 @@ export default function AccesoPage() {
           const payload = (err.body ?? {}) as {
             code?: string;
             firstScanAt?: string;
-            firstScanZoneId?: string;
-            firstScanBy?: string;
+            firstScanZoneName?: string | null;
+            firstScanByName?: string | null;
             message?: string;
             ticketEventTitle?: string;
             ticketCode?: string;
@@ -656,11 +657,9 @@ export default function AccesoPage() {
               verdict: 'DUPLICATE',
               title: 'YA ENTRÓ',
               detail: payload.firstScanAt
-                ? `Este boleto se usó ${agoLabel(payload.firstScanAt, eventZone)}${
-                    payload.firstScanZoneId ? ` en la puerta ${payload.firstScanZoneId}` : ''
-                  } (${uiTime(new Date(payload.firstScanAt), eventZone)}).`
+                ? `Este boleto se usó ${agoLabel(payload.firstScanAt, eventZone)}${enPuerta(payload)} (${uiTime(new Date(payload.firstScanAt), eventZone)}).`
                 : 'Este boleto ya entró.',
-              extra: 'Posible reventa o reingreso. Habla con la persona o llama a supervisión.',
+              extra: `${quienEscaneo(payload)}Posible reventa o reingreso. Habla con la persona o llama a supervisión.`,
               code: payload.ticketCode,
               at: Date.now(),
             });
@@ -1495,9 +1494,7 @@ export default function AccesoPage() {
                                 conflict.firstScanAt
                                   ? uiDateTime(new Date(conflict.firstScanAt), eventZone)
                                   : 'desconocido'
-                              }${conflict.firstScanZoneId ? ` · puerta ${conflict.firstScanZoneId}` : ''}${
-                                conflict.firstScanBy ? ` · operador ${conflict.firstScanBy}` : ''
-                              }`}
+                              }${detallePrimerPaso(conflict)}`}
                       </span>
                       <span className={styles.recentMeta}>
                         {uiTime(new Date(conflict.attemptedAt), eventZone)}

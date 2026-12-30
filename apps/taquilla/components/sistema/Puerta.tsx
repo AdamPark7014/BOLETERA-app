@@ -11,6 +11,7 @@ import { Cabecera, Glifo, Estado } from '@boletera/ui/src/sistema';
 import { crearLector } from '@/components/v5/EscanerCamara';
 import { useLectorUsb } from '@/lib/use-lector-usb';
 import { getTaquillaUser } from '@/lib/auth';
+import { detallePrimerPaso } from '@/lib/primer-escaneo';
 import { puedeAbrir, useModulos } from '@/lib/modulos';
 import { CajaMarco } from './CajaMarco';
 import { Partes } from './comunes';
@@ -92,8 +93,8 @@ export type ModeloPuerta = {
     kind?: string;
     reason?: string;
     firstScanAt?: string | null;
-    firstScanZoneId?: string | null;
-    firstScanBy?: string | null;
+    firstScanZoneName?: string | null;
+    firstScanByName?: string | null;
     attemptedAt: string;
   }[];
   onRevisados: () => void;
@@ -853,9 +854,7 @@ function PuertaAbierta({ m }: { m: ModeloPuerta }) {
                                     c.firstScanAt
                                       ? formatDateTime(new Date(c.firstScanAt), m.zonaHoraria)
                                       : 'desconocido'
-                                  }${c.firstScanZoneId ? ` · puerta ${c.firstScanZoneId}` : ''}${
-                                    c.firstScanBy ? ` · operador ${c.firstScanBy}` : ''
-                                  }`}{' '}
+                                  }${detallePrimerPaso(c)}`}{' '}
                             · {hora(c.attemptedAt, m.zonaHoraria)}
                           </span>
                         </span>

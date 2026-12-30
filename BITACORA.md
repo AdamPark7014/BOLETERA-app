@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 04:33 UTC · claude-code (hilo de caja) · Taquilla web: «ya entró» con nombres
+
+- **Qué cambió:** la puerta de la taquilla web (la de hoy y la nueva, apagada) enseñaba la clave interna de la puerta y del operador en los conflictos al subir, y la de la puerta en «YA ENTRÓ». Ahora usa `firstScanZoneName` y `firstScanByName`, que el API ya manda; si faltan, no enseña nada en su lugar (`apps/taquilla/lib/primer-escaneo.ts`).
+- **Pruebas:** 2 nuevas en verde y tipos de la taquilla sin errores contra main. Sin capturas; sin publicar.
+- **Paridad:** Web hecho. API no aplica (ya los manda). Android e iOS no aplica: no enseñan esas claves.
+
 ## 30-12-2026 04:25 UTC · claude-code (hilo de diseño) · Escanear en la puerta: puertas, reingreso y entrada en vivo
 
 - **Adam (30-12 02:54 UTC):** «Continúa mejorando el sistema». Recorrido de escanear en la puerta. En main, sin publicar.
