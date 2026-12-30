@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 2026-12-30 (tarde, México) · Medición de la tienda oscura con siete páginas más: todavía no es 10
+
+- Se midió main `3f66f4e2` en 11 tamaños, sin publicar. `b6975062` suma a la copia: recuperar contraseña, membresías, abonos, reventa, calendario, términos y privacidad.
+- Las 13 páginas de antes: 0 graves. Las nuevas traen graves: título más grande en membresías, abonos y reventa; renglones muy largos en privacidad; hueco a 844 en membresías y abonos (por confirmar); aviso legal enorme a 360. `/calendario` no cuenta: redirige y la copia no lo sigue.
+- Revisión independiente a ojo, con pago, pedido y cuenta (fotos de la corrida 52803914299): 9 graves y 12 menores o de gusto. Lo principal: pasos de compra con cuatro diseños, dos negros de fondo, QR y CLABE fuera de la primera pantalla. Lista enviada al hilo de diseño.
+- Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_1524`.
+- Pendiente: corregir y repetir. Adam no ha aprobado el fondo oscuro ni el nombre grande de la portada, y faltan sus datos legales (razón social, domicilio, contacto, plazos de reembolso). No se publica sin 10 y sin su sí.
+- Paridad: Web pendiente (correcciones de diseño); API, Android e iOS no aplica (solo medición). Referencias: ninguna aplica (medición).
+
 ## 30-12-2026 21:37 UTC · claude-code (hilo de diseño) · Pago, cuenta, pedidos, membresías, abonos y reventa revisados en fondo oscuro
 
 - **Encargo:** del coordinador, mientras Adam decide el fondo: revisar en oscuro con datos de prueba y corregir, sin publicar.
