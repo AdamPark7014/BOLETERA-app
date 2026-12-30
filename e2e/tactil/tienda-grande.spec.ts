@@ -330,6 +330,19 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
       expect
         .soft(titulo, `${nombre} a ${ancho}: el título no se ve al abrir`)
         .toBeLessThan(alto * 0.8);
+      // Ningún cartel de la portada se queda sin alto (a 844 el ancho se veía solo como texto).
+      if (nombre === 'inicio') {
+        const bajo = await page.evaluate(() =>
+          Math.min(
+            ...[
+              ...document.querySelectorAll('main a > div:first-child:has(> svg, > img, > picture)'),
+            ]
+              .map((d) => d.getBoundingClientRect().height)
+              .concat(1000)
+          )
+        );
+        expect.soft(bajo, `inicio a ${ancho}: un cartel sin alto`).toBeGreaterThan(100);
+      }
       // Teléfono acostado: ningún cartel mide más que la pantalla (con dos columnas medían 480 px en 390).
       if (ancho === 844 && nombre === 'events') {
         const cartel = await page.evaluate(

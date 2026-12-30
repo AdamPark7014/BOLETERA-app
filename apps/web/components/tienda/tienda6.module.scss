@@ -960,6 +960,12 @@
   .cart {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+
+  // Aquí el cartel ancho queda sin tarjetas chicas en su renglón que le den alto: lleva el suyo.
+  .cartH .pic {
+    aspect-ratio: 3 / 2;
+    flex: none;
+  }
 }
 
 // ------------------------------------------------------------------ laptop baja
