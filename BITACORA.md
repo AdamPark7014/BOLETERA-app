@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026, 18:34 (México) · claude-code (recintos reales) · Recintos sin butacas numeradas: ya enseñan plano y 3D en la tienda
+
+- **Falla de fondo:** en recintos sin butacas numeradas la tienda no enseñaba ni plano ni 3D («Mapa no disponible»), solo la lista de zonas. Corregido (`ffb03f15`): `soloZonas` en `EventPurchaseClient`, `SeatMapViewer` y `EventFicha`; se compra tocando la zona y eligiendo cantidad.
+- **Zona equivocada:** elegir «VIP» podía dejar elegida «Gran VIP» (búsqueda por texto parecido). Ahora va primero la coincidencia exacta: `apps/web/lib/tienda/zona-elegida.ts` con prueba.
+- **Pulido (`1f81f9da`):** cielo abierto también en el 3D de teléfono (salía la pared de una sala), plano entero en teléfono parado y acostado, y colores del 3D iguales a la lista de precios.
+- **Verificado:** tipos (web, venue-3d); 250 pruebas de la tienda y 89 del visor (1 omitida); fotos en GitHub con un recinto inventado en 11 tamaños y dos tiendas (corrida 52645053378, bien), revisadas a ojo; hojas en `recintos-reales-2026-12-28/fotos-29-12/tienda`.
+- **Capataz:** no se corrió (la tienda en vivo pide contraseña y no se levantan servidores en la laptop); no hay calificación. Notado: a 1180 px y en el 3D de laptop la lista de precios tapa una esquina de la zona de abajo. En la tienda anterior, a 820 px, el título de tres renglones se encima con los niveles (no tocado).
+- **Referencias:** ninguna aplica (corrección del visor y la tienda propios).
+- **Paridad:** Web hecho. API no aplica. Android e iOS: el hilo de la app revisó en código que ninguna de las dos fallas se repite y dibuja los lugares en su plano (`3012352a`); el visor 3D nuevo sale con su siguiente versión.
+- **Pendiente:** publicar (lo hace el hilo de diseño, con el sí de Adam a su parte); luego cargar Explanada y agregar `openAir`/`surface` a Tlaxcala y Apizaco, con respaldo y ensayo; 9 croquis.
+
 ## 29-12-2026 23:58 UTC · claude-code (hilo de la app móvil) · Un cuadrito por lugar en el plano 2D de las apps
 
 - **Qué cambió:** en recintos sin butacas numeradas el plano nativo dibuja un cuadrito por cada lugar del cupo, con pasillos en las gradas y en arcos si la zona rodea la pista. Es el mismo cálculo de `packages/venue-engine/src/geometry/lugares-zona.ts`: `LugaresDeZona.kt` y `LugaresDeZona.swift`, probados con las cifras que da la web. Son dibujo: se compra por cantidad, no se elige uno.
