@@ -27,7 +27,8 @@
 }
 
 .titulo {
-  font: 800 clamp(48px, 7.2vw, 96px) / 0.96 var(--tv-f-d);
+  // El mismo tamaño de título que las demás páginas.
+  font: 800 var(--bt-h1) / 1 var(--tv-f-d);
   font-stretch: 112%;
   letter-spacing: -0.055em;
 }
@@ -1152,10 +1153,6 @@
 @media (max-width: 720px) {
   .pagina {
     padding: 20px 0 72px;
-  }
-
-  .titulo {
-    font-size: clamp(40px, 12vw, 56px);
   }
 
   // Las cinco a la vista, con el icono arriba: antes solo cabían dos y media.

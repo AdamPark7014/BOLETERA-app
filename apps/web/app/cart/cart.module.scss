@@ -23,18 +23,6 @@
   gap: 32px;
 }
 
-.hero {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-
-  h1 {
-    @include bt.headline(56px);
-    line-height: 0.92;
-    color: var(--text);
-  }
-}
-
 .lead {
   margin: 0;
   color: var(--text-secondary);
@@ -126,8 +114,10 @@
   gap: 16px;
   padding: 16px;
 
+  /* Teléfono: la foto chica junto al nombre; lo demás, a todo lo ancho. */
   @media (max-width: 560px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px;
   }
 }
 
@@ -140,9 +130,8 @@
   background: var(--ink-sunken);
   align-self: start;
 
-  /* Teléfono: una franja baja de ancho completo, no un cuadro que empuja todo medio pantalla hacia abajo. */
   @media (max-width: 560px) {
-    width: 100%;
+    width: 72px;
     height: 72px;
   }
 }
@@ -156,6 +145,15 @@
   flex-direction: column;
   gap: 16px;
   min-width: 0;
+
+  @media (max-width: 560px) {
+    display: contents;
+
+    .facts,
+    .actions {
+      grid-column: 1 / -1;
+    }
+  }
 }
 
 .cardTop {
@@ -322,8 +320,12 @@
 
   h2 {
     margin: 0;
-    font: var(--body-lg);
-    font-weight: 600;
+    font:
+      800 24px / 1.1 var(--font-archivo),
+      system-ui,
+      sans-serif;
+    font-stretch: 108%;
+    letter-spacing: -0.035em;
     color: var(--text);
   }
 }
@@ -352,11 +354,26 @@
   }
 }
 
-.totalRow {
-  span,
-  strong {
+.totalRow.totalRow {
+  align-items: baseline;
+  border-bottom: 0;
+  padding-top: 16px;
+
+  span {
     color: var(--text);
     font: var(--money);
+  }
+
+  // El total es lo que más pesa del resumen.
+  strong {
+    color: var(--text);
+    font:
+      800 28px / 1 var(--font-archivo),
+      system-ui,
+      sans-serif;
+    font-stretch: 112%;
+    letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -424,6 +441,8 @@
 
 /* Con un solo evento, el precio y el botón de pagar van una vez: en el resumen. */
 .page[data-uno] {
+  .factBoletos,
+  .timer,
   .factPrecio,
   .factTotal,
   .filaVarios,
@@ -433,6 +452,63 @@
 
   .filaUno {
     display: flex;
+  }
+}
+
+.barra {
+  display: none;
+}
+
+@media (max-width: 1099px) {
+  .barra {
+    position: fixed;
+    z-index: 65;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px max(16px, var(--bt-margen)) max(14px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    border-radius: 26px 26px 0 0;
+    background: #0b0b0d;
+
+    span {
+      display: grid;
+      gap: 4px;
+    }
+
+    small {
+      color: rgb(255 255 255 / 72%);
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    strong {
+      color: #fff;
+      font:
+        800 24px / 1 var(--font-archivo),
+        system-ui,
+        sans-serif;
+      font-stretch: 110%;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    button {
+      flex: 0 1 360px;
+    }
+  }
+
+  // El botón vive en la barra: en el resumen lo repetía.
+  .page:has(.barra) .continuar {
+    display: none;
+  }
+
+  :global(body):has(.barra) footer {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
   }
 }
 
@@ -456,25 +532,10 @@
     gap: 24px;
   }
 
-  .hero h1 {
-    font-family: var(--font-archivo, 'Archivo'), system-ui, sans-serif;
-    font-size: clamp(34px, 2.9vw, 44px);
-    font-stretch: 112%;
-    font-weight: 840;
-    letter-spacing: -0.02em;
-    line-height: 1.04;
-    text-transform: none;
-  }
-
   /* Vacío va seguido de la cartelera: el título cae en la misma línea que ella y que el encabezado. */
   .page[data-vacio] {
     max-width: 2360px;
     padding-inline: clamp(16px, 3.6vw, 96px);
-  }
-
-  /* Sin boletos no hay pasos que contar. */
-  .page[data-vacio] .steps {
-    display: none;
   }
 
   .card,
@@ -516,8 +577,7 @@
 
   .factTotal dt,
   .factTotal dd,
-  .totalRow span,
-  .totalRow strong {
+  .totalRow span {
     font-size: 18px;
   }
 

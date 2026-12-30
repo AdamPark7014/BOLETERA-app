@@ -1101,7 +1101,7 @@ export default function CuentaPage() {
                       <>
                         <Link
                           href={`/orders/${o.publicId}`}
-                          className={index === 0 ? v.btnInk : v.btnLinea}
+                          className={index === 0 && !proximo ? v.btnInk : v.btnLinea}
                         >
                           {actionLabel}
                         </Link>

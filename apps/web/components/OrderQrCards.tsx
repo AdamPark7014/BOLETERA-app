@@ -21,8 +21,6 @@ import ring from './OrderQrCards-ring.module.scss';
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 /** Ventana del QR firmado (~15 s); el anillo y el sondeo usan el mismo periodo. */
 const POLL_MS = 15_000;
-const RING_R = 46;
-const RING_C = 2 * Math.PI * RING_R;
 
 type QrData = {
   tickets: { id: string; code: string; qrPayload: string; qrDataUrl?: string }[];
@@ -282,7 +280,7 @@ function Stub({
   ];
   // «Visibilidad limitada» viaja pegado al nombre de la sección: se dice aparte, en una etiqueta, no dentro de ella.
   const viewNote = seat?.section ? seatNote([seat.section]) : null;
-  const dashOffset = RING_C * (1 - Math.max(0, Math.min(1, progress)));
+  const dashOffset = 100 * (1 - Math.max(0, Math.min(1, progress)));
 
   return (
     <article className={styles.ticket} aria-label={`Boleto ${index + 1} de ${total}`}>
@@ -333,16 +331,17 @@ function Stub({
         ) : null}
         <div className={ring.qrRingWrap}>
           <svg className={ring.qrRing} viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r={RING_R} className={ring.qrRingTrack} />
-            <circle
-              cx="50"
-              cy="50"
-              r={RING_R}
+            {/* Sigue el contorno del cuadro: un círculo detrás solo asomaba por los lados. */}
+            <rect x="2" y="2" width="96" height="96" rx="11" className={ring.qrRingTrack} />
+            <rect
+              x="2"
+              y="2"
+              width="96"
+              height="96"
+              rx="11"
+              pathLength={100}
               className={ring.qrRingProgress}
-              style={{
-                strokeDasharray: RING_C,
-                strokeDashoffset: dashOffset,
-              }}
+              style={{ strokeDasharray: 100, strokeDashoffset: dashOffset }}
             />
           </svg>
           <div className={styles.qrFrame}>

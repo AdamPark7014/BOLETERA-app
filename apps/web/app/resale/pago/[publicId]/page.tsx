@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { comun as c } from '@/components/inicio/Campo';
-import { Crumbs } from '@/components/Crumbs';
+import { CabeceraCompra, RelojCompra } from '@/components/CabeceraCompra';
 import { Icono } from '@/components/inicio/Icono';
 import { API_BASE as API } from '@/lib/api';
 import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors';
@@ -129,7 +129,6 @@ export default function ReventaPagoPage() {
 
   const left = checkout ? secondsLeft(checkout.expiresAt) : 0;
   const expired = pending && left <= 0;
-  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   const precioVendedor = checkout
     ? Math.max(0, Number(checkout.amount) - Number(checkout.fee || 0))
     : 0;
@@ -137,13 +136,18 @@ export default function ReventaPagoPage() {
   return (
     <div className={styles.px}>
       <div className={`${styles.wrap} ${styles.pgTop}`}>
-        <Crumbs
-          items={[
-            { label: 'Inicio', href: '/' },
-            { label: 'Reventa oficial', href: '/resale' },
-            { label: 'Boleto de reventa' },
-          ]}
-        />
+        <CabeceraCompra
+          id="pgh"
+          titulo="Boleto de reventa"
+          volver={{ href: '/resale', etiqueta: 'Volver a la reventa' }}
+          sub={
+            checkout
+              ? `${checkout.eventTitle}${checkout.seat ? ` · ${lugar(checkout.seat)}` : ''}`
+              : undefined
+          }
+        >
+          {pending && !expired ? <RelojCompra segundos={left} /> : null}
+        </CabeceraCompra>
       </div>
       <div className={`${styles.wrap} ${styles.pgG}`}>
         <section className={styles.pgM} aria-labelledby="pgh">
@@ -159,19 +163,7 @@ export default function ReventaPagoPage() {
                 {checkout?.status === 'PENDING_REFUND' ? 'En devolución' : 'Pendiente'}
               </span>
             )}
-            {pending && !expired ? (
-              <span className={`${styles.mono} ${styles.pgId}`} aria-live="polite">
-                Te quedan {clock}
-              </span>
-            ) : null}
           </div>
-          <h1 id="pgh">Boleto de reventa</h1>
-          {checkout ? (
-            <p className={styles.pgD}>
-              {checkout.eventTitle}
-              {checkout.seat ? ` · ${lugar(checkout.seat)}` : ''}
-            </p>
-          ) : null}
 
           {notFound ? (
             <div className={`${styles.pgE} ${styles.bad} ${styles.aviso}`} role="alert">

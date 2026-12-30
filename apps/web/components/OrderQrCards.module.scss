@@ -369,3 +369,10 @@
     display: none;
   }
 }
+
+// Teléfono acostado: el QR asoma al abrir.
+@media (max-height: 480px) {
+  .media {
+    height: 72px;
+  }
+}

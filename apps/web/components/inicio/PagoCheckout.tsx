@@ -7,7 +7,7 @@ import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors'
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
 import { formatDeadline } from '@/lib/payment-window';
 import { formatMoney } from '@/lib/pricing';
-import { Crumbs } from '@/components/Crumbs';
+import { CabeceraCompra } from '@/components/CabeceraCompra';
 import { comun as c } from './Campo';
 import { Icono } from './Icono';
 import styles from './pago.module.scss';
@@ -184,12 +184,11 @@ export function PagoCheckout<T extends CompraPendiente>({ config }: { config: Co
   return (
     <div className={styles.px}>
       <div className={`${styles.wrap} ${styles.pgTop}`}>
-        <Crumbs
-          items={[
-            { label: 'Inicio', href: '/' },
-            { label: config.migas.etiqueta, href: config.migas.href },
-            { label: config.titulo },
-          ]}
+        <CabeceraCompra
+          id="pgh"
+          titulo={config.titulo}
+          volver={{ href: config.migas.href, etiqueta: `Volver a ${config.migas.etiqueta}` }}
+          sub={compra ? config.descripcion(compra) : undefined}
         />
       </div>
       <div className={`${styles.wrap} ${styles.pgG}`}>
@@ -215,8 +214,6 @@ export function PagoCheckout<T extends CompraPendiente>({ config }: { config: Co
               <span className={`${styles.mono} ${styles.pgId}`}>{compra.publicId}</span>
             ) : null}
           </div>
-          <h1 id="pgh">{config.titulo}</h1>
-          {compra ? <p className={styles.pgD}>{config.descripcion(compra)}</p> : null}
 
           {noExiste ? (
             <div className={`${styles.pgE} ${styles.bad} ${styles.aviso}`} role="alert">

@@ -21,6 +21,11 @@
   gap: 32px;
 }
 
+// Una sola columna de datos para pagar: centrada, no cargada a la izquierda.
+.angosta {
+  max-width: 980px;
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

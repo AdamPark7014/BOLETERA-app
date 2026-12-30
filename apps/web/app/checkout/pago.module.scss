@@ -1063,8 +1063,7 @@
     gap: 16px;
     padding: 14px 16px max(14px, env(safe-area-inset-bottom));
     border-radius: 26px 26px 0 0;
-    background: rgb(11 11 13 / 92%);
-    backdrop-filter: blur(22px) saturate(1.5);
+    background: #0b0b0d;
     color: #fff;
     --tv-foco: #f3e2bf;
   }
@@ -1160,14 +1159,14 @@
   color: var(--tv-gold-ink);
 }
 
-// La compra corta sale en teléfono y tableta; el botón junto al total, solo en la tienda en grande.
+// La compra corta sale en teléfono y tableta. En pantalla ancha, «Pagar» va junto al total.
 .corto,
 .pagarLado.pagarLado {
   display: none;
 }
 
 @media (min-width: 1101px) {
-  :global(html[data-tienda='grande']) {
+  :global(html:root) {
     .boletoImg {
       aspect-ratio: 16 / 7;
     }
@@ -1230,7 +1229,7 @@
 
 // Laptop baja: sin la nota del QR, el total y «Pagar» caben en la primera pantalla.
 @media (min-width: 1101px) and (max-height: 900px) {
-  :global(html[data-tienda='grande']) {
+  :global(html:root) {
     .boletoImg {
       aspect-ratio: 16 / 3;
     }
@@ -1403,7 +1402,7 @@
 
 // En tableta el botón de pagar quedaba dos pantallas abajo: total y «Pagar» van siempre a la vista, como en teléfono.
 @media (min-width: 721px) and (max-width: 1100px) {
-  :global(html[data-tienda='grande']) {
+  :global(html:root) {
     .barra {
       position: fixed;
       z-index: 65;
@@ -1415,8 +1414,7 @@
       gap: 16px;
       padding: 14px 32px max(14px, env(safe-area-inset-bottom));
       border-radius: 26px 26px 0 0;
-      background: rgb(11 11 13 / 92%);
-      backdrop-filter: blur(22px) saturate(1.5);
+      background: #0b0b0d;
       color: #fff;
       --tv-foco: #f3e2bf;
     }
@@ -1448,7 +1446,7 @@
     }
   }
 
-  :global(html[data-tienda='grande'] body):has(.barra) footer {
+  :global(html:root body):has(.barra) footer {
     padding-bottom: calc(82px + env(safe-area-inset-bottom));
   }
 }
@@ -1509,9 +1507,9 @@
   }
 }
 
-// Tienda en grande, tableta: «Pagar» vive en la barra fija; el del formulario lo repetía a un dedo de distancia.
+// Tableta: «Pagar» vive en la barra fija; el del formulario lo repetía a un dedo de distancia.
 @media (min-width: 721px) and (max-width: 1100px) {
-  :global(html[data-tienda='grande']) .pagar.pagar {
+  :global(html:root) .pagar.pagar {
     display: none;
   }
 }
@@ -1632,5 +1630,39 @@
     .boletoCol {
       display: none;
     }
+  }
+}
+
+// Pantalla ancha: el desglose va en el boleto, junto al total y a «Pagar»; repetirlo en el formulario lo empujaba abajo.
+@media (min-width: 1101px) {
+  :global(html:root) {
+    .resumen,
+    .form > .terminos {
+      display: none;
+    }
+
+    .boletoLineas,
+    .terminosLado.terminosLado {
+      display: block;
+    }
+
+    .boletoCol {
+      top: 16px;
+    }
+  }
+}
+
+// Teléfono: el tiempo sin el aro, igual que en el carrito.
+@media (max-width: 720px) {
+  .reloj > svg {
+    display: none;
+  }
+
+  .reloj {
+    padding-inline: 16px;
+  }
+
+  .cabTxt h1 {
+    font-size: 28px;
   }
 }

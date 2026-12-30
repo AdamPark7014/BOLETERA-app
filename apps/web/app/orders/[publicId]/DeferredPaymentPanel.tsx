@@ -1,7 +1,6 @@
 'use client';
 
 import { HoldCountdown } from '@/components/HoldCountdown';
-import { formatDeadline } from '@/lib/payment-window';
 import { formatMoney } from '@/lib/pricing';
 import { CopyField } from './CopyField';
 import styles from './order.module.scss';
@@ -41,7 +40,6 @@ export function DeferredPaymentPanel({
   onExpire?: () => void;
 }) {
   const isSpei = method === 'SPEI';
-  const deadline = formatDeadline(expiresAt);
   const exactAmount = amount != null && amount !== '' ? formatMoney(amount, currency) : null;
   // Agrupar de 4 en 4 hace legible una CLABE de 18 dígitos; se copia limpia.
   const clabeDisplay = clabe ? clabe.replace(/(\d{4})(?=\d)/g, '$1 ') : null;
@@ -56,21 +54,6 @@ export function DeferredPaymentPanel({
         </p>
       )}
 
-      {expiresAt && (
-        <HoldCountdown
-          expiresAt={expiresAt}
-          variant="payment"
-          // Media hora de aviso: en una ventana de 12-24 h, avisar a los dos
-          // minutos no le sirve a nadie.
-          warnSeconds={30 * 60}
-          showDeadline
-          onExpire={onExpire}
-          label="Tiempo para pagar"
-          hint="Tus lugares siguen apartados hasta entonces"
-          expiredHint="La referencia venció y los lugares volvieron a la venta. Si ya pagaste, escríbenos con tu referencia para revisarlo."
-        />
-      )}
-
       <div className={styles.payGrid}>
         {isSpei && clabe && (
           <CopyField
@@ -80,7 +63,7 @@ export function DeferredPaymentPanel({
             hint="Cuenta Banorte del promotor"
           />
         )}
-        {isSpei && concept && <CopyField label="Referencia" value={concept} primary />}
+        {isSpei && concept && <CopyField label="Referencia" value={concept} />}
         {!isSpei && reference && (
           <CopyField label="Referencia" value={reference} primary hint="Dísela al cajero." />
         )}
@@ -93,15 +76,23 @@ export function DeferredPaymentPanel({
             <span className={styles.copyHint}>Incluye cargos e IVA</span>
           </div>
         )}
-        {deadline && (
-          <div className={styles.copyField}>
-            <span className={styles.copyLabel}>Fecha límite</span>
-            <div className={styles.copyRow}>
-              <strong className={styles.amount}>{deadline}</strong>
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* Los datos para pagar primero; el tiempo y la fecha límite, una sola vez, debajo. */}
+      {expiresAt && (
+        <HoldCountdown
+          expiresAt={expiresAt}
+          variant="payment"
+          // Media hora de aviso: en una ventana de 12-24 h, avisar a los dos
+          // minutos no le sirve a nadie.
+          warnSeconds={30 * 60}
+          showDeadline
+          onExpire={onExpire}
+          label="Te quedan"
+          hint="Tus lugares siguen apartados hasta entonces"
+          expiredHint="La referencia venció y los lugares volvieron a la venta. Si ya pagaste, escríbenos con tu referencia para revisarlo."
+        />
+      )}
     </section>
   );
 }

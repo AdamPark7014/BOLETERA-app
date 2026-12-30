@@ -46,7 +46,7 @@ export function ConfirmEmailNotice({
           />
         </div>
       ) : (
-        <button type="button" className={v.btnInk} onClick={() => setOpen(true)}>
+        <button type="button" className={v.btnLinea} onClick={() => setOpen(true)}>
           Mandarme el código
         </button>
       )}

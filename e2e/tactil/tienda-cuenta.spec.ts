@@ -6,7 +6,16 @@
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
-import { ADMIN_URL, API_URL, EXIGIR, WEB_URL, detalleDeEvento, sesionPanel } from './entorno';
+import { elegirUnAsiento, abrirFicha, esperarPlano, tocarElegirEnElPlano } from './plano';
+import {
+  ADMIN_URL,
+  API_URL,
+  EXIGIR,
+  SLUG_CON_RENDER,
+  WEB_URL,
+  detalleDeEvento,
+  sesionPanel,
+} from './entorno';
 
 type Sesion = { accessToken: string; user: Record<string, unknown> };
 type Apartado = { holds: { id: string }[]; expiresAt: string };
@@ -275,6 +284,9 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
     expiresAt: apartado.expiresAt,
   });
 
+  const vencido = new URLSearchParams(pago);
+  vencido.set('expiresAt', new Date(Date.now() - 60_000).toISOString());
+
   const rutas: [string, string, Sesion][] = [
     ['carrito', 'cart', compradora],
     ['pago', `checkout?${pago}`, compradora],
@@ -292,6 +304,16 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
     ['calendario', 'calendario', compradora],
     ['eliminar-cuenta', 'eliminar-cuenta', compradora],
     ['olvide', 'login/forgot', vendedora],
+    ['cuenta-pasados', 'cuenta?tab=pasados', compradora],
+    ['cuenta-ventas', 'cuenta?tab=ventas', vendedora],
+    ['cuenta-membresia', 'cuenta?tab=membresia', compradora],
+    ['cuenta-datos', 'cuenta?tab=datos', compradora],
+    ['cuenta-transferir', 'cuenta?tab=transferir', compradora],
+    ['pago-vencido', `checkout?${vencido}`, compradora],
+    ['pedido-ajeno', `orders/${deVendedora}`, compradora],
+    ['pedido-sin-existir', 'orders/ORD-0000-0000-0000', compradora],
+    ['evento-sin-existir', 'events/no-existe-este-evento', compradora],
+    ['carrito-vacio', 'cart', compradora],
   ];
   await page.goto(`${WEB_URL}/ayuda`);
   for (const [ancho, alto] of [
@@ -305,8 +327,31 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
       await page.evaluate((v) => {
         for (const [k, valor] of Object.entries(v)) localStorage.setItem(k, valor);
       }, guardado(quien));
+      if (nombre === 'carrito-vacio')
+        await page.evaluate(() => localStorage.removeItem('boletera-cart'));
       await page.goto(`${WEB_URL}/${ruta}`);
       await page.waitForTimeout(3000);
+      // Se recorre entera antes de la foto: lo que carga al acercarse no debe salir en blanco.
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.body.scrollHeight; y += 400) {
+          window.scrollTo(0, y);
+          await new Promise((listo) => setTimeout(listo, 60));
+        }
+        window.scrollTo(0, 0);
+      });
+      // Lo importante de cada paso se ve al abrir, sin bajar.
+      const [aLaVista] = {
+        carrito: [page.getByRole('button', { name: 'Continuar al pago' })],
+        pago: [page.getByRole('button', { name: /^Pagar/ })],
+        pedido: [page.getByAltText(/^Código QR/).first()],
+        'pedido-por-pagar': [page.getByText('CLABE', { exact: true }).first()],
+        'pedido-pago': [page.getByText('CLABE', { exact: true }).first()],
+      }[nombre] ?? [null];
+      if (aLaVista) {
+        const caja = await aLaVista.boundingBox();
+        const fin = nombre === 'pedido' && ancho === 844 ? caja?.y : caja && caja.y + caja.height;
+        expect.soft(fin ?? 9999, `${nombre} a ${ancho}: se ve sin bajar`).toBeLessThanOrEqual(alto);
+      }
       const r = await page.evaluate(revisar);
       // La foto del evento tiene que estar siempre: a veces se quedaba sin pedir y la tarjeta salía vacía.
       if (ruta === 'cuenta')
@@ -325,5 +370,25 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
         ),
       });
     }
+  }
+
+  // El plano con un asiento elegido, que es como se ve al comprar.
+  for (const [ancho, alto] of [
+    [390, 844],
+    [820, 1180],
+  ] as const) {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await abrirFicha(page, `${WEB_URL}/events/${SLUG_CON_RENDER}`);
+    await tocarElegirEnElPlano(page);
+    await esperarPlano(page);
+    await elegirUnAsiento(page);
+    await page.waitForTimeout(1500);
+    await page.screenshot({
+      path: join(
+        process.env.TACTIL_SALIDA || 'capturas',
+        'tienda-publicada',
+        `cuenta-asientos-${ancho}.png`
+      ),
+    });
   }
 });

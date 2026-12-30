@@ -12,7 +12,7 @@ import { tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
 import t from '@/components/tienda/tienda.module.scss';
 import { useTenantBrand } from '@/components/TenantBrand';
 import { OrderQrCards } from '@/components/OrderQrCards';
-import { PasosCompra } from '@/components/PasosCompra';
+import { CabeceraCompra } from '@/components/CabeceraCompra';
 import { SimulateDemoPaymentButton } from '@/components/SimulateDemoPaymentButton';
 import { fetchOrderResource, orderPath, resolveOrderAccessToken } from '@/lib/order-access';
 import { ordenMuerta, soltarIntentoDeOrden } from '@/lib/checkout-attempt';
@@ -392,13 +392,6 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                 icono: 'reloj',
               };
   const vigente = completed && !eventCancelled;
-  const kicker = vigente
-    ? 'Compra terminada'
-    : eventCancelled
-      ? 'Evento cancelado'
-      : refunded || order.devolucion
-        ? 'Reembolso'
-        : 'Tu orden';
   const titulo = showDeferred ? 'Falta un paso' : vigente ? 'Tus boletos' : 'Tu orden';
   const volver = { href: '/cuenta', etiqueta: 'Ir a Mis boletos' };
 
@@ -420,85 +413,83 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
   return envoltura(
     <main id="contenido" tabIndex={-1} className={c.pagina}>
       <div className={`${t.envoltura} ${c.cab}`}>
-        <Link href={volver.href} className={`${t.ibtn} ${c.atras}`} aria-label={volver.etiqueta}>
-          <Icono nombre="atras" tam={22} />
-        </Link>
-        <p className={c.cabKick}>{kicker}</p>
-        <PasosCompra actual={showDeferred ? 2 : 3} className={c.pasos} />
-      </div>
-
-      <section className={t.envoltura} aria-labelledby="orden-titulo">
-        <div className={c.hero} data-pagada={vigente ? '' : undefined}>
-          <div className={c.heroArte}>
-            <ArteEvento
-              arte={arte}
-              variante="banner"
-              varianteTelefono="card"
-              respaldo={eventImage}
-              alt=""
-              prioridad
-              sizes="(max-width: 720px) 100vw, 760px"
-            />
-          </div>
-          <div className={c.heroTxt}>
-            <span className={c.estado} data-e={estado.clave}>
-              <Icono nombre={estado.icono} tam={16} />
-              {estado.texto}
-            </span>
-            <h1 id="orden-titulo" className={c.heroTit}>
-              <span>{titulo}</span>
-            </h1>
-            <p className={c.heroOrden}>
+        <CabeceraCompra
+          volver={volver}
+          titulo={titulo}
+          sub={
+            <>
               Orden <code>{order.publicId}</code>
               {ownEmail(order.buyerEmail) ? (
-                <span className={c.heroCorreo}>{order.buyerEmail}</span>
+                <span className={c.cabCorreo}> · {order.buyerEmail}</span>
               ) : null}
-            </p>
-            {order.devolucion ? (
-              <p className={c.heroOrden}>
-                {fraseDevolucion(
-                  formatMoney(order.devolucion.monto, order.devolucion.moneda),
-                  formatPolicyDate(new Date(order.devolucion.fecha))
-                )}
-              </p>
-            ) : null}
-            {order.event ? (
-              <>
-                <p className={c.heroEvento}>{order.event.title}</p>
-                <ul className={c.heroDatos}>
-                  {when ? (
+            </>
+          }
+          paso={showDeferred ? 2 : vigente ? 3 : undefined}
+        />
+      </div>
+
+      {/* Pagada o por pagar: directo al QR o a los datos para pagar; el evento va en el boleto o al lado. */}
+      {vigente || showDeferred ? null : (
+        <section className={t.envoltura} aria-labelledby="orden-titulo">
+          <div className={c.hero}>
+            <div className={c.heroArte}>
+              <ArteEvento
+                arte={arte}
+                variante="banner"
+                varianteTelefono="card"
+                respaldo={eventImage}
+                alt=""
+                prioridad
+                sizes="(max-width: 720px) 100vw, 760px"
+              />
+            </div>
+            <div className={c.heroTxt}>
+              <span className={c.estado} data-e={estado.clave}>
+                <Icono nombre={estado.icono} tam={16} />
+                {estado.texto}
+              </span>
+              <h2 id="orden-titulo" className={c.heroTit}>
+                <span>{order.event?.title ?? titulo}</span>
+              </h2>
+              {order.devolucion ? (
+                <p className={c.heroOrden}>
+                  {fraseDevolucion(
+                    formatMoney(order.devolucion.monto, order.devolucion.moneda),
+                    formatPolicyDate(new Date(order.devolucion.fecha))
+                  )}
+                </p>
+              ) : null}
+              {order.event ? (
+                <>
+                  <ul className={c.heroDatos}>
+                    {when ? (
+                      <li>
+                        <Icono nombre="calendario" tam={18} />
+                        {formatEventLong(when, zonaDelEvento(order.event))}
+                        {notaDeHora(order.event) ? ` · ${notaDeHora(order.event)}` : ''}
+                      </li>
+                    ) : null}
+                    {order.event.venue ? (
+                      <li>
+                        <Icono nombre="lugar" tam={18} />
+                        {order.event.venue.name}
+                        {cityIfNew(order.event.venue.name, order.event.venue.city)
+                          ? ` · ${order.event.venue.city}`
+                          : ''}
+                      </li>
+                    ) : null}
                     <li>
-                      <Icono nombre="calendario" tam={18} />
-                      {formatEventLong(when, zonaDelEvento(order.event))}
-                      {notaDeHora(order.event) ? ` · ${notaDeHora(order.event)}` : ''}
+                      <Icono nombre="recibo" tam={18} />
+                      {completed ? 'Pagado' : refunded ? 'Reembolso' : 'Total'} ·{' '}
+                      {formatMoney(order.totalAmount, order.currency)}
                     </li>
-                  ) : null}
-                  {order.event.venue ? (
-                    <li>
-                      <Icono nombre="lugar" tam={18} />
-                      {order.event.venue.name}
-                      {cityIfNew(order.event.venue.name, order.event.venue.city)
-                        ? ` · ${order.event.venue.city}`
-                        : ''}
-                    </li>
-                  ) : null}
-                  <li>
-                    <Icono nombre="recibo" tam={18} />
-                    {completed ? 'Pagado' : refunded ? 'Reembolso' : 'Total'} ·{' '}
-                    {formatMoney(order.totalAmount, order.currency)}
-                  </li>
-                </ul>
-                {order.event.slug ? (
-                  <Link href={`/events/${order.event.slug}`} className={c.heroLink}>
-                    Ver evento
-                    <Icono nombre="siguiente" tam={16} />
-                  </Link>
-                ) : null}
-              </>
-            ) : null}
+                  </ul>
+                </>
+              ) : null}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Lo excepcional va arriba: la cancelación y el dinero de vuelta. */}
       {eventCancelled || refunded || reembolso ? (
@@ -615,6 +606,29 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
         </div>
 
         <aside className={c.der} aria-label="Detalle de la orden">
+          {showDeferred && order.event ? (
+            <section className={c.tarjeta} aria-labelledby="compra-titulo">
+              <h2 id="compra-titulo">{order.event.title}</h2>
+              <ul className={c.compraDatos}>
+                {when ? (
+                  <li>
+                    <Icono nombre="calendario" tam={18} />
+                    {formatEventLong(when, zonaDelEvento(order.event))}
+                    {notaDeHora(order.event) ? ` · ${notaDeHora(order.event)}` : ''}
+                  </li>
+                ) : null}
+                {order.event.venue ? (
+                  <li>
+                    <Icono nombre="lugar" tam={18} />
+                    {order.event.venue.name}
+                    {cityIfNew(order.event.venue.name, order.event.venue.city)
+                      ? ` · ${order.event.venue.city}`
+                      : ''}
+                  </li>
+                ) : null}
+              </ul>
+            </section>
+          ) : null}
           <section className={c.tarjeta} aria-labelledby="acciones-titulo">
             <h2 id="acciones-titulo">Acciones</h2>
             {(refunded || eventCancelled) && completed ? (
@@ -663,6 +677,15 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                   <Icono nombre="chevron" tam={16} />
                 </Link>
               ) : null}
+              {order.event?.slug ? (
+                <Link href={`/events/${order.event.slug}`} className={c.filaAcc}>
+                  <i className={c.ib}>
+                    <Icono nombre="ojo" tam={22} />
+                  </i>
+                  <span>Ver evento</span>
+                  <Icono nombre="chevron" tam={16} />
+                </Link>
+              ) : null}
               <Link href="/cuenta" className={c.filaAcc}>
                 <i className={c.ib}>
                   <Icono nombre="boleto" tam={22} />
@@ -686,7 +709,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                   <dd>{formatMoney(order.fees ?? 0, order.currency)}</dd>
                 </div>
                 <div>
-                  <dt>IVA</dt>
+                  <dt>IVA del cargo</dt>
                   <dd>{formatMoney(order.taxAmount ?? 0, order.currency)}</dd>
                 </div>
                 {Number(order.discountAmount ?? 0) > 0 && (

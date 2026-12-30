@@ -79,7 +79,7 @@ export default async function CiudadPage({ params }: { params: Promise<{ city: s
         <Crumbs
           lead
           items={[
-            { label: 'Cartelera', href: '/' },
+            { label: 'Inicio', href: '/' },
             { label: 'Ciudades', href: '/ciudades' },
             { label: city },
           ]}

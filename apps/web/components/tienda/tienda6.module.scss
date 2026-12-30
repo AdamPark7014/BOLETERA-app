@@ -366,6 +366,17 @@
   }
 }
 
+:global(html:not([data-tienda='grande'])) .oro {
+  // Un solo dorado en los botones principales: el mismo crema del pago y de la cuenta.
+  background: linear-gradient(180deg, #eadbc0, #d8c3a3);
+  color: #0b0b0d;
+  box-shadow: 0 16px 30px -18px rgb(216 195 163 / 70%);
+
+  &:hover {
+    background: #eadbc0;
+  }
+}
+
 .gr {
   height: 56px;
   padding: 0 28px;
@@ -377,7 +388,8 @@
   position: relative;
   background: var(--t-stage);
   color: #f4f2ee;
-  overflow: hidden;
+  // `clip` y no `hidden`: al pasar el foco, `hidden` se podía recorrer por dentro y cortaba la tarjeta arriba.
+  overflow: clip;
   isolation: isolate;
 
   &::before {
@@ -1248,7 +1260,8 @@
   position: relative;
   background: var(--t-stage);
   color: #f4f2ee;
-  overflow: hidden;
+  // `clip` y no `hidden`: al pasar el foco, `hidden` se podía recorrer por dentro y cortaba la tarjeta arriba.
+  overflow: clip;
   isolation: isolate;
   font-family: var(--bt-f-geist, system-ui), system-ui, sans-serif;
 

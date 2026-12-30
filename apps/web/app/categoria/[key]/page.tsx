@@ -108,7 +108,7 @@ export default async function CategoriaPage({ params }: { params: Promise<{ key:
       />
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={`${homeStyles.wrap} ${hub.listMain}`}>
-        <Crumbs lead items={[{ label: 'Cartelera', href: '/' }, { label: label }]} />
+        <Crumbs lead items={[{ label: 'Inicio', href: '/' }, { label: label }]} />
         <EventGrid
           events={events}
           failed={failed}

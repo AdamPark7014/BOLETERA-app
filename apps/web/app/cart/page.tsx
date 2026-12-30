@@ -23,7 +23,7 @@ import { withoutNote } from '@/lib/zone-family';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { fetchCartPricing, formatMoney, type CartPricing } from '@/lib/pricing';
 import { IconoModulo } from '@/components/tienda/IconoModulo';
-import { PasosCompra } from '@/components/PasosCompra';
+import { CabeceraCompra, RelojCompra } from '@/components/CabeceraCompra';
 import styles from './cart.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -227,13 +227,8 @@ export default function CartPage() {
   const priced = active.filter((i) => pricingByEvent[i.eventId]);
   const allPriced = priced.length === active.length && active.length > 0;
   const grandTotal = priced.reduce((s, i) => s + Number(pricingByEvent[i.eventId].total || 0), 0);
-  const grandExtras = priced.reduce(
-    (s, i) =>
-      s +
-      Number(pricingByEvent[i.eventId].fees || 0) +
-      Number(pricingByEvent[i.eventId].taxes || 0),
-    0
-  );
+  const grandFees = priced.reduce((s, i) => s + Number(pricingByEvent[i.eventId].fees || 0), 0);
+  const grandTaxes = priced.reduce((s, i) => s + Number(pricingByEvent[i.eventId].taxes || 0), 0);
 
   return (
     <>
@@ -245,11 +240,20 @@ export default function CartPage() {
         data-vacio={items.length ? undefined : ''}
         data-uno={active.length === 1 ? '' : undefined}
       >
-        <PasosCompra actual={1} className={styles.steps} />
-
-        <header className={styles.hero}>
-          <h1>Tu apartado</h1>
-        </header>
+        {/* Sin boletos no hay pasos que contar. */}
+        <CabeceraCompra
+          titulo="Tu apartado"
+          paso={active.length ? 1 : undefined}
+          volver={
+            active.length === 1 && active[0]!.slug
+              ? { href: `/events/${active[0]!.slug}`, etiqueta: 'Volver al evento' }
+              : { href: '/', etiqueta: 'Volver a la cartelera' }
+          }
+        >
+          {active.length === 1 ? (
+            <RelojCompra segundos={soonest} etiqueta="Tiempo que queda de tu apartado" />
+          ) : null}
+        </CabeceraCompra>
 
         {!items.length ? (
           <>
@@ -323,7 +327,7 @@ export default function CartPage() {
                         </div>
 
                         <dl className={styles.facts}>
-                          <div>
+                          <div className={styles.factBoletos}>
                             <dt>Boletos</dt>
                             <dd>
                               {item.seatCount} asiento{item.seatCount === 1 ? '' : 's'}
@@ -509,10 +513,16 @@ export default function CartPage() {
                       </strong>
                     </li>
                   ) : null}
-                  {allPriced && grandExtras > 0 && (
+                  {allPriced && grandFees > 0 && (
                     <li>
-                      <span>Cargo por servicio + IVA</span>
-                      <strong>{formatMoney(grandExtras, currency)}</strong>
+                      <span>Cargo por servicio</span>
+                      <strong>{formatMoney(grandFees, currency)}</strong>
+                    </li>
+                  )}
+                  {allPriced && grandTaxes > 0 && (
+                    <li>
+                      <span>IVA del cargo</span>
+                      <strong>{formatMoney(grandTaxes, currency)}</strong>
                     </li>
                   )}
                   {allPriced ? (
@@ -540,6 +550,7 @@ export default function CartPage() {
                   <TicketButton
                     type="button"
                     fullWidth
+                    className={styles.continuar}
                     onClick={() => goCheckout(router, active[0])}
                   >
                     Continuar al pago
@@ -568,6 +579,18 @@ export default function CartPage() {
             </aside>
           </div>
         )}
+        {/* Teléfono y tableta: el total y seguir, siempre a la mano. */}
+        {active.length === 1 ? (
+          <div className={styles.barra}>
+            <span>
+              <small>{allPriced ? 'Total a pagar' : 'Precio de los boletos'}</small>
+              <strong>{formatMoney(allPriced ? grandTotal : listSubtotal, currency)}</strong>
+            </span>
+            <TicketButton type="button" onClick={() => goCheckout(router, active[0])}>
+              Continuar al pago
+            </TicketButton>
+          </div>
+        ) : null}
       </main>
     </>
   );

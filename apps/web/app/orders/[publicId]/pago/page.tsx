@@ -19,6 +19,7 @@ import { ordenMuerta, soltarIntentoDeOrden } from '@/lib/checkout-attempt';
 import { DeferredPaymentPanel } from '../DeferredPaymentPanel';
 import { EmbeddedPaymentPanel, embeddablePaymentUrl } from '../EmbeddedPaymentPanel';
 import { OrderAccessGate } from '../OrderAccessGate';
+import { CabeceraCompra } from '@/components/CabeceraCompra';
 import { PasosCompra } from '@/components/PasosCompra';
 import styles from '../order.module.scss';
 
@@ -388,15 +389,17 @@ function PagoContent() {
       <>
         <SiteHeader />
         <TiendaRaiz tono={TONO_PAGO} className={styles.shell}>
-          <main className={styles.page}>
-            <PasosCompra actual={2} />
-
-            <header className={styles.hero}>
-              <h1>Falta un paso</h1>
-              <p className={styles.sub}>
-                Orden <code>{publicId}</code>
-              </p>
-            </header>
+          <main id="contenido" tabIndex={-1} className={`${styles.page} ${styles.angosta}`}>
+            <CabeceraCompra
+              volver={{ href: orderPath(publicId, token), etiqueta: 'Volver a tu orden' }}
+              titulo="Falta un paso"
+              sub={
+                <>
+                  Orden <code>{publicId}</code>
+                </>
+              }
+              paso={2}
+            />
 
             <DeferredPaymentPanel
               method={method as 'SPEI' | 'OXXO'}
