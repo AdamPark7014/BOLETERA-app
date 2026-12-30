@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 15:58 UTC · claude-code (hilo de recintos) · Octava medición de la tienda (main sin publicar): 0 graves
+
+- **Sobre `5817af17`, 13 páginas en 11 tamaños:** 0 graves y 6 menores de diseño: los cuatro de siempre (nombre grande de la portada y foto de prueba de 1920 px) y dos nuevos: las fichas de «Explorar» no cambian al pasar el mouse y el subtítulo de Puntos de venta suena a plantilla. Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_0937\`. Aparte, 53 avisos de navegación y compra sobre la copia, que no abre otras páginas.
+- **A ojo, un revisor nuevo a 390, 820, 844 y 1366:** ni bloqueos ni graves; siete detalles menores enviados al hilo de diseño. El más visible, la gira sola sin marco a 1366.
+- **Comprobado:** el letrero «Escenario» del plano ya usa la letra del sitio.
+- **Espera a Adam:** nombre grande del evento en la portada; si toda la tienda va oscura.
+- **Sin publicar.** **Paridad:** no aplica (solo medición). **Referencias:** ninguna aplica.
+
 ## 30-12-2026 15:54 UTC · claude-code (hilo de la app móvil) · Sala del promotor y Puerta sin puntos colgados
 
 - **Qué cambió:** con letra grande en iPhone, los renglones de varios datos ya parten por dato y no dejan un «·» suelto:
