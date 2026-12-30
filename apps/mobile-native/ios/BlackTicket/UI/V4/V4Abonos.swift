@@ -248,7 +248,7 @@ struct V4AbonoEventoFila: View {
                     .foregroundStyle(c.tx)
                     .fixedSize(horizontal: false, vertical: true)
                 if evento.empieza != nil {
-                    Text(Formato.fechaEvento(evento.empieza))
+                    Text(Formato.fechaEvento(evento.empieza).conInicialMayuscula)
                         .font(V4Rol.cuerpo.font)
                         .foregroundStyle(c.tx2)
                 }
@@ -648,7 +648,7 @@ struct V4AbonoImporte: View {
                     Rectangle().fill(c.line).frame(height: 1)
                     fila("Forma de pago", Abonos.etiquetaMetodo(compra.metodo), c)
                     if let vence = compra.venceEn {
-                        fila("Paga antes de", Formato.fechaEvento(vence), c)
+                        fila("Paga antes de", Formato.fechaEvento(vence).conInicialMayuscula, c)
                     }
                     if let clabe = compra.clabe {
                         V4PagoCampoCopiable(titulo: "CLABE", valor: clabe)

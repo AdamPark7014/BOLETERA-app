@@ -55,7 +55,7 @@ enum V4BoletosLogica {
     static func etiquetaAccesible(_ cartera: Wallet, chip: V4ChipDeEvento?) -> String {
         var partes: [String] = [cartera.event.title]
         if Formato.fecha(cartera.event.startsAt) != nil {
-            partes.append(Formato.fechaHoraDelEvento(cartera.event.startsAt, zonaId: cartera.event.timezone))
+            partes.append(Formato.fechaHoraDelEvento(cartera.event.startsAt, zonaId: cartera.event.timezone).conInicialMayuscula)
         }
         if let recinto = cartera.event.venue, !recinto.isEmpty { partes.append(recinto) }
         if let chip { partes.append(chip.texto) }
@@ -248,7 +248,7 @@ struct V4TarjetaBoletos: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if Formato.fecha(cartera.event.startsAt) != nil {
                     // En la hora del recinto; con «hora de Cancún» detrás cabe en dos renglones, no se corta.
-                    Text(Formato.fechaHoraDelEvento(cartera.event.startsAt, zonaId: cartera.event.timezone))
+                    Text(Formato.fechaHoraDelEvento(cartera.event.startsAt, zonaId: cartera.event.timezone).conInicialMayuscula)
                         .font(V4Rol.cuerpo.font)
                         .foregroundStyle(c.tx2)
                         .lineLimit(letraGrande ? nil : (Formato.notaDeZona(id: cartera.event.timezone) == nil ? 1 : 2))

@@ -76,3 +76,11 @@ extension Formato {
         return base + " · " + nota
     }
 }
+
+extension String {
+    /// «Vie 1 ene · 20:00»: la fecha que abre renglón empieza con mayúscula; a media frase se deja como viene.
+    var conInicialMayuscula: String {
+        guard let primera = first else { return self }
+        return String(primera).uppercased(with: Formato.idioma) + String(dropFirst())
+    }
+}

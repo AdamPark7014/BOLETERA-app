@@ -41,6 +41,17 @@ extension CapturasUITests {
         sinLugaresJuntosDeLaFicha()
     }
 
+    /// La barra fija de compra tapa lo que queda detrás: el toque caía en «Comprar» y abría el pago. Se sube hasta que asome arriba de ella.
+    private func sacarDeLaBarraDeCompra(_ elemento: XCUIElement) {
+        let apartar = porId("ficha.apartar")
+        for _ in 0..<4 {
+            // 70 pt: el renglón «1 boleto · zona» y el margen de la barra, encima del botón.
+            guard apartar.exists, elemento.exists, elemento.frame.maxY > apartar.frame.minY - 70 else { return }
+            deslizarArriba(0.18)
+            pausa(0.6)
+        }
+    }
+
     // MARK: 1 y 2. Necesito un lugar accesible
 
     private func lugarAccesibleDeLaFicha() {
@@ -51,6 +62,7 @@ extension CapturasUITests {
             return
         }
         capturar("lugar-accesible-boton", nota: "«Necesito un lugar accesible» a la vista en «Tus boletos», fuera de «Más opciones»")
+        sacarDeLaBarraDeCompra(boton)
         guard tocar(boton) else { return }
         let filtro = porId("lista-lugares.solo-accesibles")
         guard buscar([filtro], timeout: 12) != nil else {
@@ -92,6 +104,7 @@ extension CapturasUITests {
             volcar("sin-contador-de-boletos")
             return
         }
+        sacarDeLaBarraDeCompra(mas)
         mas.tap()
         pausa(0.8)
         let mejor = porId("ficha.mejorLugar")

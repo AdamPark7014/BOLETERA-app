@@ -1,4 +1,5 @@
 # RELEVO
+> **30-12 01:51 UTC · app móvil:** fechas del comprador parejas en iPhone y tres pasos de captura corregidos. Faltan capturas de iPhone: letra grande (52649130453) y comprador (plano por zonas, lugar accesible, sin juntos).
 > **29-12 19:00 México (recintos):** encimes del plano corregidos en `535d58c4`, sin publicar; el hilo de diseño decide en qué publicación entra. Cargador de Explanada, Tlaxcala y Apizaco listo, sin correr.
 > **30-12 00:46 UTC · app móvil:** letra grande de iPhone corregida (evento, Perfil, abonos, Inicio) y zonas sin butaca sin la pregunta de asientos en Android. Faltan capturas de esto y revisar el plano por zonas en iPhone (52641508509).
 > **29-12 18:34 México (recintos):** en main, sin publicar: los recintos sin butacas numeradas ya enseñan plano y 3D (antes solo la lista de zonas), «VIP» ya no elige «Gran VIP», y cielo abierto en teléfono. Producto hasta `1f81f9da`. Sigue: publicar y cargar Explanada. Detalle en BITACORA.md.

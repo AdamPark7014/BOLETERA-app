@@ -117,7 +117,7 @@ struct V4ReventaAnuncio: View {
                                 .v4Lineas(2)
                                 .fixedSize(horizontal: false, vertical: true)
                             if Formato.fecha(anuncio.empiezaEn) != nil {
-                                linea(glifo: "calendar-dots", texto: Formato.fechaHoraDelEvento(anuncio.empiezaEn, zonaId: anuncio.zonaHorariaId), c)
+                                linea(glifo: "calendar-dots", texto: Formato.fechaHoraDelEvento(anuncio.empiezaEn, zonaId: anuncio.zonaHorariaId).conInicialMayuscula, c)
                             }
                             if let lugar = anuncio.lugar, !lugar.isEmpty {
                                 linea(glifo: "map-pin", texto: lugar, c)
@@ -218,7 +218,7 @@ struct V4ReventaVendible: View {
                             .v4Lineas(2)
                             .fixedSize(horizontal: false, vertical: true)
                         if Formato.fecha(vendible.empiezaEn) != nil {
-                            Text(Formato.fechaHoraDelEvento(vendible.empiezaEn, zonaId: vendible.zonaHorariaId))
+                            Text(Formato.fechaHoraDelEvento(vendible.empiezaEn, zonaId: vendible.zonaHorariaId).conInicialMayuscula)
                                 .font(V4Rol.cuerpo.font)
                                 .foregroundStyle(c.tx2)
                         }
@@ -301,7 +301,7 @@ struct V4ReventaVenta: View {
                             .v4Lineas(2)
                             .fixedSize(horizontal: false, vertical: true)
                         if Formato.fecha(venta.empiezaEn) != nil {
-                            Text(Formato.fechaHoraDelEvento(venta.empiezaEn, zonaId: venta.zonaHorariaId))
+                            Text(Formato.fechaHoraDelEvento(venta.empiezaEn, zonaId: venta.zonaHorariaId).conInicialMayuscula)
                                 .font(V4Rol.cuerpo.font)
                                 .foregroundStyle(c.tx2)
                         }

@@ -299,7 +299,7 @@ struct V4RecintoRenglonEvento: View {
     }
 
     private var cuando: String {
-        evento.fechasTotal > 1 ? "\(evento.fechasTotal) fechas" : V4TaqFormato.fechaHoraDelEvento(evento.startsAt, zonaId: evento.timezone)
+        evento.fechasTotal > 1 ? "\(evento.fechasTotal) fechas" : CompradorLogica.diaYHoraDelEvento(evento.startsAt, zonaId: evento.timezone)
     }
 
     var body: some View {

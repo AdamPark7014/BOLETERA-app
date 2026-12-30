@@ -34,7 +34,7 @@ enum V4TransferenciasLogica {
     /// Evento y lugar en una línea: «sáb 27 feb · 21:00 · Platea baja».
     static func detalle(inicio: String?, zona: String?, zonaHorariaId: String? = nil) -> String {
         var partes: [String] = []
-        if inicio != nil { partes.append(Formato.fechaHoraDelEvento(inicio, zonaId: zonaHorariaId)) }
+        if inicio != nil { partes.append(Formato.fechaHoraDelEvento(inicio, zonaId: zonaHorariaId).conInicialMayuscula) }
         if let zona, !zona.isEmpty { partes.append(zona) }
         return partes.joined(separator: " · ")
     }

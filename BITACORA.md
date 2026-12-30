@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 01:51 UTC · claude-code (hilo de la app móvil) · Fechas parejas en iPhone y pasos de captura
+
+- **Visto en capturas de iPhone (52641508509, comprador):** en unas pantallas la fecha salía «vie 1 ene», en otras «Vie 1 ene» y en la página del recinto «lun 18 de ene».
+- **Arreglo:** recinto, abonos, boletos, reventa, transferencias, lista de espera y Pago escriben «Vie 1 ene · 20:00», como Android (`conInicialMayuscula` en `FormatoZonaEvento.swift`).
+- **Capturas que faltaron, por la prueba y no por la app:** el plano por zonas se buscaba en la ficha y vive en el mapa completo; «Necesito un lugar accesible» y «Un boleto más» quedaban detrás de la barra de compra y el toque caía en «Comprar». Los tres pasos corregidos; falta verlos correr.
+- **Verificación:** compila y pasa pruebas en iOS (52651218006).
+- **Paridad:** iOS hecho · Android ya estaba así · web y API no aplican.
+
 ## 29-12-2026, 19:00 (México) · claude-code (recintos reales) · Encimes del plano en laptop y tableta
 
 - **Encimes corregidos (`535d58c4`, pedido del coordinador):** de 761 a 1600 px la lista de precios se oculta al elegir lugar (tapaba el recinto); en tableta el recinto ya no parte la fecha en dos renglones sobre los niveles; de 1101 a 1300 px el plano deja margen a la lista y al nombre del evento.

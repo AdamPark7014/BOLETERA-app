@@ -8,13 +8,15 @@ extension CapturasUITests {
     /// «Rodeo de Prueba» (solo semilla de CI): el plano de un recinto por zonas, entero y acercado.
     func planoPorZonas() {
         capturar("rodeo-ficha")
-        let plano = app.buttons["Plano"]
-        if desplazarHasta(plano, maximo: 6), plano.tocable {
-            plano.tap()
+        // En la ficha el plano es una miniatura que abre el mapa completo: ahí es donde se ve y se acerca.
+        guard abrirMapaCompleto(con: porId("comprar-elige-zona"), nombre: "rodeo-plano") else { return }
+        defer { salirDelMapaCompleto() }
+        let plano = botonPorEtiqueta("Plano")
+        if plano.exists, plano.tocable {
+            tocarVisible(plano)
             pausa(1.5)
         }
-        _ = desplazarHasta(elementoDelMapa(), maximo: 8)
-        guard let mapa = esperarMapaListo(timeout: 30), llevarMapaAVista(mapa) else {
+        guard elementoDelMapa().waitForExistence(timeout: 30) else {
             omitir("rodeo-plano: el plano no quedó a la vista")
             volcar("sin-plano-rodeo")
             return
