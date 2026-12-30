@@ -43,7 +43,8 @@
   }
 
   /* El primero arranca en la orilla del título; centrado en sus 44 px quedaba 6 px corrido. */
-  > a:first-child {
+  > a:first-child,
+  > span:first-child > a {
     justify-content: flex-start;
   }
 
