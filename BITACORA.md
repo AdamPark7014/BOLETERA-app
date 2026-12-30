@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 16:54 UTC · claude-code (hilo de recintos) · Novena medición de la tienda (main sin publicar): solo quedan decisiones de Adam
+
+- **Sobre `70316545`, 13 páginas en 11 tamaños:** 0 graves y 4 menores de diseño: nombre del evento en la portada (tres tamaños) y foto de portada de 1920 px. Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_1034\`. Aparte, 53 avisos de navegación y compra sobre la copia, que no abre otras páginas: eso se comprueba en vivo.
+- **A ojo (390, 820, 844 y 1366):** sin nada que corregir. En esta ronda no hubo revisor independiente.
+- **Foto de portada:** no se arregla con código. Casi todos los carteles guardados en el servidor miden 900x1200 o 1800x750; hacen falta originales más grandes.
+- **Cómo se mide sin publicar:** `tactil.yml` con proyecto `espejo` guarda las páginas de main y el capataz las mide en la laptop, sin levantar la tienda.
+- **Espera a Adam:** aprobar el nombre grande de la portada; si toda la tienda va oscura; su sí para publicar; entrar al panel y a la caja en vivo para medirlos.
+- **Sin publicar.** **Paridad:** no aplica (solo medición). **Referencias:** ninguna aplica.
+
 ## 30-12-2026 16:22 UTC · claude-code (hilo de diseño) · Octava medición del capataz: ocho detalles menores, corregidos
 
 - **Origen:** la octava medición dejó 0 graves y detalles menores. Va en `4936c2bc`.
