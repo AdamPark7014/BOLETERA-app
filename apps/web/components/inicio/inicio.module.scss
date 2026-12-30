@@ -68,21 +68,22 @@
   font-variant-numeric: tabular-nums;
 
   // Las reglas base van en `:where()` (especificidad 0): cualquier clase de los componentes las gana sin pelear.
-  :where(*, *::before, *::after) {
+  // `.root` también va dentro de `:where()`: si no, empata con una clase suelta y en Entrar «Créala» quedaba tapado.
+  :where(&) :where(*, *::before, *::after) {
     box-sizing: border-box;
   }
 
-  :where(img) {
+  :where(&) :where(img) {
     display: block;
     max-width: 100%;
   }
 
-  :where(a) {
+  :where(&) :where(a) {
     color: inherit;
     text-decoration: none;
   }
 
-  :where(button) {
+  :where(&) :where(button) {
     font: inherit;
     color: inherit;
     background: none;
@@ -91,21 +92,21 @@
     cursor: pointer;
   }
 
-  :where(h1, h2, h3, h4, p, ul, figure) {
+  :where(&) :where(h1, h2, h3, h4, p, ul, figure) {
     margin: 0;
     padding: 0;
   }
 
-  :where(ul) {
+  :where(&) :where(ul) {
     list-style: none;
   }
 
   // Ningún título deja una palabra sola en el último renglón.
-  :where(h1, h2, h3, h4) {
+  :where(&) :where(h1, h2, h3, h4) {
     text-wrap: balance;
   }
 
-  :where(:focus-visible) {
+  :where(&) :where(:focus-visible) {
     outline: 2px solid var(--bt-champ);
     outline-offset: 3px;
     border-radius: 6px;

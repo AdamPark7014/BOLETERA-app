@@ -20,6 +20,18 @@
   font: var(--body);
   font-weight: 600;
   cursor: pointer;
+  transition: opacity 0.15s;
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      opacity: 0.86;
+    }
+  }
+
+  &:active:not(:disabled) {
+    opacity: 0.72;
+    transform: scale(0.98);
+  }
 
   &:disabled {
     opacity: 0.6;

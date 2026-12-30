@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 08:33 UTC · claude-code (hilo de recintos) · Revisión de la tienda publicada: Entrar arreglado; aún no llega a 10
+
+- **Capataz sobre `79997cc4` en vivo:** 13 páginas en 11 tamaños, solo lectura, y otra ronda en 4 tamaños. No llega a 10: 2 bloqueos, 24 graves, 12 menores. Informes en `C:\dev\datos\capataz\black-ticket-en-vivo\` (2026-12-30_0152 y 0218).
+- **Bloqueo real, arreglado en main:** en Entrar, «Créala» quedaba tapado por «Ayuda, términos y privacidad» en todos los tamaños. Causa: el reinicio de `inicio.module.scss` (`.root :where(...)`) empataba con las clases sueltas; ahora `.root` va dentro de `:where()`, como en `tienda.module.scss`. Comparado antes y después sobre la tienda publicada: cambia Entrar; portada, buscar, evento y carrito quedan iguales. En /checkout la foto del teléfono se tomó mientras cargaba: sin comparar.
+- **El otro bloqueo («no se puede pasar al pago») no se puede juzgar en solo lectura:** la revisión no aparta boletos.
+- **También en main:** «Seguir» responde al tocarlo y las migas de recintos miden 44 px.
+- **Plano 2D y 3D en la página actual del recinto:** visto en capturas de WebKit a 390, 820 y 1536 (corrida 52707191738, en verde).
+- **Panel, a ojo:** se mezclan pantallas claras y oscuras (Bitácora, Calendario, Organización, Precios y Reembolsos siguen oscuras).
+- **Sin publicar.** **Paridad:** web hecho; API, Android e iOS no aplica. **Referencias:** ninguna aplica.
+
 ## 30-12-2026 07:55 UTC · claude-code (hilo de la app móvil) · Detalles del comprador y de Promotores; letra grande revisada
 
 - **Pedido:** Adam (30-12, 06:53 UTC): «Si continúa».
