@@ -1,4 +1,5 @@
 # RELEVO
+> **30-12 05:58 UTC · claude-code (diseño):** en main, sin publicar: las zonas de pie nacen con su cupo y publicar genera sus boletos (`92fabd12`; sin migraciones; 2,367 pruebas del API y 43 contra Postgres). En producción no hay eventos afectados. No crear en vivo un evento con zonas de pie hasta publicarlo.
 > **29-12 22:58 México (recintos):** en main, sin publicar: el 3D usa los colores, muros, telón y cielo del recinto real (`venue.look`), también en teléfono. 33 aspectos listos en `recintos-reales-2026-12-28/aspectos.json`, sin cargar: falta el sí de Adam. Detalle en BITACORA.md.
 > **30-12-2026 04:33 UTC (caja):** en main, sin publicar: la puerta de la taquilla web dice puerta y persona por su nombre en «ya entró».
 > **30-12 04:44 UTC · app móvil:** página del recinto con su plano 2D y 3D sin funciones, señal de carga del 3D y aviso de fallas, en Android e iPhone. Sigue: capturas del recinto y de «Crear evento». Al subir a tiendas, declarar datos de fallos.

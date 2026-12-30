@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 05:58 UTC · claude-code (hilo de diseño) · Las zonas de pie ya nacen con su cupo
+
+- **Origen:** la encontró el hilo de la app móvil al crear un evento con precio por zona: Foro Central enseñaba 194 lugares al revisar y 154 al crear.
+- **Qué pasaba:** al crear el evento solo se contaban butacas, así que una zona de pie nacía con 0 lugares. Publicar tampoco generaba sus boletos (se confirmó en el código): esa zona habría salido agotada. Un recinto solo de pie no se podía publicar.
+- **Arreglo (`92fabd12`):** una sola cuenta de aforo (`apps/api/src/common/aforo-del-plano.ts`: butacas más cupo de pie) para crear, igualar el cupo, cambiar de recinto y revisar antes de publicar. Publicar genera los boletos generales que falten hasta el cupo; volver a publicar no duplica. Una zona de pie sin cupo se avisa y no se crea en 0. El panel web enseña el mismo aforo al crear.
+- **Efecto a saber:** si un evento ya publicado tiene menos boletos de pie que el cupo de su plano, volver a publicarlo crea los que falten.
+- **Producción (solo lectura):** ningún evento afectado. Los dos eventos a la venta no tienen zonas de pie, no hay ofertas en 0 y ninguno se creó desde el panel. Hay 16 recintos con zonas de pie, todos con cupo escrito.
+- **Verificado:** 2,367 pruebas del API y 43 contra Postgres (corrida 52689804779), 280 del panel. Sin migraciones. Sin probar a mano en pantalla.
+- **Referencias:** ninguna aplica (arreglo de una falla).
+- **Paridad:** Web y API hecho. Android e iOS: sin cambio, ya enseñaban el aforo completo y crean por el mismo servidor.
+- **Falta:** publicar, con el sí de Adam. No se debe crear un evento con zonas de pie en vivo hasta entonces.
 ## 29-12-2026 22:58 México · claude-code (hilo de recintos) · El 3D se parece al recinto real
 
 - **Pedido:** Adam (29-12, 21:57): «Checa cómo se ven en Google las imágenes de los recintos, pero las imágenes para que te des una idea de en qué te está fallando, qué va.»
