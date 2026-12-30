@@ -906,19 +906,8 @@ private fun ColumnScope.V4HojaConZona(
         }
         if (!porAsiento && !eligeAsientos) {
             Spacer(Modifier.height(14.dp))
-            Text("¿Dónde te sientas?", color = c.tx, style = V4Letra.Strong, modifier = Modifier.padding(bottom = 8.dp))
-            V4Segmentado(
-                opciones = listOf("Mejor lugar", "Lugar libre en la zona"),
-                indice = if (mejorLugar) 0 else 1,
-                onElegir = { onModo(it == 0) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-                if (mejorLugar) "Te damos los mejores asientos que queden en la zona." else "Entras a la zona y te sientas donde haya lugar.",
-                color = c.tx3,
-                style = V4Letra.Meta,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            // En el plano ya se sabe que la zona no tiene butacas: preguntar «¿Dónde te sientas?» prometía asientos que no hay.
+            Text("Admisión general: sin asiento numerado.", color = c.tx2, style = V4Letra.Body)
         }
 
         if (pideCodigo || codigo.isNotBlank()) {

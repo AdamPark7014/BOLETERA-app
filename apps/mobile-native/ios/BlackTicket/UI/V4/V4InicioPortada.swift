@@ -411,7 +411,7 @@ struct V4BoletoEnInicio: View {
                         .foregroundStyle(Color.white)
                         .lineLimit(2)
                     if !detalle.isEmpty {
-                        Text(detalle)
+                        V4Renglones(linea: detalle)
                             .font(V4Rol.meta.font)
                             .foregroundStyle(Color.white.opacity(0.78))
                             .lineLimit(2)

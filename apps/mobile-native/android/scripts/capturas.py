@@ -814,7 +814,7 @@ def comprador(p: Pantalla) -> None:
         else:
             p.tocar_nodo(fila)
             time.sleep(1.5)
-            p.captura("rodeo-zona", ["Comprar", "Boletos"], t=12)
+            p.captura("rodeo-zona", ["Admisión general"], t=12)
         p.atras()
         p.atras()
 

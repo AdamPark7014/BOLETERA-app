@@ -666,13 +666,21 @@ struct V4AbonoImporte: View {
     }
 
     private func fila(_ etiqueta: String, _ valor: String, _ c: V4Colores) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(etiqueta).font(V4Rol.cuerpo.font).foregroundStyle(c.tx2)
-            Spacer(minLength: V4Espacio.s3)
-            Text(valor)
-                .font(V4Rol.fuerte.font)
-                .foregroundStyle(c.tx)
-                .multilineTextAlignment(.trailing)
+        // Lado a lado si caben en un renglón; con letra grande el dato baja completo debajo de su etiqueta.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(etiqueta).font(V4Rol.cuerpo.font).foregroundStyle(c.tx2).lineLimit(1)
+                Spacer(minLength: V4Espacio.s3)
+                Text(valor).font(V4Rol.fuerte.font).foregroundStyle(c.tx).lineLimit(1)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(etiqueta).font(V4Rol.cuerpo.font).foregroundStyle(c.tx2)
+                Text(valor)
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(c.tx)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
     }

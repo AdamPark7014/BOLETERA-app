@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 00:46 UTC · claude-code (hilo de la app móvil) · Letra grande en iPhone y zonas sin butaca
+
+- **Visto en capturas de iPhone con letra grande (52619896312):** «Mapa comp…» cortado y «Explorar en 3D» encima de las zonas; accesos de Perfil en tarjetas altas casi vacías; punto colgando en el boleto de Inicio y en «Paga antes de»; «Necesito un lugar accesible» pegado a los bordes; la categoría del evento se perdía sobre fotos claras.
+- **Arreglo (iPhone):** el enlace baja completo a su renglón, el botón del plano queda solo con su dibujo, los accesos van en renglón como en Android, la fecha de pago baja entera y la categoría lleva sombra.
+- **Visto en Android (52641503701):** «Rodeo de Prueba» sale bien: cuadritos con pasillos, «Pista» de tierra y el precio dentro de cada anillo. En esas zonas se preguntaba «¿Dónde te sientas?» y se prometían asientos que no hay; ahora dice «Admisión general: sin asiento numerado.», como el iPhone.
+- **Verificación:** compila y pasa pruebas en iOS (52643963830) y Android (52647617952). Falta verlo en capturas nuevas; las de iPhone del plano por zonas (52641508509) siguen corriendo.
+- **Paridad:** Android hecho · iOS hecho · web y API no aplican.
+
 ## 29-12-2026, 18:34 (México) · claude-code (recintos reales) · Recintos sin butacas numeradas: ya enseñan plano y 3D en la tienda
 
 - **Falla de fondo:** en recintos sin butacas numeradas la tienda no enseñaba ni plano ni 3D («Mapa no disponible»), solo la lista de zonas. Corregido (`ffb03f15`): `soloZonas` en `EventPurchaseClient`, `SeatMapViewer` y `EventFicha`; se compra tocando la zona y eligiendo cantidad.

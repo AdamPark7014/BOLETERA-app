@@ -182,38 +182,57 @@ struct V4PerfilComprador: View {
     private var accesos: some View {
         let lista: [V4PerfilAcceso] = V4PerfilLogica.accesos(
             compras, guardados: GuardadosModelo.compartido.ids.count, enReventa: V4PerfilLogica.enReventa(cifras))
-        return LazyVGrid(
-            columns: V4Cuadricula.columnas(ancho: medidas.ancho, escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)),
-            spacing: V4Espacio.s3
-        ) {
-            ForEach(lista) { (a: V4PerfilAcceso) in tarjetaDeAcceso(a) }
+        let columnas: [GridItem] = V4Cuadricula.columnas(ancho: medidas.ancho, escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra))
+        return LazyVGrid(columns: columnas, spacing: V4Espacio.s3) {
+            ForEach(lista) { (a: V4PerfilAcceso) in tarjetaDeAcceso(a, enRenglon: columnas.count == 1) }
         }
     }
 
-    private func tarjetaDeAcceso(_ a: V4PerfilAcceso) -> some View {
+    /// `enRenglon`: una por renglón (letra muy grande). El ícono va al lado y cabe el doble de accesos, igual que en Android.
+    private func tarjetaDeAcceso(_ a: V4PerfilAcceso, enRenglon: Bool) -> some View {
         let c: V4Colores = piel.v4
         let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous)
         return Button {
             Haptica.toque(.light)
             a.fila.accion?()
         } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                if let icono = a.fila.icono { icono.vista(lado: 56) }
-                Spacer(minLength: 14)
-                Text(a.titulo)
-                    .font(V4Rol.fuerte.font)
-                    .foregroundStyle(c.tx)
-                    .lineLimit(2)
-                // El renglón del dato se guarda aunque no haya: todas las tarjetas miden lo mismo.
-                Text(a.dato ?? " ")
-                    .font(V4Rol.etiqueta.font)
-                    .foregroundStyle(c.tx2)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+            Group {
+                if enRenglon {
+                    HStack(spacing: 14) {
+                        if let icono = a.fila.icono { icono.vista(lado: 52) }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(a.titulo)
+                                .font(V4Rol.fuerte.font)
+                                .foregroundStyle(c.tx)
+                                .lineLimit(2)
+                            if let dato = a.dato {
+                                Text(dato)
+                                    .font(V4Rol.etiqueta.font)
+                                    .foregroundStyle(c.tx2)
+                                    .lineLimit(2)
+                            }
+                        }
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let icono = a.fila.icono { icono.vista(lado: 56) }
+                        Spacer(minLength: 14)
+                        Text(a.titulo)
+                            .font(V4Rol.fuerte.font)
+                            .foregroundStyle(c.tx)
+                            .lineLimit(2)
+                        // El renglón del dato se guarda aunque no haya: todas las tarjetas miden lo mismo.
+                        Text(a.dato ?? " ")
+                            .font(V4Rol.etiqueta.font)
+                            .foregroundStyle(c.tx2)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
             }
             .multilineTextAlignment(.leading)
             .padding(V4Espacio.s4)
-            .frame(maxWidth: .infinity, minHeight: 142, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: enRenglon ? 84 : 142, alignment: .leading)
             .background(forma.fill(c.card).v4Sombra(1, radio: V4Radio.xl, c))
             .overlay { if c.oscuro { forma.strokeBorder(c.line, lineWidth: 1) } }
             .contentShape(forma)

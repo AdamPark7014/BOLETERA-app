@@ -1,4 +1,5 @@
 # RELEVO
+> **30-12 00:46 UTC · app móvil:** letra grande de iPhone corregida (evento, Perfil, abonos, Inicio) y zonas sin butaca sin la pregunta de asientos en Android. Faltan capturas de esto y revisar el plano por zonas en iPhone (52641508509).
 > **29-12 18:34 México (recintos):** en main, sin publicar: los recintos sin butacas numeradas ya enseñan plano y 3D (antes solo la lista de zonas), «VIP» ya no elige «Gran VIP», y cielo abierto en teléfono. Producto hasta `1f81f9da`. Sigue: publicar y cargar Explanada. Detalle en BITACORA.md.
 > **29-12 23:58 UTC · app móvil:** un cuadrito por lugar en el plano 2D de los dos teléfonos y «Rodeo de Prueba» en la siembra de CI para verlo. Faltan capturas de esto y revisar las de iPhone (52619896312).
 > **29-12 23:30 UTC · app móvil:** correo completo en Pago con letra grande y pista de tierra en el plano 2D de los dos teléfonos. Faltan capturas de esto y las de iPhone (52619896312).

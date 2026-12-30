@@ -33,6 +33,7 @@ struct EventoLugarAccesible: View {
                     .foregroundStyle(c.tx3)
             }
             .padding(.horizontal, V4Espacio.s4)
+            .padding(.vertical, V4Espacio.s3)
             .frame(minHeight: 56)
             .background(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).fill(c.bg2))
             .overlay(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).strokeBorder(c.line, lineWidth: 1))

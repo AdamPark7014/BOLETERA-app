@@ -140,8 +140,10 @@ struct V4EventoCabecera: View {
             if !deQue.isEmpty {
                 Text(deQue)
                     .font(Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline))
-                    .foregroundStyle(V4Oro.c300)
+                    .foregroundStyle(V4Oro.c200)
                     .lineLimit(2)
+                    // Con letra grande sube a la parte clara de la foto: la sombra la separa de cualquier arte.
+                    .shadow(color: Color.black.opacity(0.85), radius: 5, x: 0, y: 1)
             }
             Text(partes.principal)
                 .font(Font.custom(V4Fuente.anchoBold, size: corto ? 46 : 40, relativeTo: .largeTitle))
@@ -534,6 +536,7 @@ struct V4LeyendaZonas: View {
 struct V4EventoRecinto: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let modelo: EventoModelo
     let evento: EventoCatalogo
     let alAbrirMapa: () -> Void
@@ -546,34 +549,50 @@ struct V4EventoRecinto: View {
     var body: some View {
         let c: V4Colores = piel.v4
         VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Elige tu lugar")
-                    .v4(.seccion)
-                    .foregroundStyle(c.tx)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: V4Espacio.s3)
-                Button {
-                    Haptica.toque(.light)
-                    alAbrirMapa()
-                } label: {
-                    HStack(spacing: 6) {
-                        V4Glifo("arrows-out", .regular, tam: 16)
-                        Text("Mapa completo")
-                            .font(V4Rol.etiqueta.font)
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(c.goldText)
-                    .frame(minHeight: V4Espacio.toqueMinimo)
-                    .contentShape(Rectangle())
+            // Con letra grande no caben en un renglón: el enlace baja completo en vez de quedar en «Mapa comp…».
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    titulo(c).lineLimit(1)
+                    Spacer(minLength: V4Espacio.s3)
+                    mapaCompleto(c)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Mapa completo")
-                .accessibilityHint("Abre el mapa del recinto a pantalla completa")
-                // Mismo identificador que tenía «Ver el mapa en pantalla completa»: las pruebas de interfaz y las capturas lo buscan.
-                .accessibilityIdentifier("mapa.completo.abrir")
+                VStack(alignment: .leading, spacing: 0) {
+                    titulo(c)
+                    mapaCompleto(c)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             tarjeta(c)
         }
+    }
+
+    private func titulo(_ c: V4Colores) -> some View {
+        Text("Elige tu lugar")
+            .v4(.seccion)
+            .foregroundStyle(c.tx)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func mapaCompleto(_ c: V4Colores) -> some View {
+        Button {
+            Haptica.toque(.light)
+            alAbrirMapa()
+        } label: {
+            HStack(spacing: 6) {
+                V4Glifo("arrows-out", .regular, tam: 16)
+                Text("Mapa completo")
+                    .font(V4Rol.etiqueta.font)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(c.goldText)
+            .frame(minHeight: V4Espacio.toqueMinimo)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Mapa completo")
+        .accessibilityHint("Abre el mapa del recinto a pantalla completa")
+        // Mismo identificador que tenía «Ver el mapa en pantalla completa»: las pruebas de interfaz y las capturas lo buscan.
+        .accessibilityIdentifier("mapa.completo.abrir")
     }
 
     private func tarjeta(_ c: V4Colores) -> some View {
@@ -712,18 +731,22 @@ struct V4EventoRecinto: View {
 
     private var explorar: some View {
         let en3D: Bool = modelo.puedeVer3D
+        // Con letra grande el texto tapaba las zonas del recinto: queda solo el dibujo.
+        let conTexto: Bool = !Adaptable.esLetraGrande(tamanoDeLetra)
         return Button {
             Haptica.toque(.light)
             alAbrirMapa()
         } label: {
             HStack(spacing: 7) {
                 V4Glifo(en3D ? "cube" : "map-trifold", .regular, tam: 16)
-                Text(en3D ? "Explorar en 3D" : "Ver el mapa")
-                    .font(Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline))
-                    .lineLimit(1)
+                if conTexto {
+                    Text(en3D ? "Explorar en 3D" : "Ver el mapa")
+                        .font(Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline))
+                        .lineLimit(1)
+                }
             }
             .foregroundStyle(Color.white)
-            .padding(.leading, 11)
+            .padding(.leading, conTexto ? 11 : 14)
             .padding(.trailing, 14)
             .frame(height: 36)
             .background {
