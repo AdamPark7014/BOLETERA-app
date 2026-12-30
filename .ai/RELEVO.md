@@ -1,4 +1,5 @@
 # RELEVO
+> **30-12-2026 12:18 UTC · claude-code (diseño):** en main, sin publicar: cuarta ronda del capataz en la tienda (`3529f8dc`, `bd53a844`). Falta la quinta medición y que Adam elija el fondo de la tienda.
 > **30-12-2026 11:25 UTC · claude-code (diseño):** en main, sin publicar: tercera ronda del capataz en la tienda (`32b972f4`, `e4c127f4`), CI y Táctil en verde. Falta la cuarta medición y que Adam elija el fondo de la tienda.
 > **30-12-2026 10:17 UTC · claude-code (diseño):** en main, sin publicar: segunda ronda del capataz en la tienda (`ab180e96`), CI y Táctil en verde. Falta la tercera medición y que Adam decida el tamaño del nombre en la portada.
 > **30-12-2026 09:26 UTC · claude-code (diseño):** en main, sin publicar: página del recinto con sus datos junto al plano (`75415c30`). Falta volver a medir la tienda y el sí de Adam.

@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 12:18 UTC · claude-code (hilo de diseño) · Cuarta medición del capataz: lo de la tienda, corregido
+
+- **Origen:** la cuarta medición dejó 2 graves y 5 menores. Va en `3529f8dc` y `bd53a844`.
+- **Qué cambió:** las fotos de la cartelera de la portada se piden al tamaño de cuatro columnas en tableta y teléfono acostado; con el teléfono acostado el título mide 32 px en todas las páginas (`--bt-h1`); la hora del evento ya no se parte en dos renglones; la ruta «Inicio / Ayuda» arranca en la orilla del título.
+- **Verificado:** CI, Táctil completa y fotos en verde en `3529f8dc`; prueba nueva: el título mide lo mismo en todas las páginas de un mismo ancho. `bd53a844` es una regla de estilo, sin foto todavía.
+- **Referencias:** ninguna aplica. **Paridad:** Web hecho; API, Android e iOS no aplica (acomodo de la web).
+- **Falta:** quinta medición; que Adam elija el fondo de la tienda y el tamaño del nombre en la portada; publicar, solo con 10 y un sí nuevo.
+
 ## 30-12-2026 11:58 UTC · claude-code (hilo de recintos) · Cuarta medición de la tienda (main sin publicar)
 
 - **Sobre `1f14cc92`, 13 páginas en 11 tamaños:** 2 graves y 5 menores de diseño. El brinco de la página del recinto ya no sale. Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_0538\`.
