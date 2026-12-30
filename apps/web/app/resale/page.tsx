@@ -6,6 +6,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { FotoEvento, focoCss } from '@/components/inicio/Arte';
 import { comun as c } from '@/components/inicio/Campo';
+import { Crumbs } from '@/components/Crumbs';
 import { Icono } from '@/components/inicio/Icono';
 import { Marco } from '@/components/inicio/Marco';
 import { cargarCartelesPorSlug } from '@/lib/inicio/marco';
@@ -70,13 +71,7 @@ const GARANTIAS = [
 ] as const;
 
 function Migas() {
-  return (
-    <nav className={styles.crumbs} aria-label="Migas">
-      <Link href="/">Cartelera</Link>
-      <Icono nombre="caret-right-bold" tam={12} />
-      <span aria-current="page">Reventa oficial</span>
-    </nav>
-  );
+  return <Crumbs items={[{ label: 'Inicio', href: '/' }, { label: 'Reventa oficial' }]} />;
 }
 
 export default async function ResalePage() {
@@ -99,7 +94,9 @@ export default async function ResalePage() {
     <Marco>
       <div className={styles.px}>
         <div className={styles.wrap}>
-          <Migas />
+          <div className={styles.migas}>
+            <Migas />
+          </div>
           <section className={styles.rvH} style={{ '--ev-h': 38, '--k': 1 } as CSSProperties}>
             <div className={styles.rvT}>
               <h1>Reventa oficial</h1>

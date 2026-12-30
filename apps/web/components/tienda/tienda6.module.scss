@@ -851,6 +851,18 @@
   }
 }
 
+// Cierra el último renglón de seis columnas.
+@media (min-width: 1101px) {
+  .cartF {
+    grid-column: span 2;
+
+    .pic {
+      aspect-ratio: 3 / 2;
+      flex: 1;
+    }
+  }
+}
+
 .pic {
   position: relative;
   border-radius: 14px;

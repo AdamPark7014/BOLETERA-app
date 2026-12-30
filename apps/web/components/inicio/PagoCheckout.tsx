@@ -7,6 +7,7 @@ import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors'
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
 import { formatDeadline } from '@/lib/payment-window';
 import { formatMoney } from '@/lib/pricing';
+import { Crumbs } from '@/components/Crumbs';
 import { comun as c } from './Campo';
 import { Icono } from './Icono';
 import styles from './pago.module.scss';
@@ -183,11 +184,13 @@ export function PagoCheckout<T extends CompraPendiente>({ config }: { config: Co
   return (
     <div className={styles.px}>
       <div className={`${styles.wrap} ${styles.pgTop}`}>
-        <nav className={styles.crumbs} aria-label="Migas">
-          <Link href={config.migas.href}>{config.migas.etiqueta}</Link>
-          <Icono nombre="caret-right-bold" tam={12} />
-          <span aria-current="page">{config.titulo}</span>
-        </nav>
+        <Crumbs
+          items={[
+            { label: 'Inicio', href: '/' },
+            { label: config.migas.etiqueta, href: config.migas.href },
+            { label: config.titulo },
+          ]}
+        />
       </div>
       <div className={`${styles.wrap} ${styles.pgG}`}>
         <section className={styles.pgM} aria-labelledby="pgh">

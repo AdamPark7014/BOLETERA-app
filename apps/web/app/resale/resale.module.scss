@@ -114,27 +114,13 @@
   letter-spacing: -0.045em;
   margin-bottom: 20px;
 }
-.crumbs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font: 500 16px/1 var(--bt-f-u);
-  color: var(--bt-t3);
-  padding: 28px 0 0;
-}
-.crumbs a {
-  display: inline-block;
-  color: var(--bt-t2);
-  // Zona táctil de 44 px sin mover la miga.
-  padding: 14px 6px;
-  margin: -14px -6px;
-}
-.crumbs a:hover {
-  color: var(--bt-t1);
-}
-.crumbs span[aria-current] {
-  color: var(--bt-t1);
-  font-weight: 600;
+.migas {
+  padding-top: 24px;
+
+  // En el teléfono la ruta no se pinta: el «‹» de la barra ya regresa.
+  @media (max-width: 720px) {
+    padding-top: 8px;
+  }
 }
 .sh.sm {
   font-size: 24px;

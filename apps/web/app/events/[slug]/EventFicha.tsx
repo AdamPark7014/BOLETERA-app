@@ -772,10 +772,8 @@ export function EventFicha(p: EventFichaProps) {
                   <div className={f.vistaPie} ref={grande ? undefined : ctaRef}>
                     {grande && render3d ? null : render3d ? (
                       <p className={f.vistaEtq}>
-                        {venueName} en 3D
-                        {totales
-                          ? ` · ${totales.libres.toLocaleString('es-MX')} lugares libres`
-                          : ''}
+                        {/* Los lugares libres se dicen abajo, con su total: aquí contradecían la sala dibujada con público. */}
+                        {venueName} en 3D · Vista de ejemplo
                       </p>
                     ) : (
                       <p className={f.leyenda}>

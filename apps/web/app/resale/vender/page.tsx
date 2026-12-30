@@ -7,6 +7,7 @@ import { formatEventDateTime, formatTicketAmount } from '@boletera/ui';
 import { zonaDelEvento } from '@/lib/tienda/zona';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { comun as c } from '@/components/inicio/Campo';
+import { Crumbs } from '@/components/Crumbs';
 import { Icono } from '@/components/inicio/Icono';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
 import { mensajeEnEspanol } from '@/lib/api-message';
@@ -183,11 +184,15 @@ export default function ResaleSellPage() {
   return (
     <div className={styles.px}>
       <div className={styles.wrap}>
-        <nav className={styles.crumbs} aria-label="Migas">
-          <Link href="/resale">Reventa oficial</Link>
-          <Icono nombre="caret-right-bold" tam={12} />
-          <span aria-current="page">Vender boleto</span>
-        </nav>
+        <div className={styles.migas}>
+          <Crumbs
+            items={[
+              { label: 'Inicio', href: '/' },
+              { label: 'Reventa oficial', href: '/resale' },
+              { label: 'Vender boleto' },
+            ]}
+          />
+        </div>
         <div className={styles.vdG}>
           <form onSubmit={submit} className={`${styles.card} ${styles.vdF}`}>
             <h1>Vender boleto</h1>

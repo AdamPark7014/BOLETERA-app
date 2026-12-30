@@ -7,6 +7,7 @@ import { FotoEvento, focoCss } from '@/components/inicio/Arte';
 import { diaConMes, dinero } from '@/lib/inicio/fechas';
 import { ETIQUETA_CATEGORIA } from '@/lib/inicio/textos';
 import type { Cartel } from '@/lib/inicio/tipos';
+import { formasDe, type FormaCartel } from '@/lib/tienda/mosaico';
 import styles from './tienda6.module.scss';
 
 type Vars = React.CSSProperties & Record<`--${string}`, string | number>;
@@ -46,10 +47,10 @@ function IconoCat({ clave }: { clave: string }) {
   );
 }
 
-function Tarjeta({ c, forma }: { c: Cartel; forma: '' | 'g' | 'h' }) {
+function Tarjeta({ c, forma }: { c: Cartel; forma: FormaCartel }) {
   const foco = focoCss(c.foto, forma === 'h' ? 'web' : 'poster');
   const vars: Vars = { '--ev-h': c.tono.h, '--fx': foco?.x ?? '50%', '--fy': foco?.y ?? '30%' };
-  const clase = `${styles.cartItem} ${forma === 'g' ? styles.cartG : forma === 'h' ? styles.cartH : ''}`;
+  const clase = `${styles.cartItem} ${forma === 'g' ? styles.cartG : forma === 'h' ? styles.cartH : forma === 'f' ? styles.cartF : ''}`;
   return (
     <Link href={c.href} className={clase} style={vars}>
       <div className={styles.pic}>
@@ -57,6 +58,10 @@ function Tarjeta({ c, forma }: { c: Cartel; forma: '' | 'g' | 'h' }) {
           <FotoEvento
             foto={c.foto}
             fuentes={[
+              // La ancha del final es cartel vertical en teléfono y tableta.
+              ...(forma === 'f'
+                ? [{ variante: 'web' as const, media: '(min-width: 1101px)', sizes: '33vw' }]
+                : []),
               {
                 variante: forma === 'h' ? 'web' : 'poster',
                 // Las mismas columnas que `.cart`: dos en teléfono, cuatro en tableta y seis en escritorio.
@@ -100,14 +105,6 @@ function Tarjeta({ c, forma }: { c: Cartel; forma: '' | 'g' | 'h' }) {
   );
 }
 
-/** Formas del mosaico: el primero ancho y el segundo grande, como en la galería; con pocos eventos, todos iguales. */
-function formaDe(i: number, total: number): '' | 'g' | 'h' {
-  if (total < 6) return '';
-  if (i === 0) return 'h';
-  if (i === 1) return 'g';
-  return '';
-}
-
 /** Cartelera con filtro por categoría (íconos 3D y cuenta). También pinta los resultados de búsqueda. */
 export function CarteleraTienda({
   titulo,
@@ -132,6 +129,7 @@ export function CarteleraTienda({
     );
   }, [eventos]);
   const visibles = cat ? eventos.filter((e) => e.claveCategoria === cat) : eventos;
+  const formas = formasDe(visibles.length);
   const Titulo = h1 ? 'h1' : 'h2';
 
   return (
@@ -179,7 +177,7 @@ export function CarteleraTienda({
         {visibles.length > 0 ? (
           <div className={styles.cart}>
             {visibles.map((c, i) => (
-              <Tarjeta key={c.id} c={c} forma={formaDe(i, visibles.length)} />
+              <Tarjeta key={c.id} c={c} forma={formas[i] ?? ''} />
             ))}
           </div>
         ) : (

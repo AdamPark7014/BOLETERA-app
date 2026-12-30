@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { comun as c } from '@/components/inicio/Campo';
+import { Crumbs } from '@/components/Crumbs';
 import { Icono } from '@/components/inicio/Icono';
 import { API_BASE as API } from '@/lib/api';
 import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors';
@@ -136,11 +137,13 @@ export default function ReventaPagoPage() {
   return (
     <div className={styles.px}>
       <div className={`${styles.wrap} ${styles.pgTop}`}>
-        <nav className={styles.crumbs} aria-label="Migas">
-          <Link href="/resale">Reventa oficial</Link>
-          <Icono nombre="caret-right-bold" tam={12} />
-          <span aria-current="page">Boleto de reventa</span>
-        </nav>
+        <Crumbs
+          items={[
+            { label: 'Inicio', href: '/' },
+            { label: 'Reventa oficial', href: '/resale' },
+            { label: 'Boleto de reventa' },
+          ]}
+        />
       </div>
       <div className={`${styles.wrap} ${styles.pgG}`}>
         <section className={styles.pgM} aria-labelledby="pgh">
