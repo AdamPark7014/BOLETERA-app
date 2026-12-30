@@ -413,12 +413,15 @@ export function diasPara(iso: string, ahora: number): number {
 export function ritmoDe(
   fila: { paceDelta: number; expectedPace: number; grossRevenue?: number } | undefined,
   publicado: boolean,
-  evento: { vendidos: number; empieza: string },
+  evento: { vendidos: number; empieza: string; capacidad?: number },
   ahora = Date.now()
 ): Ritmo {
   if (!publicado) return { texto: 'Sin publicar', tono: 'gris', esperado: null };
   const esperado =
     fila && fila.expectedPace > 0 ? Math.round(Math.min(1, fila.expectedPace) * 100) : null;
+  // Sin un lugar libre ya no hay ritmo que cuidar.
+  if (evento.capacidad && evento.vendidos >= evento.capacidad)
+    return { texto: 'Agotado', tono: 'ok', esperado: null };
   const dias = diasPara(evento.empieza, ahora);
   if (evento.vendidos <= 0) {
     // Hay dinero y ningún boleto: decir «Sin ventas» sería mentira; se revisa.

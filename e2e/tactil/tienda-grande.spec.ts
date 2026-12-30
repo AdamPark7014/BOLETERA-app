@@ -3,6 +3,7 @@
  * sin tapar y ningún enlace muerto en la portada. Con el interruptor apagado se salta, salvo con
  * `TACTIL_TIENDA_GRANDE=1`, que exige la tienda nueva.
  */
+import { join } from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { esperarHidratado } from './comprobaciones';
 import { API_URL, EXIGIR, WEB_GRANDE_URL } from './entorno';
@@ -240,4 +241,30 @@ test('ningún enlace muerto en la portada', async ({ page, request }) => {
   }
   test.info().annotations.push({ type: 'enlaces', description: `${lista.length} revisados` });
   expect(muertos).toEqual([]);
+});
+
+test('fotos de las listas: artistas y resultados', async ({ page }) => {
+  test.setTimeout(300_000);
+  for (const [ancho, alto] of [
+    [390, 844],
+    [820, 1180],
+    [1536, 864],
+  ] as const) {
+    await page.setViewportSize({ width: ancho, height: alto });
+    for (const ruta of ['artistas', 'events', 'buscar?q=prueba']) {
+      await page.goto(`${WEB_GRANDE_URL}/${ruta}`);
+      await page.waitForTimeout(2500);
+      await page.screenshot({
+        path: join(
+          process.env.TACTIL_SALIDA || 'capturas',
+          'tienda-listas',
+          `${ruta.split('?')[0]}-${ancho}.png`
+        ),
+      });
+      const sobra = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      );
+      expect.soft(sobra, `${ruta} a ${ancho}: se sale de lado`).toBeLessThanOrEqual(1);
+    }
+  }
 });

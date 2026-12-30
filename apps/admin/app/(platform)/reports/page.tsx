@@ -537,6 +537,18 @@ function ReportesBody() {
                   dias={PERIODO[periodo]}
                 />
               ) : null}
+              {principal && totalCanales > 0 ? (
+                <div className={s.masVendio}>
+                  <span>
+                    {channelLabel(principal.channel)}, el canal que más vendió
+                    <b>{porcentaje(principal.total, totalCanales)}</b>
+                  </span>
+                  <V4Meter
+                    value={(principal.total / totalCanales) * 100}
+                    label={`${channelLabel(principal.channel)}: ${porcentaje(principal.total, totalCanales)} de la venta`}
+                  />
+                </div>
+              ) : null}
             </V4Card>
           ) : (
             <V4Card className={s.cifra}>

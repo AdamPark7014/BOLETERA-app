@@ -383,3 +383,14 @@ test('una venta pendiente dice cuánto lleva desde el segundo día', () => {
   assert.equal(llevaPendiente('COMPLETED', '2026-12-16T10:00:00Z', AHORA), '');
   assert.equal(llevaPendiente('PENDING', null, AHORA), '');
 });
+
+test('con todo vendido dice «Agotado», no «Adelantado»', () => {
+  const fila = { paceDelta: 0.3, expectedPace: 0.7 };
+  const e = { vendidos: 2400, empieza: '2027-01-08T02:00:00Z' };
+  assert.deepEqual(ritmoDe(fila, true, { ...e, capacidad: 2400 }, AHORA), {
+    texto: 'Agotado',
+    tono: 'ok',
+    esperado: null,
+  });
+  assert.equal(ritmoDe(fila, true, { ...e, capacidad: 2500 }, AHORA).texto, 'Adelantado');
+});

@@ -82,6 +82,15 @@
   gap: 6px;
   min-width: 0;
 
+  i {
+    font-style: normal;
+  }
+
+  small {
+    font-size: inherit;
+    white-space: nowrap;
+  }
+
   em {
     color: var(--text);
     font-style: normal;
@@ -150,6 +159,15 @@
   .fila {
     grid-template-columns: minmax(0, 1fr) 176px 148px 18px;
     gap: 4px 16px;
+  }
+
+  // «debería llevar 97 %» baja completo, sin punto suelto.
+  .avance > span > i {
+    display: none;
+  }
+
+  .avance small {
+    display: block;
   }
 }
 

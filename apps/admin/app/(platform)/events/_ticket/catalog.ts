@@ -154,7 +154,7 @@ export const SECTIONS: IndexSection[] = [
       { id: 'crm', label: 'Clientes', href: '/crm', caps: ['marketing.manage'] },
       {
         id: 'compradores',
-        label: 'Compradores anteriores',
+        label: 'Sistema anterior',
         href: '/compradores',
         caps: ['org.manage'],
       },

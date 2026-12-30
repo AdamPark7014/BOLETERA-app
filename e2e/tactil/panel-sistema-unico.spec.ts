@@ -339,7 +339,7 @@ test('La semana del panel: por evento, calendario, ventas y clientes', async ({ 
     ['/orders', 'ventas'],
     ['/orders/refunds', 'reembolsos'],
     ['/crm', 'clientes'],
-    ['/compradores', 'compradores-anteriores'],
+    ['/compradores', 'sistema-anterior'],
     ['/reports', 'reportes'],
   ] as const) {
     await page.goto(`${ADMIN_URL}${ruta}`);

@@ -44,7 +44,7 @@ import { leyendaDePrecios, tonosDelPlano, tonosSobrios } from '@/lib/tienda/plan
 import { decirLugares, numeroDe, zonasDelPrecio } from '@/lib/tienda/lugares';
 import { AL_ACERCARSE } from '@/lib/tienda/precarga-3d';
 import { buscarZona } from '@/lib/tienda/zona-elegida';
-import { unirConPunto } from '@/lib/tienda/separadores';
+import { sinPartir, unirConPunto } from '@/lib/tienda/separadores';
 import { horaCorta } from '@/lib/tienda/fechas';
 import {
   cantidadAlElegirZona,
@@ -1250,7 +1250,9 @@ export function EventPurchaseClient({
     const pocas = !agotada && offer.remainingQuantity != null && offer.remainingQuantity <= 20;
     const partes = zoneFamily(offer.name || offer.zone);
     const nombre =
-      anidada && partes.code ? `Sección ${partes.code}` : withoutNote(offer.name || offer.zone);
+      anidada && partes.code
+        ? `Sección\u00a0${partes.code}`
+        : sinPartir(withoutNote(offer.name || offer.zone));
     const cupo = agotada
       ? 'Agotada'
       : pocas

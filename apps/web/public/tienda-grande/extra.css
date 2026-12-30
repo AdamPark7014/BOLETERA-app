@@ -2846,13 +2846,28 @@ main[data-vacio]:has(~ .bgc-sigue) {
   font-stretch: 118%;
   font-style: normal;
   font-weight: 800;
-  font-size: 46cqmin;
+  font-size: 30cqmin;
   line-height: 1;
   letter-spacing: -0.03em;
   background: linear-gradient(180deg, #fff3d0, #d9b25f);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+/* El monograma va dentro de un sello: con las letras a media tarjeta la página gritaba. */
+.btg .l-ar .cartel-t::before {
+  inset: auto;
+  width: 62cqmin;
+  aspect-ratio: 1;
+  border-color: rgba(246, 223, 164, 0.55);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.6cqmin rgba(246, 223, 164, 0.08);
+}
+.btg .l-cuerpo[data-largo] h3 {
+  font-size: 1.125rem;
+  line-height: 1.16;
+  text-wrap: balance;
 }
 
 /* Precio del calendario con la letra de los demás precios. */

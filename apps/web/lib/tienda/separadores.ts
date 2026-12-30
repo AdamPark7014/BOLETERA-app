@@ -10,3 +10,8 @@ export function puntoPegado(texto: string): string {
 export function unirConPunto(partes: ReadonlyArray<string | null | undefined | false>): string {
   return puntoPegado(partes.filter(Boolean).join(' · '));
 }
+
+/** «Preferente 108»: el número o la letra del final no se queda solo en el renglón de abajo. */
+export function sinPartir(nombre: string): string {
+  return nombre.replace(/ (\d{1,4}|\p{L})$/u, '\u00A0$1');
+}

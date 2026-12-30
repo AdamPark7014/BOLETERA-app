@@ -430,12 +430,18 @@ function CalendarContent() {
   const conEventos = Array.from(eventsByDay.keys())
     .filter((d) => d >= monthStart && d <= monthEnd)
     .sort();
+  // Si la hoja ya trae hoy, abre en lo primero que viene: mañana no se salta por caer en el mes de antes.
+  const porVenir = monthCells.some((d) => localIso(d) === today)
+    ? Array.from(eventsByDay.keys())
+        .filter((d) => d >= today && d <= monthEnd)
+        .sort()[0]
+    : undefined;
   const selectedDate =
     tocado ??
     (nuevo && view === 'month'
       ? today >= monthStart && today <= monthEnd
         ? today
-        : (conEventos[0] ?? null)
+        : (porVenir ?? conEventos[0] ?? null)
       : null);
   const selectedEvents = selectedDate ? (eventsByDay.get(selectedDate) ?? []) : [];
 

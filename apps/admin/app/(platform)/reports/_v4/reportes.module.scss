@@ -159,6 +159,28 @@
   align-self: flex-start;
 }
 
+.masVendio {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 20px;
+
+  > span {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  b {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :global([role='meter']) {
+    margin-top: 8px;
+  }
+}
+
 .cifra :global([role='meter']) {
   margin-top: 12px;
 }

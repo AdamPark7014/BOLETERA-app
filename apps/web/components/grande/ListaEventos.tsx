@@ -67,7 +67,8 @@ function Tarjeta({ e, ahora }: { e: EventoApi; ahora: Date }) {
         </span>
         {estado ? <span className={`etq ${estado.clase}`}>{estado.texto}</span> : null}
       </div>
-      <div className="l-cuerpo">
+      {/* Un título largo baja de letra: a cuatro renglones empujaba la fecha y el precio. */}
+      <div className="l-cuerpo" data-largo={t.titulo.length > 34 ? '' : undefined}>
         <span className="l-cat">
           <Ico id={d.icono} />
           {t.genero || d.uno}

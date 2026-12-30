@@ -41,8 +41,8 @@ function Cuerpo() {
   );
   return (
     <Pantalla
-      etiqueta="Compradores anteriores"
-      titulo="Compradores anteriores"
+      etiqueta="Compradores del sistema anterior"
+      titulo="Sistema anterior"
       sesion={sesion}
       permiso={permiso}
       error={error}
@@ -96,8 +96,8 @@ function Contenido({ resumen, token }: { resumen: MailingSummary; token: string 
   return (
     <div className={panel.pila}>
       <ListaCabecera
-        titulo="Compradores anteriores"
-        subtitulo="Quienes compraron en el sistema anterior. Los de ahora están en Clientes."
+        titulo="Sistema anterior"
+        subtitulo="Compradores que venían del sistema anterior. Los de ahora están en Clientes."
       />
 
       <Tarjeta

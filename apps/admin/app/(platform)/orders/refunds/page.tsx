@@ -10,6 +10,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Field, TicketButton } from '@boletera/ui';
+import { Glifo } from '@boletera/ui/src/sistema';
 import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../events/_shared/api-state';
@@ -264,10 +265,15 @@ function QueueView({
 
       <div className={bt.block}>
         {rows.length === 0 ? (
-          <p className={styles.quiet}>
-            Ningún reembolso pendiente. Los completados no aparecen aquí; se consultan en el detalle
-            de cada orden.
-          </p>
+          <div className={bt.alDia}>
+            <Glifo nombre="check-circle" peso="fill" tam={28} />
+            <p>
+              <b>Ningún reembolso pendiente</b>
+              <span>
+                Los ya devueltos se ven en el detalle de cada {nuevo ? 'venta' : 'orden'}.
+              </span>
+            </p>
+          </div>
         ) : null}
         {rows.map((refund) => {
           const open = openId === refund.id;

@@ -975,7 +975,11 @@ function Fila({
   ritmo: { paceDelta: number; expectedPace: number; grossRevenue?: number } | undefined;
 }) {
   const pct = e.capacidad > 0 ? Math.min(100, (e.vendidos / e.capacidad) * 100) : 0;
-  const r = ritmoDe(ritmo, e.publicado, { vendidos: e.vendidos, empieza: e.startsAt });
+  const r = ritmoDe(ritmo, e.publicado, {
+    vendidos: e.vendidos,
+    empieza: e.startsAt,
+    capacidad: e.capacidad,
+  });
   return (
     <li>
       <Link href={`/events/${e.id}`} className="fev">

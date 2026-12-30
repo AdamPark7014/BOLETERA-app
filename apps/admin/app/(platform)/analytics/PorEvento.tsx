@@ -107,7 +107,13 @@ export function PorEvento() {
               {visibles.map((e) => {
                 const vendidos = e.soldQuantity ?? 0;
                 const suyo = ritmos.get(e.id);
-                const r = suyo ? ritmoDe(suyo, true, { vendidos, empieza: e.startsAt }) : null;
+                const r = suyo
+                  ? ritmoDe(suyo, true, {
+                      vendidos,
+                      empieza: e.startsAt,
+                      capacidad: e.totalCapacity,
+                    })
+                  : null;
                 return (
                   <li key={e.id}>
                     <Link href={`/events/${e.id}/analytics`} className={own.fila}>
@@ -134,7 +140,12 @@ export function PorEvento() {
                         {r ? (
                           <span>
                             <em data-tono={r.tono}>{r.texto}</em>
-                            {r.esperado != null ? ` · debería llevar ${r.esperado} %` : ''}
+                            {r.esperado != null ? (
+                              <>
+                                <i> · </i>
+                                <small>debería llevar {r.esperado} %</small>
+                              </>
+                            ) : null}
                           </span>
                         ) : null}
                       </span>

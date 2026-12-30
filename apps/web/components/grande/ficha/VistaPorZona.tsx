@@ -6,6 +6,7 @@ import { flatSeats, normalizeSeatMap } from '@boletera/venue-engine';
 import { detectarEntornoVisor, esTelefonoTactil, visorRealistaActivo } from '@/lib/tienda/visor';
 import { esAireLibre } from '@/lib/tienda/aire-libre';
 import { asientoTipico } from '@/lib/tienda/asiento-tipico';
+import { sinPartir } from '@/lib/tienda/separadores';
 import { asientosVisor } from './asientos-visor';
 import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 import { AL_ACERCARSE } from '@/lib/tienda/precarga-3d';
@@ -79,7 +80,7 @@ export function VistaPorZona({
             onClick={() => ver(z.clave)}
           >
             <i style={{ background: z.color }} aria-hidden="true" />
-            {z.nombre}
+            {sinPartir(z.nombre)}
           </button>
         ))}
       </div>

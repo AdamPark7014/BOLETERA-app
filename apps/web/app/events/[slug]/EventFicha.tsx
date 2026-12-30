@@ -22,7 +22,7 @@ import { relleno } from '@/lib/tienda/tonos';
 import { escalonesDeZona, leyendaDePrecios, tonosDelPlano, tonosSobrios } from '@/lib/tienda/plano';
 import { AL_ACERCARSE, precargarAlVer } from '@/lib/tienda/precarga-3d';
 import { MARGEN_BOTON, barraDeCompraVisible, botonQuedoArriba } from '@/lib/tienda/barra-compra';
-import { puntoPegado, unirConPunto } from '@/lib/tienda/separadores';
+import { puntoPegado, sinPartir, unirConPunto } from '@/lib/tienda/separadores';
 import { precioCorto } from '@/lib/tienda/precio';
 import { fechaConAnio, horaCorta } from '@/lib/tienda/fechas';
 import { zonaValida } from '@/lib/tienda/zona';
@@ -639,7 +639,7 @@ export function EventFicha(p: EventFichaProps) {
                         <li key={z.clave} data-agotada={z.agotada ? '' : undefined}>
                           <span>
                             <i style={{ background: z.color }} aria-hidden="true" />
-                            {z.nombre}
+                            {sinPartir(z.nombre)}
                           </span>
                           <b>{z.agotada ? 'Agotada' : priceLabel(z.desde)}</b>
                         </li>
@@ -866,7 +866,7 @@ export function EventFicha(p: EventFichaProps) {
                         <span className={f.zonaNombre}>
                           <i aria-hidden="true" />
                           <span className={f.zonaTxt} title={nombre}>
-                            {nombre}
+                            {sinPartir(nombre)}
                           </span>
                         </span>
                         <b className={f.zonaPrecio}>
