@@ -63,7 +63,9 @@ import mx.boletera.mobile.ui.v4.V4CabeceraDeEvento
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.v4.V4ErrorAdmin
 import mx.boletera.mobile.ui.v4.V4Esqueleto
+import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4PestanasDeEvento
+import mx.boletera.mobile.ui.v4.V4Renglones
 import mx.boletera.mobile.ui.v4.V4ResumenDeEvento
 import mx.boletera.mobile.ui.v4.V4Tema
 import mx.boletera.mobile.ui.v4.rememberMatizDeArte
@@ -505,12 +507,10 @@ private fun FilaZona(z: ZonaResumen, conIngreso: Boolean, modifier: Modifier = M
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Texto(z.nombre, peso = FontWeight.Medium, maxLineas = 2)
-                Texto(
+                V4Renglones(
                     "${FormatoEquipo.entero(z.vendidos)} de ${FormatoEquipo.entero(z.capacidad)} · ${FormatoEquipo.pesos(z.precio)}\u00A0c/\u2060u",
-                    tam = 14.sp,
                     color = piel.tintaSuave,
-                    maxLineas = 2,
-                    tabular = true,
+                    style = V4Letra.Label.copy(fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum"),
                 )
             }
             Spacer(Modifier.width(Esp.S))

@@ -84,11 +84,12 @@ struct V4AbonoTarjeta: View {
     let seleccionado: Bool
     let alTocar: () -> Void
 
-    private var detalleDeFechas: String? {
+    /// Las fechas y la sede, cada una entera: si no caben juntas, la sede baja sin dejar el «·» colgando.
+    private var detalleDeFechas: [String] {
         var partes: [String] = []
         if let rango = Abonos.rangoDeTemporada(empieza: abono.empieza, termina: abono.termina) { partes.append(rango) }
         if let sede = abono.sede { partes.append(sede) }
-        return partes.isEmpty ? nil : partes.joined(separator: " · ")
+        return partes
     }
 
     var body: some View {
@@ -116,8 +117,8 @@ struct V4AbonoTarjeta: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     indicador(c)
                 }
-                if let fechas = detalleDeFechas {
-                    Text(fechas)
+                if !detalleDeFechas.isEmpty {
+                    V4Renglones(detalleDeFechas)
                         .font(V4Rol.cuerpo.font)
                         .foregroundStyle(c.tx2)
                         .multilineTextAlignment(.leading)
@@ -493,11 +494,12 @@ struct V4AbonoComprado: View {
     /// «Ver cartelera»: lleva a Inicio. `nil` = no hay botón.
     var verCartelera: (() -> Void)? = nil
 
-    private var fechasYSede: String? {
+    /// Las fechas y la sede, cada una entera: si no caben juntas, la sede baja sin dejar el «·» colgando.
+    private var fechasYSede: [String] {
         var partes: [String] = []
         if let rango = Abonos.rangoDeTemporada(empieza: compra.empieza, termina: compra.termina) { partes.append(rango) }
         if let sede = compra.sede { partes.append(sede) }
-        return partes.isEmpty ? nil : partes.joined(separator: " · ")
+        return partes
     }
 
     var body: some View {
@@ -515,8 +517,8 @@ struct V4AbonoComprado: View {
                 Text(cantidadYTemporada)
                     .font(V4Rol.fuerte.font)
                     .foregroundStyle(c.goldText)
-                if let fechas = fechasYSede {
-                    Text(fechas)
+                if !fechasYSede.isEmpty {
+                    V4Renglones(fechasYSede)
                         .font(V4Rol.cuerpo.font)
                         .foregroundStyle(c.tx2)
                         .fixedSize(horizontal: false, vertical: true)

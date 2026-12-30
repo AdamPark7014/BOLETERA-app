@@ -141,7 +141,7 @@ struct AjustesDeRecordatoriosView: View {
                     Toggle(isOn: Binding(get: { encendido }, set: { (nuevo: Bool) in Task { await cambiar(nuevo) } })) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Recordatorios de mis eventos").font(Tipo.cuerpoSemi).foregroundStyle(piel.tinta)
-                            Text(resumen).font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
+                            V4Renglones(linea: resumen).font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }

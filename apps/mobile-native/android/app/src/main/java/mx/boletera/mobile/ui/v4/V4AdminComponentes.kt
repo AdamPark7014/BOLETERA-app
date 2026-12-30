@@ -750,7 +750,7 @@ internal fun V4BarraAdmin(
     val enDosRenglones = !enRenglon && androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.6f
     val titular: @Composable (Modifier) -> Unit = { m ->
         if (enDosRenglones) Text(
-            titulo, color = c.tx, style = V4Letra.Title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = m.semantics { heading() },
+            titulo, color = c.tx, style = V4Letra.Title, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = m.semantics { heading() },
         ) else TextoQueSeEncoge(
             titulo,
             style = if (enRenglon) V4Letra.Section else V4Letra.Title,

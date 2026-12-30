@@ -208,7 +208,7 @@ enum AdminEvCrearReglas {
         if conCartel {
             return "El evento se crea como borrador y tu cartel queda como su arte. Nadie lo ve hasta que lo publiques."
         }
-        return "El evento se crea como borrador: nadie lo ve hasta que lo publiques."
+        return "Se crea como borrador: nadie lo ve hasta que lo publiques."
     }
 
     /// Cuando la IA leyó un recinto que no es de la organización: se dice y se pide elegir uno.

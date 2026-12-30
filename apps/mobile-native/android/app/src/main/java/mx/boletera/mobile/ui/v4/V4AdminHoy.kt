@@ -251,7 +251,7 @@ private fun CabeceraDeHoy(titulo: String, fecha: String, onBuscar: (() -> Unit)?
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).heightIn(min = V4Dim.Tap), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(titulo, color = c.tx, style = V4Letra.Title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-            Text(fecha, color = c.tx2, style = V4Letra.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(fecha, color = c.tx2, style = V4Letra.Label, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (onBuscar != null) {
             Spacer(Modifier.width(12.dp))

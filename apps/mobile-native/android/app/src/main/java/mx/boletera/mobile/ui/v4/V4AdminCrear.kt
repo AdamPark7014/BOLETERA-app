@@ -394,7 +394,8 @@ internal fun V4EnlaceConGlifo(
     Row(
         modifier
             .heightIn(min = V4Dim.Tap)
-            .clip(RoundedCornerShape(50))
+            // Esquina chica: con letra grande el texto va en dos renglones y la píldora le recortaba las puntas.
+            .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {

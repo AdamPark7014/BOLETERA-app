@@ -59,6 +59,8 @@ import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.GrupoBT
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Renglones
 import mx.boletera.mobile.ui.v4.V4Tarjeta
 
 /*
@@ -133,7 +135,7 @@ private fun ElegirEventoDeSala(eventos: List<EventoLista>, alElegir: (String) ->
                 Spacer(Modifier.width(Esp.M))
                 Column(Modifier.weight(1f)) {
                     Texto(e.titulo, peso = FontWeight.SemiBold, maxLineas = 2)
-                    if (detalle.isNotBlank()) Texto(detalle, tam = 14.sp, color = piel.tintaSuave, maxLineas = 2)
+                    if (detalle.isNotBlank()) V4Renglones(detalle, color = piel.tintaSuave, style = V4Letra.Label.copy(fontWeight = FontWeight.Normal))
                 }
             }
         }

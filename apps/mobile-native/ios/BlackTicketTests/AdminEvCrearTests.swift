@@ -45,7 +45,7 @@ final class AdminEvCrearTextosTests: XCTestCase {
             "El evento se crea como borrador y tu cartel queda como su arte. Nadie lo ve hasta que lo publiques.")
         XCTAssertEqual(
             AdminEvCrearReglas.notaDelArte(conCartel: false),
-            "El evento se crea como borrador: nadie lo ve hasta que lo publiques.")
+            "Se crea como borrador: nadie lo ve hasta que lo publiques.")
     }
 
     func testSiLaIALeyoUnRecintoQueNoEsDeLaOrganizacionSeDice() {

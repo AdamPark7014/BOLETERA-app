@@ -107,9 +107,9 @@ enum AdminPagosLogica {
         }
     }
 
-    /// El importe con su moneda. MXN va como «$1,234.50»; otra moneda lleva su código; una ambigua va sin símbolo.
+    /// El importe con su moneda, con centavos solo si los hay (igual que `importeDePago` de Android). MXN va como «$1,234.50» o «$15,640»; otra moneda lleva su código; una ambigua va sin símbolo.
     static func importe(_ valor: Double, moneda: String?) -> String {
-        let conPesos: String = Formato.pesos(valor, decimales: 2)
+        let conPesos: String = Formato.pesos(valor)
         guard let codigo = moneda?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(), !codigo.isEmpty else {
             return conPesos.replacingOccurrences(of: "$", with: "")
         }

@@ -49,10 +49,11 @@ final class AdminPagosOperacionTests: XCTestCase {
         XCTAssertEqual(AdminPagosLogica.importe(1234.5, moneda: "MXN"), "$1,234.50")
         XCTAssertEqual(AdminPagosLogica.importe(1234.5, moneda: "usd"), "1,234.50 USD")
         XCTAssertEqual(AdminPagosLogica.importe(1234.5, moneda: nil), "1,234.50")
+        XCTAssertEqual(AdminPagosLogica.importe(15640, moneda: "MXN"), "$15,640")
     }
 
     func testElTotalSoloSumaUnaMoneda() {
-        XCTAssertEqual(AdminPagosLogica.totalDeUnaMoneda([(valor: 100, moneda: "MXN"), (valor: 50, moneda: "mxn")]), "$150.00")
+        XCTAssertEqual(AdminPagosLogica.totalDeUnaMoneda([(valor: 100, moneda: "MXN"), (valor: 50, moneda: "mxn")]), "$150")
         XCTAssertNil(AdminPagosLogica.totalDeUnaMoneda([(valor: 100, moneda: "MXN"), (valor: 50, moneda: "USD")]))
         XCTAssertNil(AdminPagosLogica.totalDeUnaMoneda([]))
     }

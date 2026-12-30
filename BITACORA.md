@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 09:07 UTC · claude-code (hilo de la app móvil) · Segunda tanda de detalles: renglones que no se parten, Pagos y letra grande de administración
+
+- **Pedido:** Adam (30-12, 06:53 UTC): «Si continúa».
+- **iPhone:** Abonos, Recordatorios y «Evento creado» ya no dejan el «·» colgado; Pagos escribe «$15,640» sin «.00», igual que Android (reembolsos y cancelaciones conservan centavos a propósito); el aviso al crear evento es más corto.
+- **Android, letra 2.0:** la fecha de Hoy y el título de una conversación ya no se cortan, «Ver o editar el mapa del recinto» sale entero, y Sala y Zonas del evento parten por dato.
+- **Capturas revisadas:** iPhone administración de eff2c9a3 (íconos en títulos y «Evento creado» bien), iPhone comprador de 79997cc4 (nombres del 3D sobre su zona), Android letra 2.0 de a14efc8e: comprador, promotor y administración.
+- **Pendiente visto:** en Android con letra 2.0 la captura «recinto-bloquear» no salió (no apareció la pantalla en el guion); subtítulo largo del editor de recintos.
+- **Verificación:** Android compila y pasa pruebas (52715662124); iPhone igual (52712043395). Capturas de este cambio: pendientes.
+- **Paridad:** Android e iOS hechos (cada arreglo donde faltaba) · web y API no aplican.
+
 ## 30-12-2026 08:33 UTC · claude-code (hilo de recintos) · Revisión de la tienda publicada: Entrar arreglado; aún no llega a 10
 
 - **Capataz sobre `79997cc4` en vivo:** 13 páginas en 11 tamaños, solo lectura, y otra ronda en 4 tamaños. No llega a 10: 2 bloqueos, 24 graves, 12 menores. Informes en `C:\dev\datos\capataz\black-ticket-en-vivo\` (2026-12-30_0152 y 0218).

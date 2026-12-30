@@ -830,7 +830,7 @@ struct V4AdminCrearListo: View {
                 separador(c)
                 fila("Mapa del recinto", mapa.texto, mapa.ok, c)
                 separador(c)
-                fila("Zonas y precios", textoZonas, zonas > 0, c)
+                fila("Zonas", textoZonas, zonas > 0, c)
             }
         }
     }

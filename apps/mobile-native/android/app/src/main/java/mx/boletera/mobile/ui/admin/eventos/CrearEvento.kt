@@ -1116,7 +1116,7 @@ private fun PantallaEventoCreado(
                 val tieneMapa = recinto?.tieneMapa == true
                 FilaDeCreado("Mapa del recinto", etiquetaDelEstadoDelMapa(tieneMapa, recinto?.estadoDelMapa), hecho = tieneMapa)
                 V4Linea()
-                FilaDeCreado("Zonas y precios", resumenDeZonasCreadas(ev.zonas.size, ev.aforo), hecho = ev.zonas.isNotEmpty())
+                FilaDeCreado("Zonas", resumenDeZonasCreadas(ev.zonas.size, ev.aforo), hecho = ev.zonas.isNotEmpty())
             }
         }
         Text("Nadie lo ve hasta que lo publiques.", color = c.tx2, style = V4Letra.Body, modifier = Modifier.padding(horizontal = 4.dp))
