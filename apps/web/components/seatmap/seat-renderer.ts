@@ -292,8 +292,8 @@ export function drawSectionLayer(
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const TITLE_FONT = '600 12px Roboto, system-ui, -apple-system, "Segoe UI", sans-serif';
-  const SUB_FONT = '500 10px Roboto, system-ui, -apple-system, "Segoe UI", sans-serif';
+  const TITLE_FONT = '600 12px Geist, Roboto, system-ui, -apple-system, "Segoe UI", sans-serif';
+  const SUB_FONT = '500 10px Geist, Roboto, system-ui, -apple-system, "Segoe UI", sans-serif';
   // Etiquetas legibles a cualquier escala: se recortan al ancho de su zona,
   // pierden el subtítulo si no caben, nunca se salen del lienzo y no se
   // encimar unas con otras (gana la zona más grande).
@@ -670,7 +670,7 @@ export function drawSeatLayer(
 
   if (input.showLabels && input.rowEnds?.length) {
     ctx.fillStyle = input.aro ? 'rgba(250,250,250,0.86)' : 'rgba(250,250,250,0.55)';
-    ctx.font = `${input.aro ? 600 : 500} ${Math.max(9, Math.min(12, seatPx * 0.55))}px Roboto, system-ui, sans-serif`;
+    ctx.font = `${input.aro ? 600 : 500} ${Math.max(9, Math.min(12, seatPx * 0.55))}px Geist, Roboto, system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const end of input.rowEnds) {

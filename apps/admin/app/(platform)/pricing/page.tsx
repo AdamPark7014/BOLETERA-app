@@ -889,8 +889,7 @@ function RecommendationItem({
   const actionable = isActionable(item);
   // «preferente · Preferente»: la zona y la oferta se llaman igual, se dice una vez.
   const mismoNombre = item.zone.localeCompare(item.name, 'es', { sensitivity: 'base' }) === 0;
-  const label =
-    item.zone === item.name || (nuevo && mismoNombre) ? item.name : `${item.zone} · ${item.name}`;
+  const label = mismoNombre ? item.name : `${item.zone} · ${item.name}`;
   const delta = item.deltaPercent;
   const width = Math.min(100, (Math.abs(delta) / 0.3) * 100);
   // En el panel nuevo la acción ya dice si pide aprobación: aquí solo va lo que el botón no cuenta.

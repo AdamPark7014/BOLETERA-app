@@ -1139,7 +1139,7 @@ export class MetricsService {
           zone.remainingQuantity > 0
             ? `Quedan ${zone.remainingQuantity} de ${zone.totalQuantity} en ${zone.eventTitle}.`
             : `Se vendieron los ${zone.totalQuantity} lugares en ${zone.eventTitle}.`,
-        suggestedAction: 'Evalúa liberar holds o abrir inventario adicional.',
+        suggestedAction: 'Suelta lugares apartados o abre más lugares en esta zona.',
         entityType: 'offer',
         entityId: zone.offerId,
         entityLabel: `${zone.tierName} — ${zone.eventTitle}`,

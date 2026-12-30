@@ -465,7 +465,7 @@
 
 @include bt.phone {
   .page {
-    padding-top: 8px;
+    padding-top: 24px;
     padding-bottom: 32px;
     gap: 16px;
   }
@@ -655,6 +655,10 @@
 /* Un solo recinto o una sola ciudad: la foto a un lado y el nombre al otro. A todo lo ancho, la foto medía más que la
    pantalla y salía borrosa (capataz 30-12-2026). */
 @media (min-width: 721px) {
+  .venueGrid > li:only-child {
+    grid-column: 1 / -1;
+  }
+
   .venueGrid > li:only-child .venueTile {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
@@ -740,5 +744,18 @@
   a:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
+  }
+}
+
+/* Teléfono acostado: en 390 px de alto el aire de escritorio se comía media pantalla antes del título. */
+@media (min-width: 721px) and (max-height: 500px) {
+  .page {
+    padding-top: 12px;
+    gap: 16px;
+  }
+
+  .crumbLead {
+    padding-top: 12px;
+    margin-bottom: -16px;
   }
 }

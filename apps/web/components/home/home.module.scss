@@ -1196,3 +1196,15 @@
     margin-bottom: 12px;
   }
 }
+
+/* Teléfono acostado: el título sube y el cartel único cabe con sus datos en la primera pantalla. */
+@media (min-width: 721px) and (max-height: 500px) {
+  .section {
+    padding-top: 24px;
+  }
+
+  .grid > li:only-child .card {
+    grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+    align-items: start;
+  }
+}

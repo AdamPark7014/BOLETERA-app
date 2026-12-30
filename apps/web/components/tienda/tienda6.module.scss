@@ -45,7 +45,8 @@
 
 .w {
   width: 100%;
-  max-width: 1400px;
+  // 1330 px por dentro, la misma columna que los listados: el logo y el título quedan en la misma línea.
+  max-width: 1410px;
   margin: 0 auto;
   padding: 0 clamp(16px, 3vw, 40px);
 }

@@ -307,10 +307,21 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
       await page.goto(`${WEB_URL}/${ruta}`);
       await page.waitForTimeout(2000);
       await foto(`${nombre}-${ancho}`);
-      const { sobra, titulo } = await page.evaluate(() => ({
+      const { sobra, titulo, corrido } = await page.evaluate(() => ({
         sobra: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         titulo: document.querySelector('h1')?.getBoundingClientRect().top ?? 0,
+        // El título empieza donde empieza el logo: con anchos de columna distintos, en monitores quedaban corridos.
+        corrido: Math.abs(
+          (document.querySelector('h1')?.getBoundingClientRect().left ?? 0) -
+            (document.querySelector('header a svg, header a img')?.getBoundingClientRect().left ??
+              0)
+        ),
       }));
+      if (ancho >= 1536 && ['events', 'venues', 'ciudades', 'ayuda', 'buscar'].includes(nombre)) {
+        expect
+          .soft(corrido, `${nombre} a ${ancho}: el título no está en línea con el logo`)
+          .toBeLessThan(16);
+      }
       expect.soft(sobra, `${nombre} a ${ancho}: se sale de lado`).toBeLessThanOrEqual(1);
       expect
         .soft(titulo, `${nombre} a ${ancho}: el título no se ve al abrir`)

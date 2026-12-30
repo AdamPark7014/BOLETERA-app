@@ -7,7 +7,8 @@
 }
 
 .wrap {
-  width: var(--bt-wrap);
+  // La misma columna que el encabezado y los listados.
+  width: min(1330px, var(--bt-wrap));
   margin-inline: auto;
 }
 
