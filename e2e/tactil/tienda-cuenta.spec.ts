@@ -308,6 +308,11 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
       await page.goto(`${WEB_URL}/${ruta}`);
       await page.waitForTimeout(3000);
       const r = await page.evaluate(revisar);
+      // La foto del evento tiene que estar siempre: a veces se quedaba sin pedir y la tarjeta salía vacía.
+      if (ruta === 'cuenta')
+        await expect
+          .soft(page.locator('section[aria-labelledby="next-title"] img'), `${nombre} a ${ancho}`)
+          .toHaveCount(1);
       expect.soft(r.sobra, `${nombre} a ${ancho}: se sale de lado`).toBeLessThanOrEqual(1);
       expect.soft(r.claro, `${nombre} a ${ancho}: fondo claro`).toBeLessThan(48);
       expect.soft(r.flojos, `${nombre} a ${ancho}: texto que no se lee`).toEqual([]);

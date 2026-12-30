@@ -446,6 +446,8 @@ export default function CuentaPage() {
     const faltan = slugsVisibles.filter((slug) => !pedidas.current.has(slug));
     if (!faltan.length) return;
     const controller = new AbortController();
+    // Las que siguen en camino: si la lista cambia y se cancelan, se vuelven a pedir (antes el evento se quedaba sin foto).
+    const enCamino = new Set(faltan);
     for (const slug of faltan) {
       pedidas.current.add(slug);
       fetch(`${API}/discovery/events/${encodeURIComponent(slug)}`, { signal: controller.signal })
@@ -458,6 +460,7 @@ export default function CuentaPage() {
               artwork?: ArteDelEvento | null;
             } | null
           ) => {
+            enCamino.delete(slug);
             if (!d) return;
             setImagenes((prev) => ({
               ...prev,
@@ -465,9 +468,15 @@ export default function CuentaPage() {
             }));
           }
         )
-        .catch(() => pedidas.current.delete(slug));
+        .catch(() => {
+          // Una cancelada ya la soltó la limpieza de abajo; aquí solo cuenta el fallo de red.
+          if (!controller.signal.aborted) pedidas.current.delete(slug);
+        });
     }
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      for (const slug of enCamino) pedidas.current.delete(slug);
+    };
   }, [slugsVisibles]);
 
   const past = useMemo(() => {
