@@ -117,7 +117,10 @@ export default defineConfig({
     })),
     // Copia de la tienda de prueba para medir su diseño en otra máquina. Solo a pedido, con ese filtro.
     ...(process.env.FILTRO === 'espejo de la tienda'
-      ? [{ name: 'espejo', testMatch: /espejo-tienda\.spec\.ts/ }]
+      ? [
+          // El Chrome que ya trae el runner: la copia se mide en Chrome y así pide los mismos formatos de foto.
+          { name: 'espejo', testMatch: /espejo-tienda\.spec\.ts/, use: { channel: 'chrome' } },
+        ]
       : []),
     // La caja sin red (venta en cola, corte con gerente) y el apartado renovable, en tablet acostada: ahí la caja
     // aparta antes de cobrar. Al final: cierra turnos.
