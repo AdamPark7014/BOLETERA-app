@@ -41,6 +41,9 @@ function camara(page: Page, proyecto: string, serie: string) {
   return foto;
 }
 
+// El escáner instala un service worker, y lo que pasa por él no lo intercepta `page.route`.
+test.use({ serviceWorkers: 'block' });
+
 test('Recorrido del panel: crear un evento y ver ventas', async ({ page }, info) => {
   const errores: string[] = [];
   page.on('pageerror', (e) => errores.push(e.message));

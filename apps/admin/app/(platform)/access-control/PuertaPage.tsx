@@ -311,46 +311,48 @@ function PuertaBody() {
             )}
           </section>
 
-          <section className={s.tarjeta} aria-labelledby="dia-zonas">
-            <div className={s.tarjetaCabeza}>
-              <h2 className={s.tarjetaTitulo} id="dia-zonas">
-                Zonas de acceso
-              </h2>
-              <span className={s.etiquetaPeriodo}>Entradas por puerta</span>
-            </div>
-            {accessQ.isPending && rows.length === 0 ? (
-              <div className={s.cargando} aria-busy="true" aria-label="Cargando zonas">
-                <V4Skeleton height={64} radius={16} />
-                <V4Skeleton height={64} radius={16} />
+          {/* Sin entradas por puerta no hay nada que contar: la tarjeta no sale. */}
+          {accessQ.isPending || rows.length > 0 ? (
+            <section className={s.tarjeta} aria-labelledby="dia-zonas">
+              <div className={s.tarjetaCabeza}>
+                <h2 className={s.tarjetaTitulo} id="dia-zonas">
+                  Entradas por puerta
+                </h2>
               </div>
-            ) : rows.length === 0 ? (
-              <p className={s.nota}>No hay zonas de acceso en este periodo.</p>
-            ) : (
-              <ul className={s.zonas} aria-label="Zonas de acceso">
-                {rows.map((row) => (
-                  <li
-                    key={row.key}
-                    className={`${s.zona} ${leader !== null && row.value === leader ? s.zonaLider : ''}`}
-                    data-param={row.label || row.key}
-                  >
-                    <p className={s.zonaNombre}>
-                      <b>{row.label || row.key}</b>
-                      {row.percentOfTotal != null ? (
-                        <small>{formatPercentPoints(row.percentOfTotal)}</small>
-                      ) : null}
-                    </p>
-                    <span className={s.zonaCifra}>{formatCount(row.value)}</span>
-                    <span className={s.zonaPista} aria-hidden="true">
-                      <span
-                        className={s.zonaRelleno}
-                        style={{ width: `${Math.min(100, Math.max(row.percentOfTotal ?? 0, 2))}%` }}
-                      />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+              {accessQ.isPending && rows.length === 0 ? (
+                <div className={s.cargando} aria-busy="true" aria-label="Cargando zonas">
+                  <V4Skeleton height={64} radius={16} />
+                  <V4Skeleton height={64} radius={16} />
+                </div>
+              ) : (
+                <ul className={s.zonas} aria-label="Entradas por puerta">
+                  {rows.map((row) => (
+                    <li
+                      key={row.key}
+                      className={`${s.zona} ${leader !== null && row.value === leader ? s.zonaLider : ''}`}
+                      data-param={row.label || row.key}
+                    >
+                      <p className={s.zonaNombre}>
+                        <b>{row.label || row.key}</b>
+                        {row.percentOfTotal != null ? (
+                          <small>{formatPercentPoints(row.percentOfTotal)}</small>
+                        ) : null}
+                      </p>
+                      <span className={s.zonaCifra}>{formatCount(row.value)}</span>
+                      <span className={s.zonaPista} aria-hidden="true">
+                        <span
+                          className={s.zonaRelleno}
+                          style={{
+                            width: `${Math.min(100, Math.max(row.percentOfTotal ?? 0, 2))}%`,
+                          }}
+                        />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : null}
         </>
       )}
 

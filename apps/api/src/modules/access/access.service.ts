@@ -271,7 +271,7 @@ export class AccessService {
       throw new BadRequestException({
         statusCode: 400,
         code: 'WRONG_GATE',
-        message: `Este boleto entra por la puerta ${gateCheck.label}`,
+        message: `Este boleto entra por la puerta ${gateCheck.label.replace(/^puerta\s+/i, '')}`,
         correctGateLabel: gateCheck.label,
         ticketCode: ticket.code,
         ticket: payload,

@@ -603,6 +603,10 @@
     color: var(--v4-tx-3);
   }
 }
+// En la entrada en vivo las puertas van al ras del resto de la tarjeta.
+.vivoPuertas > .zona {
+  padding-inline: 0;
+}
 .vivoRelleno {
   display: block;
   height: 100%;
@@ -632,8 +636,9 @@
   gap: 16px;
   min-width: 0;
   padding: 16px;
+  border: 1px solid color-mix(in srgb, #2563eb 18%, transparent);
   border-radius: 16px;
-  background: var(--v4-sunk);
+  background: color-mix(in srgb, #2563eb 6%, var(--v4-card, #fff));
 }
 .puertaNombre {
   display: grid;
@@ -690,6 +695,16 @@
 @media (max-width: 720px) {
   .vivoMinutos {
     gap: 4px;
+  }
+  .puertaNombre {
+    grid-template-columns: minmax(0, 1fr);
+    > button {
+      justify-self: end;
+      order: 1;
+    }
+  }
+  .vivoCifras {
+    gap: 16px 24px;
   }
   .puertasPie > button {
     width: 100%;

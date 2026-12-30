@@ -104,7 +104,10 @@ export function EntradasEnVivo({
             </div>
           ) : null}
           {v.byGate.length > 1 || v.byGate.some((g) => g.zoneId) ? (
-            <ul className={s.zonas} aria-label={`Entradas por puerta de ${funcion.title}`}>
+            <ul
+              className={`${s.zonas} ${s.vivoPuertas}`}
+              aria-label={`Entradas por puerta de ${funcion.title}`}
+            >
               {v.byGate.map((g) => (
                 <li key={g.zoneId ?? 'sin'} className={s.zona}>
                   <p className={s.zonaNombre}>

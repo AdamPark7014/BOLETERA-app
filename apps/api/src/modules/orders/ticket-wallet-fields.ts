@@ -14,7 +14,10 @@ export function gateFromRules(
   if (!rules.length || rules.some((r) => r.allowedTicketTypes?.length)) return null;
   const open = rules.filter((r) => ticketMatchesGate(r, { section, offer: { zone: offerZone } }));
   if (!open.length || open.length === rules.length) return null;
-  const names = open.map((r) => r.label?.trim()).filter((n): n is string => Boolean(n));
+  // Las apps escriben «Puerta» delante: «Puerta Norte» saldría repetido.
+  const names = open
+    .map((r) => r.label?.trim().replace(/^puerta\s+/i, ''))
+    .filter((n): n is string => Boolean(n));
   if (names.length !== open.length) return null;
   return names.length === 1
     ? names[0]

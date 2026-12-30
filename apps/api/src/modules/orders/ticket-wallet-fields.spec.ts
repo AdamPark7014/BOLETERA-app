@@ -33,7 +33,7 @@ describe('ticket-wallet-fields', () => {
 describe('puerta del boleto según las reglas del evento', () => {
   const evento = (gates: object) => ({ access: { gates } });
   const reparto = evento({
-    a: { label: 'Norte', allowedZones: ['vip'] },
+    a: { label: 'Puerta Norte', allowedZones: ['vip'] },
     b: { label: 'Sur', allowedZones: ['general'] },
     c: { label: 'Oriente', allowedZones: ['general'] },
   });
