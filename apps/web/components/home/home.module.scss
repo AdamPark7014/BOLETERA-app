@@ -626,8 +626,10 @@
   align-items: center;
   min-width: 48px;
   padding: 8px 10px;
+  /* Borde y tono propios: sobre la silueta negra del cartel el recuadro no se distinguía. */
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 10px;
-  background: rgba(0, 0, 0, 0.72);
+  background: rgba(30, 28, 26, 0.88);
   backdrop-filter: blur(8px);
   line-height: 1;
 }
@@ -666,7 +668,7 @@
   }
 
   &[data-kind='last'] {
-    background: rgba(166, 138, 107, 0.92);
+    background: #e6c88f;
     color: #0b0907;
   }
 }
@@ -1084,14 +1086,13 @@
   }
 }
 
-@include bt.phone {
-  .cardSep {
-    display: none;
-  }
+/* La ciudad en su renglón, en todos los anchos: con el «·» quedaba partida («Ciudad de / México») o con el punto colgado. */
+.cardSep {
+  display: none;
+}
 
-  .cardCity {
-    display: block;
-  }
+.cardCity {
+  display: block;
 }
 
 /* Pantalla de categoría en el teléfono (revisión r11: ~300 px antes del primer evento): el título de la página
@@ -1208,11 +1209,6 @@
     grid-template-columns: repeat(var(--cols-h), minmax(0, 1fr));
     gap: 24px 12px;
   }
-
-  .grid > li:only-child .card {
-    grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
-    align-items: start;
-  }
 }
 
 /* La última tarjeta sola en su renglón (número impar en dos columnas) ocupa el renglón como una sola ficha: cartel a un
@@ -1282,6 +1278,21 @@
 
     .cardBody {
       padding: 24px 24px 24px 21px;
+    }
+  }
+}
+
+/* Con el teléfono acostado, la que va sola: la misma ficha, más baja para que quepa. */
+@media (min-width: 721px) and (max-width: 1023px) and (max-height: 500px) {
+  .grid > li:only-child {
+    @include ultima-sola;
+
+    .card {
+      grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+    }
+
+    .cardMedia {
+      aspect-ratio: 4 / 3;
     }
   }
 }

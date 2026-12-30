@@ -84,7 +84,7 @@ export function EventCard({ event, eager = false }: { event: CardEvent; eager?: 
       <span className={styles.cardBody}>
         <span className={styles.cardTitle}>{event.title}</span>
         {venueName || city ? (
-          // En el teléfono la ciudad baja a su renglón y el «·» se va: antes quedaba colgado al final de la línea
+          // La ciudad baja a su renglón y el «·» se va: antes quedaba colgado al final de la línea
           // («Teatro Degollado ·» / «Guadalajara», revisión r11).
           <span className={styles.cardMeta}>
             {venueName}

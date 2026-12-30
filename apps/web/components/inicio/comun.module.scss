@@ -332,18 +332,20 @@
   padding: 12px 8px;
   margin: -12px -8px;
 }
-// Teléfono: el enlace de la etiqueta («Olvidé la contraseña») mide 44 px de alto y queda a 8 px o más del campo de arriba y
-// del de abajo (Apple HIG / WCAG 2.5.8): la fila de la etiqueta crece 13 px y el campo de abajo se separa 8 px más.
-@media (max-width: 720px), (pointer: coarse) {
+// Táctil: el enlace de la etiqueta («Olvidé la contraseña») mide 44 px de alto (Apple HIG / WCAG 2.5.8) y baja debajo del
+// campo. Junto a la etiqueta la separaba de su campo más que a «Correo» del suyo.
+@media (max-width: 1180px), (pointer: coarse) {
   .flR:has(a) {
-    min-height: 30px;
+    display: contents;
   }
   .flR a {
-    padding: 14px 8px;
-    margin: -14px -8px;
-  }
-  .fld:has(> .flR a) {
-    gap: 16px;
+    order: 1;
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-end;
+    min-height: 44px;
+    padding: 0 8px;
+    margin: 0 -8px 0 0;
   }
 }
 

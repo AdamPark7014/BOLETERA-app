@@ -68,9 +68,12 @@ export default async function Layout({ children }: { children: React.ReactNode }
               />
             ))}
           </div>
-          <div className={styles.lgLg}>
-            <Logo variante="tinta" tam={carteles.length === 0 ? 64 : 40} />
-          </div>
+          {/* Con carteles sobra: el logo ya va en la barra de arriba. */}
+          {carteles.length === 0 ? (
+            <div className={styles.lgLg}>
+              <Logo variante="tinta" tam={64} />
+            </div>
+          ) : null}
         </aside>
         <ProveedorSocial valor={social}>{children}</ProveedorSocial>
       </div>

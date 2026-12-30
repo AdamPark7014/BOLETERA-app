@@ -870,6 +870,12 @@
   &[data-agotado] {
     background: #b3343c;
   }
+
+  // El mismo dorado que en la cartelera (`.cardBadge`).
+  &[data-ultimos] {
+    background: #e6c88f;
+    color: #0b0907;
+  }
 }
 
 .cartTx {

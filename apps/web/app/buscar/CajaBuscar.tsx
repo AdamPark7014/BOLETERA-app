@@ -288,7 +288,7 @@ export function CajaBuscar({ consulta, ciudad, ciudades, alBuscar, alBorrar }: P
             if (q.trim()) buscar(q, e.target.value);
           }}
         >
-          <option value="">Todas</option>
+          <option value="">Todas las ciudades</option>
           {ciudades.map((n) => (
             <option key={n} value={n}>
               {n}

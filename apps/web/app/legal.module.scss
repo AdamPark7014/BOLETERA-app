@@ -93,6 +93,15 @@
   }
 }
 
+// La ruta («Inicio / Ayuda») en gris, como en las demás páginas.
+.page nav[aria-label='Ruta de navegación'] a {
+  color: var(--text-secondary);
+
+  &:hover {
+    color: var(--text);
+  }
+}
+
 // Aviso de borrador: visible pero en el lenguaje del lienzo (filete dorado).
 .draftNotice {
   display: flex;
@@ -402,7 +411,7 @@
       align-items: center;
       justify-content: space-between;
       min-height: 56px;
-      padding: 0 24px;
+      padding: 0 16px;
       text-decoration: none;
 
       &::after {

@@ -9,6 +9,12 @@
   // Marfil de la galería aprobada (ficha-lap-claro): el bloque negro del recinto va sobre marfil, no sobre gris frío.
   background: #f6f3ec;
 
+  // Los bloques arrancan en la misma orilla que la barra y el pie (1330 px por dentro, `--bt-margen` a los lados).
+  &:not([data-ficha-grande]) {
+    --tv-gut: var(--bt-margen);
+    --tv-wrap: min(1330px, 100% - 2 * var(--bt-margen));
+  }
+
   :global(html[data-bt-tema='oscuro']) & {
     background: transparent;
   }
@@ -1814,7 +1820,8 @@
 
   .vista[data-tipo='render'] & {
     position: absolute;
-    inset: auto 20px 20px;
+    // Las mismas orillas que las zonas de abajo.
+    inset: auto clamp(20px, 3vw, 40px) 20px;
   }
 
   .vista[data-tipo='plano'] & {

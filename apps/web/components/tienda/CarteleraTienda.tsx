@@ -78,7 +78,11 @@ function Tarjeta({ c, forma }: { c: Cartel; forma: '' | 'g' | 'h' }) {
           />
         )}
         {c.estado ? (
-          <span className={styles.picEstado} data-agotado={c.agotado ? '' : undefined}>
+          <span
+            className={styles.picEstado}
+            data-agotado={c.agotado ? '' : undefined}
+            data-ultimos={c.estado.tipo === 'ultimos' ? '' : undefined}
+          >
             {c.estado.etiqueta}
           </span>
         ) : null}
@@ -88,7 +92,8 @@ function Tarjeta({ c, forma }: { c: Cartel; forma: '' | 'g' | 'h' }) {
         <span>
           {diaConMes(c.fecha)} · {c.fechas ? `${c.fechas} fechas` : c.fecha.hora}
         </span>
-        {c.lugar ? <span>{c.lugar}</span> : null}
+        {/* Recinto y ciudad, cada uno en su renglón: juntos quedaba el «·» colgado o «Ciudad de / México». */}
+        {c.lugar ? c.lugar.split(' · ').map((l) => <span key={l}>{l}</span>) : null}
         {c.precio ? <strong>desde {dinero(c.precio, c.moneda)}</strong> : null}
       </div>
     </Link>

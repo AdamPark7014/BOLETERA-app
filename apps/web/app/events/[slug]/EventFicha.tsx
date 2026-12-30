@@ -1156,7 +1156,7 @@ export function EventFicha(p: EventFichaProps) {
                 <h3 id="pol-titulo">Políticas del evento</h3>
                 <ul className={f.politicas}>
                   <li>
-                    <IconoModulo id="compras" tam={52} />
+                    <IconoModulo id="tarjeta" tam={52} />
                     <span>
                       {p.refundTerms ? (
                         <span style={{ display: 'block', whiteSpace: 'pre-line' }}>

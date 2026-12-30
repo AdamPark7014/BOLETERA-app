@@ -72,7 +72,11 @@ export default async function PointsOfSalePage() {
         </nav>
         <header className={hub.hero}>
           <h1>Puntos de venta</h1>
-          <p>Taquillas donde puedes comprar en persona, en efectivo o con tarjeta.</p>
+          <p>
+            {!failed && total === 0
+              ? 'Aquí verás las taquillas para comprar en persona cuando abran.'
+              : 'Taquillas donde puedes comprar en persona, en efectivo o con tarjeta.'}
+          </p>
         </header>
 
         {failed ? (
