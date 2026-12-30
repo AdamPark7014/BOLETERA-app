@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { FotoEvento, focoCss } from '@/components/inicio/Arte';
 import { Icono } from '@/components/inicio/Icono';
-import { dinero } from '@/lib/inicio/fechas';
+import { diaConMes, dinero } from '@/lib/inicio/fechas';
 import type { Cartel } from '@/lib/inicio/tipos';
 import styles from './buscar.module.scss';
 
@@ -39,7 +39,7 @@ export function FilaResultado({ c }: { c: Cartel }) {
       </div>
       <div className={styles.rwBd}>
         <span className={styles.rwCh}>
-          {c.fecha.chip}
+          {diaConMes(c.fecha)}
           <em>{c.fecha.hora}</em>
         </span>
         {c.categoria ? <span className={styles.pCat}>{c.categoria}</span> : null}

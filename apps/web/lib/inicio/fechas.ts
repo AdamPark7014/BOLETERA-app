@@ -111,6 +111,11 @@ export function etiquetaDia(valor: Date | string | number, zona?: string | null)
   return `${p.diaSem} ${p.dia}`;
 }
 
+/** El día de un cartel con su mes: «Lun 8 feb». «Hoy» va solo. */
+export function diaConMes(f: { chip: string; mes: string; esHoy: boolean }): string {
+  return f.esHoy ? f.chip : `${f.chip} ${f.mes}`;
+}
+
 const MONEDAS = new Map<string, Intl.NumberFormat>();
 
 const ENTEROS = new Intl.NumberFormat('es-MX');

@@ -1,5 +1,6 @@
 'use client';
 
+import { diaConMes } from '@/lib/inicio/fechas';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
@@ -87,11 +88,12 @@ function Turno({
   const zona = cartel?.fecha.zona ?? zonaDelEvento(claim.event);
   const nota = notaDeHora({ timezone: zona });
   const chip = cartel
-    ? `${cartel.fecha.chip}`
+    ? diaConMes(cartel.fecha)
     : new Intl.DateTimeFormat('es-MX', {
         timeZone: zona,
         weekday: 'short',
         day: 'numeric',
+        month: 'short',
       }).format(inicio);
   const hora =
     cartel?.fecha.hora ??

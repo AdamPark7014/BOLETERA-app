@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { StageArt } from '@boletera/ui';
 import { FotoEvento, focoCss } from '@/components/inicio/Arte';
-import { dinero } from '@/lib/inicio/fechas';
+import { diaConMes, dinero } from '@/lib/inicio/fechas';
 import { ETIQUETA_CATEGORIA } from '@/lib/inicio/textos';
 import type { Cartel } from '@/lib/inicio/tipos';
 import styles from './tienda6.module.scss';
@@ -86,8 +86,7 @@ function Tarjeta({ c, forma }: { c: Cartel; forma: '' | 'g' | 'h' }) {
       <div className={styles.cartTx}>
         <b>{c.titulo}</b>
         <span>
-          {c.fecha.esHoy ? c.fecha.chip : `${c.fecha.chip} ${c.fecha.mes}`} ·{' '}
-          {c.fechas ? `${c.fechas} fechas` : c.fecha.hora}
+          {diaConMes(c.fecha)} · {c.fechas ? `${c.fechas} fechas` : c.fecha.hora}
         </span>
         {c.lugar ? <span>{c.lugar}</span> : null}
         {c.precio ? <strong>desde {dinero(c.precio, c.moneda)}</strong> : null}

@@ -406,11 +406,12 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
     for (const [ancho, alto] of [
       [390, 844],
       [844, 390],
+      [820, 1180],
       [1536, 864],
     ] as const) {
       await page.setViewportSize({ width: ancho, height: alto });
       for (const [nombre, ruta] of rutas.filter(([n]) =>
-        ['inicio', 'evento-3d', 'buscar', 'login'].includes(n)
+        ['inicio', 'evento-3d', 'buscar', 'login', 'events'].includes(n)
       )) {
         await page.goto(`${WEB_URL}/${ruta}`);
         await page.waitForTimeout(1500);
