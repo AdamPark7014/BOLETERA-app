@@ -1,4 +1,5 @@
 # RELEVO
+> 30-12 18:00 México · claude-code (mejoras del sistema) · Cobro real ENCENDIDO en el servidor para la compra de prueba de Adam (pueden cobrar «Prueba interna» y Boaventura); «desde» de Boaventura en 650; reenviados sus 2 boletos (Gran VIP A-10 y A-11) a Adam. Sin código. Falta la compra, la devolución y decidir si se apaga.
 > **30-12-2026 23:03 UTC · claude-code (diseño):** en main, sin publicar: tanda completa en `4d944714`, en verde y lista para medir. El fondo oscuro sigue sin visto bueno de Adam.
 > **30-12-2026 22:33 UTC · claude-code (diseño):** en main, sin publicar: pasos de compra iguales, QR arriba en el boleto y pago con el evento antes del botón (`942a0103`, `c18b7982`, `320528c2`). Sigue otra medición. El fondo oscuro sigue sin visto bueno de Adam.
 > **30-12-2026 21:37 UTC · claude-code (diseño):** en main, sin publicar: pago, cuenta, pedidos, membresías, abonos y reventa revisados en oscuro (`3f66f4e2`, `629b9ccb`, `55cc837e`). El fondo oscuro sigue sin visto bueno de Adam.

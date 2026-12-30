@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026, 18:00 (México) · claude-code (mejoras del sistema) · Cobro real encendido para la compra de prueba, precio «desde» de Boaventura y reenvío de sus 2 boletos
+
+- **Adam (30-12, 17:51):** «si todo si porfa», a la lista del coordinador que incluía el cobro real de la compra de prueba, el reenvío de los 2 boletos de Boaventura y su precio «desde».
+- **Cobro real:** `CENTUMPAY_LIVE` pasó de 0 a 1 en el servidor (respaldo del `.env` antes del cambio) y se recreó solo la API, que quedó sana. Con el cobro encendido pueden cobrar los dos eventos programados: «Prueba interna» y la función de prueba de Daniel Boaventura (ahora con precios de 650 a 2,400). No hay más eventos a la venta y la tienda sigue tras la contraseña de pruebas. La compra y la devolución las hace Adam; al terminar se decide si se apaga.
+- **Precio «desde» de Boaventura:** el evento guardaba 1 y 1; quedó en 650 y 2,400, lo mismo que calcula `syncEventPriceRange` con sus zonas a la venta (comprobado antes: la más barata es 650).
+- **Reenvío:** la orden de cortesía de Boaventura (2 boletos, ahora Gran VIP A-10 y A-11) es de Adam mismo. Se comprobó que no había ningún envío anterior registrado y se mandó una sola vez por el buzón de avisos (confirmación y PDF). La cola quedó sin fallas; no se vio la bandeja de entrada.
+- **Sin cambios de código.** Solo datos y una variable del servidor. Detalle operativo en la bitácora privada.
+- **Pendiente:** la compra de Adam, revisar orden, boleto y correo, la devolución en el portal de CentumPay y marcarla completada.
+
 ## 2026-12-30 (noche, México) · Segunda medición de la tienda oscura: 3 graves automáticos y 6 de 10 a ojo
 
 - Se midió main `4d944714` en 11 tamaños y 19 páginas, sin publicar: 3 graves y 6 menores (antes 14 y 28, con el calendario incluido). Quedan: foco invisible en Buscar de 820 a 1180, foto ampliada en portada a 1180 y 1366, y título más grande en membresías, abonos y reventa desde 820.
