@@ -26,8 +26,6 @@ const VistaPorZona = dynamic(() => import('../ficha/VistaPorZona').then((m) => m
 type Plano = {
   mapa: SeatMapData;
   dibujo: string;
-  ancho: number;
-  alto: number;
   zonas: ZonaVista[];
   asientos: Seat3D[];
   zonaDe: (nombre: string) => string;
@@ -89,14 +87,11 @@ export function PlanoRecinto({
         pintado.venue?.stage,
         lugaresPorZona(pintado, true)
       );
-      const [, ancho, alto] = /viewBox="\S+ \S+ (\S+) (\S+)"/.exec(svg) ?? [];
       const colores = new Map(pintado.sections.map((s) => [s.id, s.color]));
       setPlano({
         mapa: pintado,
         asientos: asientosVisor(pintado, (id) => colores.get(id)),
-        dibujo: URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })),
-        ancho: Number(ancho),
-        alto: Number(alto),
+        dibujo: svg,
         zonas: [...zonas.values()],
         zonaDe,
       });
@@ -125,12 +120,6 @@ export function PlanoRecinto({
     vigia.observe(nodo);
     return () => vigia.disconnect();
   }, [cargar]);
-
-  const dibujo = plano?.dibujo;
-  useEffect(() => {
-    if (!dibujo) return;
-    return () => URL.revokeObjectURL(dibujo);
-  }, [dibujo]);
 
   // El visor 3D se va bajando cuando el plano entra en vista.
   useEffect(() => precargarAlVer(caja.current), []);
@@ -217,15 +206,13 @@ export function PlanoRecinto({
             />
           </div>
         ) : modo === '2d' && plano ? (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element -- plano dibujado en el navegador */}
-            <img
-              src={plano.dibujo}
-              width={plano.ancho}
-              height={plano.alto}
-              alt={`Plano 2D de ${nombre}, visto desde arriba`}
-            />
-          </>
+          // Solo números, colores validados y dos letreros fijos: lo arma `dibujoPlano`.
+          <div
+            className="l-plano-dibujo"
+            role="img"
+            aria-label={`Plano 2D de ${nombre}, visto desde arriba`}
+            dangerouslySetInnerHTML={{ __html: plano.dibujo }}
+          />
         ) : (
           <figcaption role="status">
             {fallo ? (

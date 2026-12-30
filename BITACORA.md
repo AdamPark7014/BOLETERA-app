@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 15:01 UTC · claude-code (hilo de recintos) · Séptima medición de la tienda (main sin publicar): 0 graves
+
+- **Sobre `c7fa61f8`, 13 páginas en 11 tamaños:** 0 graves y 4 menores de diseño: tres por el nombre grande de la portada (espera a Adam) y uno por la foto de portada, que en la prueba mide 1920 px. Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_0839\`. Siguen aparte los 50 avisos de navegación y compra que la copia no puede probar.
+- **Corregido aquí:** el letrero «Escenario» del plano del recinto salía con otra letra porque el plano era una imagen; ahora se dibuja dentro de la página y hereda la del sitio (`PlanoRecinto.tsx`, `plano-dibujo.ts`, `plano.module.scss`). Falta verlo en la octava medición.
+- **A ojo todavía no es 10:** lo principal, en tableta y computadora Buscar no enseña «Explorar» y Puntos de venta se contradice. Lista enviada al hilo de diseño.
+- **Espera a Adam:** nombre grande del evento en la portada; si toda la tienda va oscura.
+- **Sin publicar.** **Paridad:** web hecho; API, Android e iOS no aplica. **Referencias:** ninguna aplica.
+
 ## 30-12-2026 14:27 UTC · claude-code (hilo de diseño) · Sexta medición del capataz: lo de la tienda, corregido
 
 - **Origen:** la sexta medición dejó 1 grave y detalles menores. Va en `e92a72c4`.

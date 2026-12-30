@@ -1,4 +1,4 @@
-// El plano 2D de la página de recinto, como SVG para una imagen: el escenario, las zonas de pie con su contorno y
+// El plano 2D de la página de recinto, como SVG dentro de la página (así el letrero usa su letra): el escenario, las zonas de pie con su contorno y
 // cada butaca como un punto del color de su zona. Una ruta por zona: miles de butacas sin miles de nodos.
 
 type Seccion = {
@@ -98,7 +98,7 @@ export function dibujoPlano(
     meter(escenario.x + escenario.width, arriba + alto);
     cuerpo.push(
       `<rect x="${n(escenario.x)}" y="${n(arriba)}" width="${n(escenario.width)}" height="${n(alto)}" rx="${n(lado / 2)}" fill="#3a3326" stroke="#d9b45a" stroke-width="${n(lado / 4)}"/>`,
-      `<text x="${n(escenario.x + escenario.width / 2)}" y="${n(arriba + alto / 2)}" fill="#f2e6c4" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-weight="600" font-size="${n(Math.min(alto * 0.6, escenario.width / 7, lado * 12))}" text-anchor="middle" dominant-baseline="central">${escenario.kind === 'field' ? 'Pista' : 'Escenario'}</text>`
+      `<text x="${n(escenario.x + escenario.width / 2)}" y="${n(arriba + alto / 2)}" fill="#f2e6c4" font-weight="600" font-size="${n(Math.min(alto * 0.6, escenario.width / 7, lado * 12))}" text-anchor="middle" dominant-baseline="central">${escenario.kind === 'field' ? 'Pista' : 'Escenario'}</text>`
     );
   }
   if (xs.length === 0) return '';

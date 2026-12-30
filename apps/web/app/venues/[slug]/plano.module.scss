@@ -110,11 +110,10 @@
       --alto: 360px;
     }
 
-    img {
+    :global(.l-plano-dibujo) svg {
       display: block;
       width: 100%;
       height: var(--alto);
-      object-fit: contain;
     }
   }
 
