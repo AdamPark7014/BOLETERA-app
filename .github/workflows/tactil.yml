@@ -244,7 +244,7 @@ jobs:
           pnpm exec playwright test "$@"
 
       - name: Subir capturas y registros
-        if: failure() || inputs.sistema == '1' || inputs.hoy == '1'
+        if: failure() || inputs.sistema == '1' || inputs.hoy == '1' || inputs.filtro != ''
         uses: actions/upload-artifact@v4
         with:
           name: tactil-fallas
