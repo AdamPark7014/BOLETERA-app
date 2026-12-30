@@ -1454,7 +1454,7 @@
 
     > button {
       flex: 1;
-      min-height: 54px;
+      min-height: 48px;
       padding: 0 16px;
       font-size: 16px;
     }
@@ -1667,7 +1667,7 @@
 
   .barraIn > button {
     flex: 1;
-    min-height: 54px;
+    min-height: 48px;
     font-size: 16px;
   }
 }
@@ -1770,8 +1770,8 @@
   background: #050507;
 
   &[data-tipo='render'] {
+    // Sin alto mínimo: con él, a 820 px la foto se hacía más ancha que su caja y el botón quedaba en la orilla.
     aspect-ratio: 1920 / 860;
-    min-height: 340px;
   }
 
   &[data-tipo='plano'] {

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -6,6 +7,7 @@ import { PaginaRecinto, type RecintoDetalle } from '@/components/grande/PaginaRe
 import { PlanoRecinto } from '@/components/grande/recinto/PlanoRecinto';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
+import { columnasCss } from '@/lib/columnas';
 import { esNoEncontrado } from '@/lib/tienda/errores-api';
 import type { EventHit } from '@/components/EventDiscoveryPanel';
 import { buildHubMetadata } from '@/lib/seo';
@@ -175,7 +177,10 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
             }
           />
         ) : (
-          <ul className={homeStyles.grid}>
+          <ul
+            className={homeStyles.grid}
+            style={columnasCss(onePerEvent(venue.events).length, 3, 5) as CSSProperties}
+          >
             {onePerEvent(venue.events).map((e) => (
               <li key={e.id}>
                 <EventCard

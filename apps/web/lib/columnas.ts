@@ -12,9 +12,13 @@ export function columnas(n: number, max: number): number {
   return 2;
 }
 
-/** Variables CSS con las columnas para tableta (`--cols-t`) y escritorio (`--cols-d`). */
+/** Variables CSS con las columnas para tableta (`--cols-t`), escritorio (`--cols-d`) y teléfono acostado (`--cols-h`). */
 export function columnasCss(n: number, tableta = 3, escritorio = 5): Record<string, number> {
-  return { '--cols-t': columnas(n, tableta), '--cols-d': columnas(n, escritorio) };
+  return {
+    '--cols-t': columnas(n, tableta),
+    '--cols-d': columnas(n, escritorio),
+    '--cols-h': Math.max(4, columnas(n, 5)),
+  };
 }
 
 /**

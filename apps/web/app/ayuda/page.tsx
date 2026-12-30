@@ -25,16 +25,18 @@ export default async function AyudaPage() {
       <main id="contenido" tabIndex={-1} className={styles.page}>
         <Crumbs items={[{ label: 'Inicio', href: '/' }, { label: 'Ayuda' }]} />
         <h1>Ayuda</h1>
-        <div className={styles.temas}>
-          <TemasAyuda />
-        </div>
+        <div className={styles.ayuda}>
+          <div className={styles.temas}>
+            <TemasAyuda />
+          </div>
 
-        <div className={`${styles.footerLinks} ${styles.filas}`}>
-          <Link href="/terminos">Términos y condiciones</Link>
-          <Link href="/privacidad">Aviso de privacidad</Link>
-          <Link href="/eliminar-cuenta" className={styles.peligro}>
-            Eliminar mi cuenta
-          </Link>
+          <div className={`${styles.footerLinks} ${styles.filas}`}>
+            <Link href="/terminos">Términos y condiciones</Link>
+            <Link href="/privacidad">Aviso de privacidad</Link>
+            <Link href="/eliminar-cuenta" className={styles.peligro}>
+              Eliminar mi cuenta
+            </Link>
+          </div>
         </div>
       </main>
     </>

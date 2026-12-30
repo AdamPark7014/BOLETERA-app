@@ -105,6 +105,7 @@ export default async function CiudadesPage() {
                       <span>
                         {c.count} evento{c.count === 1 ? '' : 's'}
                       </span>
+                      <em className={styles.tileCta}>Ver eventos</em>
                     </div>
                   </Link>
                 </li>

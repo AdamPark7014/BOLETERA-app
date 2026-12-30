@@ -139,6 +139,7 @@ export default async function VenuesPage({
                       {v.eventCount} evento
                       {v.eventCount === 1 ? '' : 's'}
                     </span>
+                    <em className={styles.tileCta}>Ver eventos</em>
                   </div>
                 </Link>
               </li>

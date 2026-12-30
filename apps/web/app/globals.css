@@ -142,6 +142,8 @@ main:focus-visible {
 
 /* Escala de títulos de la tienda: un solo juego de tamaños en todas las páginas. */
 :root {
+  /* Margen de la columna: el mismo en el encabezado y en cada página, en pasos de la rejilla de 4 px. */
+  --bt-margen: 40px;
   --bt-h1: 44px;
   --bt-h2: 28px;
   --bt-h3: 22px;
@@ -159,6 +161,7 @@ main:focus-visible {
 
 @media (max-width: 1180px) {
   :root {
+    --bt-margen: 24px;
     --bt-h1: 40px;
     --bt-h2: 26px;
   }
@@ -180,6 +183,7 @@ main:focus-visible {
 
 @media (max-width: 720px) {
   :root {
+    --bt-margen: 16px;
     --bt-h1: 32px;
     --bt-h2: 24px;
     --bt-h3: 20px;

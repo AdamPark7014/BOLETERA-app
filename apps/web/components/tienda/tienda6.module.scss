@@ -48,7 +48,7 @@
   // 1330 px por dentro, la misma columna que los listados: el logo y el título quedan en la misma línea.
   max-width: 1410px;
   margin: 0 auto;
-  padding: 0 clamp(16px, 3vw, 40px);
+  padding: 0 var(--bt-margen);
 }
 
 .d {
@@ -73,7 +73,7 @@
   z-index: 60;
   background: #fff;
   color: #111;
-  padding: 10px 16px;
+  padding: 12px 16px;
   border-radius: 10px;
   font-family: var(--bt-f-geist, var(--font-geist)), system-ui, sans-serif;
   font-weight: 600;
@@ -132,7 +132,7 @@
   height: 68px;
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 24px;
 }
 
 .hdLogo {
@@ -158,7 +158,7 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    padding: 0 10px;
+    padding: 0 12px;
     border-radius: 10px;
     color: #fff;
     font-weight: 600;
@@ -198,7 +198,7 @@
   backdrop-filter: blur(10px);
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 0 16px;
   min-width: 0;
   color: rgba(255, 255, 255, 0.72);
@@ -492,7 +492,7 @@
   font-size: clamp(54px, 6.6vw, 124px);
   line-height: 0.88;
   font-weight: 820;
-  margin: 18px 0 10px;
+  margin: 20px 0 12px;
   max-width: min(9ch, 100%);
   text-wrap: balance;
   hyphens: manual;
@@ -520,8 +520,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px 30px;
-  margin-top: 26px;
+  gap: 16px 32px;
+  margin-top: 28px;
 }
 
 .dato {
@@ -552,7 +552,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px 26px;
+  gap: 16px 28px;
   margin-top: 28px;
 }
 
@@ -574,7 +574,7 @@
 .credito {
   font-size: 12px;
   color: rgba(255, 255, 255, 0.55);
-  margin-top: 22px;
+  margin-top: 24px;
 }
 
 // ------------------------------------------------------------------ recinto (un solo evento)
@@ -633,14 +633,14 @@
 .cuenta {
   display: flex;
   gap: 8px;
-  margin-top: 18px;
+  margin-top: 20px;
 
   div {
     background: rgba(255, 255, 255, 0.07);
     border: 1px solid rgba(255, 255, 255, 0.12);
     backdrop-filter: blur(12px);
     border-radius: 14px;
-    padding: 10px 14px;
+    padding: 12px 16px;
     min-width: 74px;
     text-align: center;
   }
@@ -679,7 +679,7 @@
     bottom: 10px;
     font-size: 14px;
     background: rgba(0, 0, 0, 0.62);
-    padding: 4px 9px;
+    padding: 4px 8px;
     border-radius: 999px;
   }
 }
@@ -692,9 +692,9 @@
 
 .cats {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   overflow-x: auto;
-  padding: 26px 0 6px;
+  padding: 28px 0 8px;
   scrollbar-width: none;
 
   &::-webkit-scrollbar {
@@ -706,9 +706,9 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   height: 52px;
-  padding: 0 16px 0 6px;
+  padding: 0 16px 0 8px;
   border-radius: 16px;
   background: var(--t-bg2);
   border: 1px solid var(--t-line);
@@ -763,7 +763,7 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 16px;
-  margin: 30px 0 16px;
+  margin: 32px 0 16px;
 
   h2 {
     font-size: clamp(26px, 2.6vw, 38px);
@@ -780,14 +780,14 @@
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   grid-auto-flow: dense;
-  gap: 14px;
+  gap: 16px;
   padding-bottom: 60px;
 }
 
 .cartItem {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
   border-radius: 16px;
 
   &:focus-visible {
@@ -877,7 +877,7 @@
   background: rgba(0, 0, 0, 0.68);
   color: #fff;
   border-radius: 999px;
-  padding: 4px 9px;
+  padding: 4px 8px;
 
   &[data-agotado] {
     background: #b3343c;
@@ -931,7 +931,7 @@
 .pieIn {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 24px;
+  gap: 12px 24px;
   justify-content: space-between;
   align-items: center;
   padding-top: 24px;
@@ -963,16 +963,16 @@
   .escIn {
     min-height: 100svh;
     padding-top: 76px;
-    padding-bottom: 22px;
+    padding-bottom: 24px;
   }
 
   .nombre {
     font-size: clamp(50px, 6vw, 84px);
-    margin: 10px 0 6px;
+    margin: 12px 0 8px;
   }
 
   .fila {
-    margin-top: 14px;
+    margin-top: 16px;
   }
 
   .compra {
@@ -993,7 +993,7 @@
 @media (max-width: 760px) {
   .hd {
     height: 60px;
-    gap: 10px;
+    gap: 12px;
   }
 
   .logoS {
@@ -1016,7 +1016,7 @@
   }
 
   .vid {
-    padding: 0 14px;
+    padding: 0 16px;
   }
 
   .escFoto,
@@ -1083,7 +1083,7 @@
 
   .nombre {
     font-size: clamp(44px, 13.4vw, 60px);
-    margin: 12px 0 6px;
+    margin: 12px 0 8px;
     max-width: none;
 
     &[data-largo='largo'] {
@@ -1101,7 +1101,7 @@
 
   .fila {
     gap: 12px;
-    margin-top: 18px;
+    margin-top: 20px;
   }
 
   .dato img {
@@ -1110,7 +1110,7 @@
   }
 
   .compra {
-    gap: 14px;
+    gap: 16px;
     margin-top: 20px;
 
     .btn {
@@ -1137,7 +1137,7 @@
 
   .cart {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: 12px;
   }
 
   .cartG {
@@ -1275,12 +1275,8 @@
   text-wrap: balance;
 }
 
-.tarNombre[data-largo='largo'] {
-  font-size: 32px;
-}
-
-.tarNombre[data-largo='enorme'] {
-  font-size: 24px;
+// El mismo tamaño de título que las demás páginas, también con nombres largos: se parten en más renglones.
+.tarNombre[data-largo] {
   line-height: 1.04;
 }
 
@@ -1415,7 +1411,7 @@
   }
 
   .tarDatos {
-    margin: 14px 0;
+    margin: 16px 0;
     gap: 8px;
   }
 
@@ -1424,7 +1420,7 @@
     grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
 
     li {
-      padding: 6px;
+      padding: 8px;
     }
 
     b {
@@ -1432,24 +1428,12 @@
     }
   }
 
-  .tarNombre {
-    font-size: 32px;
-  }
-
-  .tarNombre[data-largo='largo'] {
-    font-size: 24px;
-  }
-
-  .tarNombre[data-largo='enorme'] {
-    font-size: 24px;
-  }
-
   .tarGira {
     font-size: 14px;
   }
 
   .tarEnlaces {
-    margin-top: 6px;
+    margin-top: 8px;
   }
 
   .tarDatos .dato img {
@@ -1469,11 +1453,21 @@
     padding-top: 0;
     gap: 0;
     min-height: 0;
+
+    // Sin foto, el nombre quedaba pegado debajo del encabezado.
+    &[data-sin-foto] {
+      grid-template-columns: minmax(0, 1fr);
+      padding-top: 24px;
+    }
+  }
+
+  .gr {
+    height: 48px;
   }
 
   .ficFoto {
     border-radius: 0;
-    margin: 0 calc(-1 * clamp(16px, 3vw, 40px));
+    margin: 0 calc(-1 * var(--bt-margen));
     aspect-ratio: 4 / 3;
     // La foto oscura se perdía en el fondo: un filo marca dónde empieza y dónde termina.
     border-block: 1px solid rgba(255, 255, 255, 0.2);
@@ -1489,19 +1483,6 @@
 
   .zonas {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  // Mismo tamaño de título que el resto del sitio (--bt-h1); los nombres largos bajan un paso.
-  .tarNombre {
-    font-size: var(--bt-h1);
-  }
-
-  .tarNombre[data-largo='largo'] {
-    font-size: 24px;
-  }
-
-  .tarNombre[data-largo='enorme'] {
-    font-size: 24px;
   }
 }
 

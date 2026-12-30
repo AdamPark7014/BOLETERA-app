@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { cache } from 'react';
+import { cache, type CSSProperties } from 'react';
 import { FollowButton } from '@/components/FollowButton';
 import { PaginaArtista, type ArtistaApi } from '@/components/grande/PaginaArtista';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import { esNoEncontrado } from '@/lib/tienda/errores-api';
 import type { EventHit } from '@/components/EventDiscoveryPanel';
+import { columnasCss } from '@/lib/columnas';
 import { initialsOf } from '@/lib/initials';
 import { buildHubMetadata } from '@/lib/seo';
 import { getSiteOrigin } from '@/lib/site-url';
@@ -179,7 +180,10 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
           />
         ) : (
           <>
-            <ul className={homeStyles.grid}>
+            <ul
+              className={homeStyles.grid}
+              style={columnasCss(artist.events.length, 3, 5) as CSSProperties}
+            >
               {artist.events.map((e) => (
                 <li key={e.id}>
                   <EventCard event={e as CardEvent} />

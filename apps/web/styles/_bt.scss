@@ -2,7 +2,7 @@
 // Solo mixins: los colores salen de las variables de BlackTicketRoot.
 
 // El mismo margen que el encabezado (`tienda6.module.scss`, `.w`): el título queda en línea con el logo en cualquier ancho.
-$bt-gutter: clamp(16px, 3vw, 40px);
+$bt-gutter: var(--bt-margen);
 $bt-gutter-sm: 16px;
 $bt-phone: 720px;
 

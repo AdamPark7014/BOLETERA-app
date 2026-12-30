@@ -281,6 +281,8 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
   const rutas: [string, string][] = [
     ['inicio', ''],
     ['evento', `events/${evento.slug}`],
+    // Sin foto y con el recinto en 3D debajo.
+    ...(eventos[1] ? ([['evento-3d', `events/${eventos[1].slug}`]] as [string, string][]) : []),
     ['events', 'events'],
     ['venues', 'venues'],
     ['ciudades', 'ciudades'],
@@ -325,6 +327,24 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
       expect
         .soft(titulo, `${nombre} a ${ancho}: el título no se ve al abrir`)
         .toBeLessThan(alto * 0.8);
+      // Teléfono acostado: ningún cartel mide más que la pantalla (con dos columnas medían 480 px en 390).
+      if (ancho === 844 && nombre === 'events') {
+        const cartel = await page.evaluate(
+          () => document.querySelector('main ul > li a > *')?.getBoundingClientRect().height ?? 0
+        );
+        expect.soft(cartel, 'events a 844: el cartel no cabe en la pantalla').toBeLessThan(alto);
+      }
+      // El recinto en 3D de la ficha no se sale de su tarjeta (a 820 el botón quedaba en la orilla).
+      if (nombre.startsWith('evento')) {
+        const seSale = await page.evaluate(() => {
+          const vista = document.querySelector('[data-tipo="render"]');
+          if (!vista?.parentElement) return 0;
+          return (
+            vista.getBoundingClientRect().right - vista.parentElement.getBoundingClientRect().right
+          );
+        });
+        expect.soft(seSale, `evento a ${ancho}: la foto del recinto se sale`).toBeLessThan(2);
+      }
       // Una cartelera con una sola función (como la publicada): la tarjeta no ocupa varias pantallas.
       if (['events', 'venues', 'ciudades'].includes(nombre)) {
         const alta = await page.evaluate(() => {

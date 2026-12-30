@@ -1203,8 +1203,43 @@
     padding-top: 24px;
   }
 
+  // Con dos columnas cada cartel medía más que la pantalla.
+  .grid[style*='--cols-h'] {
+    grid-template-columns: repeat(var(--cols-h), minmax(0, 1fr));
+    gap: 24px 12px;
+  }
+
   .grid > li:only-child .card {
     grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
     align-items: start;
+  }
+}
+
+/* La última tarjeta sola en su renglón (número impar en dos columnas) ocupa el renglón: cartel a un lado y datos al otro. */
+@mixin ultima-sola {
+  grid-column: 1 / -1;
+
+  .card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+  }
+}
+
+@include bt.phone {
+  .grid > li:last-child:nth-child(odd):not(:only-child) {
+    @include ultima-sola;
+  }
+}
+
+@media (min-width: 721px) and (max-width: 1023px) and (min-height: 501px) {
+  .grid[style*='--cols-t:2'] > li:last-child:nth-child(odd):not(:only-child),
+  .grid[style*='--cols-t: 2'] > li:last-child:nth-child(odd):not(:only-child) {
+    @include ultima-sola;
+
+    .card {
+      gap: 20px;
+    }
   }
 }
