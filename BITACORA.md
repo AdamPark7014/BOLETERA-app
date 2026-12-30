@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 10:17 UTC · claude-code (hilo de diseño) · Segunda medición del capataz: lo de la tienda, corregido
+
+- **Origen:** el hilo de los recintos midió main y quedaban 15 graves y 13 menores de diseño. Lo que tocaba a la tienda va en `ab180e96`.
+- **Qué cambió:** cartelera de 4 o 5 columnas con el teléfono acostado; título del evento al mismo tamaño que las demás páginas; la foto del recinto en 3D ya no se sale de su tarjeta en tableta; el nombre ya no queda pegado al encabezado si el evento no tiene foto; espacios de la portada en la rejilla de 4 px y un solo margen (`--bt-margen`: 16, 24 y 40 px); Ayuda a dos columnas en escritorio; la última tarjeta sola ocupa su renglón; Ciudades y Recintos dicen «Ver eventos».
+- **Verificado:** CI y Táctil completas en verde en `ab180e96`; 316 pruebas de la tienda; fotos vistas a ojo. Falta la tercera medición.
+- **Decisión de Adam pendiente:** dejar grande el nombre del evento en la portada (excepción al canon) o bajarlo a 34 / 44 px.
+- **Referencias:** ninguna aplica. **Paridad:** Web hecho; API, Android e iOS no aplica (acomodo de la web).
+- **Falta:** publicar, solo con 10 y un sí nuevo de Adam.
+
 ## 30-12-2026 09:55 UTC · claude-code (hilo de recintos) · Segunda medición de la tienda, ahora sobre main sin publicar
 
 - **Cómo se mide main sin publicar ni levantar la tienda:** `gh workflow run tactil.yml -f filtro='espejo de la tienda' -f proyecto=espejo` guarda las respuestas de la tienda con datos de prueba (`e2e/tactil/espejo-tienda.spec.ts`); se bajan y se miden aquí. Límite: la copia no compra ni abre páginas que no se guardaron, así que «recorrido-roto» y «compra-sin-boletos» no cuentan.
