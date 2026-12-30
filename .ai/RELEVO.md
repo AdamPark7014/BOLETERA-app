@@ -345,6 +345,15 @@
 
 - **Precios (25-12, 04:40 México, claude-code):** cambio de precio de zona probado hasta el cobro y «desde/hasta» corregido, en main sin publicar. Precio por forma de pago: diseño enseñado, espera el sí de Adam. Detalle en `BITACORA.md`.
 
+## 2026-12-30 (noche, México) · Segunda medición de la tienda oscura: 3 graves automáticos y 6 de 10 a ojo
+
+- Se midió main `4d944714` en 11 tamaños y 19 páginas, sin publicar: 3 graves y 6 menores (antes 14 y 28, con el calendario incluido). Quedan: foco invisible en Buscar de 820 a 1180, foto ampliada en portada a 1180 y 1366, y título más grande en membresías, abonos y reventa desde 820.
+- Segundo revisor independiente, con las fotos de la corrida 52854938110: 6 de 10. Pagar, el QR y la CLABE quedan fuera de la primera pantalla. Lista completa enviada al hilo de diseño.
+- Sin ver todavía: selector de asientos en la compra, pestañas de la cuenta y errores. Se pidieron esas fotos.
+- Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_1715`.
+- Esperan a Adam: fondo oscuro, nombre grande de portada, dorado más intenso de «Elegir lugares» y datos legales. No se publica sin 10 y sin su sí.
+- Paridad: Web pendiente; API, Android e iOS no aplica (solo medición). Referencias: ninguna aplica (medición).
+
 ## 2026-12-30 (tarde, México) · Medición de la tienda oscura con siete páginas más: todavía no es 10
 
 - Se midió main `3f66f4e2` en 11 tamaños, sin publicar. `b6975062` suma a la copia: recuperar contraseña, membresías, abonos, reventa, calendario, términos y privacidad.

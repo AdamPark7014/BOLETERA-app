@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 2026-12-30 (noche, México) · Segunda medición de la tienda oscura: 3 graves automáticos y 6 de 10 a ojo
+
+- Se midió main `4d944714` en 11 tamaños y 19 páginas, sin publicar: 3 graves y 6 menores (antes 14 y 28, con el calendario incluido). Quedan: foco invisible en Buscar de 820 a 1180, foto ampliada en portada a 1180 y 1366, y título más grande en membresías, abonos y reventa desde 820.
+- Segundo revisor independiente, con las fotos de la corrida 52854938110: 6 de 10. Pagar, el QR y la CLABE quedan fuera de la primera pantalla. Lista completa enviada al hilo de diseño.
+- Sin ver todavía: selector de asientos en la compra, pestañas de la cuenta y errores. Se pidieron esas fotos.
+- Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_1715`.
+- Esperan a Adam: fondo oscuro, nombre grande de portada, dorado más intenso de «Elegir lugares» y datos legales. No se publica sin 10 y sin su sí.
+- Paridad: Web pendiente; API, Android e iOS no aplica (solo medición). Referencias: ninguna aplica (medición).
+
 ## 30-12-2026 23:03 UTC · claude-code (hilo de diseño) · Tanda completa lista para medir: `4d944714`
 
 - **Qué cambió:** la cartelera de escritorio cierra su último renglón con cualquier número de eventos desde 6 (`lib/tienda/mosaico.ts`, con prueba de 6 a 120); reventa y pagos de membresía y abono usan la misma ruta de navegación que el resto (`Crumbs`); el recinto dibujado con público dice «Vista de ejemplo» y los lugares libres quedan solo abajo, con su total; una sola ciudad ocupa menos alto.
