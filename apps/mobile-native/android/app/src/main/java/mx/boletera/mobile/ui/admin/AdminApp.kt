@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -432,12 +433,21 @@ private fun AdminRaiz(
         pestana == PESTANA_REPORTES -> if (reportesEnCuentas) "liquidaciones" else "reportes"
         else -> "hoy"
     }
+    // Si el rol ya no puede abrir el destino guardado (otra cuenta, otra sesión), no se abre nada.
+    val destinoAbierto = destinoDeOrganizacion
+        ?.let { nombre -> DestinoDeOrganizacion.entries.firstOrNull { it.name == nombre } }
+        ?.takeIf { it in destinosDeOrganizacion(rol, session.organizationId()) }
+    // Con un módulo abierto encima a pantalla completa, lo de abajo no se ve: tampoco lo lee TalkBack ni recibe el foco.
+    val tapado = mapaEn3D != null || verRecintos || verMensajes || destinoAbierto != null ||
+        (verCobros && puedeVerCobros(rol)) || (verPagos && puedeVerPagos(rol)) || (verCajas && puedeVerCajas(rol)) ||
+        (verFacturacion && puedeVerFacturacion(rol))
     V4EnModulo(moduloActual) { Box(Modifier.fillMaxSize()) {
         // Hoy, Eventos, Órdenes y Reportes son v4 (fondo Marfil o Noche del sistema nuevo); Perfil y los flujos largos siguen con la piel de siempre.
         val v4Oscuro = V4.oscuro()
         val fondoV4 = (if (v4Oscuro) V4Paleta.Noche else V4Paleta.Marfil).bg
         val fondoDeLaPestana = fondoV4
         Scaffold(
+            modifier = if (tapado) Modifier.clearAndSetSemantics {} else Modifier,
             // Editar y crear un evento ya son v4 (cada pantalla pinta su propio fondo).
             containerColor = fondoDeLaPestana,
             bottomBar = {
@@ -787,10 +797,6 @@ private fun AdminRaiz(
                 )
             }
         }
-        // Si el rol ya no puede abrir el destino guardado (otra cuenta, otra sesión), no se abre nada.
-        val destinoAbierto = destinoDeOrganizacion
-            ?.let { nombre -> DestinoDeOrganizacion.entries.firstOrNull { it.name == nombre } }
-            ?.takeIf { it in destinosDeOrganizacion(rol, session.organizationId()) }
         if (destinoAbierto != null) {
             V4EnModulo(when (destinoAbierto) {
                 DestinoDeOrganizacion.MARCA -> "arte"

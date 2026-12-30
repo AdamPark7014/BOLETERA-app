@@ -1,4 +1,5 @@
 # RELEVO
+> **30-12 09:13 UTC · app móvil:** Android: la pantalla tapada por un módulo ya no la lee TalkBack. Sigue: capturas de Android con letra 2.0.
 > **30-12 09:07 UTC · app móvil:** segunda tanda de detalles (renglones que no se parten, Pagos sin centavos de sobra en iPhone, letra grande de administración en Android). Sigue: capturas y «Bloquear lugares» con letra grande.
 > **30-12 07:55 UTC · app móvil:** detalles del comprador (precio en zonas bajitas del plano en iPhone, resumen de zonas y letra grande en Android) y Promotores con todos sus pasados. Sigue: capturas de estos cambios.
 > **30-12 (recintos):** publicada `79997cc4` con todo junto y los aspectos cargados. En main, sin publicar: el plano 3D en la página actual del recinto. Lo siguiente se publica hasta el 10 de diseño (Adam).

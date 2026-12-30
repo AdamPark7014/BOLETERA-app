@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 09:13 UTC · claude-code (hilo de la app móvil) · Android: la pantalla tapada ya no la lee TalkBack
+
+- **Causa:** Recintos, Cobros, Pagos, Mensajes, Cajas, Facturación, organización y el mapa 3D se abren encima de Administración; lo de abajo seguía en el árbol de accesibilidad. Por eso falló la captura «recinto-bloquear» con letra 2.0: el guion tocó un botón de la pantalla tapada.
+- **Cambio:** `AdminApp.kt` quita de la accesibilidad la pantalla base mientras haya un módulo encima.
+- **Capturas revisadas de a14efc8e (iPhone comprador):** «VIP · $2,008.80» ya sale en el plano; Mezanine sigue sin precio porque no cabe (sale en sus fichas de abajo).
+- **Verificación:** Android compila y pasa pruebas (52718039861). Capturas: pendientes.
+- **Paridad:** Android hecho · iOS no revisado en esto · web y API no aplican.
+
 ## 30-12-2026 09:07 UTC · claude-code (hilo de la app móvil) · Segunda tanda de detalles: renglones que no se parten, Pagos y letra grande de administración
 
 - **Pedido:** Adam (30-12, 06:53 UTC): «Si continúa».
