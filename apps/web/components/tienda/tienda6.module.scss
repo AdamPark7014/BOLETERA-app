@@ -960,7 +960,7 @@
     --t-line: #dedee3;
   }
 
-  &[data-fondo='negro'] {
+  &#{&}[data-fondo='negro'] {
     --t-bg: transparent;
     --t-line: #25252b;
     --t-tx: #a5a29b;

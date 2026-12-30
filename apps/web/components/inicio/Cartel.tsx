@@ -72,7 +72,16 @@ export function Cartel({ c, oculto }: { c: CartelEvento; oculto?: string }) {
             {c.categoria ? <span className={styles.pCatTx}>{c.categoria}</span> : null}
           </span>
           <h3 data-largo={c.titulo.length > 36 ? '' : undefined}>{c.titulo}</h3>
-          {c.lugar ? <p>{c.lugar}</p> : null}
+          {/* Recinto y ciudad, cada uno en su renglón: juntos se partía «Ciudad de / México». */}
+          {c.lugar ? (
+            <p>
+              {c.lugar.split(' · ').map((l) => (
+                <span key={l} style={{ display: 'block' }}>
+                  {l}
+                </span>
+              ))}
+            </p>
+          ) : null}
           <div className={styles.pFt}>
             {c.precio ? (
               <span>
