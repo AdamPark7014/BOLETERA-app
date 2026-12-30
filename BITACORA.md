@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 23:03 UTC · claude-code (hilo de diseño) · Tanda completa lista para medir: `4d944714`
+
+- **Qué cambió:** la cartelera de escritorio cierra su último renglón con cualquier número de eventos desde 6 (`lib/tienda/mosaico.ts`, con prueba de 6 a 120); reventa y pagos de membresía y abono usan la misma ruta de navegación que el resto (`Crumbs`); el recinto dibujado con público dice «Vista de ejemplo» y los lugares libres quedan solo abajo, con su total; una sola ciudad ocupa menos alto.
+- **Verificado en `4d944714`:** CI, Táctil completa y las dos series de fotos (52854938110 cuenta, 52854943581 tienda) en verde; fotos vistas a ojo.
+- **Referencias:** ninguna aplica. **Paridad:** Web hecho; API, Android e iOS no aplica.
+- **Falta:** otra medición y revisión a ojo; decidir un solo dorado (portada y evento llevan uno más intenso). Fondo oscuro y nombre de la portada esperan a Adam. Nada publicado.
+
 ## 30-12-2026 22:33 UTC · claude-code (hilo de diseño) · Compra, orden y cuenta corregidas con la medición en oscuro
 
 - **De dónde sale:** la medición y la revisión a ojo de `3f66f4e2` (hilo de recintos, informe `2026-12-30_1524`).
