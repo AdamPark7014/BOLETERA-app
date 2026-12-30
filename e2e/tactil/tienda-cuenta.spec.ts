@@ -210,7 +210,7 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
     const a = await json<{ id?: string; listing?: { id: string } }>(
       await request.post(`${API_URL}/resale/listings`, {
         headers: con(vendedora.accessToken),
-        data: { ticketId: b.id, askingPrice: 1200 },
+        data: { ticketId: b.id, askingPrice: 420 },
       }),
       'publicar en reventa'
     );
@@ -250,7 +250,7 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
           lines: [
             {
               offerId: oferta.id,
-              offerName: 'VIP',
+              offerName: 'Balcón',
               holdIds,
               seatLabels: ['A-1', 'A-2'],
               quantity: 2,
