@@ -729,6 +729,9 @@ struct V4AdminCrearListo: View {
         return !imagen.isEmpty
     }
 
+    /// El servidor arma el arte solo al crear el evento; «Falta» queda para cuando no se pudo.
+    private var seArma: Bool { !conArte && modelo.resultadoArte == nil }
+
     var body: some View {
         let hecho: AdminEvCreado? = modelo.creado
         V4AdminCrearMarco(
@@ -819,11 +822,11 @@ struct V4AdminCrearListo: View {
         let recinto: AdminEvRecinto? = modelo.recintoElegido
         let zonas: Int = modelo.eventoCreado?.zonas.count ?? modelo.borrador.zonas.count
         let cupo: Int = modelo.eventoCreado.map { (e: AdminEvEditable) -> Int in e.aforo } ?? modelo.borrador.cupoTotal
-        let textoZonas: String = (zonas == 1 ? "1 zona" : "\(zonas) zonas") + (cupo > 0 ? " · " + Formato.entero(cupo) : "")
+        let textoZonas: String = (zonas == 1 ? "1 zona" : "\(zonas) zonas") + (cupo > 0 ? " · " + (cupo == 1 ? "1 lugar" : Formato.entero(cupo) + " lugares") : "")
         let mapa: (texto: String, ok: Bool) = estadoDelMapa(recinto)
         return V4Tarjeta(relleno: V4Espacio.s2, radio: V4Radio.xl) {
             VStack(spacing: 0) {
-                fila("Arte del evento", conArte ? "Listo" : "Falta", conArte, c)
+                fila("Arte del evento", conArte ? "Listo" : (seArma ? "Se está armando" : "Falta"), conArte, c, enCurso: seArma)
                 separador(c)
                 fila("Mapa del recinto", mapa.texto, mapa.ok, c)
                 separador(c)
@@ -840,12 +843,12 @@ struct V4AdminCrearListo: View {
     }
 
     private func separador(_ c: V4Colores) -> some View {
-        Rectangle().fill(c.line).frame(height: 1).padding(.leading, 56)
+        Rectangle().fill(c.line).frame(height: 1).padding(.leading, 56).padding(.trailing, V4Espacio.s4)
     }
 
-    private func fila(_ titulo: String, _ valor: String, _ bien: Bool, _ c: V4Colores) -> some View {
+    private func fila(_ titulo: String, _ valor: String, _ bien: Bool, _ c: V4Colores, enCurso: Bool = false) -> some View {
         HStack(spacing: V4Espacio.s3) {
-            V4Glifo(bien ? "check-circle" : "warning", .relleno, tam: 26)
+            V4Glifo(bien ? "check-circle" : (enCurso ? "clock" : "warning"), .relleno, tam: 26)
                 .foregroundStyle(bien ? c.ok : c.warn)
                 .frame(width: 28)
                 .accessibilityHidden(true)
@@ -856,7 +859,7 @@ struct V4AdminCrearListo: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(valor)
                 .font(V4Rol.cuerpo.font)
-                .foregroundStyle(bien ? c.tx2 : c.warn)
+                .foregroundStyle(bien || enCurso ? c.tx2 : c.warn)
                 .multilineTextAlignment(.trailing)
         }
         .padding(.horizontal, V4Espacio.s4)

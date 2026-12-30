@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 06:44 UTC · claude-code (hilo de la app móvil) · iPhone: «Evento creado» igual que Android e ícono en los títulos
+
+- **Pedido:** Adam (30-12, 02:54 UTC): «Continúa mejorando el sistema».
+- **«Evento creado» (iPhone):** el cupo dice «lugares», el arte dice «Se está armando» mientras el servidor lo hace («Falta» solo si no se pudo) y la raya no se sale del renglón.
+- **Títulos (iPhone):** «Crear evento», «Recintos» y «Bloquear lugares» llevan el ícono de color de su módulo, como en Android; con letra grande se quita para dejar sitio.
+- **Capturas revisadas de 00e00435:** plano del recinto y precio por zona, bien en los dos teléfonos; «Crear evento» ya termina en Android.
+- **Verificación:** iPhone compila y pasa pruebas (52690519909). Capturas de este cambio: pendientes.
+- **Paridad:** Android ya lo tenía · iOS hecho · web y API no aplican.
+
 ## 30-12-2026 05:58 UTC · claude-code (hilo de diseño) · Las zonas de pie ya nacen con su cupo
 
 - **Origen:** la encontró el hilo de la app móvil al crear un evento con precio por zona: Foro Central enseñaba 194 lugares al revisar y 154 al crear.

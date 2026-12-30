@@ -117,6 +117,8 @@ struct V4AdminBotonConGlifo: View {
 struct V4AdminCrearMarco<Contenido: View, Pie: View>: View {
     @Environment(\.piel) private var piel
     @Environment(\.accessibilityReduceMotion) private var reducirMovimiento
+    @Environment(\.v4Modulo) private var modulo
+    @Environment(\.dynamicTypeSize) private var tamanoDeLetra
     let titulo: String
     var subtitulo: String? = nil
     var glifoAtras: String = "caret-left"
@@ -184,17 +186,22 @@ struct V4AdminCrearMarco<Contenido: View, Pie: View>: View {
 
     @ViewBuilder private func cabecera(ancho: Bool) -> some View {
         let c: V4Colores = piel.v4
-        let textos: some View = VStack(alignment: .leading, spacing: V4Espacio.s1) {
-            Text(titulo)
-                .v4(.titulo)
-                .foregroundStyle(c.tx)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            if let subtitulo, !subtitulo.isEmpty {
-                Text(subtitulo)
-                    .font(V4Rol.cuerpo.font)
-                    .foregroundStyle(c.tx2)
+        let textos: some View = HStack(alignment: .center, spacing: V4Espacio.s3) {
+            if let modulo, modulo != "hoy", !Adaptable.esLetraGrande(tamanoDeLetra) {
+                V4IconoModulo(modulo, lado: 48).accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                Text(titulo)
+                    .v4(.titulo)
+                    .foregroundStyle(c.tx)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                if let subtitulo, !subtitulo.isEmpty {
+                    Text(subtitulo)
+                        .font(V4Rol.cuerpo.font)
+                        .foregroundStyle(c.tx2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         let boton: some View = V4BotonRedondo(glifo: glifoAtras, etiqueta: etiquetaAtras, peso: .negrita, lado: 44, accion: alAtras)

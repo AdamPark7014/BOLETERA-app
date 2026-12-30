@@ -46,7 +46,7 @@ enum AdminEvDemoParaCapturas {
                 "zones": ["from": "texto", "quote": "general $650 y VIP $1,800"],
                 "minAge": ["from": "falta", "quote": ""],
             ],
-            "warnings": ["No dijiste cuántos lugares tiene cada zona: puse 300 y 60. Corrígelos si hace falta."],
+            "warnings": ["No venía la hora: puse 20:00; corrígela si es otra."],
             "source": "ia",
         ]
         guard let datos = try? JSONSerialization.data(withJSONObject: json),
