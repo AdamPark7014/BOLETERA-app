@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 16:22 UTC · claude-code (hilo de diseño) · Octava medición del capataz: ocho detalles menores, corregidos
+
+- **Origen:** la octava medición dejó 0 graves y detalles menores. Va en `4936c2bc`.
+- **Qué cambió:** el buscador va al centro de la barra desde 761 px; en Entrar, «Mis boletos» llega al margen; con tres zonas en tableta van en tres columnas; las siglas salen del nombre completo («AM») y solo cambian si dos recintos coinciden; Ciudades alinea «Ver eventos» con el nombre y sus siglas ya no llevan confeti detrás; la gira sola lleva marco también en escritorio; las fichas de «Explorar» responden al mouse; Puntos de venta sin taquillas ya no lleva subtítulo.
+- **Verificado:** CI, Táctil completa y fotos en verde, revisadas a ojo a 820, 844 y 1536; prueba nueva de las siglas. En la barra a 820 el buscador ocupa el espacio que dejan el logo y los botones, así que ahí no queda al centro exacto.
+- **Referencias:** ninguna aplica. **Paridad:** Web hecho; API, Android e iOS no aplica (acomodo de la web).
+- **Falta:** novena medición; que Adam elija el fondo de la tienda y el tamaño del nombre en la portada; publicar, solo con 10 y un sí nuevo.
+
 ## 30-12-2026 15:58 UTC · claude-code (hilo de recintos) · Octava medición de la tienda (main sin publicar): 0 graves
 
 - **Sobre `5817af17`, 13 páginas en 11 tamaños:** 0 graves y 6 menores de diseño: los cuatro de siempre (nombre grande de la portada y foto de prueba de 1920 px) y dos nuevos: las fichas de «Explorar» no cambian al pasar el mouse y el subtítulo de Puntos de venta suena a plantilla. Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_0937\`. Aparte, 53 avisos de navegación y compra sobre la copia, que no abre otras páginas.
