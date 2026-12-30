@@ -1,12 +1,22 @@
 'use client';
 
-/* Respaldo si falla el layout raíz: sin dependencias, mismo lenguaje. */
+import { useEffect } from 'react';
+import { enviarFalla, fallaDe } from '@boletera/shared';
+
+const API = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:4000/api/v1';
+
+/* Respaldo si falla el layout raíz: sin componentes propios, mismo lenguaje. */
 export default function GlobalError({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    enviarFalla(API, fallaDe('tienda', 'pantalla', error, { ruta: window.location.pathname }));
+  }, [error]);
+
   return (
     <html lang="es">
       <body

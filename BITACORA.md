@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026, 21:40 (México) · claude-code (mejoras del sistema) · Las fallas de la tienda, el panel y la taquilla ya llegan al vigía
+
+- **Pedido:** Adam (29-12, 20:54): «Continúa mejorando el sistema». El coordinador eligió lo que faltaba del punto 4 de la revisión: que las fallas de las webs y las apps también se registren y lleguen por los avisos, con lo propio, sin servicios externos y sin datos personales ni de tarjeta.
+- **Qué había:** el vigía solo contaba los errores 500 del API. La tienda ya mandaba sus errores de navegador a un renglón del registro de su contenedor (`/api/errores-cliente`), pero nadie los contaba ni avisaba; el panel y la taquilla no mandaban nada.
+- **Qué cambió (API):** puerta pública `POST /api/v1/vigia/fallas` (siempre 204, 20 por minuto por IP, nada a la base). Acepta `origen` (`tienda`, `panel`, `taquilla`, `app-android`, `app-ios`), `tipo`, `nombre` del error, `archivo`, `linea`, `ruta` y `version`. `fallas-de-cliente.ts` recorta cada campo a una forma conocida y tira lo demás: no se acepta el mensaje del error, la ruta se guarda como patrón (todo tramo con números pasa a `:id`, así no queda a qué evento u orden correspondía) y del archivo solo el nombre. Cuenta aparte de la del servidor, con su propio aviso «N fallas en las pantallas en 10 minutos» desde 20 (`OPS_CLIENT_ERROR_THRESHOLD`), callado una hora. `GET platform/super/errores` ahora trae también `pantallas`.
+- **Qué cambió (webs):** `packages/shared/src/registro-fallas.ts` escucha errores sueltos y promesas rechazadas (tope de 5 por página) y manda solo tipo, nombre, archivo, línea y ruta, sin sesión. Montado en la tienda (junto al registro que ya tenía), el panel y la taquilla; las pantallas de error de la tienda y del panel también avisan. «Muchas visitas» de la tienda no se avisa: es esperado.
+- **Apps:** el contrato de la puerta se pasó al hilo de la app móvil; `apps/mobile-native` no se tocó aquí.
+- **Verificación:** jest de `vigia` 25 pruebas en verde (8 nuevas); pruebas de `registro-fallas` en shared 6 en verde; tipos en verde en api, web y admin; eslint en verde en api y web. En taquilla los tipos fallan por trabajo a medias de otro hilo en `app/venta/page.tsx` y `CobroTerminal.tsx`, ningún error en los archivos de este cambio. Sin servidores locales: no se vio en navegador ni se probó el viaje real navegador → API (CORS incluido); eso queda para después de publicar.
+- **Listón:** `enviarFalla` traga a propósito el fallo del envío: avisar de una falla no puede causar otra ni tirar la pantalla.
+- **Sin publicar.** Sin migración. Los avisos por correo siguen apagados hasta que Adam los encienda.
+- **Paridad:** Web hecho (tienda, panel, taquilla) · API hecho · Android e iOS pendientes (contrato entregado al hilo de la app).
+
 ## 30-12-2026 01:51 UTC · claude-code (hilo de la app móvil) · Fechas parejas en iPhone y pasos de captura
 
 - **Visto en capturas de iPhone (52641508509, comprador):** en unas pantallas la fecha salía «vie 1 ene», en otras «Vie 1 ene» y en la página del recinto «lun 18 de ene».

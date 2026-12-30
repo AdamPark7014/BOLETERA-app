@@ -1,7 +1,10 @@
 'use client';
 
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { enviarFalla, fallaDe } from '@boletera/shared';
 import { BlackTicketRoot, TicketButton, TicketState } from '@boletera/ui';
+
+const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
 type Props = { children: ReactNode };
 type State = { error: Error | null };
@@ -15,6 +18,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error('Error no controlado en el panel administrativo', error, info);
+    enviarFalla(API, fallaDe('panel', 'pantalla', error, { ruta: window.location.pathname }));
   }
 
   render(): ReactNode {

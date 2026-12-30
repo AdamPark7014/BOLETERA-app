@@ -24,6 +24,9 @@ export type ChequeoResumido = {
 export const VENTANA_DE_ERRORES_MS = 10 * 60 * 1000;
 export const UMBRAL_DE_ERRORES = 5;
 
+/** Las pantallas hacen más ruido que el servidor (navegadores viejos, extensiones): umbral más alto. */
+export const UMBRAL_DE_FALLAS_DE_PANTALLA = 20;
+
 const SEIS_HORAS = 6 * 60 * 60;
 const UNA_HORA = 60 * 60;
 
@@ -70,6 +73,25 @@ export function avisoDeErrores(
   return {
     clave: 'errores-seguidos',
     titulo: `Black Ticket: ${recientes} errores del servidor en 10 minutos`,
+    lineas,
+    silencioSegundos: UNA_HORA,
+  };
+}
+
+/** Muchas pantallas fallando a la vez en la tienda, el panel, la taquilla o las apps. */
+export function avisoDeFallasDePantalla(
+  recientes: number,
+  vistos: ErrorVisto[],
+  umbral: number = UMBRAL_DE_FALLAS_DE_PANTALLA
+): Aviso | null {
+  if (recientes < umbral) return null;
+  const lineas = vistos
+    .slice(0, 5)
+    .map((e) => `${e.veces} × ${e.nombre} en ${e.lugar} (${e.ruta})`);
+  lineas.push('Estas fallas las avisan las pantallas; no llevan mensajes ni datos de personas.');
+  return {
+    clave: 'fallas-de-pantalla',
+    titulo: `Black Ticket: ${recientes} fallas en las pantallas en 10 minutos`,
     lineas,
     silencioSegundos: UNA_HORA,
   };

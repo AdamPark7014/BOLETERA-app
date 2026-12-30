@@ -60,6 +60,15 @@ export class RegistroDeErrores {
     const nombre = nombreDe(exception);
     const lugar = lugarDe(exception);
     const ruta = `${contexto.metodo ?? '?'} ${contexto.ruta ?? 'ruta desconocida'}`;
+    return this.anotarDatos({ nombre, lugar, ruta }, ahora);
+  }
+
+  /** Anota algo que ya viene limpio (lo que avisan las pantallas y las apps). */
+  anotarDatos(
+    datos: { nombre: string; lugar: string; ruta: string },
+    ahora: number = Date.now()
+  ): string {
+    const { nombre, lugar, ruta } = datos;
     const huella = `${nombre} · ${lugar} · ${ruta}`;
 
     const visto = this.porHuella.get(huella);

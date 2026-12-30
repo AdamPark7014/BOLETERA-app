@@ -7,6 +7,7 @@ import { PermissionsGuard } from '../auth/permissions.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { ReconciliationService } from '../reconciliation/reconciliation.service';
+import { registroDeFallasDeCliente } from '../vigia/fallas-de-cliente';
 import { registroDeErrores } from '../vigia/registro-de-errores';
 import { VENTANA_DE_ERRORES_MS } from '../vigia/reglas-de-aviso';
 import { PlatformSuperService } from './platform-super.service';
@@ -46,6 +47,11 @@ export class PlatformSuperController {
     return {
       ultimos10Minutos: registroDeErrores.recientes(VENTANA_DE_ERRORES_MS),
       errores: registroDeErrores.lista(),
+      // Lo que avisan la tienda, el panel, la taquilla y las apps (cuenta aparte).
+      pantallas: {
+        ultimos10Minutos: registroDeFallasDeCliente.recientes(VENTANA_DE_ERRORES_MS),
+        fallas: registroDeFallasDeCliente.lista(),
+      },
     };
   }
 

@@ -1,10 +1,14 @@
 'use client';
 
 import { useEffect } from 'react';
+import { vigilarFallas } from '@boletera/shared';
+
+const API = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:4000/api/v1';
 
 /**
  * Manda al servidor los errores del navegador (y si Safari le quita la GPU al 3D) para poder ver qué pasó en un
  * iPhone sin consola. Máximo 5 avisos por página; sin datos personales (el servidor además los limpia).
+ * Además avisa al vigía del API (solo tipo de error, archivo, línea y ruta) para que cuente y dé la alarma.
  */
 export function RegistroErrores() {
   useEffect(() => {
@@ -40,7 +44,9 @@ export function RegistroErrores() {
     window.addEventListener('error', alError);
     window.addEventListener('unhandledrejection', alRechazo);
     document.addEventListener('webglcontextlost', alPerderGpu, true);
+    const dejarVigia = vigilarFallas({ api: API, origen: 'tienda' });
     return () => {
+      dejarVigia();
       window.removeEventListener('error', alError);
       window.removeEventListener('unhandledrejection', alRechazo);
       document.removeEventListener('webglcontextlost', alPerderGpu, true);

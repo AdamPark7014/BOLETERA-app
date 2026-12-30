@@ -1,11 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { RedisService } from '../../common/redis.service';
 import { MailService } from '../notification/mail.service';
-import { registroDeErrores, type RegistroDeErrores } from './registro-de-errores';
+import { registroDeFallasDeCliente } from './fallas-de-cliente';
+import { registroDeErrores, RegistroDeErrores } from './registro-de-errores';
 import {
   avisoDeConciliacion,
   avisoDeErrores,
+  avisoDeFallasDePantalla,
   UMBRAL_DE_ERRORES,
+  UMBRAL_DE_FALLAS_DE_PANTALLA,
   VENTANA_DE_ERRORES_MS,
   type Aviso,
   type ChequeoResumido,
@@ -30,6 +33,7 @@ export class VigiaService {
   /** Respaldo del silencio cuando Redis no responde. */
   private readonly callados = new Map<string, number>();
   private registro: RegistroDeErrores = registroDeErrores;
+  private pantallas: RegistroDeErrores = registroDeFallasDeCliente;
 
   constructor(
     private readonly redis: RedisService,
@@ -37,8 +41,9 @@ export class VigiaService {
   ) {}
 
   /** Solo para pruebas: un registro propio en lugar del compartido. */
-  usarRegistro(registro: RegistroDeErrores): void {
+  usarRegistro(registro: RegistroDeErrores, pantallas?: RegistroDeErrores): void {
     this.registro = registro;
+    this.pantallas = pantallas ?? new RegistroDeErrores();
   }
 
   async revisar(checks: ChequeoResumido[], ahora: number = Date.now()): Promise<ResultadoDeVigia> {
@@ -51,6 +56,11 @@ export class VigiaService {
           this.registro.recientes(VENTANA_DE_ERRORES_MS, ahora),
           this.registro.lista(5),
           umbral
+        ),
+        avisoDeFallasDePantalla(
+          this.pantallas.recientes(VENTANA_DE_ERRORES_MS, ahora),
+          this.pantallas.lista(5),
+          Number(process.env.OPS_CLIENT_ERROR_THRESHOLD) || UMBRAL_DE_FALLAS_DE_PANTALLA
         ),
       ].filter((a): a is Aviso => a !== null);
 

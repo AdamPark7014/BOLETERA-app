@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { RegistroFallas } from '@/components/RegistroFallas';
 import { ToastProvider } from '@/components/Toast/ToastProvider';
 import { Providers } from './providers';
 import '@boletera/ui/src/styles/theme.scss';
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
       <body className={blackTicketFontVars}>
+        <RegistroFallas />
         <Providers>
           <ToastProvider>{children}</ToastProvider>
         </Providers>
