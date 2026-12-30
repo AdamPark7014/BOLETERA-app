@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 12:53 UTC · claude-code (hilo de recintos) · Quinta medición de la tienda (main sin publicar): 0 graves
+
+- **Sobre `fc325630`, 13 páginas en 11 tamaños:** 0 graves y 4 menores de diseño (título de la portada en tres tamaños y foto de portada de 1920 px). Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_0632\`. El total del informe sigue en rojo por 50 avisos de navegación y compra que la copia no puede probar.
+- **A ojo todavía no es 10:** detalles enviados al hilo de diseño; el principal, las tarjetas de la portada sin mes ni precio.
+- **Capataz:** el ancho del contenido cuenta la tarjeta completa, no solo su texto (Ciudades y Ayuda salían como angostas sin serlo). Pruebas en verde.
+- **Sin revisar:** panel y caja en vivo (necesitan la sesión de Adam).
+- **Espera a Adam:** nombre grande del evento en la portada; si toda la tienda va oscura.
+- **Sin publicar.** **Paridad:** no aplica (solo medición). **Referencias:** ninguna aplica.
+
 ## 30-12-2026 12:50 UTC · claude-code (hilo de la app móvil) · iPhone con letra grande: textos que se partían
 
 - **Capturas revisadas:** iPhone 16 Pro con letra grande, administración (36) y comprador (64), corrida 52729818230. 11 omitidas, ninguna por un fallo de diseño: la mayoría por datos de prueba o sin asistente.
