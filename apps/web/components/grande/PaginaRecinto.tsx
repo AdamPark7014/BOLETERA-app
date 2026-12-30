@@ -196,7 +196,7 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
         <Bloque
           id="plano"
           titulo="Plano del recinto"
-          sub="Míralo desde arriba, gíralo en 3D o siéntate en cada zona."
+          sub="Míralo desde arriba o gíralo en 3D."
         >
           <PlanoRecinto nombre={recinto.name} rutaMapa={rutaMapa} />
         </Bloque>
