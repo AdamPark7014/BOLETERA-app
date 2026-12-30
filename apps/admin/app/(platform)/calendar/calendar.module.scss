@@ -505,6 +505,12 @@
     background: var(--e);
   }
 
+  .diaEvento .diaVentas b {
+    display: inline;
+    font-size: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+
   .diaEvento small[data-estado] {
     justify-self: start;
     margin-top: 4px;

@@ -152,7 +152,12 @@ export const SECTIONS: IndexSection[] = [
         parent: 'ordenes',
       },
       { id: 'crm', label: 'Clientes', href: '/crm', caps: ['marketing.manage'] },
-      { id: 'compradores', label: 'Compradores', href: '/compradores', caps: ['org.manage'] },
+      {
+        id: 'compradores',
+        label: 'Compradores anteriores',
+        href: '/compradores',
+        caps: ['org.manage'],
+      },
       { id: 'salas', label: 'Salas y accesos', href: '/clientes', caps: ['org.manage'] },
       { id: 'reventa', label: 'Reventa', href: '/resale', caps: ['orders.view'] },
       {

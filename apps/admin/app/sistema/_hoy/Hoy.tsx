@@ -16,6 +16,7 @@ import { useMetricsTimeseries } from '@/lib/queries';
 import {
   acumular,
   armarDecisiones,
+  eventoConFecha,
   haceCuanto,
   leerFaltaCuenta,
   leerCajasAbiertas,
@@ -340,7 +341,7 @@ function Decisiones({
           ...(a.domain === 'inventory' && a.entityLabel?.includes(' — ')
             ? {
                 nombre: a.entityLabel.slice(0, a.entityLabel.indexOf(' — ')),
-                evento: a.entityLabel.slice(a.entityLabel.indexOf(' — ') + 3),
+                ...eventoConFecha(a.entityLabel.slice(a.entityLabel.indexOf(' — ') + 3), eventos),
               }
             : { nombre: a.entityLabel || (a.title.split(' — ')[1] ?? a.title).trim() }),
           href: alertHref(a.entityType, a.entityId) ?? '/analytics',
@@ -351,7 +352,7 @@ function Decisiones({
                 ? 'aforo'
                 : 'recintos',
         })),
-    [avisos, role]
+    [avisos, role, eventos]
   );
   const { filas, total } = useMemo(
     () =>

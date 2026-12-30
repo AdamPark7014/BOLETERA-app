@@ -13,6 +13,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Cabecera, Estado, Glifo } from '@boletera/ui/src/sistema';
 import { adminApi } from '@/lib/api';
 import { orderActions } from '@/lib/permissions';
+import { llevaPendiente } from '@/lib/sistema-hoy';
 import { puedeExportarVentas } from '@/lib/sistema-exporta';
 import { useSession } from '@/lib/use-session';
 import { channelRows } from '../../(platform)/dashboard/_lib/derive';
@@ -558,7 +559,8 @@ function Renglon({
 }) {
   const meta = f.devolucion ? { ...DEVUELTA, corta: 'Devuelta' } : orderStatusMeta(f.status);
   const tono = PILL[tonoV4(meta.tone)];
-  const palabra = 'corta' in meta && meta.corta ? meta.corta : meta.label;
+  const espera = f.devolucion ? '' : llevaPendiente(f.status, f.createdAt, Date.now());
+  const palabra = [('corta' in meta && meta.corta) || meta.label, espera].filter(Boolean).join(' ');
   const mostrador = sinComprador(f) && Boolean(f.eventTitle);
   const nombre = mostrador
     ? `${channelWord(f.channel)} · ${f.publicId.split('-').at(-1)}`

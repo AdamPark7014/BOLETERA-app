@@ -194,7 +194,7 @@ const CORTO: Readonly<Record<string, string>> = {
   '/settings/content': 'Contenido del sitio',
   '/settings/organization': 'Ajustes',
   '/platform/control': 'Plataforma',
-  '/compradores': 'Compra\u00addores',
+  '/compradores': 'Sistema anterior',
   '/staff': 'Equipo',
   '/taquilla': 'Cajas',
 };

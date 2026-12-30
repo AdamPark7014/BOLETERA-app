@@ -3,10 +3,12 @@ import { test } from 'node:test';
 import {
   acumular,
   armarDecisiones,
+  eventoConFecha,
   haceCuanto,
   leerFaltaCuenta,
   leerOrdenes,
   leerReembolsos,
+  llevaPendiente,
   ritmoDe,
   trazo,
   yaEsViejo,
@@ -347,4 +349,37 @@ test('con dinero y sin boletos no se dice «sin ventas»', () => {
     AHORA
   );
   assert.equal(r.texto, 'Cobrado sin boletos');
+});
+
+test('una zona agotada dice de qué fecha es, salvo que dos funciones se llamen igual', () => {
+  const jazz = { title: 'Jazz', startsAt: '2027-02-26T02:30:00Z' };
+  assert.deepEqual(eventoConFecha('Jazz', [jazz]), { evento: 'Jazz', empieza: jazz.startsAt });
+  assert.deepEqual(eventoConFecha('Jazz', [jazz, jazz]), { evento: 'Jazz' });
+  assert.deepEqual(eventoConFecha('Rock', [jazz]), { evento: 'Rock' });
+  const { filas } = armarDecisiones({
+    porReembolsar: NADA,
+    reembolsos: { filas: [], hayMas: false },
+    sinRed: 0,
+    sinConfirmar: NADA,
+    zonas: [
+      {
+        id: 'z',
+        titulo: 'Agotado',
+        nombre: 'General',
+        href: '/events/e',
+        ...eventoConFecha('Jazz', [jazz]),
+      },
+    ],
+    ahora: AHORA,
+  });
+  // 20:30 del 25 en México, aunque en UTC ya sea 26.
+  assert.equal(filas[0]?.detalle, 'Jazz · jue 25 feb');
+});
+
+test('una venta pendiente dice cuánto lleva desde el segundo día', () => {
+  assert.equal(llevaPendiente('PENDING', '2026-12-25T10:00:00Z', AHORA), '');
+  assert.equal(llevaPendiente('PENDING', '2026-12-24T10:00:00Z', AHORA), '1 día');
+  assert.equal(llevaPendiente('PENDING', '2026-12-16T10:00:00Z', AHORA), '9 días');
+  assert.equal(llevaPendiente('COMPLETED', '2026-12-16T10:00:00Z', AHORA), '');
+  assert.equal(llevaPendiente('PENDING', null, AHORA), '');
 });

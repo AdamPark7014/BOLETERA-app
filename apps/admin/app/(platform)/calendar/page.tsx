@@ -22,6 +22,7 @@ import { PLATFORM_TIMEZONE, dayKeyInZone } from '@boletera/shared';
 import { TicketButton, V4Icon } from '@boletera/ui';
 import { HttpError } from '@/lib/http';
 import { useEventCalendar } from '@/lib/queries/events';
+import { useEventSalesPace } from '@/lib/queries/metrics';
 import { AnonymousView, NoOrgView, useSession } from '../events/_shared/api-state';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { Segment, SheetSelect } from '../events/_ticket/controls';
@@ -29,6 +30,7 @@ import styles from '../events/_ticket/frame.module.scss';
 import { formatCount, formatInZone } from '../events/_ticket/read';
 import { partirNombre } from '@/lib/partir-nombre';
 import { usePanelNuevo } from '../../sistema/_panel/contexto';
+import { dinero } from '../../sistema/_panel/formatos';
 import local from './calendar.module.scss';
 
 type CalendarView = 'month' | 'week' | 'timeline';
@@ -794,6 +796,9 @@ function Dia({
   /** Un día vacío dice qué sigue, en vez de dejar el hueco. */
   siguientes: CalendarItem[];
 }) {
+  // Lo vendido solo existe para lo que viene; si no llega, el renglón queda como estaba.
+  const ritmo = useEventSalesPace();
+  const ventas = new Map((ritmo.data?.events ?? []).map((f) => [f.eventId, f]));
   return (
     <section aria-label={longDay(date)}>
       <h2 className={local.diaTitulo}>
@@ -805,6 +810,7 @@ function Dia({
       <ul className={local.diaLista}>
         {[...events, ...siguientes].map((event) => {
           const { nombre, gira } = partirNombre(event.title);
+          const v = ventas.get(event.id);
           return (
             <li key={event.id}>
               <Link href={`/events/${event.id}`} className={local.diaEvento}>
@@ -813,6 +819,12 @@ function Dia({
                   <b>{nombre}</b>
                   {gira ? <span>{gira}</span> : null}
                   <span>{event.venue || 'Recinto por confirmar'}</span>
+                  {v ? (
+                    <span className={local.diaVentas}>
+                      <b>{dinero(v.grossRevenue)}</b> · {formatCount(v.ticketsSold)} de{' '}
+                      {formatCount(v.totalCapacity)} boletos
+                    </span>
+                  ) : null}
                   <small data-estado={estadoDe(event).clave}>{estadoDe(event).texto}</small>
                 </span>
               </Link>

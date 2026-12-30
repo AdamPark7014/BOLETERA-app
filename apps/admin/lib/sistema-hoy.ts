@@ -29,6 +29,8 @@ export type AlertaZona = {
   nombre: string;
   /** El evento de la zona: sin él, «Agotado: General» no dice de cuál. */
   evento?: string;
+  /** Cuándo es, si solo una función por venir se llama así. */
+  empieza?: string;
   href: string;
   icono?: Decision['icono'];
 };
@@ -305,7 +307,9 @@ export function armarDecisiones(entrada: {
       icono: lista[0]!.icono ?? 'recintos',
       titulo: una ? `${titulo}: ${una.nombre}` : `${titulo}: ${lista.length} zonas`,
       detalle: una
-        ? una.evento || 'Revisar el evento'
+        ? [una.evento || 'Revisar el evento', una.empieza ? cuandoEs(una.empieza) : '']
+            .filter(Boolean)
+            .join(' · ')
         : deEventos.length
           ? nombres(deEventos, deEventos.length)
           : nombres(
@@ -436,6 +440,31 @@ export function ritmoDe(
   if (desvio <= -10 || muyAtras) return { texto: 'Va lento', tono: 'warn', esperado };
   if (desvio >= 5) return { texto: 'Adelantado', tono: 'ok', esperado };
   return { texto: 'Al corriente', tono: 'info', esperado };
+}
+
+const CUANDO_ES = new Intl.DateTimeFormat('es-MX', {
+  timeZone: 'America/Mexico_City',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+});
+const cuandoEs = (iso: string) =>
+  CUANDO_ES.format(new Date(iso)).replace(/[.,]/g, '').replace(' de ', ' ');
+
+/** El evento de un aviso y su fecha: con dos funciones del mismo nombre no se adivina cuál es. */
+export function eventoConFecha(
+  evento: string,
+  eventos: readonly { title: string; startsAt: string }[]
+): { evento: string; empieza?: string } {
+  const suyos = eventos.filter((e) => e.title === evento);
+  return suyos.length === 1 ? { evento, empieza: suyos[0]!.startsAt } : { evento };
+}
+
+/** «9 días» de una venta que sigue pendiente; el primer día no dice nada, es lo normal. */
+export function llevaPendiente(estado: string, creada: string | null, ahora: number): string {
+  if (!/^PENDING/.test(estado.toUpperCase()) || !creada) return '';
+  const dias = Math.floor((ahora - Date.parse(creada)) / 86_400_000);
+  return dias >= 1 ? `${dias} ${dias === 1 ? 'día' : 'días'}` : '';
 }
 
 /** Suma corrida de la serie. */

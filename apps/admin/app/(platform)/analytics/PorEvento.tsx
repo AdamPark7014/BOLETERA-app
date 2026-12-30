@@ -10,12 +10,14 @@ import { useEffect, useState } from 'react';
 import { Glifo } from '@boletera/ui/src/sistema';
 import { hasCapability } from '@/lib/permissions';
 import { listEvents, type EventRow } from '@/lib/platform-api';
+import { useEventSalesPace } from '@/lib/queries/metrics';
+import { ritmoDe } from '@/lib/sistema-hoy';
 import { NoAccess } from '../events/_ticket/NoAccess';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
 import { Segment } from '../events/_ticket/controls';
 import styles from '../events/_ticket/frame.module.scss';
 import { formatCount } from '../events/_ticket/read';
-import { cuando } from '../../sistema/_panel/formatos';
+import { cuando, dinero } from '../../sistema/_panel/formatos';
 import { ordenarPorEvento, parteDe, type VistaPorEvento } from './por-evento';
 import own from './por-evento.module.scss';
 
@@ -41,6 +43,9 @@ export function PorEvento() {
   const [error, setError] = useState<unknown>(null);
   const [intento, setIntento] = useState(0);
   const [todos, setTodos] = useState(false);
+  // El dinero y la meta solo existen para lo que viene; si no llegan, la lista se lee igual.
+  const ritmo = useEventSalesPace();
+  const ritmos = new Map((ritmo.data?.events ?? []).map((f) => [f.eventId, f]));
 
   useEffect(() => {
     if (!token || !canSee) return;
@@ -64,7 +69,10 @@ export function PorEvento() {
       <header className={styles.sectionHead}>
         <h1 className={styles.sectionTitle}>Por evento</h1>
         {canSee || session.status === 'loading' ? (
-          <p className={styles.quiet}>Cuánto lleva cada uno. Toca un evento para ver su embudo.</p>
+          <p className={styles.quiet}>
+            Lo vendido con cargos y cuánto debería llevar cada uno. Toca un evento para ver su
+            embudo.
+          </p>
         ) : (
           <NoAccess />
         )}
@@ -98,6 +106,8 @@ export function PorEvento() {
             <ul className={own.lista}>
               {visibles.map((e) => {
                 const vendidos = e.soldQuantity ?? 0;
+                const suyo = ritmos.get(e.id);
+                const r = suyo ? ritmoDe(suyo, true, { vendidos, empieza: e.startsAt }) : null;
                 return (
                   <li key={e.id}>
                     <Link href={`/events/${e.id}/analytics`} className={own.fila}>
@@ -110,22 +120,35 @@ export function PorEvento() {
                             .join(' · ')}
                         </span>
                       </span>
-                      <span className={own.barra} aria-hidden="true">
-                        <i
-                          style={{
-                            width: vendidos
-                              ? `max(4px, ${Math.min(100, (vendidos / Math.max(1, e.totalCapacity)) * 100)}%)`
-                              : 0,
-                          }}
-                        />
+                      <span className={own.avance}>
+                        <span className={own.barra} aria-hidden="true">
+                          <i
+                            style={{
+                              width: vendidos
+                                ? `max(4px, ${Math.min(100, (vendidos / Math.max(1, e.totalCapacity)) * 100)}%)`
+                                : 0,
+                            }}
+                          />
+                          {r?.esperado != null ? <s style={{ left: `${r.esperado}%` }} /> : null}
+                        </span>
+                        {r ? (
+                          <span>
+                            <em data-tono={r.tono}>{r.texto}</em>
+                            {r.esperado != null ? ` · debería llevar ${r.esperado} %` : ''}
+                          </span>
+                        ) : null}
                       </span>
                       <span className={own.cuanto}>
                         <b>
-                          {formatCount(vendidos)} {vendidos === 1 ? 'boleto' : 'boletos'}
+                          {suyo
+                            ? dinero(suyo.grossRevenue)
+                            : `${formatCount(vendidos)} ${vendidos === 1 ? 'boleto' : 'boletos'}`}
                         </b>
                         <span>
                           {e.totalCapacity > 0
-                            ? `${parteDe(vendidos, e.totalCapacity)} de ${formatCount(e.totalCapacity)}`
+                            ? suyo
+                              ? `${formatCount(vendidos)} de ${formatCount(e.totalCapacity)} · ${parteDe(vendidos, e.totalCapacity)}`
+                              : `${parteDe(vendidos, e.totalCapacity)} de ${formatCount(e.totalCapacity)}`
                             : 'Sin cupo definido'}
                         </span>
                       </span>

@@ -213,3 +213,144 @@ test('Puerta del panel: puertas, entradas en vivo y escáner', async ({ page }, 
   await foto('ya-entro');
   expect.soft(errores, 'errores en la página').toEqual([]);
 });
+
+/** Una semana con ventas: la base de prueba está casi vacía y así no se ve cómo se lee el panel lleno. Solo en la prueba. */
+const DIA = 86_400_000;
+const FUNCIONES = [
+  ['Trío Alborada — Boleros de siempre', 'Teatro de la Ciudad', 1, 1200, 1187, 1486300, 0.97],
+  ['Noche de Jazz', 'Foro del Parque', 3, 900, 212, 190800, 0.82],
+  ['Danza de los Volcanes · Gira nacional', 'Auditorio del Valle', 9, 2400, 2400, 2064000, 0.7],
+  ['Sinfónica Juvenil: música de cine', 'Teatro de la Ciudad', 16, 1200, 640, 448000, 0.5],
+  ['Festival de Primavera', 'Explanada del Lago', 41, 18000, 5210, 6773000, 0.22],
+  ['Monólogos de medianoche', 'Foro del Parque', 63, 320, 0, 0, 0.05],
+] as const;
+
+test('La semana del panel: por evento, calendario, ventas y clientes', async ({ page }, info) => {
+  const errores: string[] = [];
+  page.on('pageerror', (e) => errores.push(e.message));
+  const foto = camara(page, info.project.name, 'semana');
+  const ahora = Date.now();
+  const eventos = FUNCIONES.map(([title, venue, dias, cupo, vendidos, cobrado, meta], i) => ({
+    id: `muestra-${i}`,
+    slug: `muestra-${i}`,
+    title,
+    status: 'SCHEDULED',
+    startsAt: new Date(ahora + dias * DIA).toISOString(),
+    timezone: 'America/Mexico_City',
+    venue: { id: `sala-${venue}`, name: venue, city: 'Puebla' },
+    totalCapacity: cupo,
+    soldQuantity: vendidos,
+    cobrado,
+    meta,
+  }));
+  await page.route(/\/admin\/events(\?|$)/, (r) => r.fulfill({ json: eventos }));
+  await page.route(/\/metrics\/events\/sales-pace/, (r) =>
+    r.fulfill({
+      json: {
+        events: eventos.map((e) => ({
+          eventId: e.id,
+          title: e.title,
+          status: e.status,
+          startsAt: e.startsAt,
+          totalCapacity: e.totalCapacity,
+          ticketsSold: e.soldQuantity,
+          grossRevenue: e.cobrado,
+          actualPace: e.soldQuantity / e.totalCapacity,
+          expectedPace: e.meta,
+          paceDelta: e.soldQuantity / e.totalCapacity - e.meta,
+          riskLevel: 'on_track',
+        })),
+        atRisk: [],
+        topPerformers: [],
+      },
+    })
+  );
+  await page.route(/\/metrics\/alerts/, (r) =>
+    r.fulfill({
+      json: {
+        alerts: [
+          {
+            id: 'a1',
+            domain: 'inventory',
+            severity: 'warning',
+            title: 'Agotado — General',
+            explanation: '',
+            suggestedAction: '',
+            entityType: 'offer',
+            entityId: 'o1',
+            entityLabel: 'General — Danza de los Volcanes · Gira nacional',
+            detectedAt: new Date(ahora).toISOString(),
+          },
+        ],
+      },
+    })
+  );
+  await page.route(/\/events\/manage\/calendar\//, (r) => {
+    const [, mes, anio] = /calendar\/(\d+)\/(\d+)/.exec(r.request().url()) ?? [];
+    const calendar: Record<string, unknown[]> = {};
+    for (const e of eventos) {
+      const clave = new Intl.DateTimeFormat('en-CA', { timeZone: e.timezone }).format(
+        new Date(e.startsAt)
+      );
+      if (clave.startsWith(`${anio}-${mes!.padStart(2, '0')}`)) {
+        (calendar[clave] ??= []).push({ ...e, venue: e.venue.name, capacity: e.totalCapacity });
+      }
+    }
+    return r.fulfill({ json: { calendar, totalEvents: eventos.length } });
+  });
+  const venta = (i: number, resto: Record<string, unknown>) => ({
+    id: `v${i}`,
+    publicId: `BT-2026-00${418 - i}`,
+    status: 'COMPLETED',
+    channel: 'WEB',
+    currency: 'MXN',
+    event: { id: eventos[i % 5]!.id, title: eventos[i % 5]!.title },
+    createdAt: new Date(ahora - i * 2.5 * 3_600_000).toISOString(),
+    ticketCount: 2,
+    seatSummary: 'Platea · Fila C 14, 15',
+    ...resto,
+  });
+  await page.route(/\/admin\/orders\?/, (r) =>
+    r.fulfill({
+      json: {
+        total: 6,
+        data: [
+          venta(0, { buyerName: 'Persona de muestra Uno', totalAmount: 2480 }),
+          venta(1, { channel: 'TAQUILLA', totalAmount: 900, seatSummary: '1 boleto General' }),
+          venta(2, { buyerName: 'Persona de muestra Dos', channel: 'MOBILE', totalAmount: 12460 }),
+          venta(3, { buyerName: 'Persona de muestra Tres', status: 'REFUNDED', totalAmount: 1740 }),
+          venta(4, {
+            buyerName: 'Persona de muestra con nombre largo',
+            status: 'PENDING',
+            totalAmount: 3348,
+            createdAt: new Date(ahora - 9 * DIA).toISOString(),
+          }),
+        ],
+      },
+    })
+  );
+
+  for (const [ruta, nombre] of [
+    ['/dashboard', 'hoy'],
+    ['/dashboard?vista=mas', 'modulos'],
+    ['/events', 'eventos'],
+    ['/analytics', 'por-evento'],
+    ['/calendar', 'calendario'],
+    ['/orders', 'ventas'],
+    ['/orders/refunds', 'reembolsos'],
+    ['/crm', 'clientes'],
+    ['/compradores', 'compradores-anteriores'],
+    ['/reports', 'reportes'],
+  ] as const) {
+    await page.goto(`${ADMIN_URL}${ruta}`);
+    await page.waitForTimeout(4000);
+    await foto(nombre);
+    if (nombre === 'por-evento') {
+      await expect.soft(page.getByText('debería llevar 82 %')).toBeVisible();
+    }
+    if (nombre === 'ventas') {
+      await expect.soft(page.getByText('Pendiente 9 días').first()).toBeVisible();
+    }
+  }
+  expect.soft(errores, 'errores en la página').toEqual([]);
+});
