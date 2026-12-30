@@ -1032,6 +1032,24 @@ export class DiscoveryService {
       },
     });
 
+    // Las fechas de una misma gira cuentan como un evento, igual que en la cartelera y en la ficha del recinto.
+    const giras = venues.length
+      ? await this.prisma.event.groupBy({
+          by: ['venueId', 'seriesId'],
+          where: {
+            AND: [
+              this.upcomingPublic(),
+              { venueId: { in: venues.map((v) => v.id) }, seriesId: { not: null } },
+            ],
+          },
+          _count: { _all: true },
+        })
+      : [];
+    const repetidas = new Map<string, number>();
+    for (const g of giras) {
+      if (g.venueId) repetidas.set(g.venueId, (repetidas.get(g.venueId) ?? 0) + g._count._all - 1);
+    }
+
     return venues.map((v) => ({
       id: v.id,
       slug: v.slug,
@@ -1040,7 +1058,7 @@ export class DiscoveryService {
       state: v.state,
       address: v.address,
       image: v.image,
-      eventCount: v._count.events,
+      eventCount: v._count.events - (repetidas.get(v.id) ?? 0),
       totalCapacity: v.totalCapacity,
       has3d: v.layouts.length > 0,
     }));

@@ -46,6 +46,12 @@
   > a:first-child,
   > span:first-child > a {
     justify-content: flex-start;
+
+    /* Los 44 px de toque se completan con relleno que no empuja: «Inicio» quedaba con doble espacio antes de la «/». */
+    @media (min-width: 721px) {
+      margin-right: -16px;
+      padding-right: 16px;
+    }
   }
 
   [aria-current='page'] {
@@ -366,6 +372,22 @@
 
 .venueGrid .body {
   padding: 14px 16px 16px;
+}
+
+// Con un nombre de dos renglones la ficha crecía sola y «Ver eventos» quedaba a otra altura que en sus vecinas.
+@media (min-width: 721px) {
+  .venueGrid .venueTile {
+    height: 100%;
+  }
+
+  .venueGrid .body {
+    flex: 1;
+  }
+
+  .venueGrid .tileCta {
+    margin-top: auto;
+    padding-top: 4px;
+  }
 }
 
 // En el teléfono la ficha con foto de 180 px se comía un tercio de la pantalla (capataz 15-12, `tarjeta-grande`):

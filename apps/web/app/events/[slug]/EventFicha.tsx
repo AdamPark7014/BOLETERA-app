@@ -255,6 +255,8 @@ export function EventFicha(p: EventFichaProps) {
   // Tienda nueva: de lo más barato a lo más caro, como el «Desde» de arriba; lo agotado, al final.
   if (p.grande)
     filas.sort((a, b) => Number(a.r.agotada) - Number(b.r.agotada) || a.r.desde - b.r.desde);
+  // De la más cara a la más barata, igual que la tarjeta de compra de arriba y la leyenda del plano.
+  else filas.sort((a, b) => b.r.desde - a.r.desde);
   const clavesBaratas = new Set(
     [...filas]
       .sort((a, b) => a.r.desde - b.r.desde)

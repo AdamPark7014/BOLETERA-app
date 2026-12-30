@@ -120,6 +120,8 @@ export type Cartel = {
   claveCategoria: string;
   fecha: {
     chip: string;
+    /** Mes corto: «feb». */
+    mes: string;
     hora: string;
     esHoy: boolean;
     dia: string;

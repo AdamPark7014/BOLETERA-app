@@ -8,3 +8,16 @@ export function initialsOf(name: string): string {
   const [first = '', second = ''] = own.length ? own : words;
   return (second ? first[0] + second[0] : first.slice(0, 2)).toUpperCase();
 }
+
+/**
+ * Iniciales de una lista sin repetidas: si dos nombres dan las mismas («Teatro de prueba» y «Foro de prueba»), llevan la
+ * primera letra del nombre completo, que sí las distingue.
+ */
+export function initialsDistintas(names: readonly string[]): string[] {
+  const cortas = names.map(initialsOf);
+  return cortas.map((c, i) => {
+    if (cortas.filter((x) => x === c).length < 2) return c;
+    const primera = names[i]!.trim().charAt(0).toUpperCase();
+    return primera + c.charAt(0);
+  });
+}

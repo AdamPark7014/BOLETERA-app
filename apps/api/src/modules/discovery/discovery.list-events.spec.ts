@@ -55,4 +55,19 @@ describe('DiscoveryService.listEvents · eventos pasados', () => {
     expect(body.categories).toEqual([{ key: 'MUSIC', count: 2 }]);
     expect(body.genres).toEqual([{ category: 'MUSIC', name: 'Rock', count: 2 }]);
   });
+
+  it('el recinto cuenta una gira de varias fechas como un solo evento', async () => {
+    const venue = { slug: 'x', name: 'X', city: 'Puebla', layouts: [] };
+    prisma.venue = {
+      findMany: jest.fn().mockResolvedValue([
+        { ...venue, id: 'v1', _count: { events: 4 } },
+        { ...venue, id: 'v2', _count: { events: 1 } },
+      ]),
+    };
+    prisma.event.groupBy = jest
+      .fn()
+      .mockResolvedValue([{ venueId: 'v1', seriesId: 'gira', _count: { _all: 3 } }]);
+    const list = await service.listVenues({ orgId: 'org-1' });
+    expect(list.map((v) => v.eventCount)).toEqual([2, 1]);
+  });
 });

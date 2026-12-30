@@ -878,6 +878,14 @@
     font-size: 14px;
     color: var(--t-tx);
   }
+
+  strong {
+    display: block;
+    margin-top: 4px;
+    font-size: 14px;
+    font-weight: 640;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 .vacio {
@@ -916,7 +924,12 @@
   }
 
   // Páginas de fondo negro (cartelera, recintos, ayuda…): el pie sigue el fondo de la página.
-  &[data-oscuro] {
+  &[data-fondo='gris'] {
+    --t-bg: #f3f3f5;
+    --t-line: #dedee3;
+  }
+
+  &[data-fondo='negro'] {
     --t-bg: transparent;
     --t-line: #25252b;
     --t-tx: #a5a29b;

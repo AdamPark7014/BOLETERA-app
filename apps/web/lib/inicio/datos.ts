@@ -182,6 +182,7 @@ export function cartelDe(ev: EventoInicio, ahora: Date, t: Textos = textos()): C
     claveCategoria: ev.category ?? 'OTHER',
     fecha: {
       chip: esHoy ? t.hoy : `${p.diaSem} ${p.dia}`,
+      mes: p.mes,
       hora: p.hora,
       esHoy,
       dia: p.clave,

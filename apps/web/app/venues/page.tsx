@@ -7,7 +7,7 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import { columnasCss, TAMANO_FICHA } from '@/lib/columnas';
 import { fotosDeCartelera } from '@/lib/fotos-cartelera';
-import { initialsOf } from '@/lib/initials';
+import { initialsDistintas } from '@/lib/initials';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import { tiendaGrande } from '@/lib/tienda/interruptor';
@@ -66,6 +66,7 @@ export default async function VenuesPage({
     failed = true;
   }
   const { porRecinto } = await fotos;
+  const siglas = initialsDistintas(venues.map((v) => v.name));
 
   return (
     <>
@@ -108,7 +109,7 @@ export default async function VenuesPage({
             className={styles.venueGrid}
             style={columnasCss(venues.length, 3, 5) as CSSProperties}
           >
-            {venues.map((v) => (
+            {venues.map((v, i) => (
               <li key={v.id}>
                 <Link href={`/venues/${v.slug}`} className={styles.venueTile}>
                   <div className={styles.art}>
@@ -125,7 +126,7 @@ export default async function VenuesPage({
                       <>
                         <StageArt seed={v.slug} fade={false} />
                         <span className={styles.mono} aria-hidden="true">
-                          {initialsOf(v.name)}
+                          {siglas[i]}
                         </span>
                       </>
                     )}

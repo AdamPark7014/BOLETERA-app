@@ -23,7 +23,7 @@ const ruta = (id: string, tema: 'claro' | 'oscuro', w: number) =>
   `/iconos-v5/${id}-${tema}-${w}.webp`;
 
 const srcset = (id: string, tema: 'claro' | 'oscuro') =>
-  ANCHOS.map((w, i) => `${ruta(id, tema, w)} ${i + 1}x`).join(', ');
+  ANCHOS.map((w) => `${ruta(id, tema, w)} ${w}w`).join(', ');
 
 /**
  * Icono de módulo en 3D. Trae las dos versiones (claro y oscuro) y deja que la hoja de estilo muestre la del tema
@@ -55,6 +55,7 @@ export function IconoModulo({
           className={s.icoClaro}
           src={ruta(id, 'claro', 64)}
           srcSet={srcset(id, 'claro')}
+          sizes={`${tam}px`}
           width={tam}
           height={tam}
           alt=""
@@ -68,6 +69,7 @@ export function IconoModulo({
           className={s.icoOscuro}
           src={ruta(id, 'oscuro', 64)}
           srcSet={srcset(id, 'oscuro')}
+          sizes={`${tam}px`}
           width={tam}
           height={tam}
           alt=""

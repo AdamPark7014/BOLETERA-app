@@ -1215,15 +1215,31 @@
   }
 }
 
-/* La última tarjeta sola en su renglón (número impar en dos columnas) ocupa el renglón: cartel a un lado y datos al otro. */
+/* La última tarjeta sola en su renglón (número impar en dos columnas) ocupa el renglón como una sola ficha: cartel a un
+   lado y datos al otro, dentro del mismo marco. */
 @mixin ultima-sola {
   grid-column: 1 / -1;
 
   .card {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 12px;
-    align-items: center;
+    gap: 0;
+    align-items: stretch;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 14px;
+    background: var(--card);
+  }
+
+  .cardMedia {
+    aspect-ratio: 1;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .cardBody {
+    justify-content: center;
+    padding: 16px;
   }
 }
 
@@ -1238,8 +1254,12 @@
   .grid[style*='--cols-t: 2'] > li:last-child:nth-child(odd):not(:only-child) {
     @include ultima-sola;
 
-    .card {
-      gap: 20px;
+    .cardMedia {
+      aspect-ratio: 3 / 2;
+    }
+
+    .cardBody {
+      padding: 24px;
     }
   }
 }
