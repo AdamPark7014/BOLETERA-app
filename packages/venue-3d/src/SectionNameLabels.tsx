@@ -103,15 +103,15 @@ export function SectionNameLabels({
   seats,
   seatSize = 0.3,
   max = 64,
-  sobreButacas = false,
+  zonas,
   focoX,
   focoZ,
 }: {
   seats: LaidOutSeat[];
   seatSize?: number;
   max?: number;
-  /** El rótulo se posa sobre una butaca de su zona: el promedio de un graderío curvo cae sobre la de enfrente. */
-  sobreButacas?: boolean;
+  /** Zonas sin butaca numerada (de pie): su rótulo va sobre uno de sus lugares. */
+  zonas?: ReadonlyArray<{ texto: string; x: number; y: number; z: number }>;
   /** Hacia dónde mira la gradería (el escenario o la cancha): con él, el rótulo cae en la fila de en medio. */
   focoX?: number;
   focoZ?: number;
@@ -131,30 +131,31 @@ export function SectionNameLabels({
     // Un rótulo por nombre: «Palcos primeros · Derecha / Centro / Izquierda» comparten uno solo, puesto
     // sobre el tramo con más butacas, para que no se encimen tres letreros iguales.
     const seen = new Set<string>();
-    return (
-      [...acc.entries()]
-        .filter(([, a]) => a.n >= 8)
-        // Primero el tramo del centro (en un teatro de herradura los pisos quedan uno sobre otro al fondo y sus
-        // rótulos no se enciman); después, el de más butacas.
-        .sort((a, b) => centre(b[0]) - centre(a[0]) || b[1].n - a[1].n)
-        .map(([name, a]) => [name, a, shortSectionName(name)] as const)
-        .filter(([, , text]) => (seen.has(text) ? false : (seen.add(text), true)))
-        .slice(0, max)
-        .map(([name, a, text]) => {
-          const alto = sobreButacas ? seatSize : Math.max(0.25, seatSize * 3);
-          let puntos: Punto[] = [[a.x / a.n, a.y + alto, a.z / a.n]];
-          if (sobreButacas) {
-            const suyas = seats.filter((s) => s.section === name && !s.decorative);
-            if (suyas.length) {
-              puntos = sitiosDeZona(suyas, a.x / a.n, a.z / a.n, focoX, focoZ).map(
-                (s) => [s.px, s.py + alto, s.pz] as const
-              );
-            }
-          }
-          return { key: name, ...labelTexture(text), puntos };
-        })
-    );
-  }, [seats, max, seatSize, sobreButacas, focoX, focoZ]);
+    const deButacas = [...acc.entries()]
+      .filter(([, a]) => a.n >= 8)
+      // Primero el tramo del centro (en un teatro de herradura los pisos quedan uno sobre otro al fondo y sus
+      // rótulos no se enciman); después, el de más butacas.
+      .sort((a, b) => centre(b[0]) - centre(a[0]) || b[1].n - a[1].n)
+      .map(([name, a]) => [name, a, shortSectionName(name)] as const)
+      .filter(([, , text]) => (seen.has(text) ? false : (seen.add(text), true)))
+      .slice(0, max)
+      .map(([name, a, text]) => {
+        // Sobre una butaca de SU zona: flotando sobre el promedio, visto desde arriba, el nombre caía en la zona de enfrente.
+        const suyas = seats.filter((s) => s.section === name && !s.decorative);
+        const puntos: Punto[] = sitiosDeZona(suyas, a.x / a.n, a.z / a.n, focoX, focoZ).map(
+          (s) => [s.px, s.py + seatSize, s.pz] as const
+        );
+        return { key: name, ...labelTexture(text), puntos };
+      });
+    const dePie = (zonas ?? []).flatMap((z) => {
+      const text = shortSectionName(z.texto);
+      if (seen.has(text)) return [];
+      seen.add(text);
+      const puntos: Punto[] = [[z.x, z.y, z.z]];
+      return [{ key: `pie:${z.texto}`, ...labelTexture(text), puntos }];
+    });
+    return [...deButacas, ...dePie];
+  }, [seats, max, seatSize, zonas, focoX, focoZ]);
 
   useEffect(() => () => labels.forEach((l) => l.tex.dispose()), [labels]);
 

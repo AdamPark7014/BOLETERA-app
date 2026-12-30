@@ -308,7 +308,7 @@ export interface Venue3DViewerProps {
    * negro). Quien lo use vuelve al plano y avisa.
    */
   onSinMemoria?: () => void;
-  /** Los rótulos de zona se posan sobre una butaca de su zona (en graderíos curvos el promedio cae en la de enfrente). */
+  /** Letreros de la ficha de compra: uno por color, los lugares elegidos marcados y sin el globo de selección. */
   etiquetasSobreButacas?: boolean;
   /**
    * Solo con el dibujo realista: en la vista general cada butaca libre lleva el color de su zona (el mismo de la lista de precios).
@@ -2035,9 +2035,26 @@ function Scene({
   );
   // Letrero de cada zona sin butacas, sobre un lugar de su fila de en medio. En un anillo, del lado de la cámara y corrido de zona en zona
   // para que no queden en columna.
-  const clavesZona = (gaZones ?? []).map((z) => `${z.id}|${z.name}|${z.color}`).join('\n');
+  const clavesZona = (gaZones ?? [])
+    .map((z) => `${z.id}|${z.name}|${z.color}|${z.points}`)
+    .join('\n');
   const letrerosDeZona = useMemo(() => {
-    if (!colocadas || !toWorld) return undefined;
+    if (!toWorld) return undefined;
+    // Plano con butacas y además zonas de pie: ahí no hay lugares colocados y el nombre va al centro del contorno.
+    if (!colocadas)
+      return gaZones
+        ?.filter((z) => z.points.length >= 3)
+        .map((z) => {
+          const medio = (k: 0 | 1) => z.points.reduce((n, q) => n + q[k], 0) / z.points.length;
+          return {
+            texto: z.name,
+            x: (medio(0) - toWorld.cx) * toWorld.scale,
+            y: 0.1,
+            z: (medio(1) - toWorld.cy) * toWorld.scale,
+            color: z.color ?? '#c9a063',
+            peso: z.capacity,
+          };
+        });
     return colocadas.flatMap((z, i) => {
       const zona = gaZones?.find((g) => g.id === z.id);
       const fila = z.filas[Math.floor(z.filas.length / 2)];
@@ -2385,7 +2402,7 @@ function Scene({
           <SectionNameLabels
             seats={seats}
             seatSize={seatSize}
-            sobreButacas={etiquetasSobreButacas}
+            zonas={letrerosDeZona}
             focoX={stagePose?.x}
             focoZ={stagePose?.z}
           />

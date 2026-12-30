@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 06:45 UTC · claude-code (hilo de recintos) · Cada nombre de zona cae sobre su zona en el 3D del teléfono
+
+- **Pedido:** hilo de la app móvil, con capturas de Foro Central: «Platea» caía sobre VIP, «Balcón» sobre Platea y «Mezanine» sobre la pista de pie.
+- **Causa:** el nombre flotaba sobre el promedio de su zona y, visto desde arriba, se leía en la de enfrente. La web grande ya lo posaba sobre una butaca; las apps no lo pedían.
+- **Qué cambió:** el nombre siempre va sobre una butaca de su zona, y las zonas de pie de un plano con butacas ya llevan nombre. Mismo visor en web, Android e iPhone (`visor3d.js` regenerado).
+- **Verificación:** Foro Central reproducido antes y después, y los 37 planos, en Chrome a tamaño de teléfono; pruebas del visor y de la tienda y tipos de web en verde. No visto en un teléfono real. Sin publicar.
+- **Paridad:** web, Android e iOS hecho; API no aplica. **Referencias:** ninguna aplica (el visor es propio).
+
 ## 30-12-2026 06:44 UTC · claude-code (hilo de la app móvil) · iPhone: «Evento creado» igual que Android e ícono en los títulos
 
 - **Pedido:** Adam (30-12, 02:54 UTC): «Continúa mejorando el sistema».
