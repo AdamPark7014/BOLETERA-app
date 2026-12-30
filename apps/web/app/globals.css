@@ -190,6 +190,14 @@ main:focus-visible {
   }
 }
 
+/* Teléfono acostado: el título del teléfono de pie, en todas las páginas; a 40 px se comía la pantalla. */
+@media (max-height: 480px) {
+  :root {
+    --bt-h1: 32px;
+    --bt-h2: 24px;
+  }
+}
+
 /* Los componentes compartidos (estado vacío, avisos) usan la misma escala de texto que la tienda. */
 :root {
   --bl-text-2xs: 12px;

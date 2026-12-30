@@ -296,6 +296,7 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
       ? ([['recinto', `venues/${evento.venue.slug}`]] as [string, string][])
       : []),
   ];
+  const letras = new Map<number, string[]>();
   const foto = (nombre: string) =>
     page.screenshot({
       path: join(process.env.TACTIL_SALIDA || 'capturas', 'tienda-publicada', `${nombre}.png`),
@@ -312,6 +313,13 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
       await page.goto(`${WEB_URL}/${ruta}`);
       await page.waitForTimeout(2000);
       await foto(`${nombre}-${ancho}`);
+      if (nombre !== 'inicio' && nombre !== 'login') {
+        const letra = await page.evaluate(() => {
+          const h1 = document.querySelector('h1');
+          return h1 ? parseFloat(getComputedStyle(h1).fontSize) : 0;
+        });
+        letras.set(ancho, [...(letras.get(ancho) ?? []), `${nombre} ${letra}`]);
+      }
       const { sobra, titulo, corrido } = await page.evaluate(() => ({
         sobra: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         titulo: document.querySelector('h1')?.getBoundingClientRect().top ?? 0,
@@ -386,6 +394,11 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
         expect.soft(alta, `${nombre} a ${ancho}: una sola tarjeta es enorme`).toBeLessThan(700);
       }
     }
+  }
+  // El título mide lo mismo en todas las páginas de un mismo ancho (la portada lleva el nombre del evento).
+  for (const [ancho, lista] of letras) {
+    const medidas = new Set(lista.map((l) => l.split(' ')[1]));
+    expect.soft(medidas.size, `títulos distintos a ${ancho}: ${lista.join(', ')}`).toBe(1);
   }
   // La página entera, en claro y en oscuro, para comparar los dos fondos.
   for (const tema of ['claro', 'oscuro']) {

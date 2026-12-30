@@ -1001,6 +1001,11 @@
   gap: 20px 28px;
   margin-top: auto;
 
+  // Fecha, hora y nota de zona: a todo el ancho, para que la hora no se parta en dos renglones.
+  > div:first-child {
+    grid-column: 1 / -1;
+  }
+
   > div {
     display: grid;
     align-content: start;
@@ -1626,10 +1631,6 @@
   .datos {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px 20px;
-
-    > div:first-child {
-      grid-column: 1 / -1;
-    }
 
     dd {
       font-size: 16px;

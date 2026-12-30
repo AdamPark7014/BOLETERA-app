@@ -1119,7 +1119,7 @@ export function EventFicha(p: EventFichaProps) {
                   <div>
                     <dt>Inicio</dt>
                     <dd>
-                      {fechaConAnio(startsAt, zona)}, {horaCorta(startsAt, zona)} h
+                      {fechaConAnio(startsAt, zona)}, {`${horaCorta(startsAt, zona)}\u00A0h`}
                       {nota ? `\u00A0· ${nota}` : ''}
                     </dd>
                   </div>

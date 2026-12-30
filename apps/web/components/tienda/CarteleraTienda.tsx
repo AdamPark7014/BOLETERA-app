@@ -58,7 +58,10 @@ function Tarjeta({ c, forma }: { c: Cartel; forma: '' | 'g' | 'h' }) {
             fuentes={[
               {
                 variante: forma === 'h' ? 'web' : 'poster',
-                sizes: forma ? '(max-width: 760px) 100vw, 33vw' : '(max-width: 760px) 50vw, 17vw',
+                // Las mismas columnas que `.cart`: dos en teléfono, cuatro en tableta y seis en escritorio.
+                sizes: forma
+                  ? '(max-width: 760px) 100vw, (max-width: 1100px) 50vw, 33vw'
+                  : '(max-width: 760px) 50vw, (max-width: 1100px) 25vw, 17vw',
               },
             ]}
             // La imagen de siempre es un banner apaisado (≈2.4:1) recortado a cartel vertical: para que no se
