@@ -113,52 +113,54 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
           <FollowButton kind="VENUE" targetId={venue.id} name={venue.name} />
         </header>
 
-        <section className={styles.metaBlock} aria-label="Datos del recinto">
-          <p>
-            <strong>Dirección:</strong> {venue.address}
-            {venue.postalCode ? ` · CP ${venue.postalCode}` : ''}
-          </p>
-          {venue.description && <p>{venue.description}</p>}
-          {typeof venue.totalCapacity === 'number' && (
+        <div className={rutaMapa ? styles.fichaRecinto : styles.fichaSola}>
+          <section className={styles.metaBlock} aria-label="Datos del recinto">
             <p>
-              <strong>Capacidad:</strong> {venue.totalCapacity.toLocaleString('es-MX')}
+              <strong>Dirección:</strong> {venue.address}
+              {venue.postalCode ? ` · CP ${venue.postalCode}` : ''}
             </p>
-          )}
-          {venue.phone && (
-            <p>
-              <strong>Teléfono:</strong> {venue.phone}
-            </p>
-          )}
-          {venue.boxOfficeHours ? (
-            <p>
-              <strong>Taquilla:</strong> {venue.boxOfficeHours}
-            </p>
-          ) : null}
-          <p className={styles.metaLinks}>
-            <a href={mapsUrl} target="_blank" rel="noreferrer">
-              Cómo llegar
-              <span className="sr-only"> (se abre en una pestaña nueva)</span>
-            </a>
-            {venue.website ? (
-              <>
-                <span aria-hidden="true"> · </span>
-                <a href={venue.website} target="_blank" rel="noreferrer">
-                  Sitio del recinto
-                  <span className="sr-only"> (se abre en una pestaña nueva)</span>
-                </a>
-              </>
+            {venue.description && <p>{venue.description}</p>}
+            {typeof venue.totalCapacity === 'number' && (
+              <p>
+                <strong>Capacidad:</strong> {venue.totalCapacity.toLocaleString('es-MX')}
+              </p>
+            )}
+            {venue.phone && (
+              <p>
+                <strong>Teléfono:</strong> {venue.phone}
+              </p>
+            )}
+            {venue.boxOfficeHours ? (
+              <p>
+                <strong>Taquilla:</strong> {venue.boxOfficeHours}
+              </p>
             ) : null}
-          </p>
-        </section>
-
-        {rutaMapa ? (
-          <section id="plano" className={planoStyles.plano} aria-labelledby="titulo-plano">
-            <h2 id="titulo-plano" className={styles.sectionTitle}>
-              Plano del recinto
-            </h2>
-            <PlanoRecinto nombre={venue.name} rutaMapa={rutaMapa} />
+            <p className={styles.metaLinks}>
+              <a href={mapsUrl} target="_blank" rel="noreferrer">
+                Cómo llegar
+                <span className="sr-only"> (se abre en una pestaña nueva)</span>
+              </a>
+              {venue.website ? (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  <a href={venue.website} target="_blank" rel="noreferrer">
+                    Sitio del recinto
+                    <span className="sr-only"> (se abre en una pestaña nueva)</span>
+                  </a>
+                </>
+              ) : null}
+            </p>
           </section>
-        ) : null}
+
+          {rutaMapa ? (
+            <section id="plano" className={planoStyles.plano} aria-labelledby="titulo-plano">
+              <h2 id="titulo-plano" className={styles.sectionTitle}>
+                Plano del recinto
+              </h2>
+              <PlanoRecinto nombre={venue.name} rutaMapa={rutaMapa} />
+            </section>
+          ) : null}
+        </div>
 
         <h2 className={styles.sectionTitle}>Próximos eventos</h2>
         {venue.events.length === 0 ? (

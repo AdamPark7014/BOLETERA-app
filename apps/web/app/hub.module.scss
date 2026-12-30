@@ -759,3 +759,90 @@
     margin-bottom: -16px;
   }
 }
+
+/* Ficha del recinto. En escritorio los datos van en una tarjeta junto al plano: en renglones a todo lo ancho quedaban tres
+   palabras y una pantalla vacía (capataz 30-12-2026). En el teléfono sigue la lista de siempre. */
+.fichaRecinto,
+.fichaSola {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+
+  @include bt.phone {
+    gap: 16px;
+  }
+}
+
+@media (min-width: 721px) {
+  .fichaRecinto .metaBlock,
+  .fichaSola .metaBlock {
+    padding: 8px 24px 24px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+
+    p {
+      padding: 16px 0;
+    }
+
+    p:last-child {
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+  }
+
+  .fichaSola .metaBlock {
+    max-width: 720px;
+  }
+
+  .fichaRecinto .metaLinks,
+  .fichaSola .metaLinks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    > span {
+      display: none;
+    }
+
+    a {
+      flex: 1 1 140px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 0 16px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: 600;
+      text-align: center;
+      text-decoration: none;
+      transition: background 0.18s ease;
+
+      &:hover,
+      &:active {
+        background: rgba(255, 255, 255, 0.08);
+      }
+    }
+  }
+}
+
+@media (min-width: 1100px) {
+  .fichaRecinto {
+    display: grid;
+    grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+    align-items: start;
+
+    /* Al lado de los datos, «Plano 2D / Girar 3D» ya dice qué es; el título se queda para el lector de pantalla. */
+    .sectionTitle {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+}
