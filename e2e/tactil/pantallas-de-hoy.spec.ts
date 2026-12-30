@@ -220,7 +220,9 @@ for (const [tienda, url] of [
         .first();
       if (await elegir.isVisible()) await elegir.click();
       const plano = vista.getByRole('button', { name: 'Plano' });
-      if (await plano.isVisible().catch(() => false)) await plano.click();
+      // El 3D se abre solo al entrar: el plano se pide ya con los botones puestos y se comprueba que quedó.
+      await plano.click();
+      await expect(plano).toHaveAttribute('aria-pressed', 'true');
       await page.waitForTimeout(4000);
       await foto(`plano-${width}`);
       const sobra = await page.evaluate(
