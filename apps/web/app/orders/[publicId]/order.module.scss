@@ -825,6 +825,9 @@
   --bg: var(--tv-bg);
   --gold: var(--tv-champ);
   --gold-soft: var(--tv-champ-hi);
+  --bt-pro-gold-fill: var(--tv-champ);
+  --bt-pro-gold-fill-hover: var(--tv-champ-hi);
+  --bt-pro-gold-press: #cdb692;
   min-height: calc(100svh - var(--bt-hdr, 69px));
   background: var(--tv-bg);
   color: var(--tv-t1);
