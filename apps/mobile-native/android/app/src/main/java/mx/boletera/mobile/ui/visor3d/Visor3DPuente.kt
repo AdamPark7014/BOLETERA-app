@@ -209,8 +209,11 @@ sealed interface EventoVisor3D {
     /** La página ya cargó y entiende comandos. */
     data class Puente(val version: String) : EventoVisor3D
 
-    /** La escena ya pintó sus primeros cuadros. */
+    /** El visor ya tiene los datos y el lienzo existe; que se vea algo lo dice `PrimerCuadro`. */
     data class Listo(val asientos: Int, val zonas: Int, val calidad: CalidadVisor3D, val ms: Int) : EventoVisor3D
+
+    /** El lienzo ya tiene imagen (la página mide sus píxeles). Llega después de `Listo` y se repite tras cada carga o al volver a verse. */
+    data class PrimerCuadro(val ms: Int) : EventoVisor3D
 
     /** Tocaron el piso de una pista general (de pie). */
     data class ZonaTocada(val id: String, val nombre: String) : EventoVisor3D
@@ -293,6 +296,7 @@ object PuenteVisor3D {
                     calidad = CalidadVisor3D.deClave(o.optString("calidad")) ?: CalidadVisor3D.MEDIA,
                     ms = o.optInt("ms"),
                 )
+                "primerCuadro" -> EventoVisor3D.PrimerCuadro(o.optInt("ms"))
                 "zonaTocada" -> {
                     val id = o.optString("id")
                     if (id.isEmpty()) null else EventoVisor3D.ZonaTocada(id, o.optString("nombre"))

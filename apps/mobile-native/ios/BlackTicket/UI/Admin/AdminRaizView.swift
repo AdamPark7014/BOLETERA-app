@@ -113,6 +113,7 @@ struct AdminRaizView: View {
             destinoActual(medidas)
                 .v4Modulo(moduloActual)
         }
+        .onChange(of: seleccionVigente, initial: true) { _, destino in AvisoDeFallas.compartido.enPantalla("/admin/" + destino) }
         .task(id: leeLaListaDeEventos) {
             // La lista de eventos sirve a Eventos, a las fotos de Hoy y al filtro de Ventas.
             if leeLaListaDeEventos, eventos.lista.valor == nil {

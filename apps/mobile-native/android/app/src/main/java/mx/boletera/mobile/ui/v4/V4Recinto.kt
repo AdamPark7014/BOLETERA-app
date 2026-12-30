@@ -64,6 +64,8 @@ import mx.boletera.mobile.data.SessionStore
 import mx.boletera.mobile.data.TipoSeguido
 import mx.boletera.mobile.data.fraseSegura
 import mx.boletera.mobile.data.parseRecintoPublico
+import mx.boletera.mobile.data.planoDeRecinto
+import mx.boletera.mobile.data.rutaDePlano
 import mx.boletera.mobile.data.rutaDeRecinto
 import mx.boletera.mobile.ui.abrirEnlace
 import mx.boletera.mobile.ui.compartirTexto
@@ -74,6 +76,7 @@ import mx.boletera.mobile.ui.comun.abrirEnMapa
 import mx.boletera.mobile.ui.visor3d.DatosVisor3D
 import mx.boletera.mobile.ui.visor3d.Visor3D
 import mx.boletera.mobile.ui.visor3d.calidadDelTelefono
+import org.json.JSONObject
 
 /*
  * La página de un recinto para el comprador: foto, próximos eventos, cómo llegar, taquilla y el recinto en 3D, sin salir de la app.
@@ -125,9 +128,16 @@ fun V4RecintoScreen(slug: String, onVolver: () -> Unit, onAbrirEvento: (CatalogE
     }
 
     val listo = (carga as? CargaDeRecinto.Listo)?.recinto
-    val evento3D = listo?.eventoDel3D
-    if (ver3D && evento3D != null) {
-        RecintoEn3D(api, evento3D) { ver3D = false }
+    // Vive aquí para que al volver del 3D el plano siga puesto y el 3D no lo baje otra vez.
+    var plano by remember(slug) { mutableStateOf<CargaDePlano>(CargaDePlano.Cargando) }
+    var intentoPlano by remember(slug) { mutableIntStateOf(0) }
+    LaunchedEffect(slug, listo?.eventoDel3D, listo?.planoSinEvento, intentoPlano) {
+        if (listo == null) return@LaunchedEffect
+        plano = CargaDePlano.Cargando
+        plano = cargarPlano(api, contexto, listo)
+    }
+    if (ver3D && listo?.tiene3D == true) {
+        RecintoEn3D(api, listo, (plano as? CargaDePlano.Listo)?.json) { ver3D = false }
         return
     }
     when (val estado = carga) {
@@ -143,8 +153,30 @@ fun V4RecintoScreen(slug: String, onVolver: () -> Unit, onAbrirEvento: (CatalogE
                 )
             }
         }
-        is CargaDeRecinto.Listo -> RecintoListo(estado.recinto, posicion, onVolver, onAbrirEvento) { ver3D = true }
+        is CargaDeRecinto.Listo -> RecintoListo(
+            estado.recinto, posicion, onVolver, onAbrirEvento,
+            plano = { V4PlanoRecinto(plano, onReintentar = { intentoPlano++ }, onVer3D = { ver3D = true }) },
+        ) { ver3D = true }
     }
+}
+
+/** El mapa del recinto tal como lo manda el API: el de su próximo evento o, sin funciones, el plano en uso. */
+private suspend fun bajarMapa(api: ApiClient, contexto: Context, r: RecintoPublico): JSONObject? {
+    r.eventoDel3D?.let { return BuyerApi(api, SessionStore(contexto)).eventBySlugConMapa(it).snapshot }
+    val crudo = r.planoSinEvento?.let { api.get(rutaDePlano(it), auth = false) } ?: return null
+    // Un recinto grande pesa varios MB: se lee fuera del hilo de la pantalla.
+    return withContext(Dispatchers.Default) { runCatching { JSONObject(crudo) }.getOrNull() }
+}
+
+private suspend fun cargarPlano(api: ApiClient, contexto: Context, r: RecintoPublico): CargaDePlano = try {
+    val mapa = if (r.tiene3D) bajarMapa(api, contexto, r) else null
+    withContext(Dispatchers.Default) {
+        planoDeRecinto(mapa)?.let { CargaDePlano.Listo(it, mapa.toString()) } ?: CargaDePlano.SinPlano
+    }
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    if ((e as? ApiException)?.code == 404) CargaDePlano.SinPlano else CargaDePlano.Falla
 }
 
 private fun cargaInicial(slug: String): CargaDeRecinto =
@@ -162,7 +194,14 @@ private fun RecintoCargando(onVolver: () -> Unit) {
 }
 
 @Composable
-private fun RecintoListo(r: RecintoPublico, desplazamiento: ScrollState, onVolver: () -> Unit, onAbrirEvento: (CatalogEvent) -> Unit, onVer3D: () -> Unit) {
+private fun RecintoListo(
+    r: RecintoPublico,
+    desplazamiento: ScrollState,
+    onVolver: () -> Unit,
+    onAbrirEvento: (CatalogEvent) -> Unit,
+    plano: @Composable () -> Unit,
+    onVer3D: () -> Unit,
+) {
     val contexto = LocalContext.current
     val compartir = {
         compartirTexto(contexto, r.nombre, "${r.nombre}\n${BuildConfig.WEB_BASE_URL.trimEnd('/')}/venues/${Uri.encode(r.slug)}")
@@ -199,12 +238,13 @@ private fun RecintoListo(r: RecintoPublico, desplazamiento: ScrollState, onVolve
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().v4Desplazable(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     ProximosDelRecinto(r, onAbrirEvento)
+                    plano()
                     Spacer(Modifier.navigationBarsPadding().height(16.dp))
                 }
             }
         }
     } else {
-        RecintoVertical(r, desplazamiento, onVolver, compartir, onAbrirEvento, onVer3D)
+        RecintoVertical(r, desplazamiento, onVolver, compartir, onAbrirEvento, plano, onVer3D)
     }
 }
 
@@ -218,6 +258,7 @@ private fun RecintoVertical(
     onVolver: () -> Unit,
     onCompartir: () -> Unit,
     onAbrirEvento: (CatalogEvent) -> Unit,
+    plano: @Composable () -> Unit,
     onVer3D: () -> Unit,
 ) {
     val limite = with(LocalDensity.current) { 220.dp.toPx() }
@@ -245,6 +286,7 @@ private fun RecintoVertical(
                 }
                 AccionesDelRecinto(r, onVer3D)
                 ProximosDelRecinto(r, onAbrirEvento)
+                plano()
                 DatosDelLugar(r)
                 Spacer(Modifier.navigationBarsPadding().height(16.dp))
             }
@@ -268,7 +310,7 @@ private fun RecintoVertical(
 @Composable
 private fun AccionesDelRecinto(r: RecintoPublico, onVer3D: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (r.eventoDel3D != null) V4Boton("Ver en 3D", onVer3D, icono = V4Gl.CubeFill)
+        if (r.tiene3D) V4Boton("Ver en 3D", onVer3D, icono = V4Gl.CubeFill)
         BotonSeguir(TipoSeguido.RECINTO, r.id, r.nombre, v4 = true)
     }
 }
@@ -377,23 +419,26 @@ private fun marcar(contexto: Context, telefono: String): Boolean = runCatching {
 
 /** El recinto en 3D a pantalla completa, con el mapa que ya trae la ficha de su próximo evento. */
 @Composable
-private fun RecintoEn3D(api: ApiClient, eventoSlug: String, onCerrar: () -> Unit) {
+private fun RecintoEn3D(api: ApiClient, recinto: RecintoPublico, mapaJson: String?, onCerrar: () -> Unit) {
     val contexto = LocalContext.current
     var intento by remember { mutableIntStateOf(0) }
     var datos by remember { mutableStateOf<DatosVisor3D?>(null) }
     var fallo by remember { mutableStateOf(false) }
-    LaunchedEffect(eventoSlug, intento) {
+    // El plano ya no está publicado (404): reintentar no lo trae.
+    var sinPlano by remember { mutableStateOf(false) }
+    val eventoSlug = recinto.eventoDel3D
+    val plano = recinto.planoSinEvento
+    LaunchedEffect(eventoSlug, plano, intento) {
         fallo = false
+        sinPlano = false
         try {
-            val mapa = BuyerApi(api, SessionStore(contexto)).eventBySlugConMapa(eventoSlug).snapshot
-            // Un recinto grande pesa varios MB: se escribe fuera del hilo de la pantalla.
-            val json = withContext(Dispatchers.Default) { mapa?.toString() }
+            val json = mapaJson ?: bajarMapa(api, contexto, recinto)?.let { withContext(Dispatchers.Default) { it.toString() } }
             if (json.isNullOrBlank()) fallo = true
             else datos = DatosVisor3D(seatMapJson = json, calidad = calidadDelTelefono(contexto))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            fallo = true
+            if (eventoSlug == null && (e as? ApiException)?.code == 404) sinPlano = true else fallo = true
         }
     }
     BackHandler(onBack = onCerrar)
@@ -401,7 +446,10 @@ private fun RecintoEn3D(api: ApiClient, eventoSlug: String, onCerrar: () -> Unit
         Box(Modifier.fillMaxSize().background(LocalV4.current.bg).statusBarsPadding().navigationBarsPadding()) {
             val listo = datos
             when {
-                listo != null -> Visor3D(datos = listo, modifier = Modifier.fillMaxSize())
+                listo != null -> Visor3D(datos = listo, modifier = Modifier.fillMaxSize(), conCapas = false)
+                sinPlano -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    V4Estado(V4Gl.MapTrifoldFill, "El plano no está disponible", "Este recinto todavía no lo publica.")
+                }
                 fallo -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     V4Estado(V4Gl.CubeFill, "No pudimos abrir el 3D", "Revisa tu conexión e inténtalo de nuevo.", boton = "Reintentar", onBoton = { intento++ })
                 }

@@ -1,5 +1,6 @@
 # RELEVO
 > **30-12-2026 04:33 UTC (caja):** en main, sin publicar: la puerta de la taquilla web dice puerta y persona por su nombre en «ya entró».
+> **30-12 04:44 UTC · app móvil:** página del recinto con su plano 2D y 3D sin funciones, señal de carga del 3D y aviso de fallas, en Android e iPhone. Sigue: capturas del recinto y de «Crear evento». Al subir a tiendas, declarar datos de fallos.
 > **30-12 04:30 UTC · claude-code (diseño):** en main, sin publicar: puertas por evento, reingreso y entrada en vivo en «Acceso y puertas», y escáner del panel que dice por cuál puerta (`1bd4db3d`, `4ab446d7`, `7a81001f`; sin migraciones; CI y Táctil en verde). Publicar tienda y servidor juntos, con el sí de Adam. Sigue: el resto de los recorridos y los pendientes de la ronda 16.
 > **30-12-2026 04:24 UTC (caja):** en main, sin publicar: iPhone y Android mandan `ventasSinRespuesta`. Publicar primero el servidor. Las devoluciones de la caja web de hoy se resuelven al encender la nueva (decide Adam).
 > **30-12-2026 04:00 UTC (caja):** en main, sin publicar: el servidor aclara las ventas de caja sin respuesta (`taquilla-pos/ventas-anteriores.ts`, sin migración). Siguen las apps y las devoluciones de la caja web.

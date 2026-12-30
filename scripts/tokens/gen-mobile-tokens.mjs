@@ -251,6 +251,7 @@ function validarRestante() {
     if (!mod.includes(matiz)) fallar(`perfiles.${perfil}: el matiz «${matiz}» no está en modulos`);
   }
   for (const [k, v] of Object.entries(T.mapa.rampa)) leerColor(v, `mapa.rampa.${k}`);
+  T.mapa.zonas.forEach((v, i) => leerColor(v, `mapa.zonas.${i}`));
   leerDegradado(T.mapa.escenario, 'mapa.escenario');
   for (const [k, v] of Object.entries(T.pase)) if (!k.startsWith('_')) leerColor(v, `pase.${k}`);
 }
@@ -410,6 +411,12 @@ function generarKotlin(paquete) {
   const rampa = Object.keys(T.mapa.rampa);
   for (const k of rampa) push(`    val ${mayuscula1(k)} = ${ktColor(leerColor(T.mapa.rampa[k]))}`);
   push(`    val Rampa: List<Color> = listOf(${rampa.map(mayuscula1).join(', ')})`);
+  push(
+    '    /** Un tono por zona, de la más cara a la más barata: el plano del recinto (`SOBRIOS` de la web). */'
+  );
+  push('    val Zonas: List<Color> = listOf(');
+  for (const z of T.mapa.zonas) push(`        ${ktColor(leerColor(z))},`);
+  push('    )');
   push(`    val PrecioSobreOscuro = ${ktColor(leerColor(T.mapa.precioSobreOscuro))}`);
   push(`    val PrecioSobreClaro = ${ktColor(leerColor(T.mapa.precioSobreClaro))}`);
   push(`    val ZonaElegida = ${ktColor(leerColor(T.mapa.zonaElegida))}`);
@@ -638,11 +645,18 @@ function generarSwift() {
 
   // Los mismos colores como 0xRRGGBB, para lo que trabaja con números y no con `Color` (`PielHex`, la rampa del mapa).
   // Solo entran los colores opacos en los dos temas; de un degradado entran la primera y la última parada.
-  const hexNum = (c) => `0x${[c.r, c.g, c.b].map((n) => n.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+  const hexNum = (c) =>
+    `0x${[c.r, c.g, c.b]
+      .map((n) => n.toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()}`;
   const camposHex = [];
   for (const k of LLAVES_TEMA) {
     if (TIPOS_TEMA[k] === 'degradado') {
-      camposHex.push({ nombre: `${k}Inicio`, valor: (tema) => leerDegradado(T.temas[tema][k], k)[0].color });
+      camposHex.push({
+        nombre: `${k}Inicio`,
+        valor: (tema) => leerDegradado(T.temas[tema][k], k)[0].color,
+      });
       camposHex.push({
         nombre: `${k}Fin`,
         valor: (tema) => {
@@ -699,6 +713,12 @@ function generarSwift() {
   const rampa = Object.keys(T.mapa.rampa);
   for (const k of rampa) push(`    static let ${k} = ${swColor(leerColor(T.mapa.rampa[k]))}`);
   push(`    static let rampa: [Color] = [${rampa.join(', ')}]`);
+  push(
+    '    /// Un tono por zona, de la más cara a la más barata: el plano del recinto (`SOBRIOS` de la web).'
+  );
+  push('    static let zonas: [Color] = [');
+  for (const z of T.mapa.zonas) push(`        ${swColor(leerColor(z))},`);
+  push('    ]');
   push(`    static let precioSobreOscuro = ${swColor(leerColor(T.mapa.precioSobreOscuro))}`);
   push(`    static let precioSobreClaro = ${swColor(leerColor(T.mapa.precioSobreClaro))}`);
   push(`    static let zonaElegida = ${swColor(leerColor(T.mapa.zonaElegida))}`);

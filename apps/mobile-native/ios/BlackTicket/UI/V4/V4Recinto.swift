@@ -51,6 +51,7 @@ struct RecintoView: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @State private var modelo = RecintoModelo()
+    @State private var plano = PlanoRecintoModelo()
     /// La foto ya salió de la pantalla: los botones van sobre la franja clara.
     @State private var plegada = false
     @State private var ver3D = false
@@ -69,8 +70,11 @@ struct RecintoView: View {
         .ocultaBarraInferior()
         .task { await modelo.cargarSiHaceFalta(slug: slug, api: sesion.comprador) }
         .fullScreenCover(isPresented: $ver3D) {
-            if let r = modelo.estado.valor, let evento = r.eventoDel3D {
-                EventoMapa3DHoja(eventId: evento, titulo: r.nombre, subtitulo: r.linea.isEmpty ? nil : r.linea)
+            if let r = modelo.estado.valor, r.tiene3D {
+                EventoMapa3DHoja(
+                    eventId: r.eventoDel3D, planoId: r.planoSinEvento, titulo: r.nombre, seatMapJson: plano.json,
+                    subtitulo: r.linea.isEmpty ? nil : r.linea, conCapas: false
+                )
             }
         }
     }
@@ -141,6 +145,7 @@ struct RecintoView: View {
                         acciones(r)
                     }
                     V4RecintoEventos(recinto: r)
+                    V4PlanoRecinto(recinto: r, modelo: plano) { ver3D = true }
                     V4RecintoDatos(recinto: r)
                 }
                 .padding(.horizontal, V4Espacio.margen)
@@ -168,8 +173,11 @@ struct RecintoView: View {
                 .padding(.bottom, V4Espacio.s8)
             }
             ScrollView {
-                V4RecintoEventos(recinto: r)
-                    .padding(.bottom, V4Espacio.s8)
+                VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+                    V4RecintoEventos(recinto: r)
+                    V4PlanoRecinto(recinto: r, modelo: plano) { ver3D = true }
+                }
+                .padding(.bottom, V4Espacio.s8)
             }
         }
         .scrollIndicators(.hidden)
@@ -207,7 +215,7 @@ struct RecintoView: View {
 
     private func acciones(_ r: RecintoPublico) -> some View {
         VStack(alignment: .leading, spacing: V4Espacio.s3) {
-            if r.eventoDel3D != nil {
+            if r.tiene3D {
                 V4Boton(titulo: "Ver en 3D", glifo: "cube") { ver3D = true }
             }
             BotonSeguir(tipo: .recinto, objetivoId: r.id, nombre: r.nombre)

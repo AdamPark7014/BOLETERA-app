@@ -12,7 +12,10 @@ struct EventoMapa3DHoja: View {
     @Environment(\.api) private var api
     @StateObject private var control = ControlVisor3D()
 
-    let eventId: String
+    /// El evento cuyo mapa se ve; `nil` cuando se enseña el plano de un recinto sin funciones (`planoId`).
+    let eventId: String?
+    /// El plano en uso de un recinto (`GET discovery/plans/{layoutId}`): solo se usa si no hay evento.
+    var planoId: String? = nil
     let titulo: String
     /// Una zona a resaltar al abrir (id de oferta, `zone` o id de sección).
     var zonaResaltada: String? = nil
@@ -22,6 +25,8 @@ struct EventoMapa3DHoja: View {
     var subtitulo: String? = nil
     /// El nombre del evento para la pantalla grande del escenario (solo lo dibuja el estilo realista). Sin él no se manda nada.
     var tituloEnPantalla: String? = nil
+    /// Las capas «Precio» y «Ocupación»; el 3D de un recinto no ofrece ninguna de las dos.
+    var conCapas = true
 
     private enum Fase {
         case cargando
@@ -65,8 +70,10 @@ struct EventoMapa3DHoja: View {
         case .sinMapa:
             EstadoVacioView(
                 icono: "ph_map_trifold",
-                titulo: "Este evento no tiene mapa en 3D",
-                detalle: "Se vende por zona y cantidad, o el mapa todavía no se publica."
+                titulo: eventId == nil ? "El plano no está disponible" : "Este evento no tiene mapa en 3D",
+                detalle: eventId == nil
+                    ? "Este recinto todavía no lo publica."
+                    : "Se vende por zona y cantidad, o el mapa todavía no se publica."
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .fallo:
@@ -75,18 +82,24 @@ struct EventoMapa3DHoja: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .listo(let datos):
-            Visor3D(datos: datos, control: control, alVerPlano: { cerrar() }, gestos: .siempre)
+            Visor3D(datos: datos, control: control, alVerPlano: { cerrar() }, gestos: .siempre, conCapas: conCapas)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    private var rutaDelMapa: String? {
+        if let eventId { return "inventory/\(ApiComprador.segmento(eventId))/map" }
+        if let planoId { return "discovery/plans/\(ApiComprador.segmento(planoId))" }
+        return nil
     }
 
     /// Baja el mapa (si no vino ya) y los asientos vendidos. Sin estados de asiento el 3D abre igual.
     private func cargar() async {
         fase = .cargando
         var mapa: String? = seatMapJson
-        if mapa == nil {
+        if mapa == nil, let ruta = rutaDelMapa {
             do {
-                let datos: Data = try await api.get("inventory/\(ApiComprador.segmento(eventId))/map", auth: false)
+                let datos: Data = try await api.get(ruta, auth: false)
                 mapa = String(data: datos, encoding: .utf8)
             } catch {
                 if esCancelacion(error) || Task.isCancelled { return }
@@ -103,7 +116,7 @@ struct EventoMapa3DHoja: View {
             return
         }
         var estados: String? = nil
-        if let datos = try? await api.get("3d/events/\(ApiComprador.segmento(eventId))/interactive", auth: false) {
+        if let eventId, let datos = try? await api.get("3d/events/\(ApiComprador.segmento(eventId))/interactive", auth: false) {
             estados = String(data: datos, encoding: .utf8)
         }
         if Task.isCancelled { return }

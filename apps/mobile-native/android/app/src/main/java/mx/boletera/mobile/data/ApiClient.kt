@@ -5,6 +5,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import mx.boletera.mobile.BuildConfig
+import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -61,6 +62,16 @@ class ApiClient(
         .writeTimeout(12, TimeUnit.SECONDS)
         // `X-Tenant-Host`: de qué organización es la cartelera cuando el API vive en su propio host (ver HostDeTienda).
         .addInterceptor(HostDeTienda.Interceptor())
+        .build()
+
+    /**
+     * Para lo que no se puede repetir a ciegas (crear, cobrar, escanear). El servidor cierra a los 5 s una conexión sin uso y OkHttp no
+     * lo revisa hasta los 10: sin reintento, la primera petición tras una pausa fallaba como «Sin señal». Con 4 s de vida nunca se
+     * reutiliza una conexión que el servidor ya cerró.
+     */
+    private val httpSinReintento = http.newBuilder()
+        .retryOnConnectionFailure(false)
+        .connectionPool(ConnectionPool(2, 4, TimeUnit.SECONDS))
         .build()
 
     private val base: String
@@ -169,8 +180,8 @@ class ApiClient(
         val limiteNs = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PLAZO_CORTO_MS)
         val url = if (path.startsWith("http")) path else "$base/${path.trimStart('/')}"
         // Comparte el pool de conexiones del cliente de siempre; solo cambian los plazos de lectura y escritura.
-        val clienteBase = if (tiempoLargo) http.newBuilder().readTimeout(90, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build() else http
-        val cliente = if (sinReintentoDeRed) clienteBase.newBuilder().retryOnConnectionFailure(false).build() else clienteBase
+        val clienteBase = if (sinReintentoDeRed) httpSinReintento else http
+        val cliente = if (tiempoLargo) clienteBase.newBuilder().readTimeout(90, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build() else clienteBase
         var last503: ApiException? = null
         var yaRenovo = false
         for (attempt in 1..4) {

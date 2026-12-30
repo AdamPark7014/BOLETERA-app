@@ -178,6 +178,7 @@ class MainActivity : ComponentActivity() {
         // Arranque: fondo negro con la placa 3D del ícono (negra con filo dorado); al terminar pasa al tema negro (sin salto gris).
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        AvisoDeFallas.instalar(this)
         // De borde a borde: el contenido pasa bajo las barras del sistema. El color de las barras y el
         // de sus íconos los pone `TemaDePerfil` según la piel del perfil que esté abierto.
         enableEdgeToEdge(
@@ -362,6 +363,8 @@ private fun RaizApp(initialIntent: Intent?) {
                 onEntendido = vm::cerrarAvisoContrasenaQuitada,
             )
         }
+        // Comprador y Admin dicen además en qué pantalla están.
+        LaunchedEffect(sesion.perfil) { AvisoDeFallas.pantalla = "/" + sesion.perfil.name.lowercase() }
         when (sesion.perfil) {
             Perfil.COMPRADOR -> BoleteraApp(initialIntent = initialIntent, vm = vm)
             // La piel v4 cubre todo el administrador: sin ella, los estados y botones v4 de «Mi organización» salían claros en Noche.
@@ -414,6 +417,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     }
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route.orEmpty()
+    // El patrón de la ruta («event/{slug}»), no la dirección con el evento.
+    LaunchedEffect(route) { if (route.isNotEmpty()) AvisoDeFallas.pantalla = "/comprador/" + route.substringBefore('?') }
     val cartera by vm.cartera.collectAsState()
     val catalogo by vm.catalogo.collectAsState()
     val tabs = listOf(Tab.Inicio, Tab.Buscar, Tab.Boletos, Tab.Perfil)

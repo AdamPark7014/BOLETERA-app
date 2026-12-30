@@ -25,7 +25,11 @@ data class RecintoPublico(
     val eventos: List<CatalogEvent>,
     /** El evento con cuyo mapa se ve el recinto en 3D; null si el recinto no tiene plano a la vista. */
     val eventoDel3D: String?,
+    /** Sin función con plano: el plano en uso del recinto (`discovery/plans/{layoutId}`). */
+    val planoSinEvento: String? = null,
 ) {
+    val tiene3D: Boolean get() = eventoDel3D != null || planoSinEvento != null
+
     /** «Puebla · 5,800 lugares», saltando lo que falte. */
     val linea: String
         get() = listOfNotNull(
@@ -40,13 +44,17 @@ data class RecintoPublico(
 /** El slug va codificado por si trae caracteres raros. */
 fun rutaDeRecinto(slug: String): String = "discovery/venues/" + URLEncoder.encode(slug.trim(), "UTF-8").replace("+", "%20")
 
+/** El plano en uso de un recinto, sin pasar por un evento; 404 si ya no está en uso o está vacío. */
+fun rutaDePlano(layoutId: String): String = "discovery/plans/" + URLEncoder.encode(layoutId.trim(), "UTF-8").replace("+", "%20")
+
 /** null si el API no conoce el recinto (contesta `null` cuando no hay organización). */
 internal fun parseRecintoPublico(crudo: String): RecintoPublico? {
     val o = runCatching { JSONObject(crudo) }.getOrNull() ?: return null
     val nombre = o.optStringOrNull("name") ?: return null
     val slug = o.optStringOrNull("slug") ?: return null
     val eventos = o.optJSONArray("events")
-    val planos = o.optJSONArray("plans")
+    val planos = o.optJSONArray("plans")?.let { p -> (0 until p.length()).mapNotNull { i -> p.optJSONObject(i) } }.orEmpty()
+    val eventoDel3D = planos.firstNotNullOfOrNull { it.optStringOrNull("eventSlug") }
     return RecintoPublico(
         id = o.optStringOrNull("id"),
         slug = slug,
@@ -64,7 +72,7 @@ internal fun parseRecintoPublico(crudo: String): RecintoPublico? {
         lng = o.optDoubleOrNull("longitude"),
         eventos = if (eventos == null) emptyList()
         else unoPorEvento((0 until eventos.length()).mapNotNull { i -> eventos.optJSONObject(i)?.let { parseCatalogEvent(it) } }),
-        eventoDel3D = if (planos == null) null
-        else (0 until planos.length()).firstNotNullOfOrNull { i -> planos.optJSONObject(i)?.optStringOrNull("eventSlug") },
+        eventoDel3D = eventoDel3D,
+        planoSinEvento = if (eventoDel3D != null) null else planos.firstNotNullOfOrNull { it.optStringOrNull("layoutId") },
     )
 }

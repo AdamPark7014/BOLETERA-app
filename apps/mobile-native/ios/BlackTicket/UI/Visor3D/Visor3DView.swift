@@ -61,7 +61,16 @@ final class ControlVisor3D: ObservableObject {
     /// La vista web está oculta (otra pantalla encima, app en segundo plano): los tiempos de espera no corren.
     fileprivate(set) var estaOculto = false
     /// La captura de la vista web mostró una escena (no un fondo liso): lo que ve la persona manda sobre la medición de la página.
-    private(set) var capturaConEscena = false
+    @Published private(set) var capturaConEscena = false
+
+    /// La sala se ve: es lo que quita la señal de carga y enciende los controles de encima (`listo` solo dice que el lienzo existe).
+    var escenaALaVista: Bool { fase == .listo && (hayPrimerCuadro || capturaConEscena) }
+
+    /// Falta algo por ver y no ha fallado: se deja la señal de carga.
+    fileprivate var esperandoImagen: Bool {
+        if case .fallo = fase { return false }
+        return !escenaALaVista
+    }
 
     fileprivate weak var vista: WKWebView?
     fileprivate var jsonPendiente: String?
@@ -306,7 +315,7 @@ struct Visor3D: View {
             lienzoDelVisor
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
-            if mostrarControles, control.fase == .listo {
+            if mostrarControles, control.escenaALaVista {
                 BarraVisor3D(
                     control: control,
                     colores: colores,
@@ -327,7 +336,10 @@ struct Visor3D: View {
         .clipped()
         .onAppear { explorando = (gestos == .siempre) }
         .onChange(of: control.fase) { _, nueva in
-            if case let .fallo(codigo, mensaje) = nueva { alFallar?(codigo, mensaje) }
+            if case let .fallo(codigo, mensaje) = nueva {
+                AvisoDeFallas.compartido.avisar(.gpu, codigo: codigo, archivo: "Visor3DView.swift")
+                alFallar?(codigo, mensaje)
+            }
         }
         .onChange(of: gestos) { _, nuevo in explorando = (nuevo == .siempre) }
         .task(id: TareaCarga(datos: datos.claveCarga, generacion: control.generacion)) {
@@ -396,19 +408,15 @@ struct Visor3D: View {
             .allowsHitTesting(explorando)
             .accessibilityLabel("Recinto en 3D. Arrastra para girar y pellizca para acercar.")
 
-            switch control.fase {
-            case .cargando:
-                EsqueletoVisor3D(alSalir: salidaAlPlano)
-            case .listo:
-                EmptyView()
-            case let .fallo(codigo, _):
+            if control.esperandoImagen { EsqueletoVisor3D(alSalir: salidaAlPlano) }
+            if case let .fallo(codigo, _) = control.fase {
                 // Con `alFallar` la pantalla dueña pasa sola al plano: aquí no se deja un respaldo que parpadee antes de irse.
                 if alFallar == nil {
                     RespaldoVisor3D(codigo: codigo, alVerPlano: salidaAlPlano, alReintentar: { control.reintentar() })
                 }
             }
 
-            if control.fase == .listo, !explorando {
+            if control.escenaALaVista, !explorando {
                 // Dentro de una página con scroll: un toque en cualquier parte despierta el 3D (el botón «Explorar en 3D» vive en la barra).
                 Color.clear
                     .contentShape(Rectangle())

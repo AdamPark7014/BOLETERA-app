@@ -644,6 +644,10 @@ def comprador(p: Pantalla) -> None:
             p.tocar_nodo(n)
             if p.esperar(["Próximos eventos"], t=20):
                 p.captura("recinto-pagina", ["Próximos eventos"], t=5, extra_espera=1.5)
+                if p.buscar_bajando("Plano del recinto", max_pasos=4):
+                    p.captura("recinto-plano", ["Plano del recinto"], t=5, extra_espera=3)
+                else:
+                    p.omitir("recinto-plano", "la página del recinto no trae su plano", p.pantallazo())
                 p.al_final()
                 p.captura("recinto-pagina-final", ["Taquilla del recinto", "Cómo llegar", "Sobre el recinto"], t=8)
                 p.atras()

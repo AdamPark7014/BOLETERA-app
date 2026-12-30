@@ -405,8 +405,8 @@ private fun Mapa3D(
     }
     val escena: @Composable (Modifier) -> Unit = { m ->
         Box(m.background(BtTemas.Noche.canvas)) {
-            // `Listo` llega cuando el lienzo ya pintó sus primeros cuadros: hasta entonces el plano tapa la escena, no un hueco negro.
-            val verPlanoDePaso = planoDePaso != null && control.fase !is FaseVisor3D.Listo
+            // Hasta que la sala se ve de verdad (`primerCuadro`), el plano tapa la escena: no un hueco negro.
+            val verPlanoDePaso = planoDePaso != null && !control.escenaALaVista
             if (datos == null) {
                 if (verPlanoDePaso) Box(Modifier.matchParentSize()) { planoDePaso?.invoke() }
                 AvanceDeCarga3D(paso = 1, alVerPlano = onVerPlano, modifier = Modifier.align(Alignment.Center).padding(Esp.M))
@@ -453,7 +453,7 @@ private fun Mapa3D(
                 LaunchedEffect(ids) { control.fijarSeleccion(ids) }
                 LaunchedEffect(ofertaElegidaId) { control.resaltarZona(ofertaElegidaId) }
                 if (verPlanoDePaso) Box(Modifier.matchParentSize()) { planoDePaso?.invoke() }
-                if (control.fase is FaseVisor3D.Cargando) {
+                if (control.fase !is FaseVisor3D.Fallo && !control.escenaALaVista) {
                     AvanceDeCarga3D(paso = 2, alVerPlano = onVerPlano, modifier = Modifier.align(Alignment.Center).padding(Esp.M))
                 }
             }

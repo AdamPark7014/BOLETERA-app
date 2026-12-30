@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 04:44 UTC · claude-code (hilo de la app móvil) · Plano del recinto, 3D sin funciones, señal de carga y aviso de fallas
+
+- **Pedido:** Adam (30-12, 02:54 UTC): «Continúa mejorando el sistema».
+- **Página del recinto (Android e iPhone):** sección «Plano del recinto» con un cuadrito por lugar, los colores por zona de la web y su leyenda; sale del mapa del próximo evento o, sin funciones, de `discovery/plans/{layoutId}`. Si el recinto no publica plano, la sección no sale. Un toque abre el 3D, que usa el mapa ya bajado. «Ver en 3D» funciona también sin eventos.
+- **Visor 3D:** la señal de carga se queda hasta que el visor avisa su primer cuadro (`primerCuadro`); antes se veía una caja vacía.
+- **Aviso de fallas:** las apps mandan a `vigia/fallas` los cierres y las fallas del 3D, sin mensaje ni datos personales, máximo 5 por arranque; sin señal se pierde. Android `data/AvisoDeFallas.kt`; iPhone `Data/AvisoDeFallas.swift` (MetricKit).
+- **«Sin señal» al crear (Android):** en las capturas, «Crear evento» falló sin que la petición llegara al servidor. Causa más probable: OkHttp reutilizaba una conexión que Node ya había cerrado (5 s sin uso) y esas peticiones no se reintentan. Ahora lo que se manda una sola vez (crear, cobrar, escanear) usa conexiones de 4 s de vida (`ApiClient.kt`, prueba `ApiClientConexionTest`).
+- **Al publicar en tiendas:** declarar los datos de fallos en Google Play (Seguridad de los datos) y en App Store (Privacidad); `PrivacyInfo.xcprivacy` ya los trae.
+- **Verificación:** Android compila y pasa pruebas (52679642394); iPhone compila y pasa pruebas (52673463315). Sin capturas todavía. `discovery/plans` y `vigia/fallas` responden cuando se publique el API de main.
+- **Paridad:** web ya estaba · API ya estaba en main · Android hecho · iOS hecho.
+- **Referencias:** ninguna aplica (se portó lo que ya hace la web).
+
 ## 30-12-2026 04:33 UTC · claude-code (hilo de caja) · Taquilla web: «ya entró» con nombres
 
 - **Qué cambió:** la puerta de la taquilla web (la de hoy y la nueva, apagada) enseñaba la clave interna de la puerta y del operador en los conflictos al subir, y la de la puerta en «YA ENTRÓ». Ahora usa `firstScanZoneName` y `firstScanByName`, que el API ya manda; si faltan, no enseña nada en su lugar (`apps/taquilla/lib/primer-escaneo.ts`).

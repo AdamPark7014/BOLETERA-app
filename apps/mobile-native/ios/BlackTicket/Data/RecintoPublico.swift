@@ -21,6 +21,17 @@ struct RecintoPublico: Hashable {
     let eventos: [EventoCatalogo]
     /// El id del evento con cuyo mapa se ve el recinto en 3D; `nil` si no tiene plano a la vista.
     let eventoDel3D: String?
+    /// Sin función con plano: el plano en uso del recinto (`GET discovery/plans/{layoutId}`).
+    let planoSinEvento: String?
+
+    var tiene3D: Bool { eventoDel3D != nil || planoSinEvento != nil }
+
+    /// De dónde sale su mapa: el de su próximo evento o, sin funciones, el plano en uso.
+    var rutaDelMapa: String? {
+        if let eventoDel3D { return "inventory/\(ApiComprador.segmento(eventoDel3D))/map" }
+        if let planoSinEvento { return "discovery/plans/\(ApiComprador.segmento(planoSinEvento))" }
+        return nil
+    }
 
     /// «Puebla · 5,800 lugares», saltando lo que falte.
     var linea: String {
@@ -45,6 +56,7 @@ struct RecintoPublico: Hashable {
 extension RecintoPublico: Decodable {
     private struct Plano: Decodable {
         let eventId: String?
+        let layoutId: String?
     }
 
     enum CodingKeys: String, CodingKey {
@@ -59,6 +71,8 @@ extension RecintoPublico: Decodable {
         }
         let lugares: Int = c.entero(.totalCapacity) ?? 0
         let planos: [Plano] = c.lista(.plans, de: Plano.self)
+        let evento: String? = planos.compactMap { (p: Plano) -> String? in p.eventId }.first
+        let plano: String? = planos.compactMap { (p: Plano) -> String? in p.layoutId }.first
         self.init(
             id: c.texto(.id),
             slug: slug,
@@ -74,7 +88,8 @@ extension RecintoPublico: Decodable {
             latitud: c.numero(.latitude),
             longitud: c.numero(.longitude),
             eventos: CarteleraFechas.unoPorEvento(c.lista(.events, de: EventoCatalogo.self)),
-            eventoDel3D: planos.compactMap { (p: Plano) -> String? in p.eventId }.first
+            eventoDel3D: evento,
+            planoSinEvento: evento == nil ? plano : nil
         )
     }
 }

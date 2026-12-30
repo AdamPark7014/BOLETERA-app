@@ -148,6 +148,16 @@
       "nivel4": "#C6A56D",
       "nivel5": "#E9D3A3"
     },
+    "zonas": [
+      "#A8DCCB",
+      "#B79CC9",
+      "#8FA9D6",
+      "#C68C94",
+      "#9DAA7C",
+      "#8A86BF",
+      "#A98F86",
+      "#6FAFC4"
+    ],
     "precioSobreOscuro": "#F5F5F7",
     "precioSobreClaro": "#0B0B0C",
     "zonaElegida": "#D9B97E",

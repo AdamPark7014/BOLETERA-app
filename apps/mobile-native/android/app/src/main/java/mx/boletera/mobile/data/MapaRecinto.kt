@@ -119,6 +119,8 @@ class SeccionMapa(
     /** Aforo de una zona de pista (sin asientos). */
     val capacidad: Int?,
     val asientos: AsientosMapa?,
+    /** 1 = la zona más cara; null si el plano no lo dice. */
+    val rangoDePrecio: Int? = null,
 ) {
     val tieneAsientos: Boolean get() = asientos != null && asientos.cantidad > 0
 }
@@ -173,8 +175,9 @@ private const val PASO_POR_OMISION = 22f
 /**
  * Lee el mapa que el API manda en la ficha. Devuelve null si no hay mapa o no trae ninguna sección que se
  * pueda dibujar (sin polígono ni asientos): entonces la ficha dice «sin mapa» y la lista sigue sirviendo.
+ * Con `conPistas` también se acomodan los lugares de las zonas de pie de un plano que además trae butacas (la página del recinto).
  */
-fun parseMapaRecinto(snapshot: JSONObject?): MapaRecinto? {
+fun parseMapaRecinto(snapshot: JSONObject?, conPistas: Boolean = false): MapaRecinto? {
     if (snapshot == null) return null
     val secArr = snapshot.optJSONArray("sections") ?: return null
     val venue = snapshot.optJSONObject("venue")
@@ -232,10 +235,10 @@ fun parseMapaRecinto(snapshot: JSONObject?): MapaRecinto? {
         minX = min(minX, escenario.x); minY = min(minY, escenario.y)
         maxX = max(maxX, escenario.x + escenario.ancho); maxY = max(maxY, escenario.y + escenario.fondo)
     }
-    val lugares = if (escenario == null || secciones.any { it.tieneAsientos }) emptyList() else {
+    val lugares = if (escenario == null || (!conPistas && secciones.any { it.tieneAsientos })) emptyList() else {
         val giro = venue?.optJSONObject("stage")?.optDouble("rotation", 0.0)?.takeIf { it.isFinite() } ?: 0.0
         val foco = FocoDeLugares(escenario.x.toDouble(), escenario.y.toDouble(), escenario.ancho.toDouble(), escenario.fondo.toDouble(), giro)
-        secciones.map { s -> s.capacidad?.let { lugaresDeZona(ZonaConCupo(s.poligono, it, grada = s.nivelId in enAlto), foco) } }
+        secciones.map { s -> s.capacidad?.takeIf { !s.tieneAsientos }?.let { lugaresDeZona(ZonaConCupo(s.poligono, it, grada = s.nivelId in enAlto), foco) } }
     }
     return MapaRecinto(escenario, secciones, niveles, LimitesMapa(minX, minY, maxX, maxY), paso, lugares)
 }
@@ -329,6 +332,7 @@ private fun parseSeccion(s: JSONObject, slug: String, ordenDe: Map<String, Int>,
         cy = cy,
         capacidad = if (s.has("capacity") && !s.isNull("capacity")) s.optInt("capacity").takeIf { it > 0 } else null,
         asientos = asientos,
+        rangoDePrecio = if (s.has("priceRank") && !s.isNull("priceRank")) s.optInt("priceRank").takeIf { it > 0 } else null,
     )
 }
 

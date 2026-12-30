@@ -110,6 +110,7 @@ private fun PantallaDemo(datos: DatosVisor3D) {
                         is EventoVisor3D.AsientoTocado -> "Asiento ${e.etiqueta} (fila ${e.fila}) · ${e.zona} · ${e.precio?.let { "$${it.toInt()}" } ?: "sin precio"} · ${if (e.seleccionado) "elegido" else "quitado"}"
                         is EventoVisor3D.ZonaTocada -> "Pista ${e.nombre}"
                         is EventoVisor3D.Listo -> "Listo: ${e.asientos} asientos, ${e.zonas} zonas, calidad ${e.calidad.clave}, ${e.ms} ms"
+                        is EventoVisor3D.PrimerCuadro -> "Primer cuadro con imagen a los ${e.ms} ms"
                         is EventoVisor3D.Calidad -> "Calidad: ${e.calidad.clave}${if (e.automatica) " (bajó sola)" else ""}"
                         is EventoVisor3D.Modo -> "Modo: ${e.modo.clave}"
                         is EventoVisor3D.Error -> "Error ${e.codigo}: ${e.mensaje}"

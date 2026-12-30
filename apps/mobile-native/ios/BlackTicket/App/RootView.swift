@@ -34,6 +34,9 @@ struct RootView: View {
         }
         .environment(\.api, sesion.api)
         .environment(nav)
+        .onChange(of: pantallaAbierta, initial: true) { _, ruta in
+            if let ruta { AvisoDeFallas.compartido.enPantalla(ruta) }
+        }
         .animation(.easeInOut(duration: 0.2), value: sesion.estaAutenticado)
         .animation(.easeInOut(duration: 0.2), value: sesion.perfilActivo)
         .animation(.easeInOut(duration: 0.2), value: sesion.debeElegirPerfil)
@@ -72,6 +75,16 @@ struct RootView: View {
                 .environment(\.api, sesion.api)
                 .environment(nav)
                 .conPiel(.comprador)
+        }
+    }
+
+    /// En qué parte de la app se está, para el aviso de fallas. El Admin dice la suya (`AdminRaizView`).
+    private var pantallaAbierta: String? {
+        guard sesion.estaAutenticado, !sesion.debeElegirPerfil else { return "/acceso" }
+        switch sesion.perfilActivo {
+        case .admin: return nil
+        case .comprador: return "/comprador/" + nav.pestana.rawValue
+        case .promotor, .taquilla, .puerta: return "/" + sesion.perfilActivo.rawValue.lowercased()
         }
     }
 

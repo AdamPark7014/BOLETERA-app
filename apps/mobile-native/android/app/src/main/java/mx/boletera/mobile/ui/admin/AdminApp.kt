@@ -31,6 +31,7 @@ import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.AdminApi
 import mx.boletera.mobile.data.DestinoDeOrganizacion
 import mx.boletera.mobile.data.ApiClient
+import mx.boletera.mobile.data.AvisoDeFallas
 import mx.boletera.mobile.data.EstadoSimulado
 import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FiltroOrdenes
@@ -212,6 +213,16 @@ private fun AdminRaiz(
     val rol = session.userRole()
     val pestanas = remember(rol) { pestanasDeAdmin(rol) }
     var pestana by rememberSaveable { mutableIntStateOf(pestanasDeAdmin(rol).first()) }
+    LaunchedEffect(pestana) {
+        val nombre = when (pestana) {
+            PESTANA_HOY -> "hoy"
+            PESTANA_EVENTOS -> "eventos"
+            PESTANA_ORDENES -> "ordenes"
+            PESTANA_REPORTES -> "reportes"
+            else -> "mas"
+        }
+        AvisoDeFallas.pantalla = "/admin/$nombre"
+    }
     val alcance = rememberCoroutineScope()
 
     // Crear y editar un evento son flujos a pantalla completa (sin la barra de abajo) que se abren sobre cualquier pestaña.

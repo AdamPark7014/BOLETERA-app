@@ -9,6 +9,7 @@ struct BlackTicketApp: App {
     @State private var sesion = SessionStore()
 
     init() {
+        AvisoDeFallas.compartido.instalar()
         Self.pintarBarraDePestanas()
     }
 

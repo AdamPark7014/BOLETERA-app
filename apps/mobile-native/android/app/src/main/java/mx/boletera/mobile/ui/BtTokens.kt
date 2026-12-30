@@ -1,6 +1,6 @@
 // =============================================================================
 //  GENERADO · NO EDITAR A MANO
-//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 279035a95ce9)
+//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 35ba196fa93b)
 //  Generador : scripts/tokens/gen-mobile-tokens.mjs
 //  Cambiar   : edita la fuente y corre `pnpm tokens:movil`.
 //  Candado   : `pnpm tokens:movil:check` falla si este archivo no coincide con la fuente.
@@ -177,6 +177,17 @@ object BtMapa {
     val Nivel4 = Color(0xFFC6A56D)
     val Nivel5 = Color(0xFFE9D3A3)
     val Rampa: List<Color> = listOf(Nivel1, Nivel2, Nivel3, Nivel4, Nivel5)
+    /** Un tono por zona, de la más cara a la más barata: el plano del recinto (`SOBRIOS` de la web). */
+    val Zonas: List<Color> = listOf(
+        Color(0xFFA8DCCB),
+        Color(0xFFB79CC9),
+        Color(0xFF8FA9D6),
+        Color(0xFFC68C94),
+        Color(0xFF9DAA7C),
+        Color(0xFF8A86BF),
+        Color(0xFFA98F86),
+        Color(0xFF6FAFC4),
+    )
     val PrecioSobreOscuro = Color(0xFFF5F5F7)
     val PrecioSobreClaro = Color(0xFF0B0B0C)
     val ZonaElegida = Color(0xFFD9B97E)

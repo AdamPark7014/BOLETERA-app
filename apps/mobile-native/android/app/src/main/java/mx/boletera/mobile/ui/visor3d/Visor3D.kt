@@ -67,6 +67,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import mx.boletera.mobile.BuildConfig
+import mx.boletera.mobile.data.AvisoDeFallas
 import mx.boletera.mobile.ui.BtTemas
 import mx.boletera.mobile.ui.LocalBt
 import mx.boletera.mobile.ui.comun.Esp
@@ -130,6 +131,12 @@ class ControlVisor3D {
     var capa: CapaVisor3D by mutableStateOf(CapaVisor3D.ZONAS)
         internal set
 
+    /** Ya hay imagen en el lienzo, o pasó la espera máxima. `Listo` solo dice que el lienzo existe: hasta entonces se deja la señal de carga. */
+    internal var hayImagen: Boolean by mutableStateOf(false)
+
+    /** La sala se ve: es lo que quita la señal de carga y enciende los controles de encima. */
+    val escenaALaVista: Boolean get() = fase is FaseVisor3D.Listo && hayImagen
+
     /** Sube con cada «reintentar» o cuando el sistema mata el proceso del WebView: la vista se arma de nuevo. */
     internal var generacion: Int by mutableIntStateOf(0)
 
@@ -183,6 +190,7 @@ class ControlVisor3D {
         cargaEnviada = false
         cola.clear()
         vista = null
+        hayImagen = false
         fase = FaseVisor3D.Cargando
         generacion += 1
     }
@@ -215,6 +223,7 @@ class ControlVisor3D {
                 calidad = evento.calidad
                 fase = FaseVisor3D.Listo
             }
+            is EventoVisor3D.PrimerCuadro -> hayImagen = true
             is EventoVisor3D.Modo -> {
                 modo = evento.modo
                 asientoId = evento.asientoId
@@ -232,6 +241,9 @@ class ControlVisor3D {
     }
 }
 
+/** Lo más que se espera la imagen tras `Listo`. Si el lienzo no sirve lo avisa la página (`error`); si solo faltó el aviso, se enseña la escena. */
+private const val ESPERA_DE_IMAGEN_MS = 12_000L
+
 @Composable
 fun rememberControlVisor3D(): ControlVisor3D = remember { ControlVisor3D() }
 
@@ -244,6 +256,7 @@ private val FONDO_ESCENA = BtTemas.Noche.canvas
  * @param alVerPlano si no es `null`, el visor enseña el segmentado «Plano · 3D» y este es el que se llama al tocar
  *   «Plano» (la pantalla dueña cambia al mapa 2D). También es el camino del respaldo si el 3D no abre.
  * @param puedeVerDesdeAsiento enseña «Desde tu asiento» (con `true`, usa el último asiento tocado o el de `datos.seleccion`).
+ * @param conCapas las capas «Precio» y «Ocupación»; un recinto sin función no tiene ninguna de las dos.
  * @param pausado `true` cuando el visor no se ve (otra pestaña, otra pantalla encima): se frena la escena y no gasta batería.
  */
 @Composable
@@ -256,6 +269,7 @@ fun Visor3D(
     puedeVerDesdeAsiento: Boolean = datos.seleccion.isNotEmpty(),
     gestos: GestosVisor3D = GestosVisor3D.SIEMPRE,
     mostrarControles: Boolean = true,
+    conCapas: Boolean = true,
     pausado: Boolean = false,
 ) {
     val bt = LocalBt.current
@@ -290,6 +304,16 @@ fun Visor3D(
         if (!control.cargaEnviada) return@LaunchedEffect
         delay(30_000)
         if (control.fase is FaseVisor3D.Cargando) control.fallo("tiempo", "El visor 3D tardó demasiado en abrir.")
+    }
+
+    LaunchedEffect(control.fase, control.hayImagen, pausado) {
+        if (control.fase !is FaseVisor3D.Listo || control.hayImagen || pausado) return@LaunchedEffect
+        delay(ESPERA_DE_IMAGEN_MS)
+        control.hayImagen = true
+    }
+
+    LaunchedEffect(control.fase) {
+        (control.fase as? FaseVisor3D.Fallo)?.let { AvisoDeFallas.avisar(AvisoDeFallas.Tipo.GPU, it.codigo, "Visor3D.kt") }
     }
 
     val dueno = LocalLifecycleOwner.current
@@ -355,7 +379,7 @@ fun Visor3D(
         V4Piel {
         when (val fase = control.fase) {
             FaseVisor3D.Cargando -> EsqueletoVisor3D(Modifier.fillMaxSize())
-            FaseVisor3D.Listo -> Unit
+            FaseVisor3D.Listo -> if (!control.hayImagen) EsqueletoVisor3D(Modifier.fillMaxSize())
             is FaseVisor3D.Fallo -> RespaldoVisor3D(
                 fase,
                 alVerPlano = alVerPlano,
@@ -364,7 +388,7 @@ fun Visor3D(
             )
         }
 
-        if (control.fase is FaseVisor3D.Listo) {
+        if (control.escenaALaVista) {
             if (!explorando) {
                 Box(
                     Modifier
@@ -387,6 +411,7 @@ fun Visor3D(
                         if (id != null) control.verDesdeAsiento(id)
                     },
                     alSoltar = if (gestos == GestosVisor3D.TOCAR_PARA_EXPLORAR) ({ explorando = false }) else null,
+                    conCapas = conCapas,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -404,6 +429,7 @@ private fun ControlesVisor3D(
     puedeVerDesdeAsiento: Boolean,
     alVerDesdeAsiento: () -> Unit,
     alSoltar: (() -> Unit)?,
+    conCapas: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val enAsiento = control.modo == ModoVisor3D.SEAT
@@ -422,7 +448,7 @@ private fun ControlesVisor3D(
             Modifier.align(Alignment.BottomStart).padding(end = 64.dp),
             verticalArrangement = Arrangement.spacedBy(Esp.S),
         ) {
-            if (!enAsiento) {
+            if (!enAsiento && conCapas) {
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(Esp.S),

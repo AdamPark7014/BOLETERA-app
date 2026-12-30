@@ -16,8 +16,17 @@ final class RecintoPublicoTests: XCTestCase {
         XCTAssertEqual(r.linea, "Puebla · 5,800 lugares")
         XCTAssertEqual(r.eventos.map(\.slug), ["concierto"])
         XCTAssertEqual(r.eventoDel3D, "e1")
+        XCTAssertNil(r.planoSinEvento)
+        XCTAssertTrue(r.tiene3D)
         XCTAssertEqual(r.urlTelefono?.absoluteString, "tel:2220000000")
         XCTAssertEqual(r.sitio?.host, "uno.test")
+    }
+
+    func testSinFuncionesElRecintoEnsenaSuPlano() throws {
+        let r = try XCTUnwrap(leer(#"{"name":"Foro","slug":"foro","events":[],"plans":[{"layoutId":"l1","eventId":null},{"layoutId":"l2"}]}"#))
+        XCTAssertNil(r.eventoDel3D)
+        XCTAssertEqual(r.planoSinEvento, "l1")
+        XCTAssertTrue(r.tiene3D)
     }
 
     func testConLoMinimoNoSeInventanDatos() throws {
@@ -27,6 +36,7 @@ final class RecintoPublicoTests: XCTestCase {
         XCTAssertNil(r.sitio)
         XCTAssertNil(r.urlTelefono)
         XCTAssertNil(r.eventoDel3D)
+        XCTAssertFalse(r.tiene3D)
         XCTAssertTrue(r.eventos.isEmpty)
     }
 

@@ -1,6 +1,6 @@
 // =============================================================================
 //  GENERADO · NO EDITAR A MANO
-//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 279035a95ce9)
+//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 35ba196fa93b)
 //  Generador : scripts/tokens/gen-mobile-tokens.mjs
 //  Cambiar   : edita la fuente y corre `pnpm tokens:movil`.
 //  Candado   : `pnpm tokens:movil:check` falla si este archivo no coincide con la fuente.
@@ -252,6 +252,17 @@ enum BtMapa {
     static let nivel4 = Color(hex: 0xC6A56D)
     static let nivel5 = Color(hex: 0xE9D3A3)
     static let rampa: [Color] = [nivel1, nivel2, nivel3, nivel4, nivel5]
+    /// Un tono por zona, de la más cara a la más barata: el plano del recinto (`SOBRIOS` de la web).
+    static let zonas: [Color] = [
+        Color(hex: 0xA8DCCB),
+        Color(hex: 0xB79CC9),
+        Color(hex: 0x8FA9D6),
+        Color(hex: 0xC68C94),
+        Color(hex: 0x9DAA7C),
+        Color(hex: 0x8A86BF),
+        Color(hex: 0xA98F86),
+        Color(hex: 0x6FAFC4),
+    ]
     static let precioSobreOscuro = Color(hex: 0xF5F5F7)
     static let precioSobreClaro = Color(hex: 0x0B0B0C)
     static let zonaElegida = Color(hex: 0xD9B97E)

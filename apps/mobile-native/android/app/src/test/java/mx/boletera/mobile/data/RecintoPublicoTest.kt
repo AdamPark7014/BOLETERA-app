@@ -24,7 +24,20 @@ class RecintoPublicoTest {
         assertEquals("Lun a vie 10:00 a 18:00", r.horarioTaquilla)
         assertEquals(listOf("concierto"), r.eventos.map { it.slug })
         assertEquals("concierto", r.eventoDel3D)
+        assertNull(r.planoSinEvento)
+        assertTrue(r.tiene3D)
         assertEquals(19.04, r.lat!!, 0.0001)
+    }
+
+    @Test
+    fun sinFuncionesElRecintoEnsenaSuPlano() {
+        val r = parseRecintoPublico(
+            """{"name":"Foro","slug":"foro","events":[],"plans":[{"layoutId":"l 1","eventId":null,"eventSlug":null},{"layoutId":"l2"}]}""",
+        )!!
+        assertNull(r.eventoDel3D)
+        assertEquals("l 1", r.planoSinEvento)
+        assertTrue(r.tiene3D)
+        assertEquals("discovery/plans/l%201", rutaDePlano(r.planoSinEvento!!))
     }
 
     @Test
@@ -35,6 +48,7 @@ class RecintoPublicoTest {
         assertNull(r.sitio)
         assertNull(r.telefono)
         assertNull(r.eventoDel3D)
+        assertEquals(false, r.tiene3D)
         assertTrue(r.eventos.isEmpty())
     }
 

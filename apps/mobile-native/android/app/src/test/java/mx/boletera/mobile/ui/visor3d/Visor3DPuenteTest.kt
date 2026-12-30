@@ -160,6 +160,17 @@ class Visor3DPuenteTest {
         assertEquals("btVisor.mirarAtras()", PuenteVisor3D.JS_MIRAR_ATRAS)
     }
 
+    @Test fun `listo no basta para quitar la espera hasta que hay imagen`() {
+        val control = ControlVisor3D()
+        control.recibir(EventoVisor3D.Listo(asientos = 10, zonas = 1, calidad = CalidadVisor3D.MEDIA, ms = 5))
+        assertEquals(FaseVisor3D.Listo, control.fase)
+        assertEquals(false, control.escenaALaVista)
+        control.recibir(PuenteVisor3D.leerEvento("""{"tipo":"primerCuadro","ms":7665,"detalle":"cuadro 2","n":1}""")!!)
+        assertEquals(true, control.escenaALaVista)
+        control.reintentar()
+        assertEquals(false, control.escenaALaVista)
+    }
+
     @Test fun `lee el puente y el listo`() {
         assertEquals(EventoVisor3D.Puente("1.0.0"), PuenteVisor3D.leerEvento("""{"tipo":"puente","version":"1.0.0"}"""))
         assertEquals(

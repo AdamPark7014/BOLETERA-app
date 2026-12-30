@@ -122,6 +122,8 @@ struct SeccionMapa {
     /// Aforo de una zona de pista (sin asientos).
     let capacidad: Int?
     let asientos: AsientosMapa?
+    /// 1 = la zona más cara; `nil` si el plano no lo dice.
+    var rangoDePrecio: Int? = nil
 
     var tieneAsientos: Bool { (asientos?.cantidad ?? 0) > 0 }
 }
@@ -256,7 +258,8 @@ func parseMapaRecinto(datos: Data) -> MapaRecinto? {
 
 /// Lee el mapa que el API manda en la ficha. Devuelve nil si no hay mapa o no trae ninguna sección que se
 /// pueda dibujar (sin polígono ni asientos): entonces la ficha dice «sin mapa» y la lista sigue sirviendo.
-func parseMapaRecinto(_ snapshot: [String: Any]?) -> MapaRecinto? {
+/// Con `conPistas` también se acomodan los lugares de las zonas de pie de un plano que además trae butacas (la página del recinto).
+func parseMapaRecinto(_ snapshot: [String: Any]?, conPistas: Bool = false) -> MapaRecinto? {
     guard let snapshot, let seccionesJSON = snapshot["sections"] as? [Any] else { return nil }
     let venue = snapshot["venue"] as? [String: Any]
 
@@ -319,11 +322,11 @@ func parseMapaRecinto(_ snapshot: [String: Any]?) -> MapaRecinto? {
         maxX = max(maxX, e.x + e.ancho); maxY = max(maxY, e.y + e.fondo)
     }
     var lugares: [LugaresDeZona?] = []
-    if let e = escenario, !secciones.contains(where: { (s: SeccionMapa) -> Bool in s.tieneAsientos }) {
+    if let e = escenario, conPistas || !secciones.contains(where: { (s: SeccionMapa) -> Bool in s.tieneAsientos }) {
         let giro: Double = MapaJSON.numero((venue?["stage"] as? [String: Any])?["rotation"]) ?? 0
         let foco = FocoDeLugares(x: e.x, y: e.y, ancho: e.ancho, fondo: e.fondo, giro: giro)
         lugares = secciones.map { (s: SeccionMapa) -> LugaresDeZona? in
-            guard let cupo = s.capacidad else { return nil }
+            guard let cupo = s.capacidad, !s.tieneAsientos else { return nil }
             let grada: Bool = s.nivelId.map { (id: String) -> Bool in enAlto.contains(id) } ?? false
             return lugaresDeZona(ZonaConCupo(poligono: s.poligono, cupo: cupo, grada: grada), foco: foco)
         }
@@ -408,6 +411,8 @@ private func parseSeccion(_ s: [String: Any], slug: String, ordenDe: [String: In
     let nombreTexto = s["name"] != nil ? MapaJSON.texto(s["name"]) : slug
     var capacidad: Int? = nil
     if let c = MapaJSON.entero(s["capacity"]), c > 0 { capacidad = c }
+    var rango: Int? = nil
+    if let r = MapaJSON.entero(s["priceRank"]), r > 0 { rango = r }
     return SeccionMapa(
         id: MapaJSON.vacio(idTexto) ? slug : idTexto,
         slug: slug,
@@ -419,7 +424,8 @@ private func parseSeccion(_ s: [String: Any], slug: String, ordenDe: [String: In
         cx: centro.0,
         cy: centro.1,
         capacidad: capacidad,
-        asientos: asientos
+        asientos: asientos,
+        rangoDePrecio: rango
     )
 }
 
