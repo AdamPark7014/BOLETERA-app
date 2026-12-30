@@ -46,6 +46,11 @@ struct AdminEventosServicio {
         AdminEvRecinto.lista(try await pedir("GET", "admin/venues"))
     }
 
+    /// Las zonas del plano con sus lugares, sin las butacas (la vista corta).
+    func planoParaPrecios(recintoId: String) async throws -> AdminEvPlano {
+        AdminEvPlano.desde(try await pedir("GET", "venues/\(Self.enc(recintoId))/layout?view=summary"), recintoId: recintoId)
+    }
+
     // MARK: Crear
 
     /// La IA lee el texto (y el cartel) y arma el borrador. No guarda nada.
@@ -55,7 +60,8 @@ struct AdminEventosServicio {
         if AdminEvDemoParaCapturas.activo {
             try await Task.sleep(nanoseconds: 3_000_000_000)
             let lista: [AdminEvRecinto] = (try? await recintos()) ?? []
-            return AdminEvDemoParaCapturas.borrador(recinto: lista.first)
+            return AdminEvDemoParaCapturas.borrador(
+                recinto: lista.first(where: { (r: AdminEvRecinto) -> Bool in r.tieneMapa }) ?? lista.first)
         }
         #endif
         let datos: Data = try await pedir("POST", "events/ai/draft", AdminEvCuerpos.borradorIA(texto: texto, cartel: cartel))

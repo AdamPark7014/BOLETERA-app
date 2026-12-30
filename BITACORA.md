@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 03:35 UTC · claude-code (hilo de la app móvil) · «Crear evento» pide un precio por cada zona del recinto
+
+- **Pedido:** Adam (30-12, 02:54 UTC): «Continúa mejorando el sistema». Las apps pedían un solo precio; el panel web ya pedía uno por zona.
+- **Android e iPhone:** al elegir un recinto con plano, la tarjeta de zonas enseña las secciones reales del plano y pide su precio. Las secciones iguales se juntan en un renglón (se pueden separar), el primer precio se puede copiar a las demás y falta aviso solo en las que no lo tienen. Un recinto sin plano sigue con las zonas del borrador. Lógica en `data/PreciosPorZona.kt` y `Data/AdminEvPreciosPorZona.swift`.
+- **API:** el borrador acepta `zone` (el slug de la sección) en cada zona. Con todas las zonas ligadas al plano no hay tope de 20 y el cupo sale del plano; una función extra en otro recinto se rechaza con su mensaje. `layout-view` manda el `slug` de cada sección.
+- **Verificación:** jest de `event-ai` y `app-config` 167 en verde y tipos en verde; Android compila y pasa pruebas (52668756376, segunda vuelta: en la primera se cortó una descarga en las pruebas de caja); iPhone compila y pasa pruebas (52669179239). Sin capturas todavía. Sin publicar: con el servidor de hoy las apps funcionan por nombre hasta 20 zonas.
+- **Paridad:** web ya estaba · API hecho (sin publicar) · Android hecho · iOS hecho.
+
 ## 29-12-2026, 21:40 (México) · claude-code (mejoras del sistema) · Las fallas de la tienda, el panel y la taquilla ya llegan al vigía
 
 - **Pedido:** Adam (29-12, 20:54): «Continúa mejorando el sistema». El coordinador eligió lo que faltaba del punto 4 de la revisión: que las fallas de las webs y las apps también se registren y lleguen por los avisos, con lo propio, sin servicios externos y sin datos personales ni de tarjeta.

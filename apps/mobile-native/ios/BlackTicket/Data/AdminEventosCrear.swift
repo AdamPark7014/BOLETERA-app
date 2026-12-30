@@ -394,9 +394,11 @@ struct AdminEvZonaBorrador: Equatable, Identifiable {
     var nombre: String
     var precio: Double
     var cupo: Int?
+    /// La sección del plano (su slug) si la zona salió del plano del recinto; `nil` si se escribió a mano o la leyó la IA.
+    var seccion: String? = nil
 
     static func == (a: AdminEvZonaBorrador, b: AdminEvZonaBorrador) -> Bool {
-        a.nombre == b.nombre && a.precio == b.precio && a.cupo == b.cupo
+        a.nombre == b.nombre && a.precio == b.precio && a.cupo == b.cupo && a.seccion == b.seccion
     }
 }
 
@@ -638,11 +640,13 @@ enum AdminEvCuerpos {
     /// El cuerpo de `events/ai/create`: el mismo borrador, ya revisado, con las llaves del servidor.
     static func crear(_ b: AdminEvBorrador, cartel: AdminEvImagen? = nil) -> [String: Any] {
         let zonas: [[String: Any]] = b.zonas.map { (z: AdminEvZonaBorrador) -> [String: Any] in
-            [
+            var zona: [String: Any] = [
                 "name": z.nombre.trimmingCharacters(in: .whitespacesAndNewlines),
                 "price": z.precio,
                 "capacity": AdminEvJSON.valor(z.cupo),
             ]
+            if let seccion = z.seccion, !seccion.isEmpty { zona["zone"] = seccion }
+            return zona
         }
         let funciones: [[String: Any]] = b.funciones.map { (f: AdminEvFuncionBorrador) -> [String: Any] in
             [
@@ -714,7 +718,9 @@ enum AdminEvRevision {
     /// título de 3 letras, fecha que no haya pasado, fin después del inicio, puertas antes del inicio, venta que abre antes del
     /// evento, recinto de la organización, cada zona con nombre, precio y cupo, sin repetir, y el cupo de todas sin pasar el aforo
     /// del recinto. `ahoraLocal` es la hora de AHORA en el recinto (ver `AdminEvFecha.ahoraEn`).
-    static func revisar(_ b: AdminEvBorrador, recintos: [AdminEvRecinto], ahoraLocal: String) -> [AdminEvFalta] {
+    static func revisar(
+        _ b: AdminEvBorrador, recintos: [AdminEvRecinto], ahoraLocal: String, plano: AdminEvLecturaDelPlano = .sinPlano
+    ) -> [AdminEvFalta] {
         var faltas: [AdminEvFalta] = []
         if b.titulo.trimmingCharacters(in: .whitespacesAndNewlines).count < 3 {
             faltas.append(AdminEvFalta(campo: .titulo, mensaje: "El título necesita al menos 3 letras."))
@@ -752,7 +758,13 @@ enum AdminEvRevision {
         let recinto: AdminEvRecinto? = recintos.first(where: { (r: AdminEvRecinto) -> Bool in r.id == b.recintoId })
         if recinto == nil { faltas.append(AdminEvFalta(campo: .recinto, mensaje: "Elige uno de tus recintos.")) }
 
-        if b.zonas.isEmpty {
+        if plano == .leyendo {
+            faltas.append(AdminEvFalta(campo: .zonas, mensaje: "Espera a que termine de leerse el plano del recinto."))
+        } else if case .fallo = plano {
+            faltas.append(AdminEvFalta(campo: .zonas, mensaje: "No se pudo leer el plano del recinto. Toca «Reintentar»."))
+        } else if b.preciosPorPlano {
+            faltas.append(contentsOf: AdminEvPreciosPorZona.faltas(b))
+        } else if b.zonas.isEmpty {
             faltas.append(AdminEvFalta(campo: .zonas, mensaje: "Agrega al menos una zona con precio y cupo."))
         } else {
             var vistos: Set<String> = []
@@ -787,6 +799,10 @@ enum AdminEvRevision {
                     campo: .funciones, mensaje: "Las puertas de la función \(n) abren antes de que empiece.", indice: i))
             } else if dueno == nil {
                 faltas.append(AdminEvFalta(campo: .funciones, mensaje: "Elige el recinto de la función \(n).", indice: i))
+            } else if b.preciosPorPlano && f.recintoId != b.recintoId {
+                faltas.append(AdminEvFalta(
+                    campo: .funciones,
+                    mensaje: "La función \(n) es en otro recinto, con otras zonas. Créala como un evento aparte.", indice: i))
             }
         }
         return faltas

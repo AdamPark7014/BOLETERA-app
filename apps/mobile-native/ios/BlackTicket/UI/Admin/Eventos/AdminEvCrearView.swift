@@ -69,6 +69,8 @@ struct AdminEvCrearView: View {
         }
         // Los recintos se leen al abrir y otra vez, sin ruido, cada vez que se vuelve a la app (por si se creó uno afuera).
         .task { await modelo.cargarRecintos(api: api, silencioso: false) }
+        // Al elegir un recinto con plano, sus zonas entran al borrador y solo se les pone precio.
+        .task(id: modelo.senalDeZonas) { await modelo.prepararZonas(api: api) }
         .onChange(of: fase) { (_: ScenePhase, nueva: ScenePhase) in
             if nueva == .active {
                 Task { await modelo.cargarRecintos(api: api, silencioso: true) }

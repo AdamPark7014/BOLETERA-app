@@ -214,7 +214,13 @@ fun parseRecintosParaElegir(raw: String): List<RecintoOpcion> = arregloDe(raw).l
 
 // ───────────────────────── El borrador del evento ─────────────────────────
 
-data class ZonaDeBorrador(val nombre: String, val precio: Double, val cupo: Int?)
+data class ZonaDeBorrador(
+    val nombre: String,
+    val precio: Double,
+    val cupo: Int?,
+    /** La sección del plano (su slug) si la zona salió del plano del recinto; null si se escribió a mano o la leyó la IA. */
+    val seccion: String? = null,
+)
 
 /** Otra función del mismo evento (gira o doble función): se crea como evento hermano. */
 data class FuncionDeBorrador(val inicio: String, val puertas: String, val recintoTexto: String, val ciudad: String, val recintoId: String)
@@ -308,7 +314,7 @@ fun parseBorrador(raw: String): BorradorDeEvento {
         ciudad = o.txt("city"),
         recintoId = o.txt("venueId"),
         zonas = o.optJSONArray("zones").lista().map { z ->
-            ZonaDeBorrador(z.txt("name"), z.numOrNull("price") ?: 0.0, z.entOrNull("capacity")?.takeIf { it > 0 })
+            ZonaDeBorrador(z.txt("name"), z.numOrNull("price") ?: 0.0, z.entOrNull("capacity")?.takeIf { it > 0 }, z.txt("zone").ifEmpty { null })
         },
         edadMinima = o.entOrNull("minAge")?.takeIf { it in 1..99 },
         duracionMin = o.entOrNull("durationMinutes")?.takeIf { it > 0 },
@@ -367,6 +373,7 @@ fun cuerpoParaCrear(b: BorradorDeEvento, cartel: ImagenEnBase64? = null): JSONOb
             JSONArray(
                 b.zonas.map { z ->
                     JSONObject().put("name", z.nombre.trim()).put("price", z.precio).put("capacity", z.cupo ?: JSONObject.NULL)
+                        .also { if (!z.seccion.isNullOrEmpty()) it.put("zone", z.seccion) }
                 },
             ),
         )
@@ -411,7 +418,12 @@ const val MAXIMO_DE_FUNCIONES = 30
  * recinto de la organización, cada zona con nombre, precio y cupo, sin repetir, y el cupo de todas sin pasar el aforo del recinto.
  * `ahoraLocal` es la hora de AHORA en el recinto (ver [FechaLocal.ahoraEn]).
  */
-fun revisarBorrador(b: BorradorDeEvento, recintos: List<RecintoOpcion>, ahoraLocal: String): List<FaltaDelBorrador> {
+fun revisarBorrador(
+    b: BorradorDeEvento,
+    recintos: List<RecintoOpcion>,
+    ahoraLocal: String,
+    plano: LecturaDelPlano = LecturaDelPlano.SIN_PLANO,
+): List<FaltaDelBorrador> {
     val faltas = mutableListOf<FaltaDelBorrador>()
     fun falta(campo: CampoDelBorrador, mensaje: String, indice: Int? = null) {
         faltas += FaltaDelBorrador(campo, mensaje, indice)
@@ -440,7 +452,13 @@ fun revisarBorrador(b: BorradorDeEvento, recintos: List<RecintoOpcion>, ahoraLoc
     val recinto = recintos.firstOrNull { it.id == b.recintoId }
     if (recinto == null) falta(CampoDelBorrador.RECINTO, "Elige uno de tus recintos.")
 
-    if (b.zonas.isEmpty()) {
+    if (plano == LecturaDelPlano.LEYENDO) {
+        falta(CampoDelBorrador.ZONAS, "Espera a que termine de leerse el plano del recinto.")
+    } else if (plano == LecturaDelPlano.FALLO) {
+        falta(CampoDelBorrador.ZONAS, "No se pudo leer el plano del recinto. Toca «Reintentar».")
+    } else if (b.preciosPorPlano) {
+        faltas += faltasDePrecios(b)
+    } else if (b.zonas.isEmpty()) {
         falta(CampoDelBorrador.ZONAS, "Agrega al menos una zona con precio y cupo.")
     } else {
         val vistos = mutableSetOf<String>()
@@ -470,6 +488,8 @@ fun revisarBorrador(b: BorradorDeEvento, recintos: List<RecintoOpcion>, ahoraLoc
             f.puertas.isNotBlank() && (!FechaLocal.esValida(f.puertas) || f.puertas > f.inicio) ->
                 falta(CampoDelBorrador.FUNCIONES, "Las puertas de la función $n abren antes de que empiece.", i)
             dueno == null -> falta(CampoDelBorrador.FUNCIONES, "Elige el recinto de la función $n.", i)
+            b.preciosPorPlano && f.recintoId != b.recintoId ->
+                falta(CampoDelBorrador.FUNCIONES, "La función $n es en otro recinto, con otras zonas. Créala como un evento aparte.", i)
         }
     }
     return faltas

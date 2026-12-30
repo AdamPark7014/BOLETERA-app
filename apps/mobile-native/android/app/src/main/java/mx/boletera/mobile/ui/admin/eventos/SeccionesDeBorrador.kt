@@ -52,12 +52,14 @@ import mx.boletera.mobile.data.FechaLocal
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.FormatoNumero
 import mx.boletera.mobile.data.FuncionDeBorrador
+import mx.boletera.mobile.data.LecturaDelPlano
 import mx.boletera.mobile.data.MAXIMO_DE_FUNCIONES
 import mx.boletera.mobile.data.MAXIMO_DE_ZONAS
 import mx.boletera.mobile.data.RecintoOpcion
 import mx.boletera.mobile.data.ZonaDeBorrador
 import mx.boletera.mobile.data.datoEnDuda
 import mx.boletera.mobile.data.etiquetaDeTipoDeFase
+import mx.boletera.mobile.data.preciosPorPlano
 import mx.boletera.mobile.data.primeraZonaIncompleta
 import mx.boletera.mobile.data.repartirAforo
 import mx.boletera.mobile.data.textoDeCupoDeZona
@@ -87,7 +89,7 @@ import mx.boletera.mobile.ui.v4.V4TarjetaDeFormulario
  */
 
 /** El mensaje de una falta de este campo (y de esta zona o función), solo cuando ya se intentó seguir. */
-private fun faltaDe(faltas: List<FaltaDelBorrador>, campo: CampoDelBorrador, mostrar: Boolean, indice: Int? = null): String? =
+internal fun faltaDe(faltas: List<FaltaDelBorrador>, campo: CampoDelBorrador, mostrar: Boolean, indice: Int? = null): String? =
     if (!mostrar) null else faltas.firstOrNull { it.campo == campo && it.indice == indice }?.mensaje
 
 /** Lo que se dice bajo un campo que la IA dejó en duda (deducido o que no venía): vacío si el dato es firme. */
@@ -97,7 +99,7 @@ private fun avisoDeDuda(b: BorradorDeEvento, clave: String, texto: String): Stri
 /** «Del cartel», «De tu texto»…: de dónde sacó la IA un dato, con el color de qué tan seguro está. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OrigenesDeLaIa(b: BorradorDeEvento, vararg datos: Pair<String, String>) {
+internal fun OrigenesDeLaIa(b: BorradorDeEvento, vararg datos: Pair<String, String>) {
     if (b.origen != "ia") return
     val presentes = datos.mapNotNull { (clave, nombre) -> b.evidencia[clave]?.let { nombre to it } }
     if (presentes.isEmpty()) return
@@ -264,11 +266,18 @@ internal fun TarjetaZonasDelBorrador(
     faltas: List<FaltaDelBorrador>,
     mostrar: Boolean,
     aforoDelRecinto: Int,
+    lecturaDelPlano: LecturaDelPlano,
+    alReleerPlano: () -> Unit,
     modifier: Modifier = Modifier,
     /** Falso en el paso a paso: ahí el título ya lo dice la barra de arriba. */
     conTitulo: Boolean = true,
 ) {
     val c = LocalV4.current
+    // El recinto tiene plano: sus zonas ya se saben y solo falta el precio de cada una.
+    if (b.preciosPorPlano || lecturaDelPlano == LecturaDelPlano.LEYENDO || lecturaDelPlano == LecturaDelPlano.FALLO) {
+        TarjetaPreciosDelPlano(b, onCambio, faltas, mostrar, lecturaDelPlano, alReleerPlano, modifier, conTitulo)
+        return
+    }
     // Cada vez que se quita una zona o se reparte el aforo las filas se arman de nuevo con lo que dice el borrador.
     var version by remember { mutableIntStateOf(0) }
     // Solo una zona abierta a la vez; las demás van recogidas en una fila (nombre, lugares, precio y lápiz).

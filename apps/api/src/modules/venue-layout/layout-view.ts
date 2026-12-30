@@ -31,6 +31,7 @@ export function summarizeMap(map: SeatMapData | null | undefined) {
     }
     return {
       id: s.id,
+      slug: s.slug,
       name: s.name,
       color: s.color,
       seatCount: seats.length,

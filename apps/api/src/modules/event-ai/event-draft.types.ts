@@ -27,6 +27,8 @@ export type EventDraftZone = {
   price: number;
   /** Cupo de la zona; null = no venía en el cartel. */
   capacity: number | null;
+  /** Slug de la sección del plano a la que se le puso el precio; las apps lo mandan al crear. */
+  zone?: string;
 };
 
 /** Otra función del mismo evento (gira o doble función): se crea como evento hermano. */

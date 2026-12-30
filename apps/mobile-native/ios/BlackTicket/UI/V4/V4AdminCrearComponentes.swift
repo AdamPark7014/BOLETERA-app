@@ -52,6 +52,12 @@ enum V4AdminCrearLogica {
         }
     }
 
+    /// Las faltas para el aviso de arriba: un estadio sin precios trae decenas iguales, así que se dicen las primeras y cuántas más.
+    static func lineasDeFaltas(_ faltas: [AdminEvFalta], maximo: Int = 6) -> [String] {
+        let primeras: [String] = faltas.prefix(maximo).map { (f: AdminEvFalta) -> String in f.mensaje }
+        return faltas.count > maximo ? primeras + ["Y \(faltas.count - maximo) más."] : primeras
+    }
+
     /// «409 lugares», «1 lugar» o «Sin cupo todavía».
     static func textoDeLugares(_ cupo: Int?) -> String {
         guard let cupo, cupo > 0 else { return "Sin cupo todavía" }
@@ -418,7 +424,7 @@ struct V4AdminOrigenChip: View {
 // MARK: Campos
 
 /// El marco de un campo: relleno de hueco, borde fino y, con foco, borde champaña con halo; en rojo si trae error.
-private struct V4AdminMarcoDeCampo: ViewModifier {
+struct V4AdminMarcoDeCampo: ViewModifier {
     @Environment(\.piel) private var piel
     let enfocado: Bool
     let conError: Bool

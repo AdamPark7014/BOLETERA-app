@@ -637,7 +637,7 @@ struct V4AdminCrearRevision: View {
     @ViewBuilder private func avisos(_ visibles: [AdminEvFalta], _ b: AdminEvBorrador) -> some View {
         if !visibles.isEmpty {
             V4AdminAvisoCaja(
-                lineas: visibles.map { (f: AdminEvFalta) -> String in f.mensaje }, tono: .malo,
+                lineas: V4AdminCrearLogica.lineasDeFaltas(visibles), tono: .malo,
                 titulo: AdminEvCrearReglas.titularDeFaltas(visibles.count))
         }
         if !b.avisos.isEmpty {
@@ -669,7 +669,7 @@ struct V4AdminCrearAMano: View {
             V4AdminRayasDePasos(actual: paso, total: total)
             if !visibles.isEmpty {
                 V4AdminAvisoCaja(
-                    lineas: visibles.map { (f: AdminEvFalta) -> String in f.mensaje }, tono: .malo,
+                    lineas: V4AdminCrearLogica.lineasDeFaltas(visibles), tono: .malo,
                     titulo: AdminEvCrearReglas.titularDeFaltas(visibles.count))
             }
             contenidoDelPaso(paso, ancho)

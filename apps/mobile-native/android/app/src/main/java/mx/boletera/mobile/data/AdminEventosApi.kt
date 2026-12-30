@@ -16,6 +16,10 @@ class AdminEventosApi(private val api: ApiClient) {
 
     suspend fun recintos(): List<RecintoOpcion> = parseRecintosParaElegir(api.get("admin/venues"))
 
+    /** Las zonas del plano con sus lugares, sin las butacas (la vista corta). */
+    suspend fun planoParaPrecios(recintoId: String): PlanoParaPrecios =
+        parsePlanoParaPrecios(api.get("venues/${enc(recintoId)}/layout?view=summary"), recintoId)
+
     // ── Crear ──
 
     /** La IA lee el texto (y el cartel) y arma el borrador. No guarda nada. */

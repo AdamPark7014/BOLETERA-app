@@ -328,6 +328,20 @@ struct V4AdminBorradorZonas: View {
     let modelo: AdminEvCrearModelo
 
     var body: some View {
+        // El recinto tiene plano: sus zonas ya se saben y solo falta el precio de cada una.
+        switch modelo.lecturaDelPlano {
+        case .leyendo, .fallo:
+            V4AdminPreciosDelPlano(modelo: modelo).id(modelo.borrador.recintoId)
+        default:
+            if modelo.borrador.preciosPorPlano {
+                V4AdminPreciosDelPlano(modelo: modelo).id(modelo.borrador.recintoId)
+            } else {
+                escritasAMano
+            }
+        }
+    }
+
+    private var escritasAMano: some View {
         let c: V4Colores = piel.v4
         let b: AdminEvBorrador = modelo.borrador
         let faltas: [AdminEvFalta] = modelo.faltas
@@ -336,7 +350,7 @@ struct V4AdminBorradorZonas: View {
         let hayZonaSinCupo: Bool = V4AdminCrearLogica.hayZonaSinCupo(b.zonas)
         let cupo: String? = V4AdminCrearLogica.cupoEnMarkdown(total: b.cupoTotal, aforo: aforo)
         let errorGeneral: String? = AdminEvCrearReglas.mensajeDe(faltas, campo: .zonas, mostrar: mostrar)
-        V4AdminCrearTarjeta(titulo: "Zonas y precios") {
+        return V4AdminCrearTarjeta(titulo: "Zonas y precios") {
             ForEach(b.zonas) { (z: AdminEvZonaBorrador) in
                 let posicion: Int = b.zonas.firstIndex(where: { (x: AdminEvZonaBorrador) -> Bool in x.id == z.id }) ?? 0
                 let errorDeLaZona: String? = AdminEvCrearReglas.mensajeDe(
@@ -753,7 +767,7 @@ struct V4AdminBorradorResumen: View {
                 }
                 Rectangle().fill(c.line).frame(height: 1)
                 VStack(alignment: .leading, spacing: V4Espacio.s3) {
-                    ForEach(Array(b.zonas.enumerated()), id: \.element.id) { par in
+                    ForEach(Array(renglones(b).enumerated()), id: \.element.id) { par in
                         filaDeZona(par.offset, par.element, c)
                     }
                 }
@@ -778,6 +792,14 @@ struct V4AdminBorradorResumen: View {
                 }
                 .accessibilityElement(children: .combine)
             }
+        }
+    }
+
+    /// Con el plano del recinto, las secciones de una misma gradería y precio van en un renglón.
+    private func renglones(_ b: AdminEvBorrador) -> [AdminEvZonaBorrador] {
+        if !b.preciosPorPlano { return b.zonas }
+        return AdminEvPreciosPorZona.grupos(b.zonas, separadas: false).map { (g: AdminEvGrupoDePrecio) -> AdminEvZonaBorrador in
+            AdminEvZonaBorrador(id: b.zonas[g.indices[0]].id, nombre: g.etiqueta, precio: g.precio, cupo: g.lugares)
         }
     }
 

@@ -63,6 +63,11 @@ final class AdminEvCrearModelo {
     var recintos: [AdminEvRecinto] = []
     var cargaDeRecintos: AdminEvCrearCargaDeRecintos = .cargando
 
+    /// El plano del recinto elegido, para pedir un precio por zona. `claveLeida` dice de qué recinto (y con cuántas secciones) es.
+    private var plano: AdminEvPlano? = nil
+    private var claveLeida: String = ""
+    private var falloDelPlano: String? = nil
+
     @ObservationIgnored private var servicioGuardado: AdminEventosServicio?
     @ObservationIgnored private var tareaIa: Task<Void, Never>?
     @ObservationIgnored private var peticionIa: Int = 0
@@ -83,7 +88,23 @@ final class AdminEvCrearModelo {
     }
 
     var faltas: [AdminEvFalta] {
-        AdminEvRevision.revisar(borrador, recintos: recintos, ahoraLocal: ahoraLocal)
+        AdminEvRevision.revisar(borrador, recintos: recintos, ahoraLocal: ahoraLocal, plano: lecturaDelPlano)
+    }
+
+    /// Cambia con el recinto elegido y con su plano: si se edita el plano y se vuelve, se lee otra vez.
+    var claveDelPlano: String {
+        guard let r = recintoElegido, r.tieneMapa else { return "" }
+        return "\(r.id)-\(r.secciones)"
+    }
+
+    /// Lo que la pantalla vigila para poner las zonas del recinto en el borrador.
+    var senalDeZonas: String { "\(borrador.recintoId)|\(claveDelPlano)|\(borrador.preciosPorPlano)" }
+
+    var lecturaDelPlano: AdminEvLecturaDelPlano {
+        if claveDelPlano.isEmpty { return .sinPlano }
+        if claveLeida != claveDelPlano { return .leyendo }
+        if let falloDelPlano { return .fallo(falloDelPlano) }
+        return .listo
     }
 
     var recintosCargando: Bool {
@@ -357,6 +378,32 @@ final class AdminEvCrearModelo {
         }
     }
 
+    /// Lee el plano del recinto elegido (una vez) y pone sus zonas en el borrador; un recinto sin plano deja las escritas a mano.
+    func prepararZonas(api: ApiClient, otraVez: Bool = false) async {
+        guard let recinto = recintoElegido else { return }
+        let clave: String = claveDelPlano
+        if clave.isEmpty {
+            borrador = AdminEvPreciosPorZona.conZonasDelPlano(borrador, nil)
+            return
+        }
+        if otraVez || claveLeida != clave {
+            claveLeida = ""
+            falloDelPlano = nil
+            do {
+                let leido: AdminEvPlano = try await servicio(api).planoParaPrecios(recintoId: recinto.id)
+                // Mientras se leía se eligió otro recinto: ese ya pidió el suyo.
+                if Task.isCancelled || clave != claveDelPlano { return }
+                plano = leido
+            } catch {
+                if error is CancellationError || Task.isCancelled || clave != claveDelPlano { return }
+                plano = nil
+                falloDelPlano = AdminEvErrores.mensaje(error)
+            }
+            claveLeida = clave
+        }
+        if falloDelPlano == nil { borrador = AdminEvPreciosPorZona.conZonasDelPlano(borrador, plano) }
+    }
+
     // MARK: La IA arma el borrador
 
     func pedirBorrador(api: ApiClient) {
@@ -389,6 +436,8 @@ final class AdminEvCrearModelo {
     private func laIaTermino(numero: Int, borrador respuesta: AdminEvBorrador) {
         if numero != peticionIa { return }
         borrador = AdminEvCrearReglas.borradorDeLaIA(respuesta, ahora: Date())
+        // Si ese recinto ya se había leído, sus zonas entran de una vez.
+        if lecturaDelPlano == .listo { borrador = AdminEvPreciosPorZona.conZonasDelPlano(borrador, plano) }
         pensando = false
         inicioPensando = nil
         mostrarFaltas = false

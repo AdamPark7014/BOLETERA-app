@@ -109,13 +109,16 @@ internal fun V4CampoForm(
     sobreHueco: Boolean = false,
     enfoque: FocusRequester? = null,
     derechaDeEtiqueta: (@Composable () -> Unit)? = null,
+    /** Falso cuando el nombre del campo ya se lee al lado (una fila de precio): TalkBack lo sigue diciendo. */
+    etiquetaVisible: Boolean = true,
+    prefijo: String? = null,
 ) {
     val c = LocalV4.current
     val tinte = LocalV4Tinte.current
     var enfocado by remember { mutableStateOf(false) }
     val forma = RoundedCornerShape(V4Dim.RMd)
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (etiquetaVisible) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 etiqueta,
                 color = if (error != null) c.bad else c.tx2,
@@ -139,6 +142,7 @@ internal fun V4CampoForm(
             keyboardActions = acciones,
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (etiquetaVisible) Modifier else Modifier.semantics { contentDescription = etiqueta })
                 .then(if (enfoque != null) Modifier.focusRequester(enfoque) else Modifier)
                 .onFocusChanged { enfocado = it.isFocused },
             decorationBox = { interno ->
@@ -159,8 +163,16 @@ internal fun V4CampoForm(
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     contentAlignment = if (lineas == 1) Alignment.CenterStart else Alignment.TopStart,
                 ) {
-                    if (valor.isEmpty() && marcador != null) Text(marcador, color = c.tx3, style = V4Letra.Body, maxLines = 1)
-                    interno()
+                    if (prefijo != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(prefijo, color = c.tx2, style = V4Letra.Body)
+                            Spacer(Modifier.width(4.dp))
+                            Box(Modifier.weight(1f)) { interno() }
+                        }
+                    } else {
+                        if (valor.isEmpty() && marcador != null) Text(marcador, color = c.tx3, style = V4Letra.Body, maxLines = 1)
+                        interno()
+                    }
                 }
             },
         )

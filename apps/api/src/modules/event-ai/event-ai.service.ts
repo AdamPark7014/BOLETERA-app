@@ -418,6 +418,23 @@ export type CreateFromDraftInput = Partial<EventDraft> & {
   poster?: { data: string; mediaType: string };
 };
 
+/**
+ * Un precio por sección del plano (`zone` = su slug). `null` si el borrador trae zonas escritas a mano o por la IA, que
+ * no llevan sección. El plano de un estadio pasa de 100 secciones: aquí no se corta a 20 como un cartel.
+ */
+export function pricesByPlan(value: unknown): Array<{ zone: string; basePrice: number }> | null {
+  if (!Array.isArray(value) || !value.length) return null;
+  const prices = value.map((raw) => {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    const price = Number(r.price);
+    return {
+      zone: typeof r.zone === 'string' ? r.zone.trim() : '',
+      basePrice: Number.isFinite(price) && price > 0 ? Math.round(price * 100) / 100 : 0,
+    };
+  });
+  return prices.every((p) => p.zone) ? prices : null;
+}
+
 @Injectable()
 export class EventAiService implements OnModuleInit {
   private readonly logger = new Logger(EventAiService.name);
@@ -554,6 +571,11 @@ export class EventAiService implements OnModuleInit {
         throw new BadRequestException(`La función ${n} no tiene fecha y hora.`);
       }
       if (!f.venueId) throw new BadRequestException(`Elige el recinto de la función ${n}.`);
+      if (f.venueId !== input.venueId && pricesByPlan(input.zones)) {
+        throw new BadRequestException(
+          `La función ${n} es en otro recinto, con otras zonas. Créala como un evento aparte.`
+        );
+      }
     }
     const venueIds = [...new Set([input?.venueId ?? '', ...extra.map((f) => f.venueId)])];
     const owned = await this.prisma.venue.count({
@@ -682,8 +704,11 @@ export class EventAiService implements OnModuleInit {
       throw new BadRequestException('La venta abre después de que empieza el evento.');
     }
 
-    const zones = cleanZones(input.zones);
-    if (!zones.length) throw new BadRequestException('Agrega al menos una zona con precio y cupo.');
+    // Con precios por sección, el cupo y el nombre de cada zona salen del plano: los pone el alta normal.
+    const plan = pricesByPlan(input.zones);
+    const zones = plan ? [] : cleanZones(input.zones);
+    if (!plan && !zones.length)
+      throw new BadRequestException('Agrega al menos una zona con precio y cupo.');
     const names = new Set<string>();
     for (const zone of zones) {
       if (!zone.price) throw new BadRequestException(`La zona «${zone.name}» no tiene precio.`);
@@ -710,13 +735,20 @@ export class EventAiService implements OnModuleInit {
       endDate: endsAt,
       venueId: venue.id,
       capacity,
-      basePrice: first.price,
-      zoneName: first.name,
+      ...(plan
+        ? { basePrice: Math.min(...plan.map((p) => p.basePrice)), zones: plan }
+        : { basePrice: first.price, zoneName: first.name }),
       timezone: timeZone,
       salesStartAt: salesStartAt?.toISOString(),
-    })) as { id: string; offers?: Array<{ id: string }>; metadata?: unknown };
+    })) as {
+      id: string;
+      offers?: Array<{ id: string }>;
+      metadata?: unknown;
+      totalCapacity?: number;
+    };
+    const total = plan ? (created.totalCapacity ?? 0) : capacity;
 
-    const prices = zones.map((z) => z.price);
+    const prices = plan ? plan.map((p) => p.basePrice) : zones.map((z) => z.price);
     const category: EventCategory = isCategory(input.category)
       ? (input.category as EventCategory)
       : EventCategory.MUSIC;
@@ -750,7 +782,10 @@ export class EventAiService implements OnModuleInit {
     };
 
     await this.prisma.$transaction(async (tx) => {
-      const firstOffer = created.offers?.[0];
+      if (plan && minAge) {
+        await tx.offer.updateMany({ where: { eventId: created.id }, data: { minAge } });
+      }
+      const firstOffer = plan ? undefined : created.offers?.[0];
       if (firstOffer) {
         await tx.offer.update({
           where: { id: firstOffer.id },
@@ -825,9 +860,9 @@ export class EventAiService implements OnModuleInit {
       entityId: created.id,
       organizationId: orgId,
       userId: actorId,
-      metadata: { zones: zones.length, capacity, source: meta.aiDraft.source },
+      metadata: { zones: prices.length, capacity: total, source: meta.aiDraft.source },
     });
     this.logger.log(`Evento creado con IA: ${created.id} (${title})`);
-    return { id: created.id, zones: zones.length, capacity };
+    return { id: created.id, zones: prices.length, capacity: total };
   }
 }

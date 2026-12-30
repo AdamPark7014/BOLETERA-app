@@ -1459,7 +1459,8 @@ def crear_evento_paso_a_paso(p) -> None:
         p.tocar_nodo(campo_recinto)
         time.sleep(1.2)
         p.volcar()
-        filas = p.buscar(re.compile(r"lugares"), ymin=0.2)
+        # «Foro Central» trae plano: sus zonas llegan solas al paso 3. Si no se ve, el primero de la lista.
+        filas = p.buscar("Foro Central", ymin=0.2) or p.buscar(re.compile(r"lugares"), ymin=0.2)
         if filas:
             p.tocar_nodo(filas[0])
             time.sleep(1.0)
@@ -1470,38 +1471,23 @@ def crear_evento_paso_a_paso(p) -> None:
         p.omitir("crear-evento-zonas", "no vi «Siguiente» en el paso 2", p.pantallazo())
         return
     p.captura("crear-evento-zonas", ["Paso 3 de 4", "Zonas y precios"], t=15)
+    # Recinto con plano: cada zona ya trae nombre y lugares; se escribe el primer precio y se copia a las que faltan.
+    vip = p.buscar_bajando("VIP", max_pasos=4, exacto=True)
     p.volcar()
-    campos = p.campos()
-    if os.environ.get("PANTALLA") == "telefono-h" or float(os.environ.get("LETRA") or 1) >= 1.6:
-        # Teléfono acostado o letra al doble: el precio y el cupo quedan debajo del nombre, fuera de la primera pantalla.
-        if escribir_bajo_etiqueta(p, "Precio (MXN)", "500"):
-            escribir_bajo_etiqueta(p, "Cupo", "100")
-        cerrar_teclado(p)
-        p.al_inicio(max_pasos=10)
-    elif len(campos) >= 3:
-        p.escribir(campos[1], "500")
-        # Al escribir el precio puede aparecer un aviso y mover los campos: se vuelve a leer la pantalla antes del cupo.
-        p.volcar()
-        campos = p.campos()
-        if len(campos) >= 3:
-            p.escribir(campos[2], "100")
-        cerrar_teclado(p)
+    campos = sorted((c for c in p.campos() if vip is None or c.b >= vip.t), key=lambda c: c.t)
+    if not campos or not p.escribir(campos[0], "1800"):
+        p.omitir("crear-evento-zonas-un-precio", "no pude escribir el precio de la primera zona", p.pantallazo())
+    cerrar_teclado(p)
+    demas = p.buscar_bajando(re.compile(r"a las demás"), max_pasos=6)
+    p.captura("crear-evento-zonas-un-precio", ["a las demás", "Zonas y precios"], t=10)
+    if demas is not None:
+        p.tocar_si_hay(re.compile(r"a las demás"))
+        time.sleep(1.0)
+    p.al_inicio(max_pasos=10)
     p.captura("crear-evento-zonas-llenas", ["Paso 3 de 4", "Zonas y precios"], t=10)
-    # Si venía armado de la IA, otra zona (VIP) puede quedar sin cupo: «Repartir el aforo del recinto» se lo da, como haría la persona.
-    p.volcar()
-    if p.buscar("Sin cupo"):
-        p.al_final()
-        if p.tocar_si_hay("Repartir el aforo del recinto"):
-            time.sleep(1.2)
-            cerrar_teclado(p)
-            p.al_inicio()
     if p.tocar("Siguiente", t=8, exacto=True):
         time.sleep(1)
         p.volcar()
-        if p.buscar("no tiene cupo"):  # la segunda zona llegó sin cupo y el aviso la abrió: se le pone, como haría la persona
-            escribir_bajo_etiqueta(p, "Cupo", "50")
-            cerrar_teclado(p)
-            p.tocar("Siguiente", t=8, exacto=True)
         p.captura("crear-evento-revisar", ["Paso 4 de 4", "Así queda"], t=15)
         if p.tocar("Crear evento", t=8, exacto=True):
             p.captura("crear-evento-creado", ["Evento creado", "Quedó como borrador"], t=90, extra_espera=2)

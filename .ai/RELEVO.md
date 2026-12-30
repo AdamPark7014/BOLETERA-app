@@ -1,5 +1,6 @@
 # RELEVO
 > 29-12 21:40 México · claude-code (mejoras del sistema) · Las fallas de tienda, panel y taquilla llegan al vigía: puerta pública `POST /vigia/fallas` (sin mensaje ni datos de personas, ruta como patrón), cuenta y aviso aparte, cliente en `packages/shared/src/registro-fallas.ts`. Apps pendientes (contrato pasado a su hilo). En main, sin publicar, sin ver en navegador. Taquilla no pasa tipos por trabajo ajeno a medias en venta/CobroTerminal. Detalle en BITACORA.md.
+> **30-12 03:35 UTC · app móvil:** «Crear evento» pide un precio por zona del plano en Android e iPhone (API con `zone` por sección, sin publicar). Sigue: capturas de admin en los dos teléfonos.
 > **30-12 01:51 UTC · app móvil:** fechas del comprador parejas en iPhone y tres pasos de captura corregidos. Faltan capturas de iPhone: letra grande (52649130453) y comprador (plano por zonas, lugar accesible, sin juntos).
 > **29-12 19:00 México (recintos):** encimes del plano corregidos en `535d58c4`, sin publicar; el hilo de diseño decide en qué publicación entra. Cargador de Explanada, Tlaxcala y Apizaco listo, sin correr.
 > **30-12 00:46 UTC · app móvil:** letra grande de iPhone corregida (evento, Perfil, abonos, Inicio) y zonas sin butaca sin la pregunta de asientos en Android. Faltan capturas de esto y revisar el plano por zonas en iPhone (52641508509).

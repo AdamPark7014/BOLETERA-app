@@ -441,6 +441,20 @@ extension CapturasUITests {
             pausa(0.8)
             if !capturarSiCambio("crear-revision-\(i)", motivo: "la revisión ya no baja más") { break }
         }
+        // El recinto trae plano: el cartel dijo el precio de VIP y falta el de las demás zonas.
+        let demas = porId("admin-crear-precio-demas")
+        for _ in 0..<6 where !(demas.exists && demas.isHittable) {
+            deslizarAbajo()
+            pausa(0.5)
+        }
+        if demas.exists && demas.isHittable {
+            capturar("crear-precios-por-zona")
+            tocarVisible(demas)
+            pausa(1)
+            capturar("crear-precios-por-zona-llenos")
+        } else {
+            omitir("crear-precios-por-zona: no se vio «Poner … a las demás»")
+        }
         subirAlInicio(8)
 
         // Crear el BORRADOR de prueba (base desechable del runner).

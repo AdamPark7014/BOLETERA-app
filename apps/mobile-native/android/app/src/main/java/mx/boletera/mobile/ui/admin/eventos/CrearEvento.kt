@@ -93,6 +93,10 @@ import mx.boletera.mobile.data.sePuedePedirBorrador
 import mx.boletera.mobile.data.textoDeCupoDeZona
 import mx.boletera.mobile.data.textoDePrecioDeZona
 import mx.boletera.mobile.data.textoDeTamanosDeArte
+import mx.boletera.mobile.data.LecturaDelPlano
+import mx.boletera.mobile.data.conZonasDelPlano
+import mx.boletera.mobile.data.gruposDePrecio
+import mx.boletera.mobile.data.preciosPorPlano
 import mx.boletera.mobile.ui.admin.AccionEnHoja
 import mx.boletera.mobile.ui.admin.EstadoCarga
 import mx.boletera.mobile.ui.admin.rememberAccionEnHoja
@@ -220,7 +224,24 @@ internal fun CrearEventoPantalla(
     val listaDeRecintos = (recintos.estado as? EstadoCarga.Listo)?.dato.orEmpty()
     val recintoElegido = listaDeRecintos.firstOrNull { it.id == borrador.recintoId }
     val ahoraLocal = FechaLocal.ahoraEn(System.currentTimeMillis(), recintoElegido?.zonaHoraria)
-    val faltas = revisarBorrador(borrador, listaDeRecintos, ahoraLocal)
+    // Un recinto con plano: sus zonas salen del plano y aquí solo se les pone precio.
+    val conPlano = recintoElegido?.tieneMapa == true
+    val plano = rememberCarga("plano-${borrador.recintoId}-$conPlano-$refrescoDeRecintos", 0L, alSinSesion) {
+        if (conPlano) api.planoParaPrecios(borrador.recintoId) else null
+    }
+    val planoLeido = (plano.estado as? EstadoCarga.Listo)?.dato
+    val lecturaDelPlano = when {
+        !conPlano -> LecturaDelPlano.SIN_PLANO
+        plano.estado is EstadoCarga.Listo -> LecturaDelPlano.LISTO
+        plano.estado is EstadoCarga.Fallo -> LecturaDelPlano.FALLO
+        else -> LecturaDelPlano.LEYENDO
+    }
+    LaunchedEffect(lecturaDelPlano, planoLeido, borrador.recintoId, borrador.zonas.map { it.seccion }) {
+        val sinRecintoConPlano = recintoElegido != null && lecturaDelPlano == LecturaDelPlano.SIN_PLANO
+        if (lecturaDelPlano == LecturaDelPlano.LISTO || sinRecintoConPlano) borrador = conZonasDelPlano(borrador, planoLeido)
+    }
+    val faltas = revisarBorrador(borrador, listaDeRecintos, ahoraLocal, lecturaDelPlano)
+    val releerPlano: () -> Unit = { alcance.launch { plano.cargar() } }
 
     val accionIa = rememberAccionEnHoja(alSinSesion, "ia")
     val accionCrear = rememberAccionEnHoja(alSinSesion, "crear")
@@ -380,7 +401,7 @@ internal fun CrearEventoPantalla(
                             TarjetaFechaYRecinto(borrador, corregir, faltas, mostrarFaltas, recintos, onAbrirRecintos, dosPorFila = ancho)
                         }
                         val zonas: @Composable () -> Unit = {
-                            TarjetaZonasDelBorrador(borrador, corregir, faltas, mostrarFaltas, recintoElegido?.aforo ?: 0)
+                            TarjetaZonasDelBorrador(borrador, corregir, faltas, mostrarFaltas, recintoElegido?.aforo ?: 0, lecturaDelPlano, releerPlano)
                         }
                         val extras: @Composable () -> Unit = {
                             TarjetaExtrasDelBorrador(borrador, corregir, faltas, mostrarFaltas, recintos, conArtistas = false)
@@ -453,7 +474,7 @@ internal fun CrearEventoPantalla(
                             0 -> TarjetaDatosDelBorrador(borrador, { borrador = it }, faltas, mostrarFaltas, conTitulo = false)
                             1 -> TarjetaFechaYRecinto(borrador, { borrador = it }, faltas, mostrarFaltas, recintos, onAbrirRecintos, conTitulo = false)
                             2 -> TarjetaZonasDelBorrador(
-                                borrador, { borrador = it }, faltas, mostrarFaltas, recintoElegido?.aforo ?: 0, conTitulo = false,
+                                borrador, { borrador = it }, faltas, mostrarFaltas, recintoElegido?.aforo ?: 0, lecturaDelPlano, releerPlano, conTitulo = false,
                             )
                             else -> {
                                 ResumenDeFaltas(if (mostrarFaltas) faltas else emptyList())
@@ -586,7 +607,8 @@ private fun MensajeDeAccion(accion: AccionEnHoja) {
 private fun ResumenDeFaltas(faltas: List<FaltaDelBorrador>) {
     if (faltas.isEmpty()) return
     V4AvisoDeCrear(
-        lineas = faltas.map { "• ${it.mensaje}" },
+        // Un estadio sin precios trae decenas de faltas iguales: se dicen las primeras y cuántas más.
+        lineas = faltas.take(6).map { "• ${it.mensaje}" } + listOfNotNull(if (faltas.size > 6) "• Y ${faltas.size - 6} más." else null),
         tono = V4Tono.Error,
         titulo = if (faltas.size == 1) "Falta 1 cosa" else "Faltan ${faltas.size} cosas",
     )
@@ -961,9 +983,10 @@ private fun ResumenDelBorrador(b: BorradorDeEvento, recinto: String?, zona: Stri
         )
         Text(recinto ?: "Sin recinto", color = c.tx2, style = V4Letra.Body)
         V4Linea(Modifier.padding(vertical = 4.dp))
-        b.zonas.forEach { z ->
-            val nombre = z.nombre.ifBlank { "Sin nombre" }
-            val detalle = textoDePrecioDeZona(z.precio) + " · " + textoDeCupoDeZona(z.cupo)
+        val renglones = if (b.preciosPorPlano) gruposDePrecio(b.zonas, separadas = false).map { Triple(it.etiqueta, it.precio, it.lugares) }
+        else b.zonas.map { Triple(it.nombre.ifBlank { "Sin nombre" }, it.precio, it.cupo ?: 0) }
+        renglones.forEach { (nombre, precio, lugares) ->
+            val detalle = textoDePrecioDeZona(precio) + " · " + textoDeCupoDeZona(lugares)
             // Con letra grande el precio baja a su renglón: a la derecha partía el nombre («Genera / l»).
             if (mx.boletera.mobile.ui.comprador.letraGrande()) {
                 Column(Modifier.fillMaxWidth()) {
