@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 17:15 UTC · claude-code (hilo de diseño) · Toda la tienda en fondo oscuro, en un cambio aparte
+
+- **Decisión:** la tomó el coordinador para no frenar el trabajo, con la recomendación de este hilo. **Adam todavía no la ha visto ni aprobado.** Para regresar a la tienda clara: revertir `14d807a7` (solo toca `app/layout.tsx` y una prueba).
+- **Qué cambió:** portada, evento, Buscar y Entrar pasan a oscuro, como ya estaban cartelera, recintos y ayuda, aunque el aparato tenga guardado el tema claro. En `a0b9b57a`, aparte: el pie toma el mismo negro de la página y en «Recomendado» el recinto y la ciudad van cada uno en su renglón.
+- **Verificado:** CI, Táctil completa y fotos en verde en `14d807a7`, con una prueba nueva que falla si el contenido o el pie salen claros en siete páginas a cuatro anchos. Captura: `C:\dev\datos\proyectos-claude\black-ticket\tienda-toda-oscura.png`. No vi en foto pago, cuenta, pedido, membresías ni reventa en oscuro. `a0b9b57a` no tiene foto todavía.
+- **Referencias:** ninguna aplica. **Paridad:** Web hecho; API, Android e iOS no aplica (las apps llevan su propio tema).
+- **Falta:** el visto bueno de Adam al fondo y al tamaño del nombre en la portada; medir otra vez; publicar, solo con 10 y un sí nuevo.
+
 ## 30-12-2026 16:54 UTC · claude-code (hilo de recintos) · Novena medición de la tienda (main sin publicar): solo quedan decisiones de Adam
 
 - **Sobre `70316545`, 13 páginas en 11 tamaños:** 0 graves y 4 menores de diseño: nombre del evento en la portada (tres tamaños) y foto de portada de 1920 px. Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_1034\`. Aparte, 53 avisos de navegación y compra sobre la copia, que no abre otras páginas: eso se comprueba en vivo.
