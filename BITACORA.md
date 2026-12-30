@@ -3,6 +3,20 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 04:25 UTC · claude-code (hilo de diseño) · Escanear en la puerta: puertas, reingreso y entrada en vivo
+
+- **Adam (30-12 02:54 UTC):** «Continúa mejorando el sistema». Recorrido de escanear en la puerta. En main, sin publicar.
+- **Antes, publicada `535d58c4`** (30-12, 01:27 UTC, con el «Si» de Adam): mapa y precio por zona. Revisado en vivo a 390, 820 y 1366 con un evento de prueba, sin comprar; no se probó Crear evento con una sesión real ni un teléfono real.
+- **Puertas:** en «Acceso y puertas» el administrador da de alta las puertas del evento, qué zona entra por cada una y si se puede salir y volver. No deja guardar si una zona vendida se queda sin puerta. Lo usan el escáner del panel y las apps, y el boleto del comprador dice su puerta.
+- **Entrada en vivo:** cada función de hoy enseña cuántos entraron, cuántos faltan, el ritmo de los últimos diez minutos y cuántos van por puerta.
+- **Escáner del panel:** la puerta se elige de una lista (antes se tecleaba una clave), avisa «Otra puerta» y dice cuál, enseña titular, tipo de boleto y qué revisar, marca salidas y deshace una entrada. En el teléfono el resultado queda a la vista.
+- **Servidor:** una salida o un reingreso leído a la vez en dos puertas pasa una sola vez.
+- **Commits:** `1bd4db3d`, `4ab446d7` y `7a81001f`. Sin migraciones.
+- **Verificado:** pruebas del API y 4 contra Postgres, 280 del panel, CI y Táctil en verde sobre `7a81001f`; fotos a 390, 844×390, 820, 1180 y 1536 (corrida 52675681876). Las cifras en vivo y los resultados del escaneo de las fotos son simulados. Sin probar: cámara y boleto reales. Capataz: no se corrió (sin servidores en la laptop).
+- **Referencias:** ninguna aplica (conecta lo que el API y las apps ya tenían).
+- **Paridad:** Web y API hecho. Android e iOS ya leen las puertas; configurarlas queda solo en el panel. La taquilla aún enseña claves internas en «ya entró»: pendiente de su hilo.
+- **Falta:** publicar, con el sí de Adam. Tienda y servidor van juntos (también lleva `ffd6ed5e` y `80a10f63`, del hilo de recintos, y `2fdb7a1e`, del vigía).
+
 ## 30-12-2026 04:24 UTC · claude-code (hilo de caja) · Venta de caja a cargo del servidor, parte 2: las apps
 
 - **Qué cambió:** iPhone (`TaquillaIntento`, `TaquillaVentaAnterior`) y Android (`TaquillaVentaAnterior.kt`) guardan en el teléfono la clave del cobro que nadie contestó, aunque el cajero cambie la venta, y la mandan en `ventasSinRespuesta` con el ensayo y con el cobro siguiente. Si el servidor dice que aquel cobro sí quedó, el nuevo no se hace: sale el folio y el monto, y la caja sigue al cerrar esa hoja y abrirla de nuevo. Con tarjeta se aclara en el ensayo, antes de tocar la terminal. En Android la clave se guarda antes de mandar el cobro, así que también sobrevive si el sistema cierra la app a medio cobro.
