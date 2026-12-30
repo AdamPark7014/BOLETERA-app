@@ -5,9 +5,9 @@
 
 .page {
   width: 100%;
-  max-width: 1442px;
+  max-width: 1410px;
   margin: 0 auto;
-  padding: 40px 56px 96px;
+  padding: 40px clamp(16px, 3vw, 40px) 96px;
 
   @media (max-width: 720px) {
     padding: 24px 16px 96px;

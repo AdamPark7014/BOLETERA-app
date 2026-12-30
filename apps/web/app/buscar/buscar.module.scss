@@ -8,7 +8,7 @@
 
 .wrap {
   // La misma columna que el encabezado y los listados.
-  width: min(1330px, var(--bt-wrap));
+  width: min(1330px, 100% - 2 * clamp(16px, 3vw, 40px));
   margin-inline: auto;
 }
 

@@ -313,11 +313,10 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
         // El título empieza donde empieza el logo: con anchos de columna distintos, en monitores quedaban corridos.
         corrido: Math.abs(
           (document.querySelector('h1')?.getBoundingClientRect().left ?? 0) -
-            (document.querySelector('header a svg, header a img')?.getBoundingClientRect().left ??
-              0)
+            (document.querySelector('[data-site-header] a')?.getBoundingClientRect().left ?? 0)
         ),
       }));
-      if (ancho >= 1536 && ['events', 'venues', 'ciudades', 'ayuda', 'buscar'].includes(nombre)) {
+      if (['events', 'venues', 'ciudades', 'ayuda', 'buscar'].includes(nombre)) {
         expect
           .soft(corrido, `${nombre} a ${ancho}: el título no está en línea con el logo`)
           .toBeLessThan(16);
