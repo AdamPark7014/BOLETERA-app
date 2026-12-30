@@ -137,6 +137,33 @@ async function main() {
         metadata: { levelId: z.nivel, capacity: z.cupo, shape: { points: z.puntos } },
       })),
     });
+    // Otro recinto con el mismo plano y ninguna función: su página también debe enseñarlo.
+    const solo = await prisma.venue.create({
+      data: {
+        organizationId: org.id,
+        name: 'Lienzo de prueba táctil',
+        slug: 'lienzo-de-prueba-tactil',
+        description: 'Recinto de prueba táctil.',
+        address: 'Calle de Prueba 300',
+        city: 'Ciudad de México',
+        state: 'CDMX',
+        country: 'MX',
+        timezone: base.timezone,
+        totalCapacity: total,
+      },
+    });
+    await prisma.venueLayout.create({
+      data: {
+        venueId: solo.id,
+        name: 'Plano sin función de prueba táctil',
+        version: 1,
+        mapData: mapa,
+        metadata: { stage, levels },
+        isActive: true,
+        publishStatus: 'PUBLISHED',
+        publishedAt: new Date(),
+      },
+    });
     const evento = await prisma.event.create({
       data: {
         organizationId: org.id,

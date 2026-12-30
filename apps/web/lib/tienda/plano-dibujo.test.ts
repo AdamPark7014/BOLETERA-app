@@ -32,3 +32,30 @@ test('dibujoPlano: butacas, zona de pie y escenario; colores raros no entran', (
   assert.doesNotMatch(svg, /script/);
   assert.equal(dibujoPlano([], null), '');
 });
+
+test('dibujoPlano: una zona de pie enseña cada lugar y una pista no dice «Escenario»', () => {
+  const zona = {
+    id: 'z',
+    color: '#B07A4F',
+    seats: [],
+    shape: {
+      points: [
+        [0, 200],
+        [100, 200],
+        [100, 300],
+      ],
+    },
+  };
+  const linea: [number, number][] = [
+    [0, 210],
+    [40, 210],
+  ];
+  const svg = dibujoPlano(
+    [zona],
+    { x: 0, y: 0, width: 100, depth: 150, kind: 'field' },
+    new Map([['z', { lineas: [linea], paso: 10 }]])
+  );
+  assert.match(svg, /<path d="M0 210L40 210" [^>]*stroke-dasharray="6.80 3.20"/);
+  assert.match(svg, />Pista<\/text>/);
+  assert.match(svg, /<rect x="0" y="0" width="100" height="150"/);
+});

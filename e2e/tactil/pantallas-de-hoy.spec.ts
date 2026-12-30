@@ -262,3 +262,32 @@ for (const [tienda, url] of [
     expect.soft(errores, 'errores en la página').toEqual([]);
   });
 }
+
+/** Un recinto con plano y sin funciones enseña su plano, con un cuadrito por lugar, y su 3D. */
+test('recinto-sin-funciones', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  const foto = (n: string) =>
+    page.screenshot({ path: join(SALIDA, info.project.name, `recinto-solo-${n}.png`) });
+  const errores: string[] = [];
+  page.on('pageerror', (e) => errores.push(e.message));
+  const r = await page.goto(`${WEB_GRANDE_URL}/venues/lienzo-de-prueba-tactil`);
+  expect(r?.status()).toBe(200);
+  await foto('pagina');
+  const caja = page.locator('#plano');
+  await caja.scrollIntoViewIfNeeded();
+  await expect(caja.getByRole('img', { name: /^Plano 2D de/ })).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await foto('plano');
+  const sobra = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+  );
+  expect.soft(sobra, 'se sale de lado').toBeLessThanOrEqual(1);
+  await caja.getByRole('button', { name: 'Girar 3D' }).click();
+  await expect(caja.locator('canvas').first()).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(25_000);
+  await foto('3d');
+  // La dirección vieja del 3D lleva al plano.
+  await page.goto(`${WEB_GRANDE_URL}/venues/lienzo-de-prueba-tactil/3d`);
+  await expect(page).toHaveURL(/\/venues\/lienzo-de-prueba-tactil#plano$/);
+  expect.soft(errores, 'errores en la página').toEqual([]);
+});

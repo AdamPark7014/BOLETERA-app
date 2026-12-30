@@ -122,8 +122,14 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
     texto: string;
     enlace?: { href: string; texto: string };
   }[];
+  // El plano de su próxima función o, si no tiene, el que el recinto tiene en uso.
   const eventoConPlano = recinto.plans?.find((p) => p.eventId)?.eventId ?? null;
-  const hayPlano = Boolean(imagen?.tresD || eventoConPlano);
+  const planoEnUso = recinto.plans?.[0]?.layoutId ?? null;
+  const rutaMapa = eventoConPlano
+    ? `/inventory/${eventoConPlano}/map`
+    : planoEnUso
+      ? `/discovery/plans/${planoEnUso}`
+      : null;
   const pasados = pasadosDe(recinto.pastEvents);
   // La cuenta de la búsqueda; la lista de funciones llega recortada a 40 y no sirve para contar.
   const enCartelera =
@@ -170,7 +176,7 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
               Ver eventos <Ico id="flecha" />
             </a>
           ) : null}
-          {hayPlano ? (
+          {rutaMapa ? (
             <a className="btn btn-linea btn-gr" href="#plano">
               <Ico id="cubo" />
               Plano del recinto
@@ -186,13 +192,13 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
         </div>
       </Cabecera>
 
-      {hayPlano ? (
+      {rutaMapa ? (
         <Bloque
           id="plano"
           titulo="Plano del recinto"
           sub="Míralo desde arriba, gíralo en 3D o siéntate en cada zona."
         >
-          <PlanoRecinto nombre={recinto.name} eventoId={eventoConPlano} />
+          <PlanoRecinto nombre={recinto.name} rutaMapa={rutaMapa} />
         </Bloque>
       ) : null}
 

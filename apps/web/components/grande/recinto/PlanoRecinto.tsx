@@ -12,6 +12,7 @@ import { API_BASE } from '@/lib/api';
 import { SOBRIOS } from '@/lib/tienda/plano';
 import { esAireLibre } from '@/lib/tienda/aire-libre';
 import { AL_ACERCARSE, precargarAlVer } from '@/lib/tienda/precarga-3d';
+import { lugaresPorZona } from '@/components/seatmap/lugares-zona';
 import { dibujoPlano } from '@/lib/tienda/plano-dibujo';
 import { zonasDeRecinto } from '@/lib/tienda/zonas-recinto';
 import { detectarEntornoVisor, esTelefonoTactil, visorRealistaActivo } from '@/lib/tienda/visor';
@@ -33,11 +34,11 @@ type Modo = '2d' | 'girar';
 
 export function PlanoRecinto({
   nombre,
-  eventoId,
+  rutaMapa,
 }: {
   nombre: string;
-  /** Un evento con plano: de él sale el mapa. */
-  eventoId: string | null;
+  /** De dónde sale el mapa: el de una función o el que el recinto tiene en uso. */
+  rutaMapa: string;
 }) {
   const [modo, setModo] = useState<Modo>('2d');
   const [Visor, setVisor] = useState<ComponentType<Venue3DViewerProps> | null>(null);
@@ -46,12 +47,11 @@ export function PlanoRecinto({
   const [fallo, setFallo] = useState(false);
 
   const cargar = useCallback(async () => {
-    if (!eventoId) return;
     setCargando(true);
     setFallo(false);
     try {
       // Petición simple (sin encabezados propios): el mapa es público y así no depende del permiso de CORS.
-      const res = await fetch(`${API_BASE}/inventory/${eventoId}/map`);
+      const res = await fetch(`${API_BASE}${rutaMapa}`);
       if (!res.ok) throw new Error(`mapa ${res.status}`);
       const mapa: unknown = await res.json();
       const motor = await import('@boletera/venue-engine');
@@ -82,7 +82,11 @@ export function PlanoRecinto({
           color: zonas.get(zonaDe(s.name))!.color,
         })),
       };
-      const svg = dibujoPlano(pintado.sections, pintado.venue?.stage);
+      const svg = dibujoPlano(
+        pintado.sections,
+        pintado.venue?.stage,
+        lugaresPorZona(pintado, true)
+      );
       const colores = new Map(pintado.sections.map((s) => [s.id, s.color]));
       setPlano({
         mapa: pintado,
@@ -96,13 +100,13 @@ export function PlanoRecinto({
     } finally {
       setCargando(false);
     }
-  }, [eventoId]);
+  }, [rutaMapa]);
 
   // El mapa se baja solo al llegar a la sección (con sus zonas); con el ahorro de datos encendido, se pide.
   const caja = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const nodo = caja.current;
-    if (!eventoId || !nodo) return;
+    if (!nodo) return;
     const red = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (red?.saveData) return;
     const vigia = new IntersectionObserver(
@@ -115,7 +119,7 @@ export function PlanoRecinto({
     );
     vigia.observe(nodo);
     return () => vigia.disconnect();
-  }, [eventoId, cargar]);
+  }, [cargar]);
 
   const dibujo = plano?.dibujo;
   useEffect(() => {
@@ -164,23 +168,21 @@ export function PlanoRecinto({
 
   return (
     <div className="l-plano-caja" ref={caja}>
-      {eventoId ? (
-        <div className="l-modos" role="group" aria-label="Vista del plano">
-          <button type="button" aria-pressed={modo === '2d'} onClick={() => ver('2d')}>
-            <Ico id="cuadros" />
-            Plano 2D
-          </button>
-          <button
-            type="button"
-            aria-pressed={modo === 'girar'}
-            onClick={() => ver('girar')}
-            {...AL_ACERCARSE}
-          >
-            <Ico id="cubo" />
-            Girar 3D
-          </button>
-        </div>
-      ) : null}
+      <div className="l-modos" role="group" aria-label="Vista del plano">
+        <button type="button" aria-pressed={modo === '2d'} onClick={() => ver('2d')}>
+          <Ico id="cuadros" />
+          Plano 2D
+        </button>
+        <button
+          type="button"
+          aria-pressed={modo === 'girar'}
+          onClick={() => ver('girar')}
+          {...AL_ACERCARSE}
+        >
+          <Ico id="cubo" />
+          Girar 3D
+        </button>
+      </div>
 
       <figure className="l-lienzo">
         {modo === 'girar' && plano && Visor ? (

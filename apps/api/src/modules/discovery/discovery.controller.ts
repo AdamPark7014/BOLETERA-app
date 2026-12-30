@@ -169,6 +169,13 @@ export class DiscoveryController {
     return this.discovery.getVenueBySlug(slug, org.id);
   }
 
+  /** Plano de un recinto sin pasar por un evento. Público como `inventory/:eventId/map`. */
+  @Get('plans/:layoutId')
+  @Header('Cache-Control', PUBLIC_READ_CACHE)
+  venuePlan(@Param('layoutId') layoutId: string) {
+    return this.discovery.getVenuePlan(layoutId);
+  }
+
   @Get('events')
   @Header('Cache-Control', PUBLIC_READ_CACHE)
   async events(

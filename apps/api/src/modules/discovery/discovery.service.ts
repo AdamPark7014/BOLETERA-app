@@ -1057,6 +1057,30 @@ export class DiscoveryService {
     });
   }
 
+  /**
+   * El plano en uso de un recinto, para verlo aunque no tenga funciones próximas. Solo la geometría (zonas, butacas y
+   * escenario): ni el nombre interno del plano ni su estado de edición.
+   */
+  async getVenuePlan(layoutId: string) {
+    const layout = await this.prisma.venueLayout.findFirst({
+      where: { id: layoutId, isActive: true },
+      select: { mapData: true },
+    });
+    const map = layout?.mapData as {
+      version?: unknown;
+      venue?: unknown;
+      viewport?: unknown;
+      sections?: unknown[];
+    } | null;
+    if (!map?.sections?.length) throw new NotFoundException('Plan not found');
+    return {
+      version: map.version,
+      venue: map.venue,
+      viewport: map.viewport,
+      sections: map.sections,
+    };
+  }
+
   getVenueBySlug(slug: string, orgId?: string) {
     const key = this.readCache.catalogListKey(orgId ?? 'none', `venue:${slug}`);
     return this.cached(orgId ?? 'none', key, () => this.getVenueBySlugUncached(slug, orgId));

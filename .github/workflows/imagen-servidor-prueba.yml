@@ -227,7 +227,6 @@ jobs:
           pagina "$W/events/evento-de-prueba-tactil" "$T" || mal=1
           pagina "$W/events/daniel-boaventura-funcion-de-prueba" "$T" || mal=1
           pagina "$W/venues/recinto-3d-de-prueba-tactil" || mal=1
-          pagina "$W/venues/recinto-3d-de-prueba-tactil/3d" || mal=1
           exit $mal
 
       - name: Login de panel y taquilla con sus recursos

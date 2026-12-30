@@ -14,13 +14,16 @@ export type LugaresDeZona = {
 /** Lado del cuadrito, en proporción al paso entre lugares. */
 export const LADO_LUGAR = 0.68;
 
-/** Solo para planos sin ninguna butaca: ahí el cupo de cada zona se dibuja lugar por lugar, igual que en el 3D. */
-export function lugaresPorZona(mapa: SeatMapData): Map<string, LugaresDeZona> {
+/**
+ * Para planos sin ninguna butaca: ahí el cupo de cada zona se dibuja lugar por lugar, igual que en el 3D. Con `mixtos`,
+ * también las zonas de pie de un plano que además tiene butacas (la página del recinto, que solo enseña).
+ */
+export function lugaresPorZona(mapa: SeatMapData, mixtos = false): Map<string, LugaresDeZona> {
   const out = new Map<string, LugaresDeZona>();
   const stage = mapa.venue?.stage;
-  if (!stage || mapa.sections.some((s) => s.seats.length > 0)) return out;
+  if (!stage || (!mixtos && mapa.sections.some((s) => s.seats.length > 0))) return out;
   const zonas = mapa.sections.flatMap((s) =>
-    s.shape && (s.capacity ?? 0) > 0
+    s.shape && !s.seats.length && (s.capacity ?? 0) > 0
       ? [{ id: s.id, points: s.shape.points, capacity: s.capacity!, levelId: s.levelId }]
       : []
   );

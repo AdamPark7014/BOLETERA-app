@@ -156,6 +156,35 @@ describe('DiscoveryService.getVenueBySlug', () => {
   });
 });
 
+describe('DiscoveryService.getVenuePlan', () => {
+  const con = (layout: unknown) => {
+    const findFirst = jest.fn().mockResolvedValue(layout);
+    const service = new DiscoveryService({ venueLayout: { findFirst } } as never, cache);
+    return { service, findFirst };
+  };
+
+  it('da solo la geometría del plano en uso', async () => {
+    const sections = [{ id: 's1', name: 'VIP', seats: [] }];
+    const { service, findFirst } = con({
+      mapData: { version: 2, venue: { openAir: true }, sections, notas: 'interno' },
+    });
+    expect(await service.getVenuePlan('lay-1')).toEqual({
+      version: 2,
+      venue: { openAir: true },
+      viewport: undefined,
+      sections,
+    });
+    expect(findFirst.mock.calls[0][0].where).toEqual({ id: 'lay-1', isActive: true });
+  });
+
+  it('un plano que no existe, no está en uso o está vacío contesta 404', async () => {
+    await expect(con(null).service.getVenuePlan('x')).rejects.toThrow('Plan not found');
+    await expect(con({ mapData: { sections: [] } }).service.getVenuePlan('x')).rejects.toThrow(
+      'Plan not found'
+    );
+  });
+});
+
 describe('«Cuándo» del buscador', () => {
   // Viernes 25 de diciembre de 2026, mediodía en México.
   const NOW = new Date('2026-12-25T18:00:00Z');
