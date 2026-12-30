@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Param, Post, Query, Request, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  Request,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -84,6 +95,23 @@ export class AccessController {
   @ApiBearerAuth()
   gates(@Request() req: { user: JwtUser }, @Param('eventId') eventId: string) {
     return this.access.listGates(eventId, {
+      organizationId: req.user.organizationId ?? null,
+      role: req.user.role,
+    });
+  }
+
+  /** Guarda las puertas de la función, qué zona entra por cada una y si hay reingreso. */
+  @Put('events/:eventId/gates')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN', 'SUPER_ADMIN')
+  @ApiBearerAuth()
+  saveGates(
+    @Request() req: { user: JwtUser },
+    @Param('eventId') eventId: string,
+    @Body() body: { reentryAllowed?: boolean; maxReentries?: number; gates?: unknown }
+  ) {
+    return this.access.saveGates(eventId, body ?? {}, {
+      userId: req.user.sub,
       organizationId: req.user.organizationId ?? null,
       role: req.user.role,
     });

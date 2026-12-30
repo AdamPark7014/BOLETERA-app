@@ -5,6 +5,7 @@ export type EnCola = {
   ticketId?: string;
   zoneId?: string;
   eventId?: string;
+  mode?: 'ENTRY' | 'EXIT';
 };
 
 function firma(raw: string): string | undefined {
@@ -24,6 +25,7 @@ export function loteDeSincronizacion(items: EnCola[]) {
     eventId: i.eventId || undefined,
     scannedAt: i.at,
     zoneId: i.zoneId || undefined,
+    mode: i.mode,
     signature: firma(i.raw),
   }));
 }

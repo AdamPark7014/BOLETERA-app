@@ -59,6 +59,13 @@ describe('Puerta: puertas y deshacer entrada', () => {
           { id: 'z2', name: 'Sur', slug: 'sur', capacity: null },
         ]),
       },
+      offer: {
+        findMany: jest.fn().mockResolvedValue([
+          { zone: 'VIP', name: 'VIP' },
+          { zone: 'vip', name: 'VIP preventa' },
+          { zone: 'General', name: 'General' },
+        ]),
+      },
       ticket: {
         findUnique: jest
           .fn()
@@ -93,6 +100,8 @@ describe('Puerta: puertas y deshacer entrada', () => {
     expect(r.gateRules).toBe(true);
     expect(r.gates[0]).toMatchObject({ id: 'z1', label: 'Puerta A', allowedZones: ['VIP'] });
     expect(r.gates[1]).toMatchObject({ id: 'z2', label: 'Sur', allowedZones: [] });
+    // Cada zona una sola vez, aunque se venda con varias ofertas.
+    expect(r.zones.map((z) => z.name)).toEqual(['VIP', 'General']);
   });
 
   it('otra organización no ve las puertas', async () => {

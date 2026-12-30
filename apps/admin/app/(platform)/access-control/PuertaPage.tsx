@@ -5,11 +5,14 @@ import Link from 'next/link';
 import { V4Button, V4Icon, V4Segmented, V4Skeleton, V4State } from '@boletera/ui';
 import { ApiError, adminApi, getStoredToken } from '@/lib/api';
 import { useAccessMetrics } from '@/lib/queries/metrics';
+import { hasCapability } from '@/lib/permissions';
 import { useSession } from '@/lib/use-session';
 import { EventoArte, matizDeEvento } from '../_listas/EventoArte';
 import { useArteEventos } from '../_listas/useArteEventos';
 import { claveDiaMx, diaCorto, partesDeClave } from '../_listas/fechas';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
+import { EntradasEnVivo } from './EntradasEnVivo';
+import { PuertasDelEvento } from './PuertasDelEvento';
 import { RevisionDePuerta } from './RevisionDePuerta';
 import s from './dia.module.scss';
 import { formatCount, formatPercentPoints } from './_lib/format';
@@ -74,6 +77,8 @@ function PuertaBody() {
   const [dayEvents, setDayEvents] = useState<DayEvent[] | null>(null);
   // Lo que hay que revisar incluye las funciones recién pasadas que la puerta todavía lista.
   const [reviewEvents, setReviewEvents] = useState<DayEvent[]>([]);
+  // Las puertas se dejan listas antes del día: aquí van todas las que siguen a la venta.
+  const [allEvents, setAllEvents] = useState<DayEvent[]>([]);
   const [token, setToken] = useState<string | null>(null);
   const [now] = useState(() => new Date());
   useEffect(() => {
@@ -87,13 +92,20 @@ function PuertaBody() {
       .then((list) => {
         const all = Array.isArray(list) ? list : [];
         const limit = Date.now() + 12 * 3_600_000;
-        setDayEvents(todaysEvents(all, new Date()));
+        const today = todaysEvents(all, new Date());
+        setDayEvents(today);
+        setAllEvents([
+          ...today,
+          ...all.filter(
+            (e) => new Date(e.startsAt).getTime() > Date.now() && !today.some((t) => t.id === e.id)
+          ),
+        ]);
         setReviewEvents(all.filter((e) => new Date(e.startsAt).getTime() <= limit));
       })
       .catch(() => setDayEvents([]));
   }, []);
   const arte = useArteEventos(token, Boolean(dayEvents && dayEvents.length > 0));
-  const { organizationId, status } = useSession();
+  const { organizationId, status, role } = useSession();
   const [rangeKey, setRangeKey] = useState<AccessRangeKey>('today');
   const range = useMemo(() => buildAccessRange(rangeKey), [rangeKey]);
   const metricsParams = useMemo(
@@ -216,7 +228,15 @@ function PuertaBody() {
         )}
       </div>
 
+      {token
+        ? dayEvents?.map((e) => <EntradasEnVivo key={e.id} funcion={e} token={token} />)
+        : null}
+
       <RevisionDePuerta funciones={reviewEvents} token={token} />
+
+      {token && allEvents.length > 0 && hasCapability(role, 'events.manage') ? (
+        <PuertasDelEvento funciones={allEvents} token={token} />
+      ) : null}
 
       {accessQ.error ? (
         <V4State

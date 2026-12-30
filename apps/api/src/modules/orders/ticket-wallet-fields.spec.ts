@@ -1,4 +1,4 @@
-import { resolveTicketGate, walletTicketFields } from './ticket-wallet-fields';
+import { gateFromRules, resolveTicketGate, walletTicketFields } from './ticket-wallet-fields';
 
 describe('ticket-wallet-fields', () => {
   const zones = [
@@ -27,5 +27,33 @@ describe('ticket-wallet-fields', () => {
       holderName: null,
       gate: null,
     });
+  });
+});
+
+describe('puerta del boleto según las reglas del evento', () => {
+  const evento = (gates: object) => ({ access: { gates } });
+  const reparto = evento({
+    a: { label: 'Norte', allowedZones: ['vip'] },
+    b: { label: 'Sur', allowedZones: ['general'] },
+    c: { label: 'Oriente', allowedZones: ['general'] },
+  });
+
+  it('dice la puerta, o las puertas, que lo reciben', () => {
+    expect(gateFromRules('A', 'vip', reparto)).toBe('Norte');
+    expect(gateFromRules('A', 'general', reparto)).toBe('Sur o Oriente');
+    expect(walletTicketFields({ section: 'A' }, 'vip', [], reparto).gate).toBe('Norte');
+  });
+
+  it('calla si entra por cualquiera, si ninguna lo recibe o si la regla es por tipo de boleto', () => {
+    expect(gateFromRules('A', 'vip', {})).toBeNull();
+    expect(gateFromRules('A', 'vip', evento({ a: { label: 'Norte' } }))).toBeNull();
+    expect(gateFromRules('A', 'palcos', reparto)).toBeNull();
+    expect(
+      gateFromRules(
+        'A',
+        'vip',
+        evento({ a: { label: 'Norte', allowedTicketTypes: ['X'] }, b: { label: 'Sur' } })
+      )
+    ).toBeNull();
   });
 });

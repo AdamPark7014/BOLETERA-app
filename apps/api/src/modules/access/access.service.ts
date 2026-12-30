@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { SalesChannel, TicketStatus } from '@prisma/client';
+import { Prisma, SalesChannel, TicketStatus } from '@prisma/client';
 import {
   buildQrPayload,
   deriveTicketKeyHex,
@@ -20,6 +20,7 @@ import { requireTicketQrSecret } from '../auth/jwt-secret';
 import { accountEmail, HOLDER_ORDER_SELECT, holderOf, isMine } from '../../common/ticket-holder';
 import { revokedKeysFor, signedByEpoch } from './access.revoked-keys';
 import { doorNamesMatch } from './access.names';
+import { accessMetadata, gateSlug, planGates, type GatesInput } from './access.gates';
 import { MANIFEST_KEY_ROLES, isEventDay, keysExpireAt } from './access.manifest-keys';
 import {
   SCAN_REASON_ENTRY,
@@ -278,8 +279,12 @@ export class AccessService {
     }
 
     if (mode === 'EXIT') {
-      const inside = await ticketIsInside(this.prisma, ticket.id, ticket.status);
-      if (!inside) {
+      const left = await this.passOnce(ticket.id, async (tx) => {
+        if (!(await ticketIsInside(tx, ticket.id, ticket.status))) return false;
+        await this.recordScan(ticket.id, context, true, SCAN_REASON_EXIT, scannedAt, tx);
+        return true;
+      });
+      if (!left) {
         await this.recordScan(ticket.id, context, false, 'Not inside', scannedAt);
         throw new BadRequestException({
           statusCode: 400,
@@ -288,7 +293,6 @@ export class AccessService {
           ticketCode: ticket.code,
         });
       }
-      await this.recordScan(ticket.id, context, true, SCAN_REASON_EXIT, scannedAt);
       await this.audit.log({
         action: 'ticket.exit',
         entityType: 'Ticket',
@@ -300,21 +304,23 @@ export class AccessService {
     }
 
     // Reingreso: ya USED, última acción fue salida, y el evento lo permite.
-    if (ticket.status === TicketStatus.USED) {
-      const last = await lastSuccessReason(this.prisma, ticket.id);
-      if (last === SCAN_REASON_EXIT && accessCfg.reentryAllowed) {
-        const used = await reentryCount(this.prisma, ticket.id);
-        if (used < accessCfg.maxReentries) {
-          await this.recordScan(ticket.id, context, true, SCAN_REASON_REENTRY, scannedAt);
-          await this.audit.log({
-            action: 'ticket.reentry',
-            entityType: 'Ticket',
-            entityId: ticket.id,
-            userId: params.scannedBy,
-            metadata: { zoneId, channel: params.channel, reentry: used + 1 },
-          });
-          return { success: true, action: 'REENTRY' as const, ticket: payload };
-        }
+    if (ticket.status === TicketStatus.USED && accessCfg.reentryAllowed) {
+      const reentry = await this.passOnce(ticket.id, async (tx) => {
+        if ((await lastSuccessReason(tx, ticket.id)) !== SCAN_REASON_EXIT) return 0;
+        const used = await reentryCount(tx, ticket.id);
+        if (used >= accessCfg.maxReentries) return 0;
+        await this.recordScan(ticket.id, context, true, SCAN_REASON_REENTRY, scannedAt, tx);
+        return used + 1;
+      });
+      if (reentry) {
+        await this.audit.log({
+          action: 'ticket.reentry',
+          entityType: 'Ticket',
+          entityId: ticket.id,
+          userId: params.scannedBy,
+          metadata: { zoneId, channel: params.channel, reentry },
+        });
+        return { success: true, action: 'REENTRY' as const, ticket: payload };
       }
     }
 
@@ -350,6 +356,8 @@ export class AccessService {
           firstScanAt: failure.firstScanAt,
           firstScanZoneId: failure.firstScanZoneId,
           firstScanBy: failure.firstScanBy,
+          firstScanZoneName: failure.firstScanZoneName,
+          firstScanByName: failure.firstScanByName,
           ticket: payload,
         });
       }
@@ -782,6 +790,8 @@ export class AccessService {
       firstScanAt: string | null;
       firstScanZoneId: string | null;
       firstScanBy: string | null;
+      firstScanZoneName: string | null;
+      firstScanByName: string | null;
     }[] = [];
     const rejected: { ticketId: string; reason: string }[] = [];
     const unverified: { ticketId: string; scannedAt: string }[] = [];
@@ -926,6 +936,8 @@ export class AccessService {
             firstScanAt: failure.firstScanAt,
             firstScanZoneId: failure.firstScanZoneId,
             firstScanBy: failure.firstScanBy,
+            firstScanZoneName: failure.firstScanZoneName,
+            firstScanByName: failure.firstScanByName,
           });
         } else {
           const reason =
@@ -1088,6 +1100,7 @@ export class AccessService {
       select: { scannedAt: true, zoneId: true, scannedBy: true },
     });
     if (!first) return;
+    const names = await this.scanNames(first.zoneId, first.scannedBy);
     // 400 y no 409: los escáneres ya publicados pintan cualquier 409 como «YA ENTRÓ» sin leer `message`.
     throw new BadRequestException({
       statusCode: 400,
@@ -1097,7 +1110,46 @@ export class AccessService {
       firstScanAt: first.scannedAt.toISOString(),
       firstScanZoneId: first.zoneId,
       firstScanBy: first.scannedBy,
+      firstScanZoneName: names.zone,
+      firstScanByName: names.staff,
       ticket,
+    });
+  }
+
+  /** Nombre de la puerta y de quien escaneó. Es cortesía para el personal: si no se puede leer, el veredicto no cambia. */
+  private async scanNames(
+    zoneId?: string | null,
+    userId?: string | null
+  ): Promise<{ zone: string | null; staff: string | null }> {
+    try {
+      const [zone, user] = await Promise.all([
+        zoneId
+          ? this.prisma.accessZone.findUnique({ where: { id: zoneId }, select: { name: true } })
+          : null,
+        userId
+          ? this.prisma.user.findUnique({
+              where: { id: userId },
+              select: { firstName: true, lastName: true },
+            })
+          : null,
+      ]);
+      return {
+        zone: zone?.name ?? null,
+        staff: [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim() || null,
+      };
+    } catch {
+      return { zone: null, staff: null };
+    }
+  }
+
+  /**
+   * Salida y reingreso no cambian el estado del boleto (sigue USED), así que no hay `updateMany` que decida al ganador:
+   * se bloquea su renglón y lo que se lee para decidir ya incluye lo que anotó la otra puerta.
+   */
+  private passOnce<T>(ticketId: string, work: (tx: Prisma.TransactionClient) => Promise<T>) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Ticket" WHERE id = ${ticketId} FOR UPDATE`;
+      return work(tx);
     });
   }
 
@@ -1130,6 +1182,7 @@ export class AccessService {
     const firstScanAt = firstScan?.scannedAt ?? current?.usedAt ?? current?.checkedInAt ?? null;
 
     if (alreadyUsed) {
+      const names = await this.scanNames(firstScan?.zoneId, firstScan?.scannedBy);
       const at = firstScanAt ? firstScanAt.toISOString() : 'an earlier time';
       const gate = firstScan?.zoneId ? ` at gate ${firstScan.zoneId}` : '';
       return {
@@ -1139,6 +1192,8 @@ export class AccessService {
         firstScanAt: firstScanAt ? firstScanAt.toISOString() : null,
         firstScanZoneId: firstScan?.zoneId ?? null,
         firstScanBy: firstScan?.scannedBy ?? null,
+        firstScanZoneName: names.zone,
+        firstScanByName: names.staff,
       };
     }
 
@@ -1150,6 +1205,8 @@ export class AccessService {
       firstScanAt: firstScanAt ? firstScanAt.toISOString() : null,
       firstScanZoneId: firstScan?.zoneId ?? null,
       firstScanBy: firstScan?.scannedBy ?? null,
+      firstScanZoneName: null,
+      firstScanByName: null,
     };
   }
 
@@ -1257,6 +1314,10 @@ export class AccessService {
     const cfg = readAccessConfig(event?.metadata);
     return {
       eventId,
+      reentryAllowed: cfg.reentryAllowed,
+      maxReentries: cfg.maxReentries,
+      /** Zonas que vende la función, con el nombre que se lee en el boleto: de aquí se elige quién entra por cada puerta. */
+      zones: await this.soldZones(eventId),
       /** true si el evento tiene reglas por puerta: entonces conviene mandar `zoneId`. */
       gateRules: Object.keys(cfg.gates).length > 0,
       gates: zones.map((z) => {
@@ -1273,6 +1334,148 @@ export class AccessService {
         };
       }),
     };
+  }
+
+  private async soldZones(eventId: string): Promise<{ zone: string; name: string }[]> {
+    const offers = await this.prisma.offer.findMany({
+      where: { eventId },
+      select: { zone: true, name: true },
+      orderBy: [{ basePrice: 'desc' }, { name: 'asc' }],
+    });
+    const byZone = new Map<string, { zone: string; name: string }>();
+    for (const o of offers) {
+      const key = o.zone.trim().toLowerCase();
+      if (key && !byZone.has(key)) byZone.set(key, { zone: o.zone, name: o.name });
+    }
+    return [...byZone.values()];
+  }
+
+  /**
+   * Guarda las puertas de una función: cuáles hay, qué zonas entran por cada una y si se puede salir y volver.
+   * Las puertas son del recinto (las comparten sus eventos); qué zona entra por cada una es de este evento.
+   */
+  async saveGates(
+    eventId: string,
+    input: GatesInput,
+    actor: { userId: string; organizationId?: string | null; role?: string }
+  ) {
+    await this.assertGateEvent(eventId, actor.organizationId, actor.role);
+    const plan = planGates(input, await this.soldZones(eventId));
+
+    await this.prisma.$transaction(async (tx) => {
+      // Dos personas guardando a la vez no se pisan: la segunda lee lo que dejó la primera.
+      await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${eventId} FOR UPDATE`;
+      const event = await tx.event.findUniqueOrThrow({
+        where: { id: eventId },
+        select: {
+          venueId: true,
+          metadata: true,
+          organizationId: true,
+          venue: { select: { organizationId: true } },
+        },
+      });
+      const now = await tx.accessZone.findMany({
+        where: { venueId: event.venueId },
+        select: { id: true, name: true, slug: true },
+      });
+      const kept = new Map(now.map((z) => [z.id, z]));
+      if (plan.gates.some((g) => g.id && !kept.has(g.id))) {
+        throw new ConflictException(
+          'Una puerta cambió mientras editabas. Vuelve a abrir la lista.'
+        );
+      }
+      const removed = now.filter((z) => !plan.gates.some((g) => g.id === z.id));
+      const renamed = plan.gates.filter((g) => g.id && kept.get(g.id)?.name !== g.name);
+      const added = plan.gates.filter((g) => !g.id);
+      if (
+        event.venue.organizationId !== event.organizationId &&
+        (removed.length || renamed.length || added.length)
+      ) {
+        throw new ForbiddenException(
+          'El recinto es de otra organización: aquí solo eliges qué zona entra por cada puerta.'
+        );
+      }
+
+      if (removed.length) await this.assertGatesUnused(tx, eventId, event.venueId, removed);
+      if (removed.length) {
+        await tx.accessZone.deleteMany({ where: { id: { in: removed.map((z) => z.id) } } });
+      }
+      for (const g of renamed) {
+        await tx.accessZone.update({ where: { id: g.id! }, data: { name: g.name } });
+      }
+      const slugs = new Set(
+        now.filter((z) => !removed.some((r) => r.id === z.id)).map((z) => z.slug)
+      );
+      const gates: { id: string; name: string; allowedZones: string[] }[] = [];
+      for (const g of plan.gates) {
+        if (g.id) {
+          gates.push({ ...g, id: g.id });
+          continue;
+        }
+        const base = gateSlug(g.name);
+        let slug = base;
+        for (let n = 2; slugs.has(slug); n += 1) slug = `${base}-${n}`;
+        slugs.add(slug);
+        const zone = await tx.accessZone.create({
+          data: { venueId: event.venueId, name: g.name, slug },
+          select: { id: true },
+        });
+        gates.push({ ...g, id: zone.id });
+      }
+
+      const metadata = (event.metadata ?? {}) as Prisma.JsonObject;
+      const access = accessMetadata({ ...plan, gates }, readAccessConfig(metadata));
+      await tx.event.update({
+        where: { id: eventId },
+        data: { metadata: { ...metadata, access } as Prisma.InputJsonValue },
+      });
+    });
+
+    await this.audit.log({
+      action: 'access.gates.updated',
+      entityType: 'Event',
+      entityId: eventId,
+      userId: actor.userId,
+      metadata: {
+        reentryAllowed: plan.reentryAllowed,
+        maxReentries: plan.maxReentries,
+        gates: plan.gates.map((g) => ({ name: g.name, zones: g.allowedZones })),
+      },
+    });
+    return this.listGates(eventId, actor);
+  }
+
+  /** Una puerta con entradas o que otro evento por venir usa no se quita: se perdería por dónde entró cada quien. */
+  private async assertGatesUnused(
+    tx: Prisma.TransactionClient,
+    eventId: string,
+    venueId: string,
+    gates: readonly { id: string; name: string }[]
+  ) {
+    const scanned = await tx.ticketScan.findFirst({
+      where: { zoneId: { in: gates.map((g) => g.id) } },
+      select: { zoneId: true },
+    });
+    if (scanned) {
+      const name = gates.find((g) => g.id === scanned.zoneId)?.name;
+      throw new ConflictException(`«${name}» ya tiene entradas registradas y no se puede quitar.`);
+    }
+    const others = await tx.event.findMany({
+      where: {
+        venueId,
+        id: { not: eventId },
+        status: { notIn: ['CANCELLED', 'COMPLETED'] },
+        startsAt: { gte: new Date(Date.now() - 86_400_000) },
+      },
+      select: { title: true, metadata: true },
+    });
+    for (const other of others) {
+      const rules = readAccessConfig(other.metadata).gates;
+      const used = gates.find((g) => rules[g.id]);
+      if (used) {
+        throw new ConflictException(`«${used.name}» también la usa «${other.title}».`);
+      }
+    }
   }
 
   /**
@@ -1462,10 +1665,11 @@ export class AccessService {
     params: ScanContext,
     success: boolean,
     reason?: string,
-    scannedAt?: Date
+    scannedAt?: Date,
+    client: Pick<Prisma.TransactionClient, 'ticketScan'> = this.prisma
   ) {
     if (!ticketId) return;
-    await this.prisma.ticketScan.create({
+    await client.ticketScan.create({
       data: {
         ticketId,
         zoneId: params.zoneId,

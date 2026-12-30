@@ -22,11 +22,18 @@
  */
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { V4Button, V4Icon, formatDateTime, formatDayMonth, formatTime } from '@boletera/ui';
+import {
+  V4Button,
+  V4Icon,
+  V4Segmented,
+  formatDateTime,
+  formatDayMonth,
+  formatTime,
+} from '@boletera/ui';
 import { ApiError, adminApi, getStoredToken } from '@/lib/api';
 import { loteDeSincronizacion } from '@/lib/puerta-lote';
 import { claveDiaMx } from '../_listas/fechas';
-import { CampoSeleccion, CampoTexto } from '../_v5/campos';
+import { CampoSeleccion } from '../_v5/campos';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { CameraScanner } from './CameraScanner';
 import styles from './_v5/escaner.module.scss';
@@ -37,6 +44,9 @@ const ZONE_KEY = 'boletera_scanner_zone';
 const EVENT_KEY = 'boletera_scanner_event';
 
 type GateEvent = { id: string; title: string; startsAt: string };
+/** Las puertas de la función (se configuran en «Puertas») y si se puede salir y volver. */
+type Gates = { reentryAllowed?: boolean; gates: { id: string; name: string }[] };
+type Mode = 'ENTRY' | 'EXIT';
 
 /** La función que la puerta controla hoy: empieza hoy (día de México) o empezó hace menos de 6 h; la más cercana. */
 function pickTodayEvent(list: GateEvent[], now: number): GateEvent | null {
@@ -65,12 +75,20 @@ type QueuedScan = {
   ticketId?: string;
   zoneId?: string;
   eventId?: string;
+  mode?: Mode;
 };
 
 /** Veredicto que ve el operador. El color y el texto salen de aquí, no del HTTP. */
 type Verdict =
   | {
       kind: 'granted';
+      action?: 'ENTRY' | 'EXIT' | 'REENTRY';
+      /** Para deshacer una entrada marcada por error. */
+      ticketId?: string;
+      holder?: string;
+      ticketType?: string;
+      /** Lo que hay que pedirle a la persona antes de dejarla pasar («Credencial INAPAM vigente»). */
+      doorNote?: string;
       code?: string;
       eventTitle?: string;
       seat?: string;
@@ -78,13 +96,22 @@ type Verdict =
       row?: string;
       seatNumber?: string;
     }
-  | { kind: 'duplicate'; firstScanAt?: string; firstScanZoneId?: string; firstScanBy?: string }
+  | {
+      kind: 'duplicate';
+      firstScanAt?: string;
+      firstScanZoneName?: string;
+      firstScanByName?: string;
+    }
   | {
       kind: 'invalid';
       reason: string;
       /** 400 WRONG_EVENT: boleto bueno, función equivocada. */
       wrongEvent?: boolean;
       eventTitle?: string;
+      /** 400 WRONG_GATE: boleto bueno, puerta equivocada. Dice cuál le toca. */
+      rightGate?: string;
+      /** El motivo ya lo explica todo: no se le agrega «cancelado, reembolsado…». */
+      plain?: boolean;
       /** Falta algo de la puerta (función), no del boleto. */
       operator?: boolean;
       notFound?: boolean;
@@ -175,6 +202,8 @@ function ScannerBody() {
   const [online, setOnline] = useState(true);
   const [zoneId, setZoneId] = useState('');
   const [eventId, setEventId] = useState('');
+  const [gates, setGates] = useState<Gates | null>(null);
+  const [mode, setMode] = useState<Mode>('ENTRY');
   const [events, setEvents] = useState<GateEvent[]>([]);
   const [syncReport, setSyncReport] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -254,7 +283,9 @@ function ScannerBody() {
         })
         .catch(() => setEvents([]));
     }
-    for (const item of readQueue()) seenRef.current.set(item.raw, item.at);
+    for (const item of readQueue()) {
+      seenRef.current.set(`${item.mode ?? 'ENTRY'}:${item.raw}`, item.at);
+    }
 
     const onOnline = () => setOnline(true);
     const onOffline = () => setOnline(false);
@@ -272,12 +303,36 @@ function ScannerBody() {
   const persistEvent = useCallback((value: string) => {
     setEventId(value);
     localStorage.setItem(EVENT_KEY, value);
+    // La puerta es de la función anterior.
+    setZoneId('');
+    localStorage.removeItem(ZONE_KEY);
   }, []);
 
   const persistZone = useCallback((value: string) => {
     setZoneId(value);
     localStorage.setItem(ZONE_KEY, value);
   }, []);
+
+  // Las puertas son de cada función: la guardada de otro evento rebotaría todos los boletos de este.
+  useEffect(() => {
+    setGates(null);
+    setMode('ENTRY');
+    const token = getStoredToken();
+    if (!token || !eventId) return;
+    let alive = true;
+    adminApi<Gates>(`/access/events/${encodeURIComponent(eventId)}/gates`, token)
+      .then((g) => {
+        if (!alive) return;
+        const list = Array.isArray(g?.gates) ? g.gates : [];
+        setGates({ reentryAllowed: g?.reentryAllowed === true, gates: list });
+        const saved = localStorage.getItem(ZONE_KEY) ?? '';
+        if (saved && !list.some((x) => x.id === saved)) persistZone('');
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [eventId, persistZone]);
 
   /**
    * Envía la cola por `/access/scans/sync`, que conserva la hora real del escaneo y no quema nada que no venga
@@ -352,10 +407,11 @@ function ScannerBody() {
       setVerdict(null);
       setSyncReport(null);
 
-      // Duplicado local: se detecta con o sin red, y es el único control que
-      // existe estando sin conexión.
-      const seenAt = seenRef.current.get(trimmed);
-      if (seenAt) {
+      // Duplicado local: es el único control que existe estando sin conexión. Con red decide el servidor, que sí sabe si
+      // la persona salió y vuelve o si la entrada se deshizo.
+      const seenKey = `${mode}:${trimmed}`;
+      const seenAt = seenRef.current.get(seenKey);
+      if (seenAt && !navigator.onLine) {
         setVerdict({ kind: 'localDuplicate', at: seenAt });
         feedback(false);
         setCode('');
@@ -374,9 +430,10 @@ function ScannerBody() {
           ticketId: extractTicketId(trimmed),
           zoneId: zoneId || undefined,
           eventId,
+          mode,
         });
         writeQueue(queue);
-        seenRef.current.set(trimmed, now);
+        seenRef.current.set(seenKey, now);
         setQueued(queue.length);
         // NO es «acceso permitido»: no se validó nada.
         setVerdict({ kind: 'queued', pending: queue.length });
@@ -390,7 +447,12 @@ function ScannerBody() {
       try {
         const res = await adminApi<{
           success: boolean;
+          action?: 'ENTRY' | 'EXIT' | 'REENTRY';
           ticket?: {
+            id?: string;
+            holderName?: string | null;
+            ticketType?: string | null;
+            doorNote?: string | null;
             code: string;
             eventTitle: string;
             section?: string;
@@ -404,14 +466,20 @@ function ScannerBody() {
             channel: 'ADMIN',
             zoneId: zoneId || undefined,
             eventId,
+            mode,
           }),
         });
-        seenRef.current.set(trimmed, new Date().toISOString());
+        seenRef.current.set(seenKey, new Date().toISOString());
         const seat = [res.ticket?.section, res.ticket?.row, res.ticket?.seatNumber]
           .filter(Boolean)
           .join(' · ');
         setVerdict({
           kind: 'granted',
+          action: res.action,
+          ticketId: res.ticket?.id,
+          holder: res.ticket?.holderName || undefined,
+          ticketType: res.ticket?.ticketType || undefined,
+          doorNote: res.ticket?.doorNote || undefined,
           code: res.ticket?.code,
           eventTitle: res.ticket?.eventTitle,
           seat: seat || undefined,
@@ -425,12 +493,16 @@ function ScannerBody() {
         if (e instanceof ApiError && e.status === 409) {
           const body = (e.body ?? {}) as {
             firstScanAt?: string;
-            firstScanZoneId?: string;
-            firstScanBy?: string;
+            firstScanZoneName?: string;
+            firstScanByName?: string;
           };
           setVerdict({ kind: 'duplicate', ...body });
         } else if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
-          const body = (e.body ?? {}) as { code?: string; ticketEventTitle?: string };
+          const body = (e.body ?? {}) as {
+            code?: string;
+            ticketEventTitle?: string;
+            correctGateLabel?: string;
+          };
           if (body.code === 'TICKET_ENTERED_UNVERIFIED') {
             setVerdict({
               kind: 'check',
@@ -449,6 +521,8 @@ function ScannerBody() {
             kind: 'invalid',
             reason: e.userMessage,
             wrongEvent: body.code === 'WRONG_EVENT',
+            rightGate: body.code === 'WRONG_GATE' ? (body.correctGateLabel ?? '') : undefined,
+            plain: body.code === 'NOT_INSIDE',
             eventTitle: body.ticketEventTitle,
             notFound: e.status === 404,
           });
@@ -464,8 +538,30 @@ function ScannerBody() {
         focusInput();
       }
     },
-    [zoneId, eventId]
+    [zoneId, eventId, mode]
   );
+
+  /** Se marcó a quien no era: el boleto vuelve a servir y queda anotado quién lo deshizo. */
+  const undoEntry = async (ticketId: string) => {
+    const token = getStoredToken();
+    if (!token) return;
+    setLoading(true);
+    try {
+      await adminApi(`/access/events/${encodeURIComponent(eventId)}/undo-entry`, token, {
+        method: 'POST',
+        body: JSON.stringify({ ticketId }),
+      });
+      if (lastRaw) seenRef.current.delete(`ENTRY:${lastRaw}`);
+      setVerdict(null);
+      setLog((prev) => prev.slice(1));
+      setSyncReport('Entrada deshecha: el boleto se puede volver a usar.');
+    } catch (e) {
+      setSyncReport(e instanceof Error ? e.message : 'No se pudo deshacer la entrada.');
+    } finally {
+      setLoading(false);
+      focusInput();
+    }
+  };
 
   /** El personal ya revisó el aviso y decide dejarlo pasar. */
   const letIn = async (body: Record<string, unknown>) => {
@@ -497,7 +593,14 @@ function ScannerBody() {
     if (!verdict) return '';
     switch (verdict.kind) {
       case 'granted':
-        return `Éxito. ${verdict.eventTitle ?? ''} ${verdict.seat ?? ''}`.trim();
+        return [
+          grantedTitle(verdict.action),
+          verdict.holder,
+          verdict.seat,
+          verdict.doorNote && `Revisa: ${verdict.doorNote}`,
+        ]
+          .filter(Boolean)
+          .join('. ');
       case 'duplicate':
         return `Rechazo. Boleto ya escaneado${
           formatMoment(verdict.firstScanAt) ? ` el ${formatMoment(verdict.firstScanAt)}` : ''
@@ -520,7 +623,9 @@ function ScannerBody() {
   const rejectCount = log.filter((r) => r.tone === 'bad').length;
   const perMinute = log.filter((r) => r.tone === 'ok' && now - r.at <= 60_000).length;
   const currentEvent = events.find((e) => e.id === eventId);
+  const gateName = gates?.gates.find((g) => g.id === zoneId)?.name ?? '';
   const nextScan = () => {
+    setSyncReport(null);
     setVerdict(null);
     setDetailsOpen(false);
     setSupervisorOpen(false);
@@ -535,7 +640,7 @@ function ScannerBody() {
           <h1 className={styles.titulo}>Escáner</h1>
           <p className={styles.sub}>
             {currentEvent ? currentEvent.title : 'Control de acceso de esta puerta'}
-            {zoneId.trim() ? ` · puerta ${zoneId.trim()}` : ''}
+            {gateName ? ` · ${gateName}` : ''}
           </p>
         </div>
         <span className={online && queued === 0 ? styles.red : styles.redAviso}>
@@ -618,10 +723,18 @@ function ScannerBody() {
                 <p className={styles.palabra}>{view.title}</p>
                 {verdict?.kind === 'granted' ? (
                   <>
-                    <p className={styles.etiquetaFuncion}>Función</p>
+                    {verdict.doorNote ? (
+                      <p className={styles.revisar}>
+                        <V4Icon name="warning" size={24} />
+                        {verdict.doorNote}
+                      </p>
+                    ) : null}
                     <p className={styles.funcionNombre}>
-                      {verdict.eventTitle || 'Acceso registrado'}
+                      {verdict.holder || verdict.eventTitle || 'Acceso registrado'}
                     </p>
+                    {verdict.ticketType ? (
+                      <p className={styles.motivoSub}>{verdict.ticketType}</p>
+                    ) : null}
                     <div className={styles.chips}>
                       {verdict.section || verdict.row || verdict.seatNumber ? (
                         <>
@@ -653,6 +766,19 @@ function ScannerBody() {
                     </div>
                     {verdict.code ? (
                       <code className={styles.codigoBoleto}>{verdict.code}</code>
+                    ) : null}
+                    {verdict.ticketId && verdict.action !== 'EXIT' ? (
+                      <div className={styles.acciones}>
+                        <button
+                          type="button"
+                          className={`${styles.boton} ${styles.botonVidrio}`}
+                          disabled={loading}
+                          onClick={() => void undoEntry(verdict.ticketId!)}
+                        >
+                          <V4Icon name="arrow-u-up-left" size={20} />
+                          Deshacer entrada
+                        </button>
+                      </div>
                     ) : null}
                   </>
                 ) : (
@@ -710,8 +836,8 @@ function ScannerBody() {
                     {supervisorOpen ? (
                       <p className={styles.indicacion}>
                         Dicta al supervisor por radio: «{view.title.toLowerCase()}», {view.detail}
-                        {zoneId.trim() ? ` Puerta ${zoneId.trim()}.` : ''} Pide a la persona que
-                        espere a un lado de la fila.
+                        {gateName ? ` ${gateName}.` : ''} Pide a la persona que espere a un lado de
+                        la fila.
                       </p>
                     ) : null}
                   </>
@@ -826,23 +952,36 @@ function ScannerBody() {
                 </option>
               ))}
             </CampoSeleccion>
-            {/* La zona casi nunca se usa: va plegada para que el guardia llegue directo a la cámara
-                (revisión r11: «un guardia no debe teclear un ID»). Abierta si ya tiene una. */}
-            <details className={styles.zona} open={Boolean(zoneId.trim()) || undefined}>
-              <summary>
-                {zoneId.trim() ? `Zona ${zoneId.trim()}` : 'Limitar a una zona (opcional)'}
-                <V4Icon name="caret-down" size={16} />
-              </summary>
-              <CampoTexto
-                id="zone"
-                etiqueta="Zona de acceso"
-                pista="Solo si esta puerta deja pasar a una zona del recinto"
+            {/* Solo si el evento tiene puertas: se elige de la lista (revisión r11: «un guardia no debe teclear un ID»). */}
+            {gates?.gates.length ? (
+              <CampoSeleccion
+                etiqueta="Puerta"
+                pista="Avisa si el boleto entra por otra."
                 value={zoneId}
                 onChange={(event) => persistZone(event.target.value)}
-                placeholder="Clave de la zona"
-                autoComplete="off"
+              >
+                <option value="">Cualquier puerta</option>
+                {gates.gates.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </CampoSeleccion>
+            ) : null}
+            {gates?.reentryAllowed ? (
+              <V4Segmented
+                label="Qué se marca"
+                value={mode}
+                options={[
+                  { value: 'ENTRY', label: 'Entrada' },
+                  { value: 'EXIT', label: 'Salida' },
+                ]}
+                onChange={(next: Mode) => {
+                  setMode(next);
+                  setVerdict(null);
+                }}
               />
-            </details>
+            ) : null}
           </div>
         </aside>
       </div>
@@ -867,22 +1006,27 @@ function agoLabel(iso?: string) {
   return `el ${formatMoment(iso)}`;
 }
 
+function grantedTitle(action?: 'ENTRY' | 'EXIT' | 'REENTRY') {
+  if (action === 'EXIT') return 'Salida anotada';
+  return action === 'REENTRY' ? 'Adelante otra vez' : 'Adelante';
+}
+
 /** Palabra grande, motivo y color de cada veredicto (maquetas Escaner y EscanerNo). */
 function verdictView(verdict: Verdict | null): View {
   if (!verdict) return { tone: 'idle', title: '', detail: '' };
   switch (verdict.kind) {
     case 'granted':
-      return { tone: 'ok', title: 'Adelante', detail: verdict.eventTitle ?? '' };
+      return { tone: 'ok', title: grantedTitle(verdict.action), detail: verdict.eventTitle ?? '' };
     case 'duplicate': {
       const when = agoLabel(verdict.firstScanAt);
       return {
         tone: 'bad',
         title: 'Ya entró',
         detail: `Este boleto se usó ${when ?? 'antes'}${
-          verdict.firstScanZoneId ? ` en la puerta ${verdict.firstScanZoneId}` : ''
+          verdict.firstScanZoneName ? ` en «${verdict.firstScanZoneName}»` : ''
         }.`,
-        sub: verdict.firstScanBy
-          ? `Lo escaneó ${verdict.firstScanBy}. Posible reventa o reingreso.`
+        sub: verdict.firstScanByName
+          ? `Lo escaneó ${verdict.firstScanByName}. Posible reventa o reingreso.`
           : 'Posible reventa o reingreso. Habla con la persona.',
       };
     }
@@ -904,6 +1048,17 @@ function verdictView(verdict: Verdict | null): View {
           sub: 'No se marcó como usado. Indica al portador su puerta o fecha.',
         };
       }
+      if (verdict.rightGate !== undefined) {
+        return {
+          tone: 'warn',
+          title: 'Otra puerta',
+          detail:
+            verdict.rightGate && verdict.rightGate !== 'correcta'
+              ? `Este boleto entra por «${verdict.rightGate}».`
+              : 'Este boleto no entra por aquí.',
+          sub: 'El boleto es bueno y no se marcó como usado.',
+        };
+      }
       if (verdict.operator) {
         return { tone: 'warn', title: 'Elige la función', detail: verdict.reason };
       }
@@ -913,7 +1068,9 @@ function verdictView(verdict: Verdict | null): View {
         detail: verdict.notFound ? 'Ese código no existe en el sistema.' : verdict.reason,
         sub: verdict.notFound
           ? 'Posible boleto falso o mal escrito.'
-          : 'Cancelado, reembolsado, transferido o QR alterado.',
+          : verdict.plain
+            ? undefined
+            : 'Cancelado, reembolsado, transferido o QR alterado.',
       };
     case 'check':
       return {

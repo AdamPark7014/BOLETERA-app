@@ -24,6 +24,9 @@ describe('AccessService · salida, reingreso y puerta', () => {
       offer: { name: 'General', zone: 'General' },
     };
     const prisma = {
+      $transaction: jest.fn((work: (tx: unknown) => unknown) => work(prisma)),
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      user: { findUnique: jest.fn().mockResolvedValue({ firstName: 'Luis', lastName: 'Mora' }) },
       event: { findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-a' }) },
       ticket: {
         findFirst: jest.fn().mockResolvedValue(ticket),
@@ -49,7 +52,11 @@ describe('AccessService · salida, reingreso y puerta', () => {
         count: jest.fn().mockResolvedValue(opts.reentries ?? 0),
       },
       accessZone: {
-        findUnique: jest.fn().mockResolvedValue(opts.zoneId ? { id: opts.zoneId } : null),
+        findUnique: jest
+          .fn()
+          .mockResolvedValue(
+            opts.zoneId ? { id: opts.zoneId } : { id: 'z1', name: 'Puerta Norte' }
+          ),
       },
     };
     const audit = { log: jest.fn().mockResolvedValue(undefined) };
@@ -111,6 +118,19 @@ describe('AccessService · salida, reingreso y puerta', () => {
     expect(err.getResponse()).toMatchObject({
       code: 'TICKET_ALREADY_SCANNED',
       ticket: { code: 'BLT-1' },
+      // Quien está en la puerta lee nombres, no claves internas.
+      firstScanZoneName: 'Puerta Norte',
+      firstScanByName: 'Luis Mora',
+    });
+  });
+
+  it('409 aunque no se puedan leer los nombres de la puerta y del personal', async () => {
+    const { service, prisma } = build({ status: 'USED', lastReason: 'ENTRY' });
+    prisma.user.findUnique.mockRejectedValue(new Error('sin base'));
+    const err = await service.scanTicket({ ...base, mode: 'ENTRY' }).catch((e) => e);
+    expect(err.getResponse()).toMatchObject({
+      code: 'TICKET_ALREADY_SCANNED',
+      firstScanZoneName: null,
     });
   });
 

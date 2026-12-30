@@ -1393,6 +1393,13 @@ button.vistaVacia {
     }
   }
 
+  // Los niveles no se pegan a la orilla ni al nombre del evento.
+  > .escena[data-vista='plano']:not([data-grande]) :global([class*='__sections']) {
+    margin-top: 8px;
+    padding-inline: 12px;
+    scroll-padding-inline: 12px;
+  }
+
   // Tienda en grande.
   > .escena[data-vista='plano'][data-grande] {
     // Los filtros de nivel respiran desde la orilla y el activo va en el dorado de la tienda.

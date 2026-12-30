@@ -199,6 +199,8 @@ const WALLET_EVENT_SELECT = {
   // El boleto de la cartera lleva el arte del evento (recortes por pantalla); ver docs/ARTE-DEL-EVENTO.md.
   image: true,
   artwork: true,
+  // Solo para saber por qué puerta entra cada boleto; `walletEventView` no lo entrega.
+  metadata: true,
   venue: { select: { id: true, name: true } },
 } as const;
 
@@ -3281,7 +3283,12 @@ export class OrdersService {
       /** Segundos que dura cada ventana; el telefono usa el mismo valor. */
       rotationSeconds: QR_ROTATION_SECONDS,
       tickets: tickets.map((t) => {
-        const fields = walletTicketFields(t, offerByTicket.get(t.id) ?? null, accessZones);
+        const fields = walletTicketFields(
+          t,
+          offerByTicket.get(t.id) ?? null,
+          accessZones,
+          eventRow?.metadata
+        );
         return {
           id: t.id,
           code: t.code,
@@ -3391,7 +3398,8 @@ export class OrdersService {
           const fields = walletTicketFields(
             t,
             (t as { offer?: { zone?: string } }).offer?.zone ?? null,
-            accessZones
+            accessZones,
+            event.metadata
           );
           return {
             id: t.id,

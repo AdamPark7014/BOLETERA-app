@@ -222,13 +222,6 @@
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
-.etiquetaFuncion {
-  margin: 8px 0 -8px;
-  font: 700 14px/1.2 var(--v4-f-text);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  opacity: 0.86;
-}
 .funcionNombre {
   margin: 0;
   max-width: 100%;
@@ -589,34 +582,21 @@
 }
 
 // ---------------------------------------------------------------- función de esta puerta
-.zona {
-  border-top: 1px solid var(--v4-line);
-  padding-top: 8px;
-  summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    min-height: 44px;
-    font: 600 14px/1.3 var(--v4-f-text);
-    color: var(--v4-tx-3);
-    cursor: pointer;
-    list-style: none;
-    &::-webkit-details-marker {
-      display: none;
-    }
-    &:focus-visible {
-      outline: 2px solid var(--v4-gold);
-      outline-offset: 2px;
-      border-radius: 8px;
-    }
-  }
-  &[open] summary svg {
-    transform: rotate(180deg);
-  }
-  > :last-child {
-    margin-top: 8px;
-  }
+.revisar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 520px;
+  margin: 0;
+  padding: 16px;
+  border-radius: 16px;
+  background: #ffe9b8;
+  font: 700 16px/1.35 var(--v4-f-text);
+  color: #3d2a00;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .soloLector {
