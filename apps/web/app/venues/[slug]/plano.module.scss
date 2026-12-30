@@ -8,130 +8,128 @@
   min-width: 0;
   scroll-margin-top: 96px;
 
-  :global {
-    .l-plano-caja {
-      padding: 16px;
-      border-radius: 16px;
-      background: var(--card);
-      color: var(--text);
+  :global(.l-plano-caja) {
+    padding: 16px;
+    border-radius: 16px;
+    background: var(--card);
+    color: var(--text);
 
-      @include bt.phone {
-        padding: 12px;
-      }
+    @include bt.phone {
+      padding: 12px;
     }
+  }
 
-    .l-modos {
-      display: inline-flex;
-      gap: 4px;
-      padding: 4px;
-      border: 1px solid var(--line);
-      border-radius: 999px;
+  :global(.l-modos) {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
 
-      // Sus dibujos viven en la tienda en grande.
-      svg {
-        display: none;
-      }
+    // Sus dibujos viven en la tienda en grande.
+    svg {
+      display: none;
     }
+  }
 
-    .l-modos button,
-    .bgf-porZonaChips button,
-    .l-lienzo figcaption button {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      min-height: 44px;
-      padding: 0 16px;
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      background: transparent;
-      color: var(--text);
-      font: var(--body-sm);
+  :global(.l-modos) button,
+  :global(.bgf-porZonaChips) button,
+  :global(.l-lienzo) figcaption button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text);
+    font: var(--body-sm);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+  }
+
+  :global(.l-modos) button {
+    border-color: transparent;
+  }
+
+  :global(.l-modos) button[aria-pressed='true'] {
+    background: #fff;
+    color: #000;
+  }
+
+  :global(.bgf-porZonaChips) button[aria-pressed='true'] {
+    border-color: var(--text);
+  }
+
+  :global(.l-lienzo) {
+    display: grid;
+    justify-items: center;
+    align-items: center;
+    min-height: 320px;
+    margin: 16px 0 0;
+    overflow: hidden;
+    border-radius: 12px;
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: min(72vh, 720px);
+      object-fit: contain;
+    }
+  }
+
+  :global(.bgf-porZona) {
+    margin-top: 16px;
+
+    > p {
+      margin: 0 0 8px;
       font-weight: 600;
-      cursor: pointer;
-
-      &:focus-visible {
-        outline: 2px solid var(--text);
-        outline-offset: 2px;
-      }
     }
+  }
 
-    .l-modos button {
-      border-color: transparent;
+  :global(.bgf-porZonaChips) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    i {
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
     }
+  }
 
-    .l-modos button[aria-pressed='true'] {
-      background: #fff;
-      color: #000;
-    }
+  :global(.bgf-porZonaVista) {
+    margin: 12px 0 0;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #050506;
 
-    .bgf-porZonaChips button[aria-pressed='true'] {
-      border-color: var(--text);
-    }
-
-    .l-lienzo {
+    > p {
       display: grid;
-      justify-items: center;
-      align-items: center;
-      min-height: 320px;
-      margin: 16px 0 0;
-      overflow: hidden;
-      border-radius: 12px;
-
-      img {
-        display: block;
-        width: 100%;
-        height: auto;
-        max-height: min(72vh, 720px);
-        object-fit: contain;
-      }
+      place-items: center;
+      min-height: 240px;
+      margin: 0;
     }
 
-    .bgf-porZona {
-      margin-top: 16px;
-
-      > p {
-        margin: 0 0 8px;
-        font-weight: 600;
-      }
-    }
-
-    .bgf-porZonaChips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-
-      i {
-        width: 12px;
-        height: 12px;
-        border-radius: 4px;
-      }
-    }
-
-    .bgf-porZonaVista {
-      margin: 12px 0 0;
-      overflow: hidden;
-      border-radius: 12px;
-      background: #050506;
-
-      > p {
-        display: grid;
-        place-items: center;
-        min-height: 240px;
-        margin: 0;
-      }
-
-      figcaption {
-        padding: 8px 12px;
-        color: var(--text-secondary);
-        font: var(--body-sm);
-      }
-    }
-
-    .l-nota {
-      margin: 12px 0 0;
+    figcaption {
+      padding: 8px 12px;
       color: var(--text-secondary);
       font: var(--body-sm);
     }
+  }
+
+  :global(.l-nota) {
+    margin: 12px 0 0;
+    color: var(--text-secondary);
+    font: var(--body-sm);
   }
 }
