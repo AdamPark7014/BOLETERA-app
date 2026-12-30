@@ -106,6 +106,11 @@
   min-width: 0;
 }
 
+// Con un solo botón a la derecha no se guarda una columna entera casi vacía: va debajo.
+.cols:has(> .der > :only-child:is(button)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .sola {
   display: grid;
   gap: 24px;
@@ -252,12 +257,22 @@
 }
 
 .mini {
-  display: block;
+  position: relative;
+  display: grid;
+  place-items: center;
   width: 88px;
   height: 88px;
   border-radius: 22px;
-  object-fit: cover;
   background: var(--tv-sunk);
+  color: var(--tv-champ);
+  overflow: hidden;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--pos-g, 50% 30%);
+  }
 }
 
 .filaCuerpo {
@@ -1000,6 +1015,7 @@
 }
 
 .opcionMini {
+  position: relative;
   display: grid;
   place-items: center;
   width: 56px;

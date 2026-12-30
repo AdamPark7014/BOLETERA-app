@@ -369,4 +369,11 @@
   font-stretch: 110%;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
+  // Sin las flechitas del navegador: el precio se escribe.
+  appearance: textfield;
+}
+.mny input::-webkit-inner-spin-button,
+.mny input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }

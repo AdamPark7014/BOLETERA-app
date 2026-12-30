@@ -190,11 +190,11 @@ export default async function ResalePage() {
                   const when = event?.startsAt ? new Date(event.startsAt) : null;
                   const asiento = [
                     l.ticket?.section,
-                    l.ticket?.row ? `Fila ${l.ticket.row}` : null,
-                    l.ticket?.seatNumber ? `Asiento ${l.ticket.seatNumber}` : null,
+                    l.ticket?.row ? `fila\u00a0${l.ticket.row}` : null,
+                    l.ticket?.seatNumber ? `asiento\u00a0${l.ticket.seatNumber}` : null,
                   ]
                     .filter(Boolean)
-                    .join(' · ');
+                    .join(', ');
                   // Precio final desde la lista: lo que se pide más el cargo por servicio.
                   const total = Number(l.askingPrice) + (Number(l.fee) || 0);
                   const original = l.priceComparison?.originalPrice;

@@ -226,6 +226,17 @@ main:focus-visible {
   --gold-fill: var(--bt-pro-gold-fill);
 }
 
+/* Tienda en fondo oscuro: el carrito, la ayuda y los avisos legales llevan el mismo negro y las mismas tarjetas que el
+   pago y la cuenta (antes, negro puro y gris). */
+html[data-bt-tema='oscuro'] body,
+html[data-bt-tema='oscuro'] .app-shell {
+  background: #08080a;
+}
+html[data-bt-tema='oscuro'] .app-shell[data-black-ticket] {
+  --ink-raised: #131317;
+  --card: #131317;
+}
+
 /* Teléfono: el alto mínimo descuenta la barra de pestañas (56 px + línea); si no, una pantalla corta se desplazaba en
    vacío, cosa que una app no hace (revisión r17). */
 @media (max-width: 720px) {

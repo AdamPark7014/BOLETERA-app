@@ -886,8 +886,9 @@
   color: var(--bt-t3);
 }
 @media (max-width: 1100px) {
+  // Los dos boletos completos: con menos alto, el de adelante se cortaba con la orilla de la tarjeta.
   .abSt {
-    height: 240px;
+    height: 296px;
   }
 }
 @media (max-width: 720px) {

@@ -760,7 +760,7 @@ export default function CuentaPage() {
             <fieldset className={v.elige}>
               <legend>Boleto</legend>
               {myTickets.map((t) => {
-                const foto = imagenes[t.eventSlug]?.image;
+                const img = imagenes[t.eventSlug];
                 return (
                   <button
                     key={t.id}
@@ -770,9 +770,14 @@ export default function CuentaPage() {
                     onClick={() => setTransferForm({ ...transferForm, ticketId: t.id })}
                   >
                     <i className={v.opcionMini}>
-                      {foto ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- miniatura ya optimizada por el API
-                        <img src={foto} alt="" loading="lazy" />
+                      {img?.arte || img?.image ? (
+                        <ArteEvento
+                          arte={img.arte}
+                          variante="card"
+                          respaldo={img.image}
+                          alt=""
+                          sizes="112px"
+                        />
                       ) : (
                         <Icono nombre="boleto" tam={22} />
                       )}
@@ -1016,24 +1021,28 @@ export default function CuentaPage() {
                 );
               const cancelled = o.event.status === 'CANCELLED';
               const actionLabel = cancelled ? 'Ver reembolso' : 'Ver boletos';
-              const foto = imagenes[o.event.slug]?.image;
+              const img = imagenes[o.event.slug];
               return (
                 <li key={group.key} className={v.fila}>
                   <div className={v.dia} aria-hidden="true">
                     <strong>{formatDayMonth(when, zonaDelEvento(o.event)).split(' ')[0]}</strong>
                     <span>{formatDayMonth(when, zonaDelEvento(o.event)).split(' ')[1]}</span>
                   </div>
-                  {foto ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- miniatura ya optimizada por el API
-                    <img
-                      className={v.mini}
-                      src={foto}
-                      alt=""
-                      loading={index < 4 ? 'eager' : 'lazy'}
-                    />
-                  ) : (
-                    <span className={v.mini} aria-hidden="true" />
-                  )}
+                  {/* El mismo arte que la tarjeta de arriba; si el evento no trae ninguno, su icono. */}
+                  <span className={v.mini} aria-hidden="true">
+                    {img?.arte || img?.image ? (
+                      <ArteEvento
+                        arte={img.arte}
+                        variante="card"
+                        respaldo={img.image}
+                        alt=""
+                        prioridad={index < 2}
+                        sizes="176px"
+                      />
+                    ) : (
+                      <Icono nombre="boleto" tam={28} />
+                    )}
+                  </span>
                   <div className={v.filaCuerpo}>
                     <p className={v.filaFecha}>
                       {formatEventDateTime(when, zonaDelEvento(o.event))}

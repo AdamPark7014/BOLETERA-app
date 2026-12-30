@@ -4,6 +4,9 @@
 // compra; el lienzo oscuro lo pone `BlackTicketRoot` en app/layout.tsx.
 
 .page {
+  // El mismo champaña que los botones de pago y de cuenta.
+  --gold: #d8c3a3;
+  --gold-soft: #eadbc0;
   width: 100%;
   max-width: 1410px;
   margin: 0 auto;

@@ -823,15 +823,22 @@
   --ink-raised: var(--tv-sunk);
   --danger: var(--tv-bad);
   --bg: var(--tv-bg);
+  --gold: var(--tv-champ);
+  --gold-soft: var(--tv-champ-hi);
   min-height: calc(100svh - var(--bt-hdr, 69px));
   background: var(--tv-bg);
   color: var(--tv-t1);
   font-family: var(--tv-f-u);
 
+  // Misma orilla que la barra; el contenido no se estira.
   .page {
-    max-width: 1180px;
     padding-top: 32px;
     gap: 28px;
+  }
+
+  .page > * {
+    width: 100%;
+    max-width: 1100px;
   }
 
   .steps {

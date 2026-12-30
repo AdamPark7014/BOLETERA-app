@@ -26,9 +26,10 @@ async function loadPasses(slug: string): Promise<PassesState> {
 export default async function AbonosPage() {
   const tenant = await fetchTenantCurrent();
   const state = await loadPasses(tenant.slug);
-  // El año de la temporada que dice el primer abono; sin él, el año en curso.
+  // El año de la temporada que dice el primer abono; sin él, el de su primera función, y si no, el año en curso.
   const anio =
     (state.kind === 'ok' ? /\d{4}/.exec(state.passes[0]?.seasonLabel ?? '')?.[0] : null) ??
+    (state.kind === 'ok' ? state.passes[0]?.events[0]?.startsAt?.slice(0, 4) : null) ??
     String(new Date().getFullYear());
 
   return (
