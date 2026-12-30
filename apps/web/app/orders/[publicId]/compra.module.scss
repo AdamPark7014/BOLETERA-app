@@ -199,6 +199,14 @@
   text-underline-offset: 5px;
 }
 
+// Ya pagada: evento, fecha, recinto y total van en el boleto y en el desglose, justo abajo.
+.hero[data-pagada] {
+  .heroEvento,
+  .heroDatos {
+    display: none;
+  }
+}
+
 // ------------------------------------------------------------------ cuerpo
 .avisos {
   display: grid;
@@ -733,9 +741,8 @@ button.filaAcc {
     display: grid;
   }
 
-  // Ya pagada: evento, fecha, recinto y total van en el boleto y en el desglose, justo abajo.
-  .hero[data-pagada] .heroEvento,
-  .hero[data-pagada] .heroDatos {
+  // Los datos para pagar son lo urgente: el correo no hace falta aquí.
+  .hero:not([data-pagada]) .heroCorreo {
     display: none;
   }
 

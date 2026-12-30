@@ -242,6 +242,11 @@
   }
   .lgCol img {
     object-position: 50% 12%;
+    // En chico, los 32 px de siempre volvían la ficha una píldora.
+    border-radius: 12px;
+  }
+  .lgCol img.hor {
+    border-radius: 12px;
   }
   // Las fichas siguen la altura del arte con las mismas proporciones de siempre (130, 180, 124 y 96 px con 210 de alto).
   .lgCol .c1 {

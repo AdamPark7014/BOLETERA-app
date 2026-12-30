@@ -812,8 +812,9 @@
   .hero h1,
   .empty h1 {
     margin: 0;
-    font: 600 44px / 1.05 var(--tv-f-d, var(--tv-f-u));
-    letter-spacing: -0.02em;
+    font: 800 44px / 1.05 var(--tv-f-d, var(--tv-f-u));
+    font-stretch: 112%;
+    letter-spacing: -0.05em;
     text-transform: none;
     color: var(--tv-t1);
 

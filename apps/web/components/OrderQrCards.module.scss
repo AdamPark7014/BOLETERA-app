@@ -47,7 +47,7 @@
 
 .media {
   position: relative;
-  height: 200px;
+  height: 120px;
   background: #0b0b0d;
   // El arte se funde hacia la tarjeta: el texto va debajo, nunca encima de la cara del artista.
   mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
@@ -342,10 +342,6 @@
 }
 
 @media (max-width: 720px) {
-  .media {
-    height: 120px;
-  }
-
   .mediaCopy {
     padding: 2px 20px 0;
   }

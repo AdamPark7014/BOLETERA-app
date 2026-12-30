@@ -318,26 +318,7 @@ function Stub({
         </span>
       </div>
 
-      <dl className={styles.facts}>
-        {facts.map((f) => (
-          // Titular y tipo van en su propio renglón: junto a la butaca se encimaban.
-          <div
-            key={f.k}
-            data-wide={
-              f.k === 'Titular' || f.k === 'Tipo' || (f.k === 'Sección' && f.v.length > 12)
-                ? ''
-                : undefined
-            }
-          >
-            <dt>{f.k}</dt>
-            <dd>{f.v}</dd>
-          </div>
-        ))}
-      </dl>
-      {viewNote ? <p className={styles.viewTag}>{viewNote}</p> : null}
-
-      <div className={styles.perforation} aria-hidden="true" />
-
+      {/* El QR primero: es lo que se busca en la puerta; el lugar va debajo, tras el corte. */}
       <div className={styles.qrArea}>
         {qr && now ? (
           // Reloj con segundos: en la puerta se ve que la pantalla está viva y no es
@@ -385,6 +366,26 @@ function Stub({
           <span className={styles.code}>&nbsp;</span>
         )}
       </div>
+
+      <div className={styles.perforation} aria-hidden="true" />
+
+      <dl className={styles.facts}>
+        {facts.map((f) => (
+          // Titular y tipo van en su propio renglón: junto a la butaca se encimaban.
+          <div
+            key={f.k}
+            data-wide={
+              f.k === 'Titular' || f.k === 'Tipo' || (f.k === 'Sección' && f.v.length > 12)
+                ? ''
+                : undefined
+            }
+          >
+            <dt>{f.k}</dt>
+            <dd>{f.v}</dd>
+          </div>
+        ))}
+      </dl>
+      {viewNote ? <p className={styles.viewTag}>{viewNote}</p> : null}
 
       {!loading ? (
         <div className={styles.stubActions}>

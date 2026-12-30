@@ -952,6 +952,9 @@ function CheckoutForm() {
     cartItem?.lines?.flatMap((l) => l.seatLabels ?? []) ?? cartItem?.seatLabels ?? [];
   const seatInfo = describeSeats(seatLabels);
   const seatLines = seatSummaryLines(seatLabels);
+  const zonas = [
+    ...new Set((cartItem?.lines ?? []).map((l) => l.offerName).filter((z): z is string => !!z)),
+  ];
   // Zona general: no hay butacas; se dice la zona («General ×3») en vez de inventar números de asiento.
   const zoneLabels =
     seatLabels.length === 0
@@ -1232,7 +1235,10 @@ function CheckoutForm() {
                 </p>
                 {[
                   ...seatLines.lines,
-                  ...seatLines.others,
+                  // Sin fila en la etiqueta («A-1»): la zona y todos en un renglón.
+                  ...(seatLines.others.length
+                    ? [[...zonas, seatLines.others.join(', ')].join(' · ')]
+                    : []),
                   ...(seatLabels.length ? [] : zoneLabels),
                 ].map((linea) => (
                   <b key={linea}>{linea}</b>
