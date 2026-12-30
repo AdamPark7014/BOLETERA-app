@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 14:27 UTC · claude-code (hilo de diseño) · Sexta medición del capataz: lo de la tienda, corregido
+
+- **Origen:** la sexta medición dejó 1 grave y detalles menores. Va en `e92a72c4`.
+- **Qué cambió:** en la ruta de las páginas hay 10 px entre enlaces en tableta; la gira sola en la página de su recinto usa la misma ficha con marco que la cartelera; el texto de esa ficha arranca en la línea del aviso de la segunda columna; «A la venta» enseña 3 o 6 carteles en tableta, 5 en escritorio y 4 con el teléfono acostado; las sugerencias de Buscar ya casi no se parten a 360 px.
+- **Verificado:** CI, Táctil completa y fotos en verde, revisadas a ojo a 390, 820, 844 y 1536. Las fotos ahora incluyen Artistas y un recinto con un solo evento. Falta medir Buscar a 360.
+- **Referencias:** ninguna aplica. **Paridad:** Web hecho; API, Android e iOS no aplica (acomodo de la web).
+- **Falta:** séptima medición; que Adam elija el fondo de la tienda y el tamaño del nombre en la portada; publicar, solo con 10 y un sí nuevo.
+
 ## 30-12-2026 14:06 UTC · claude-code (hilo de recintos) · Sexta medición de la tienda (main sin publicar): 1 grave
 
 - **Sobre `5044833a`, 13 páginas en 11 tamaños:** 1 grave y 6 menores de diseño. Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_0747\`. Siguen aparte los 50 avisos de navegación y compra que la copia no puede probar.
