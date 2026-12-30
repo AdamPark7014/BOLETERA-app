@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 14:06 UTC · claude-code (hilo de recintos) · Sexta medición de la tienda (main sin publicar): 1 grave
+
+- **Sobre `5044833a`, 13 páginas en 11 tamaños:** 1 grave y 6 menores de diseño. Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_0747\`. Siguen aparte los 50 avisos de navegación y compra que la copia no puede probar.
+- **Grave:** en la ficha del recinto, en tableta, «Recintos» queda a 6 px de «Cartelera» (mínimo 8).
+- **Menores nuevos:** altura de controles en Buscar a 360; bordes a 196 y 197 px en la cartelera.
+- **A ojo:** en la página del recinto la gira sola sigue sin marco; «A la venta» deja un hueco a 820. Todo enviado al hilo de diseño.
+- **Espera a Adam:** nombre grande del evento en la portada; si toda la tienda va oscura.
+- **Sin publicar.** **Paridad:** no aplica (solo medición). **Referencias:** ninguna aplica.
+
 ## 30-12-2026 13:36 UTC · claude-code (hilo de diseño) · Quinta medición del capataz: los nueve detalles a ojo, corregidos
 
 - **Origen:** la quinta medición dejó 0 graves y nueve detalles a ojo. Va en `cdd592be`, `76ac492e` y `9f4a9d6a`.
