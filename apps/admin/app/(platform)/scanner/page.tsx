@@ -207,6 +207,8 @@ function ScannerBody() {
   const [events, setEvents] = useState<GateEvent[]>([]);
   const [syncReport, setSyncReport] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultadoRef = useRef<HTMLDivElement>(null);
+  const camaraRef = useRef<HTMLDivElement>(null);
   // En el teléfono el teclado tapaba media pantalla tras cada escaneo: el campo solo toma el foco con lector o ratón.
   function focusInput() {
     if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
@@ -624,6 +626,14 @@ function ScannerBody() {
   const perMinute = log.filter((r) => r.tone === 'ok' && now - r.at <= 60_000).length;
   const currentEvent = events.find((e) => e.id === eventId);
   const gateName = gates?.gates.find((g) => g.id === zoneId)?.name ?? '';
+  // En el teléfono la cámara y el código quedan debajo del veredicto: al leer un boleto hay que llevarlo a la vista.
+  useEffect(() => {
+    const caja = resultadoRef.current;
+    if (!verdict || !caja) return;
+    const { top, bottom } = caja.getBoundingClientRect();
+    if (top < 80 || bottom > window.innerHeight) caja.scrollIntoView({ block: 'start' });
+  }, [verdict]);
+
   const nextScan = () => {
     setSyncReport(null);
     setVerdict(null);
@@ -631,6 +641,10 @@ function ScannerBody() {
     setSupervisorOpen(false);
     setCode('');
     focusInput();
+    // Con la cámara prendida, de vuelta a ella para el siguiente de la fila.
+    if (camaraRef.current?.querySelector('video')) {
+      camaraRef.current.scrollIntoView({ block: 'nearest' });
+    }
   };
 
   return (
@@ -688,6 +702,7 @@ function ScannerBody() {
           </form>
 
           <div
+            ref={resultadoRef}
             className={`${styles.resultado} ${
               view.tone === 'ok'
                 ? styles.ok
@@ -889,7 +904,7 @@ function ScannerBody() {
             <p className={styles.nota}>Contadores de esta sesión en este equipo.</p>
           </div>
 
-          <div className={`${styles.tarjeta} ${styles.camaraBloque}`}>
+          <div ref={camaraRef} className={`${styles.tarjeta} ${styles.camaraBloque}`}>
             {/* Sin función elegida la cámara no tiene contra qué validar: se apaga hasta elegirla. */}
             <CameraScanner onScan={runScan} disabled={loading || !eventId} />
             {queued > 0 && online ? (

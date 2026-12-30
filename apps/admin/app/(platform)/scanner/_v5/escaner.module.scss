@@ -153,6 +153,8 @@
 
 // ---------------------------------------------------------------- veredicto
 .resultado {
+  // Libra la barra de arriba, que va fija.
+  scroll-margin: 84px 0 16px;
   display: grid;
   align-content: center;
   justify-items: center;

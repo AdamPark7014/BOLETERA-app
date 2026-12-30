@@ -190,12 +190,13 @@ test('Puerta del panel: puertas, entradas en vivo y escáner', async ({ page }, 
   });
   await expect(page.getByText('Pide la credencial INAPAM vigente', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Deshacer entrada' })).toBeVisible();
+  await expect(page.getByText('Adelante', { exact: true })).toBeInViewport();
   await foto('adelante');
   await leer({
     status: 400,
     json: { statusCode: 400, code: 'WRONG_GATE', message: 'x', correctGateLabel: 'Sur' },
   });
-  await expect(page.getByText('Este boleto entra por «Sur».', { exact: true })).toBeVisible();
+  await expect(page.getByText('Este boleto entra por «Sur».', { exact: true })).toBeInViewport();
   await foto('otra-puerta');
   await leer({
     status: 409,
@@ -208,7 +209,7 @@ test('Puerta del panel: puertas, entradas en vivo y escáner', async ({ page }, 
       firstScanByName: 'Luis Mora',
     },
   });
-  await expect(page.getByText(/Lo escaneó Luis Mora/)).toBeVisible();
+  await expect(page.getByText(/Lo escaneó Luis Mora/)).toBeInViewport();
   await foto('ya-entro');
   expect.soft(errores, 'errores en la página').toEqual([]);
 });
