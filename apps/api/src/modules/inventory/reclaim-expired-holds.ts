@@ -34,6 +34,24 @@ type Expired = {
 /** Tope por llamada: una lectura no debe quedarse atorada barriendo un atraso enorme; lo que falte lo hace la siguiente. */
 const RECLAIM_BATCH = 500;
 
+/**
+ * ¿Hay al menos un apartado vencido que barrer? Una lectura por el índice `SeatHold(eventId, status, expiresAt)`, sin
+ * transacción. Usa la misma condición que el barrido (sin `SKIP LOCKED`, así que nunca dice «no» habiendo uno): si dice
+ * que no hay, el barrido no habría devuelto nada. Evita abrir una transacción por cada apartado cuando no hay nada.
+ */
+export async function hayApartadosVencidos(
+  db: { $queryRaw<T>(query: TemplateStringsArray, ...values: unknown[]): Promise<T> },
+  eventId: string
+): Promise<boolean> {
+  const filas = await db.$queryRaw<Array<{ hay: number }>>`
+    SELECT 1 AS hay FROM "SeatHold"
+     WHERE "eventId" = ${eventId}
+       AND status = 'ACTIVE'::"HoldStatus"
+       AND "expiresAt" < (now() AT TIME ZONE 'UTC')
+     LIMIT 1`;
+  return filas.length > 0;
+}
+
 export async function reclaimExpiredHoldsForEvent(db: ReclaimDb, eventId: string): Promise<number> {
   return db.$transaction(
     async (tx) => {

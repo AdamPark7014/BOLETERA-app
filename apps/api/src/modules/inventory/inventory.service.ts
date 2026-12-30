@@ -47,7 +47,7 @@ import { dynamicPrice } from '../../common/dynamic-price';
 import { methodPriceRules } from '../../common/method-price';
 import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { pickBestSeats, stageFocalPoint, type StageFocus } from './best-seats';
-import { reclaimExpiredHoldsForEvent } from './reclaim-expired-holds';
+import { hayApartadosVencidos, reclaimExpiredHoldsForEvent } from './reclaim-expired-holds';
 
 const SOLO_LO_SUYO =
   'Ese apartado lo hizo otra persona: solo administración puede soltarlo. Espera a que venza.';
@@ -131,6 +131,8 @@ const AVAILABILITY_CACHE_MS = 1_000;
 const AVAILABILITY_CACHE_MAX_ENTRIES = 512;
 /** Cada cuánto, como mucho, una lectura barre los apartados vencidos del evento (al apartar se barre siempre). */
 const READ_RECLAIM_MS = 2_000;
+/** Cuánto vale en memoria el plazo de apartado de un evento: evita una consulta por cada apartado en plena ola. */
+const HOLD_TTL_CACHE_MS = 5_000;
 const SEAT_PAGE_DEFAULT = 500;
 // 5,000 por página: un recinto de 22,000 butacas carga en 5 vueltas en lugar de 11 (cada fila es id + estado).
 const SEAT_PAGE_MAX = 5_000;
@@ -332,11 +334,24 @@ export class InventoryService {
     return previos.length ? Math.min(...previos.map((h) => h.createdAt.getTime())) : null;
   }
 
+  /** Plazo de apartado guardado de cada evento, por unos segundos (ver `HOLD_TTL_CACHE_MS`). */
+  private plazosDeEvento?: Map<string, { valor: number | null; hasta: number }>;
+
   private async holdTtlForEvent(eventId: string, channel: SalesChannel): Promise<number> {
+    const plazos = (this.plazosDeEvento ??= new Map());
+    const ahora = Date.now();
+    const guardado = plazos.get(eventId);
+    if (guardado && guardado.hasta > ahora) return this.resolveHoldTtl(guardado.valor, channel);
+
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
       select: { holdExpiration: true },
     });
+    if (plazos.size >= AVAILABILITY_CACHE_MAX_ENTRIES) plazos.clear();
+    // Un evento que no existe no se guarda: el apartado fallará más adelante por su cuenta.
+    if (event) {
+      plazos.set(eventId, { valor: event.holdExpiration, hasta: ahora + HOLD_TTL_CACHE_MS });
+    }
     return this.resolveHoldTtl(event?.holdExpiration, channel);
   }
 
@@ -379,7 +394,23 @@ export class InventoryService {
     if (last.size > AVAILABILITY_CACHE_MAX_ENTRIES) {
       for (const [key, at] of last) if (now - at > READ_RECLAIM_MS) last.delete(key);
     }
+    // En plena ola miles de apartados piden el mismo barrido a la vez: los que llegan mientras uno corre lo comparten
+    // en vez de abrir cada quien su transacción (cada una ocupaba una conexión del pool).
+    const enCurso = (this.reclaimsEnCurso ??= new Map());
+    const yaCorre = enCurso.get(eventId);
+    if (yaCorre) return yaCorre;
+    const barrido = this.barrerVencidos(eventId).finally(() => enCurso.delete(eventId));
+    enCurso.set(eventId, barrido);
+    return barrido;
+  }
+
+  /** Barridos de apartados vencidos que están corriendo ahora, por evento. */
+  private reclaimsEnCurso?: Map<string, Promise<number>>;
+
+  private async barrerVencidos(eventId: string): Promise<number> {
     try {
+      // Casi nunca hay nada vencido: una lectura por índice lo dice sin abrir transacción. Solo si hay, se barre.
+      if (!(await hayApartadosVencidos(this.prisma, eventId))) return 0;
       const released = await reclaimExpiredHoldsForEvent(this.prisma, eventId);
       if (released > 0) {
         this.availabilityCache.delete(eventId);
@@ -905,20 +936,25 @@ export class InventoryService {
         })
       )
     );
+    // Los apartados de una misma oferta llevan el mismo precio congelado: una escritura por oferta, no una por boleto.
+    const porOferta = new Map<string, string[]>();
+    for (const hold of holds) {
+      if (!hold.offerId) continue;
+      porOferta.set(hold.offerId, [...(porOferta.get(hold.offerId) ?? []), hold.id]);
+    }
     await Promise.all(
-      holds.map(async (hold) => {
-        if (!hold.offerId) return;
-        const base = byOffer.get(hold.offerId);
+      [...porOferta].map(async ([offerId, holdIds]) => {
+        const base = byOffer.get(offerId);
         if (base == null) return;
-        const b = priceBreakdown(base, rates, { offerId: hold.offerId });
-        await this.prisma.seatHold.update({
-          where: { id: hold.id },
+        const b = priceBreakdown(base, rates, { offerId });
+        await this.prisma.seatHold.updateMany({
+          where: { id: { in: holdIds } },
           data: {
             quotedSubtotal: b.base,
             quotedFees: b.fees,
             quotedTaxes: b.taxes,
             quotedTotal: b.total,
-            quote: quotes.get(hold.offerId) as unknown as Prisma.InputJsonValue,
+            quote: quotes.get(offerId) as unknown as Prisma.InputJsonValue,
           },
         });
       })
@@ -1125,25 +1161,31 @@ export class InventoryService {
         // Una fila de SeatHold por boleto (quantity: 1). El módulo de órdenes
         // deriva la cantidad del NÚMERO de holds, no de `hold.quantity`:
         // agruparlos en una sola fila facturaría un boleto en vez de N.
-        const created = [];
-        const ticketsByHold: Array<{ holdId: string; ticketId: string }> = [];
-        for (const ticket of claimed) {
-          const hold = await tx.seatHold.create({
-            data: {
-              eventId: dto.eventId,
-              offerId,
-              userId: dto.userId,
-              sessionId: dto.sessionId,
-              channel,
-              cashierId: dto.cashierId,
-              quantity: 1,
-              expiresAt,
-              createdAt,
-            },
-          });
-          created.push(hold);
-          ticketsByHold.push({ holdId: hold.id, ticketId: ticket.id });
+        // Todas las filas en una sola escritura: con la transacción abierta, cada ida y vuelta de más es tiempo que
+        // los boletos pasan bloqueados y una conexión del pool ocupada.
+        const created = await tx.seatHold.createManyAndReturn({
+          data: claimed.map(() => ({
+            eventId: dto.eventId,
+            offerId,
+            userId: dto.userId,
+            sessionId: dto.sessionId,
+            channel,
+            cashierId: dto.cashierId,
+            quantity: 1,
+            expiresAt,
+            createdAt,
+          })),
+        });
+        if (created.length !== claimed.length) {
+          // No debe pasar; si pasa, se aborta todo y los boletos vuelven solos por rollback.
+          throw new Error(
+            `Se tomaron ${claimed.length} boletos y se crearon ${created.length} apartados`
+          );
         }
+        const ticketsByHold = created.map((hold, i) => ({
+          holdId: hold.id,
+          ticketId: claimed[i].id,
+        }));
         return { holds: created, ticketsByHold };
       },
       { timeout: TX_TIMEOUT_MS, maxWait: TX_MAX_WAIT_MS }
