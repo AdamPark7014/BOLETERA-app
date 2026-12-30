@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 10:20 UTC · claude-code (hilo de la app móvil) · Android: filas que parten por dato y capturas con letra 2.0
+
+- **Cambio:** `FilaBT.kt`: un subtítulo con « · » que no cabe va un dato por renglón, sin el punto colgado (Sala, Perfil, formularios).
+- **Capturas de cb35af93 (Android, letra 2.0, administración y promotor):** 0 omitidas. Se ven bien Hoy, conversación de Mensajes, Zonas del evento y «Bloquear lugares» (el arreglo de TalkBack la destrabó).
+- **Pendiente visto:** «·» colgado en la fila de Clientes y subtítulo del editor de recintos en dos renglones.
+- **TestFlight:** preguntado a Adam por una versión nueva; sin respuesta aún. No se sube sin su sí.
+- **Verificación:** Android compila y pasa pruebas (52728786995); CI de main en verde en 0fde45ed. Capturas de este cambio: pendientes.
+- **Paridad:** Android hecho · iOS ya partía por dato en Abonos, Recordatorios y «Evento creado»; sus demás filas no se revisaron en esto · web y API no aplican.
+
 ## 30-12-2026 10:17 UTC · claude-code (hilo de diseño) · Segunda medición del capataz: lo de la tienda, corregido
 
 - **Origen:** el hilo de los recintos midió main y quedaban 15 graves y 13 menores de diseño. Lo que tocaba a la tienda va en `ab180e96`.

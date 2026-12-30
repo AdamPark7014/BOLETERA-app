@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.v4.V4Renglones
 
 /** Datos de una fila de lista; `GrupoBT` las dibuja con su divisor. */
 data class DatosFila(
@@ -122,7 +123,10 @@ fun FilaBT(
             }
             Column(Modifier.weight(1f)) {
                 Text(titulo, style = Tipo.Cuerpo, color = colorTexto, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (subtitulo != null) {
+                if (subtitulo != null && " · " in subtitulo) {
+                    // Datos cortos: si no caben, uno debajo del otro, sin dejar el punto colgando.
+                    V4Renglones(subtitulo, color = piel.tintaSuave, style = Tipo.Secundario)
+                } else if (subtitulo != null) {
                     Text(subtitulo, style = Tipo.Secundario, color = piel.tintaSuave, maxLines = if (LocalDensity.current.fontScale > 1.15f) 5 else 3, overflow = TextOverflow.Ellipsis)
                 }
                 if (valor != null && valorDebajo) {
