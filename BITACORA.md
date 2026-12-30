@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 11:58 UTC · claude-code (hilo de recintos) · Cuarta medición de la tienda (main sin publicar)
+
+- **Sobre `1f14cc92`, 13 páginas en 11 tamaños:** 2 graves y 5 menores de diseño. El brinco de la página del recinto ya no sale. Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_0538\`.
+- **Graves que quedan:** un cartel de la portada ampliado 1.3 veces en 820 y 844 (la medida pedida, 17vw, no siguió a las cuatro columnas) y el título del evento a 844x390, 32 px contra 40 en las demás.
+- **Encontrado a ojo y corregido aquí:** en escritorio, la ficha del recinto sin plano se volvía una caja enorme con «Cómo llegar» en vertical (faltaba `flex-direction: row` en `hub.module.scss`). La medición automática no lo vio. Comprobado sobre la copia a 1180, 1366 y 2560.
+- **Espera a Adam:** el nombre grande del evento en la portada, y si toda la tienda va oscura.
+- **Sin publicar.** **Paridad:** web hecho; API, Android e iOS no aplica. **Referencias:** ninguna aplica.
+
 ## 30-12-2026 11:25 UTC · claude-code (hilo de diseño) · Tercera medición del capataz: la revisión a ojo de la tienda, corregida
 
 - **Origen:** la tercera medición dejó 1 grave (del hilo de los recintos) y una lista a ojo. Va en `32b972f4` y `e4c127f4`.
