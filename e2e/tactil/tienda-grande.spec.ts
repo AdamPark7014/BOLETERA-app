@@ -410,9 +410,13 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
       [1536, 864],
     ] as const) {
       await page.setViewportSize({ width: ancho, height: alto });
-      for (const [nombre, ruta] of rutas.filter(([n]) =>
-        ['inicio', 'evento-3d', 'buscar', 'login', 'events'].includes(n)
-      )) {
+      for (const [nombre, ruta] of [
+        ...rutas.filter(([n]) =>
+          ['inicio', 'evento-3d', 'buscar', 'login', 'events', 'artistas'].includes(n)
+        ),
+        // Un recinto con un solo evento: la gira.
+        ['recinto-gira', 'venues/teatro-de-prueba-tactil'],
+      ]) {
         await page.goto(`${WEB_URL}/${ruta}`);
         await page.waitForTimeout(1500);
         await page.screenshot({

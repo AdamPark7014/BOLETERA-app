@@ -47,10 +47,11 @@
   > span:first-child > a {
     justify-content: flex-start;
 
-    /* Los 44 px de toque se completan con relleno que no empuja: «Inicio» quedaba con doble espacio antes de la «/». */
+    /* Los 44 px de toque se completan con relleno que no empuja: «Inicio» quedaba con doble espacio antes de la «/».
+       Son 12 px para dejar más de 8 hasta el enlace que sigue. */
     @media (min-width: 721px) {
-      margin-right: -16px;
-      padding-right: 16px;
+      margin-right: -12px;
+      padding-right: 12px;
     }
   }
 

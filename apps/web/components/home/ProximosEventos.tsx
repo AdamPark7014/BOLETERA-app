@@ -4,8 +4,9 @@ import { onePerEvent } from '@/lib/event-dates';
 import { EventCard, type CardEvent } from './EventCard';
 import styles from './home.module.scss';
 
-/** Cuántos caben en un renglón de escritorio. */
-const MAXIMO = 5;
+/** Dos renglones de tres en tableta; en escritorio se ven cinco, los de un renglón (`.aLaVenta`). */
+const MAXIMO = 6;
+const ESCRITORIO = 5;
 
 /** Debajo de una página vacía: qué sí hay a la venta. Sin eventos no pinta nada. */
 export function ProximosEventos({ eventos }: { eventos: CardEvent[] }) {
@@ -16,7 +17,16 @@ export function ProximosEventos({ eventos }: { eventos: CardEvent[] }) {
       <h2 className={styles.h2} id="proximos-title" style={{ marginBottom: 20 }}>
         A la venta
       </h2>
-      <ul className={styles.grid} style={columnasCss(lista.length, 3, MAXIMO) as CSSProperties}>
+      <ul
+        className={`${styles.grid} ${styles.aLaVenta}`}
+        data-total={lista.length}
+        style={
+          {
+            ...columnasCss(lista.length, 3),
+            '--cols-d': Math.min(lista.length, ESCRITORIO),
+          } as CSSProperties
+        }
+      >
         {lista.map((e) => (
           <li key={e.id}>
             <EventCard event={e} />
