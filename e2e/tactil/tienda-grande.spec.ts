@@ -400,9 +400,9 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
     const medidas = new Set(lista.map((l) => l.split(' ')[1]));
     expect.soft(medidas.size, `títulos distintos a ${ancho}: ${lista.join(', ')}`).toBe(1);
   }
-  // La página entera, en claro y en oscuro, para comparar los dos fondos.
-  for (const tema of ['claro', 'oscuro']) {
-    await page.evaluate((t) => localStorage.setItem('bt-tema', t), tema);
+  // La página entera. Toda la tienda va en fondo oscuro, aunque el aparato tenga guardado el tema claro de antes.
+  for (const tema of ['oscuro']) {
+    await page.evaluate((t) => localStorage.setItem('bt-tema', t), 'claro');
     for (const [ancho, alto] of [
       [390, 844],
       [844, 390],
@@ -419,6 +419,21 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
       ]) {
         await page.goto(`${WEB_URL}/${ruta}`);
         await page.waitForTimeout(1500);
+        // El fondo del contenido y el del pie: el primer color opaco de cada uno hacia arriba.
+        const luz = await page.evaluate(() => {
+          const fondos = ['#contenido', 'footer'].map((sel) => {
+            for (let el = document.querySelector(sel); el; el = el.parentElement) {
+              const c =
+                getComputedStyle(el)
+                  .backgroundColor.match(/[\d.]+/g)
+                  ?.map(Number) ?? [];
+              if (c.length >= 3 && (c[3] ?? 1) > 0.9) return Math.max(c[0]!, c[1]!, c[2]!);
+            }
+            return 0;
+          });
+          return Math.max(...fondos);
+        });
+        expect.soft(luz, `${nombre} a ${ancho} sale con fondo claro`).toBeLessThan(40);
         await page.screenshot({
           fullPage: true,
           path: join(
