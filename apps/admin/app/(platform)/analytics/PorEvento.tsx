@@ -142,7 +142,7 @@ export function PorEvento() {
                             <em data-tono={r.tono}>{r.texto}</em>
                             {r.esperado != null ? (
                               <>
-                                <i> · </i>
+                                <i className={own.punto}> · </i>
                                 <small>debería llevar {r.esperado} %</small>
                               </>
                             ) : null}

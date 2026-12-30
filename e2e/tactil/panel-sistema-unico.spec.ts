@@ -347,6 +347,9 @@ test('La semana del panel: por evento, calendario, ventas y clientes', async ({ 
     await foto(nombre);
     if (nombre === 'por-evento') {
       await expect.soft(page.getByText('debería llevar 82 %')).toBeVisible();
+      // La barra de lo vendido se perdió una vez en la tableta.
+      const llena = page.locator('a[href="/events/muestra-2/analytics"] [aria-hidden="true"] > i');
+      expect.soft((await llena.first().boundingBox())?.width ?? 0).toBeGreaterThan(80);
     }
     if (nombre === 'ventas') {
       await expect.soft(page.getByText('Pendiente 9 días').first()).toBeVisible();

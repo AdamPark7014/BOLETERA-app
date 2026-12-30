@@ -530,6 +530,6 @@
 }
 
 // Panel nuevo: el rótulo y su dato se leen juntos, sin cruzar toda la pantalla.
-:global([data-marco-unico]) :is(.caso, .renglonLiga) {
+:global([data-marco-unico]) :is(.alDia, .caso, .renglonLiga) {
   max-width: 760px;
 }

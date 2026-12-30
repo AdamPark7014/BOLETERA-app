@@ -100,39 +100,42 @@ function Contenido({ resumen, token }: { resumen: MailingSummary; token: string 
         subtitulo="Compradores que venían del sistema anterior. Los de ahora están en Clientes."
       />
 
-      <Tarjeta
-        titulo="Lista de correo"
-        accion={
-          <V4Button
-            variant="secondary"
-            disabled={descargando || !resumen.active}
-            onClick={() => void descargar()}
-          >
-            <V4Icon name="download-simple" size={18} />
-            {descargando ? 'Descargando' : 'Descargar correos'}
-          </V4Button>
-        }
-      >
-        <dl className={s.resumen}>
-          <div>
-            <dt>correos sin repetir</dt>
-            <dd>{cuenta(resumen.active)}</dd>
-          </div>
-          <div>
-            <dt>no quieren publicidad</dt>
-            <dd>{cuenta(resumen.optedOut)}</dd>
-          </div>
-        </dl>
-        {errorDescarga ? (
-          <p
-            className={`${panel.aviso} ${panel.avisoMalo}`}
-            role="alert"
-            style={{ margin: '0 24px 16px' }}
-          >
-            {errorDescarga}
-          </p>
-        ) : null}
-      </Tarjeta>
+      {/* Sin un solo correo guardado no hay lista que descargar. */}
+      {resumen.active || resumen.optedOut ? (
+        <Tarjeta
+          titulo="Lista de correo"
+          accion={
+            <V4Button
+              variant="secondary"
+              disabled={descargando || !resumen.active}
+              onClick={() => void descargar()}
+            >
+              <V4Icon name="download-simple" size={18} />
+              {descargando ? 'Descargando' : 'Descargar correos'}
+            </V4Button>
+          }
+        >
+          <dl className={s.resumen}>
+            <div>
+              <dt>correos sin repetir</dt>
+              <dd>{cuenta(resumen.active)}</dd>
+            </div>
+            <div>
+              <dt>no quieren publicidad</dt>
+              <dd>{cuenta(resumen.optedOut)}</dd>
+            </div>
+          </dl>
+          {errorDescarga ? (
+            <p
+              className={`${panel.aviso} ${panel.avisoMalo}`}
+              role="alert"
+              style={{ margin: '0 24px 16px' }}
+            >
+              {errorDescarga}
+            </p>
+          ) : null}
+        </Tarjeta>
+      ) : null}
 
       <Tarjeta
         titulo="Compradores"

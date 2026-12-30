@@ -82,7 +82,7 @@
   gap: 6px;
   min-width: 0;
 
-  i {
+  .punto {
     font-style: normal;
   }
 
@@ -162,7 +162,7 @@
   }
 
   // «debería llevar 97 %» baja completo, sin punto suelto.
-  .avance > span > i {
+  .avance .punto {
     display: none;
   }
 
