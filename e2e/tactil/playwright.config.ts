@@ -115,6 +115,10 @@ export default defineConfig({
       testMatch: /pantallas-de-hoy\.spec\.ts/,
       use: { ...iphone, isMobile, deviceScaleFactor: 1, viewport: { width: ancho, height: alto } },
     })),
+    // Copia de la tienda de prueba para medir su diseño en otra máquina. Solo a pedido, con ese filtro.
+    ...(process.env.FILTRO === 'espejo de la tienda'
+      ? [{ name: 'espejo', testMatch: /espejo-tienda\.spec\.ts/ }]
+      : []),
     // La caja sin red (venta en cola, corte con gerente) y el apartado renovable, en tablet acostada: ahí la caja
     // aparta antes de cobrar. Al final: cierra turnos.
     {
