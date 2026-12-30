@@ -92,6 +92,7 @@ function revisarCuerpo(data: unknown) {
       (t) => esObjeto(t) && esTexto(t.buyerTypeId) && Number.isInteger(t.quantity)
     ) ||
     !listaDe(venta.holdIds, esTexto) ||
+    !listaDe(venta.ventasSinRespuesta, esTexto) ||
     !listaDe(venta.seatIds, esTexto)
   ) {
     throw new BadRequestException({

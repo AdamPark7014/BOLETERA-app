@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 04:00 UTC · claude-code (hilo de caja) · Venta de caja a cargo del servidor, parte 1
+
+- **Pedido:** Adam, 30-12, «Continúa mejorando el sistema». Se empezó por la venta de caja: que la decida el servidor y no el aparato.
+- **Qué cambió (API, `taquilla-pos/ventas-anteriores.ts`):** (1) si los lugares que manda la caja ya se vendieron en otra venta suya, contesta 422 `HOLDS_ALREADY_SOLD` con el folio, en vez de «vencido»; vale también para las apps ya instaladas. (2) `checkout` y `checkout/ensayo` aceptan `ventasSinRespuesta`: las claves que la caja mandó y no supo en qué quedaron. Si una quedó, está en proceso o hay que devolverla, contesta 409 (`VENTA_ANTERIOR_REGISTRADA`, `VENTA_ANTERIOR_EN_PROCESO`, `VENTA_ANTERIOR_POR_DEVOLVER`) y no cobra la nueva; si nunca llegó, la cierra sin cobro para que no entre tarde.
+- **Sin migración.** Sin esos campos todo contesta como antes.
+- **Pruebas:** tipos sin errores y 173 pruebas de caja en verde en la laptop. Las 7 nuevas necesitan base de datos y corren solo en la CI de este commit.
+- **Pendiente:** que iPhone y Android manden `ventasSinRespuesta`; que la caja web de hoy guarde sus devoluciones en el servidor. Nada publicado.
+- **Paridad:** API hecho. Web no aplica (ya bloquea ese caso). Android e iOS pendientes.
+
 ## 29-12-2026, 22:10 (México) · claude-code (mejoras del sistema) · Apartar boletos con menos idas a la base
 
 - **Pedido:** Adam (29-12, 20:55): «Continúa con todo lo de tu lado me dices cuando acabes». El coordinador eligió el punto 5 de la revisión: por qué apartar tardó 17.7 s con 5,000 compradores, y corregir lo que se pueda comprobar con pruebas en GitHub, sin arriesgar el cero sobreventa y sin carga contra producción.

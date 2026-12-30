@@ -30,6 +30,7 @@ import {
   checkoutReplayResponse,
   saleReviewDecision,
 } from './checkout-replay';
+import { aclararAnteriores, clavesAnteriores, siYaSeVendieron } from './ventas-anteriores';
 import { REAL_EVENT, assertNotSample } from '../../common/sample-event';
 import { NOTA_DE_CAJA } from '../../common/sales';
 import { apartadosPagando, puedeCobrarEste } from '../../common/seat-paying';
@@ -584,6 +585,8 @@ export class TaquillaPosService {
       compReason?: string;
       managerPin?: string;
       clientSaleId?: string;
+      /** Ventas de esta caja sin respuesta: se aclaran antes de cobrar esta. */
+      ventasSinRespuesta?: string[];
       holdIds?: string[];
       /** Partes del cobro (efectivo + tarjeta). Se guardan en Order.posOps. */
       paymentParts?: Array<{ method: 'CASH' | 'CARD' | 'COMP'; amount: number }>;
@@ -691,6 +694,14 @@ export class TaquillaPosService {
       throw new ForbiddenException('Ese turno es de otro cajero.');
     }
     data = { ...data, cashierId: saleSession.cashierId };
+    // Con la venta anotada la terminal ya cobró y las anteriores se aclararon en el ensayo: aquí solo se registra.
+    if (!anotada && !opts.sinRed) {
+      await aclararAnteriores(
+        this.prisma,
+        { organizationId: saleOrgId, terminalId, sessionId, cashierId: saleSession.cashierId },
+        clavesAnteriores(data.ventasSinRespuesta, clientSaleId)
+      );
+    }
     if (porRechazar?.limiteRegistro && porRechazar.limiteRegistro.getTime() < Date.now()) {
       await this.rechazarEnFirme(porRechazar, 'Pasó el tiempo del apartado', enEfectivo);
     }
@@ -1120,7 +1131,7 @@ export class TaquillaPosService {
       // De otra organización (o inventado) se contesta como lo que no existe; vencido o soltado, como siempre.
       const deAqui = await this.prisma.seatHold.findMany({
         where: { id: { in: data.holdIds }, event: { organizationId } },
-        select: { id: true },
+        select: { id: true, status: true, orderId: true, cashierId: true, sessionId: true },
       });
       if (deAqui.length !== data.holdIds.length) {
         throw new NotFoundException({
@@ -1129,6 +1140,10 @@ export class TaquillaPosService {
           message: 'Apartado no encontrado',
         });
       }
+      await siYaSeVendieron(
+        this.prisma,
+        deAqui.filter((h) => puedeCobrarEste(venta, h))
+      );
       throw new BadRequestException('Some holds expired or missing');
     }
     if (!existing.every((h) => puedeCobrarEste(venta, h))) {
@@ -1176,6 +1191,8 @@ export class TaquillaPosService {
       buyerName?: string;
       buyerEmail?: string;
       isComp?: boolean;
+      clientSaleId?: string;
+      ventasSinRespuesta?: string[];
     },
     organizationId?: string,
     actorId?: string
@@ -1203,6 +1220,12 @@ export class TaquillaPosService {
         message: 'Aparta los lugares antes de calcular el cobro.',
       });
     }
+    // Antes de tocar la terminal: si una venta anterior sí quedó, no se cobra otra.
+    await aclararAnteriores(
+      this.prisma,
+      { organizationId: orgId, terminalId, sessionId, cashierId: turno.cashierId },
+      clavesAnteriores(data.ventasSinRespuesta, data.clientSaleId?.trim())
+    );
     const { paymentParts, mixed, primaryMethod } = this.formaDePago(data, false);
     const apartados = await this.apartadosDeLaVenta(
       data,

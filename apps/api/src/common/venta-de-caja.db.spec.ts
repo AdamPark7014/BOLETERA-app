@@ -2525,6 +2525,123 @@ suite('Venta de caja en el servidor · contra Postgres', () => {
     await expect(conUnToque(s, id)).rejects.toMatchObject(rechazo(400, 'PIN_GERENTE_REQUERIDO'));
   });
 
+  describe('un cobro sin respuesta no se vuelve dos ventas', () => {
+    const cobrarCon = (
+      s: Seed,
+      id: string,
+      holdIds: string[],
+      ventasSinRespuesta?: string[],
+      paymentMethod: 'CASH' | 'CARD' = 'CASH'
+    ) =>
+      services().caja.quickCheckout(
+        s.terminal.id,
+        s.turno.id,
+        registra({ ...venta(s, id, holdIds), paymentMethod, ventasSinRespuesta }),
+        s.org.id,
+        { actorId: 'caja-1' }
+      );
+    const ensayarCon = (s: Seed, holdIds: string[], ventasSinRespuesta?: string[]) =>
+      services().caja.ensayarCobro(
+        s.terminal.id,
+        s.turno.id,
+        { ...venta(s, clave(), holdIds), ventasSinRespuesta },
+        s.org.id,
+        'caja-1'
+      );
+    const enTotal = (s: Seed) => prisma.order.count({ where: { organizationId: s.org.id } });
+
+    it('los mismos lugares con otra clave: dice en qué venta quedaron, no «vencido»', async () => {
+      const s = await seed();
+      const lugares = await apartar(s);
+      const hecha = await cobrarCon(s, clave(), lugares);
+      const yaVendidos = {
+        status: 422,
+        response: { code: 'HOLDS_ALREADY_SOLD', publicId: hecha.publicId, paymentMethod: 'CASH' },
+      };
+      await expect(cobrarCon(s, clave(), lugares, undefined, 'CARD')).rejects.toMatchObject(
+        yaVendidos
+      );
+      await expect(ensayarCon(s, lugares)).rejects.toMatchObject(yaVendidos);
+      expect(await enTotal(s)).toBe(1);
+    });
+
+    it('un apartado vencido sigue contestando «vencido»', async () => {
+      const s = await seed();
+      const lugares = await apartar(s);
+      await prisma.seatHold.updateMany({
+        where: { id: { in: lugares } },
+        data: { status: 'RELEASED' },
+      });
+      await expect(cobrarCon(s, clave(), lugares)).rejects.toMatchObject({
+        status: 400,
+        message: 'Some holds expired or missing',
+      });
+    });
+
+    it('la anterior sí quedó: ni se ensaya ni se cobra la nueva, y sin esa clave ya se puede', async () => {
+      const s = await seed();
+      const anterior = clave();
+      const hecha = await cobrarCon(s, anterior, await apartar(s));
+      const otros = await apartar(s);
+      const quedo = {
+        status: 409,
+        response: {
+          code: 'VENTA_ANTERIOR_REGISTRADA',
+          clientSaleId: anterior,
+          publicId: hecha.publicId,
+          paymentMethod: 'CASH',
+        },
+      };
+      await expect(ensayarCon(s, otros, [anterior])).rejects.toMatchObject(quedo);
+      await expect(cobrarCon(s, clave(), otros, [anterior])).rejects.toMatchObject(quedo);
+      expect(await enTotal(s)).toBe(1);
+      await cobrarCon(s, clave(), otros);
+      expect(await enTotal(s)).toBe(2);
+    });
+
+    it('la anterior nunca llegó: se cobra la nueva y la vieja ya no entra tarde', async () => {
+      const s = await seed();
+      const anterior = clave();
+      const suyos = await apartar(s);
+      await cobrarCon(s, clave(), await apartar(s), [anterior]);
+      expect(await fila(s, anterior)).toMatchObject({ estado: 'ANULADA', sinCobro: true });
+      await expect(cobrarCon(s, anterior, suyos)).rejects.toMatchObject({ status: 409 });
+      expect(await ordenes(s, anterior)).toBe(0);
+      expect(await enTotal(s)).toBe(1);
+    });
+
+    it('la vieja y la nueva a la vez: queda una sola venta', async () => {
+      const s = await seed();
+      const anterior = clave();
+      const [suyos, otros] = [await apartar(s), await apartar(s)];
+      await Promise.allSettled([
+        cobrarCon(s, anterior, suyos),
+        cobrarCon(s, clave(), otros, [anterior]),
+      ]);
+      expect(await enTotal(s)).toBe(1);
+    });
+
+    it('la que la terminal ya cobró no se cierra sin cobro', async () => {
+      const s = await seed();
+      const anterior = clave();
+      await anotar(s, anterior);
+      await cobrarCon(s, clave(), await apartar(s), [anterior]);
+      expect(await fila(s, anterior)).toMatchObject({ sinCobro: false, cerradaEn: null });
+    });
+
+    it('la de otro cajero no se dice', async () => {
+      const s = await seed();
+      const ajena = clave();
+      await cobrarCon(s, ajena, await apartar(s));
+      await prisma.order.updateMany({
+        where: { organizationId: s.org.id, clientSaleId: ajena },
+        data: { cashierId: 'caja-2' },
+      });
+      await cobrarCon(s, clave(), await apartar(s), [ajena]);
+      expect(await enTotal(s)).toBe(2);
+    });
+  });
+
   it('un reembolso parcial del panel resta su parte, no la venta entera', async () => {
     const s = await seed();
     const id = clave();

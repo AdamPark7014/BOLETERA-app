@@ -34,6 +34,8 @@ export type CheckoutDataDto = {
   compReason?: string;
   managerPin?: string;
   clientSaleId?: string;
+  /** Ventas que esta caja mandó y no supo en qué quedaron: se aclaran antes de cobrar esta (`ventas-anteriores.ts`). */
+  ventasSinRespuesta?: string[];
   holdIds?: string[];
   paymentParts?: PosPaymentPart[];
   /**
