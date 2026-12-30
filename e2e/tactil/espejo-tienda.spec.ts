@@ -24,11 +24,18 @@ const RUTAS = [
   '/checkout',
   '/ayuda',
   '/login',
+  '/login/forgot',
+  '/membresias',
+  '/abonos',
+  '/resale',
+  '/calendario',
+  '/terminos',
+  '/privacidad',
 ];
 
 test('espejo de la tienda', async ({ browser }) => {
   test.skip(process.env.FILTRO !== 'espejo de la tienda', 'solo a mano');
-  test.setTimeout(20 * 60_000);
+  test.setTimeout(30 * 60_000);
   mkdirSync(join(SALIDA, 'cuerpos'), { recursive: true });
   const indice: Record<string, { archivo: string; estado: number; tipo: string }> = {};
   const propias = [new URL(WEB_URL).origin, new URL(API_URL).origin];
