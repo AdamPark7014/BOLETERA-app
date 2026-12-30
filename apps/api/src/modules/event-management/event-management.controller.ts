@@ -451,7 +451,7 @@ export class EventManagementController {
 
   @Post(':eventId/sync-capacity')
   @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
-  @ApiOperation({ summary: 'Igualar cupo del evento a las butacas del mapa' })
+  @ApiOperation({ summary: 'Igualar cupo del evento a los lugares del mapa (butacas y de pie)' })
   async syncCapacity(
     @CurrentUser('organizationId') orgId: string,
     @Param('eventId') eventId: string

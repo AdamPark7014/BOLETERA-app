@@ -340,7 +340,7 @@ suite('Republicar un plano · contra Postgres', () => {
     await layouts().publishToEvent(s.event.id, s.org.id);
 
     const ga = await prisma.ticket.findMany({
-      where: { eventId: s.event.id, seatId: null },
+      where: { id: { in: [s.tickets.gaLibre.id, s.tickets.gaApartado.id] } },
       orderBy: { code: 'asc' },
       select: { id: true, status: true },
     });
@@ -352,7 +352,7 @@ suite('Republicar un plano · contra Postgres', () => {
       where: { eventId: s.event.id, zone: 'pista' },
     });
     // Como en el resto del sistema: apartar y bloquear no descuentan; cobrar sí.
-    expect(pista).toMatchObject({ remainingQuantity: 2, totalQuantity: 2 });
+    expect(pista).toMatchObject({ remainingQuantity: 50, totalQuantity: 50 });
     const vip = await prisma.offer.findFirstOrThrow({
       where: { eventId: s.event.id, zone: 'vip' },
     });
@@ -765,6 +765,135 @@ suite('Republicar un plano · contra Postgres', () => {
     await layouts().publishToEvent(s.event.id, s.org.id);
 
     expect(await prisma.ticket.count({ where: { eventId: s.event.id, seatId: null } })).toBe(0);
+  });
+
+  /** Un evento recién creado, sin boletos todavía, con un precio por zona. */
+  async function eventoNuevo(s: Seed) {
+    const zona = { startDate: new Date(), endDate: new Date(Date.now() + 40 * 86_400_000) };
+    return prisma.event.create({
+      data: {
+        slug: `${s.org.slug}-nuevo-pie`,
+        organizationId: s.org.id,
+        venueId: s.venue.id,
+        title: 'Nuevo de pie',
+        startsAt: zona.endDate,
+        timezone: 'America/Mexico_City',
+        totalCapacity: 56,
+        minPrice: 300,
+        maxPrice: 500,
+        offers: {
+          create: [
+            {
+              ...zona,
+              name: 'VIP',
+              zone: 'vip',
+              basePrice: 500,
+              totalQuantity: 6,
+              remainingQuantity: 6,
+            },
+            // Como nacía antes del arreglo: la pista en 0.
+            {
+              ...zona,
+              name: 'Pista',
+              zone: 'pista',
+              basePrice: 300,
+              totalQuantity: 0,
+              remainingQuantity: 0,
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  it('publicar un evento nuevo pone a la venta el cupo entero de la zona de pie, y se vende', async () => {
+    const s = await seed();
+    const evento = await eventoNuevo(s);
+
+    const r = await layouts().publishToEvent(evento.id, s.org.id);
+
+    expect(r.totalSeats).toBe(56);
+    const pistaNueva = await prisma.offer.findFirstOrThrow({
+      where: { eventId: evento.id, zone: 'pista' },
+    });
+    expect(pistaNueva).toMatchObject({ totalQuantity: 50, remainingQuantity: 50 });
+    const generales = await prisma.ticket.findMany({
+      where: { offerId: pistaNueva.id },
+      select: { seatId: true, status: true, section: true, code: true },
+    });
+    expect(generales).toHaveLength(50);
+    expect(new Set(generales.map((t) => t.code)).size).toBe(50);
+    expect(
+      generales.every((t) => !t.seatId && t.status === 'AVAILABLE' && t.section === 'Pista')
+    ).toBe(true);
+    expect((await prisma.event.findUniqueOrThrow({ where: { id: evento.id } })).totalCapacity).toBe(
+      56
+    );
+    await inventario().createHold({
+      eventId: evento.id,
+      offerId: pistaNueva.id,
+      quantity: 2,
+      channel: SalesChannel.WEB,
+      sessionId: 'compra-de-pie',
+    });
+
+    // Volver a publicar no duplica nada.
+    await layouts().publishToEvent(evento.id, s.org.id);
+    expect(await prisma.ticket.count({ where: { offerId: pistaNueva.id } })).toBe(50);
+  });
+
+  it('dos publicaciones a la vez no generan más generales que el cupo', async () => {
+    const s = await seed();
+    const evento = await eventoNuevo(s);
+
+    await Promise.allSettled([
+      layouts().publishToEvent(evento.id, s.org.id),
+      layouts().publishToEvent(evento.id, s.org.id),
+    ]);
+
+    expect(await prisma.ticket.count({ where: { eventId: evento.id, seatId: null } })).toBe(50);
+  });
+
+  it('un recinto solo de pie también se publica', async () => {
+    const s = await seed();
+    const evento = await eventoNuevo(s);
+    const otra = await prisma.venue.create({
+      data: {
+        organizationId: s.org.id,
+        name: 'Explanada',
+        slug: `${s.org.slug}-explanada`,
+        address: 'Calle 2',
+        city: 'Puebla',
+        state: 'Puebla',
+        country: 'MX',
+        timezone: 'America/Mexico_City',
+        totalCapacity: 2500,
+      },
+    });
+    const pistaDelPlano = await prisma.section.findUniqueOrThrow({ where: { id: s.pista.id } });
+    await prisma.venueLayout.create({
+      data: {
+        venueId: otra.id,
+        name: 'Explanada',
+        mapData: {},
+        sections: {
+          create: {
+            name: 'Pista',
+            slug: 'pista',
+            sortOrder: 0,
+            metadata: { ...(pistaDelPlano.metadata as object), capacity: 2500 },
+          },
+        },
+      },
+    });
+    await prisma.event.update({ where: { id: evento.id }, data: { venueId: otra.id } });
+
+    const r = await layouts().publishToEvent(evento.id, s.org.id);
+
+    expect(r.totalSeats).toBe(2500);
+    expect(await prisma.ticket.count({ where: { eventId: evento.id, status: 'AVAILABLE' } })).toBe(
+      2500
+    );
   });
 
   it('republicar un plano que ya no trae lugares en uso responde 409, dice cuáles y no cambia nada', async () => {

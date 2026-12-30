@@ -60,7 +60,8 @@ describe('EventManagementService.createEvent: zona horaria del evento', () => {
 
 /** Un precio por sección del plano: es el que se vende al publicar. */
 describe('EventManagementService.createEvent: precio por zona del plano', () => {
-  function make(sections: Array<{ slug: string; name: string; _count: { seats: number } }> | null) {
+  type Zona = { slug: string; name: string; _count: { seats: number }; metadata?: unknown };
+  function make(sections: Zona[] | null) {
     const db = {
       event: { create: jest.fn(async ({ data }: Args) => ({ id: 'e1', ...data })) },
       offer: {
@@ -108,6 +109,34 @@ describe('EventManagementService.createEvent: precio por zona del plano', () => 
       ['vip', 'VIP', 1200, 40],
       ['balcon', 'Balcón', 450, 160],
     ]);
+  });
+
+  it('una zona de pie nace con su cupo y suma al aforo (Foro Central: 154 butacas y 40 de pie)', async () => {
+    const { service, db } = make([
+      { slug: 'mesas', name: 'Mesas', _count: { seats: 154 } },
+      { slug: 'pista', name: 'Pista', _count: { seats: 0 }, metadata: { capacity: 40 } },
+    ]);
+    await service.createEvent('org1', {
+      ...base,
+      zones: [
+        { zone: 'mesas', basePrice: 500 },
+        { zone: 'pista', basePrice: 300 },
+      ],
+    });
+    expect(db.event.create.mock.calls[0][0].data.totalCapacity).toBe(194);
+    const ofertas = db.offer.createMany.mock.calls[0][0].data as Array<Record<string, unknown>>;
+    expect(ofertas.map((o) => [o.zone, o.totalQuantity, o.remainingQuantity])).toEqual([
+      ['mesas', 154, 154],
+      ['pista', 40, 40],
+    ]);
+  });
+
+  it('una zona sin butacas ni cupo no se crea en 0: dice cuál es', async () => {
+    const { service, db } = make([{ slug: 'pista', name: 'Pista', _count: { seats: 0 } }]);
+    await expect(
+      service.createEvent('org1', { ...base, zones: [{ zone: 'pista', basePrice: 300 }] })
+    ).rejects.toThrow('«Pista» no tiene butacas ni cupo');
+    expect(db.event.create).not.toHaveBeenCalled();
   });
 
   it('no crea nada si falta un precio, sobra una zona o el recinto no tiene plano', async () => {

@@ -90,8 +90,19 @@ function makePrisma() {
     venue: {
       findFirst: jest.fn().mockResolvedValue({ id: 'v1' }),
     },
-    seat: {
-      count: jest.fn().mockResolvedValue(120),
+    venueLayout: {
+      findFirst: jest.fn().mockResolvedValue({
+        sections: [
+          { id: 'z1', slug: 'mesas', name: 'Mesas', _count: { seats: 80 } },
+          {
+            id: 'z2',
+            slug: 'pista',
+            name: 'Pista',
+            metadata: { capacity: 40 },
+            _count: { seats: 0 },
+          },
+        ],
+      }),
     },
     order: { count: jest.fn().mockResolvedValue(0) },
     ticket: { count: jest.fn().mockResolvedValue(0) },
@@ -390,7 +401,7 @@ describe('EventManagementService.updateEvent / duplicateEvent', () => {
     expect(data.startsAt.toISOString()).toBe('2026-12-21T02:00:00.000Z');
   });
 
-  it('syncCapacityFromMap iguala el cupo a las butacas', async () => {
+  it('syncCapacityFromMap iguala el cupo a las butacas más los lugares de pie', async () => {
     const { prisma } = makePrisma();
     const service = new EventManagementService(prisma as never, {} as never, {} as never);
     const result = await service.syncCapacityFromMap('org1', 'ev1');

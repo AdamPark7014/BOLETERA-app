@@ -86,8 +86,8 @@ function plainMessage(check: PublishCheck): string {
 function numerosDelCupo(check: PublishCheck): { actual: string | null; nuevo: string | null } {
   const actual = /cupo declarado \(([\d.,]+)\)/i.exec(check.message)?.[1] ?? null;
   const nuevo =
-    /([\d.,]+)\s*butacas/i.exec(check.action?.label ?? '')?.[1] ??
-    /butacas del mapa \(([\d.,]+)\)/i.exec(check.message)?.[1] ??
+    /([\d.,]+)\s*(?:butacas|lugares)/i.exec(check.action?.label ?? '')?.[1] ??
+    /(?:butacas|lugares) del mapa \(([\d.,]+)\)/i.exec(check.message)?.[1] ??
     null;
   return { actual, nuevo };
 }
@@ -321,8 +321,8 @@ export function PublicarPanel({
           titulo="¿Igualar el cupo al mapa?"
           descripcion={
             igualar.actual && igualar.nuevo
-              ? `El cupo del evento cambia de ${igualar.actual} a ${igualar.nuevo} boletos, que son las butacas del mapa.`
-              : 'El cupo del evento pasa a ser el número de butacas del mapa.'
+              ? `El cupo del evento cambia de ${igualar.actual} a ${igualar.nuevo} boletos, que son los lugares del mapa.`
+              : 'El cupo del evento pasa a ser el número de lugares del mapa.'
           }
           onCerrar={() => setIgualar(null)}
           pie={

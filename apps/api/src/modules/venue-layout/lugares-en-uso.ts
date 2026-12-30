@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { HoldStatus, Prisma, TicketStatus } from '@prisma/client';
+import { generateTicketCode } from '@boletera/crypto';
 import { apartadosPagando, bloquearApartados } from '../../common/seat-paying';
 
 /**
@@ -382,4 +383,39 @@ export async function ajustarCupoDePie(
     });
   }
   return { sacados: faltan, devueltos: 0 };
+}
+
+/** Boletos por inserción: cada uno lleva varios parámetros y Postgres admite 32,767. */
+const POR_INSERCION = 2_000;
+
+/**
+ * Genera los boletos generales que le faltan a una zona de pie para llegar a su cupo, así como publicar crea uno por
+ * butaca. Sin esto un evento nuevo salía a la venta con la pista en 0. Llamar después de `ajustarCupoDePie`, que deja la
+ * oferta con candado (dos publicaciones a la vez no generan de más) y devuelve a la venta lo que ya cabe.
+ */
+export async function completarCupoDePie(
+  tx: Prisma.TransactionClient,
+  offer: OfertaDePie,
+  cupo: number
+): Promise<number> {
+  const vivos = await tx.ticket.count({
+    where: {
+      offerId: offer.id,
+      seatId: null,
+      status: { notIn: [TicketStatus.REFUNDED, TicketStatus.EXPIRED] },
+    },
+  });
+  const faltan = Math.max(0, cupo - vivos);
+  for (let hechos = 0; hechos < faltan; hechos += POR_INSERCION) {
+    await tx.ticket.createMany({
+      data: Array.from({ length: Math.min(POR_INSERCION, faltan - hechos) }, () => ({
+        code: generateTicketCode(),
+        eventId: offer.eventId,
+        offerId: offer.id,
+        status: TicketStatus.AVAILABLE,
+        section: offer.name,
+      })),
+    });
+  }
+  return faltan;
 }

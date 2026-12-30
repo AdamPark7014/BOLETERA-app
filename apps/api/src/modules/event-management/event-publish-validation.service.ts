@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { validateBanorteProductionConfig } from '@boletera/payments';
 import { normalizeSeatMap, resolveGeometry, validateGeometry } from '@boletera/venue-engine';
+import { standingCapacity } from '../../common/aforo-del-plano';
 import { ofertasPorNombre } from '../../common/precios-del-plano';
 import { PrismaService } from '../prisma/prisma.service';
 import { VenueLayoutService } from '../venue-layout/venue-layout.service';
@@ -42,6 +43,8 @@ export class EventPublishValidationService {
     let mapSummary: {
       sectionCount: number;
       seatCount: number;
+      dePie: number;
+      sinCupo: string[];
       geometryErrors: number;
       geometryWarnings: number;
       layoutPublishStatus: string | null;
@@ -62,6 +65,7 @@ export class EventPublishValidationService {
         // capacity_mismatch se reporta en el check `capacity`, no como error de mapa.
         const otherIssues = geometry.issues.filter((i) => i.code !== 'capacity_mismatch');
         const seatCount = normalized.sections.reduce((n, s) => n + s.seats.length, 0);
+        const zonasDePie = normalized.sections.filter((s) => !s.seats.length);
         const conPrecio = new Set(event.offers.map((o) => o.zone));
         const porNombre = ofertasPorNombre(
           normalized.sections,
@@ -73,6 +77,11 @@ export class EventPublishValidationService {
         mapSummary = {
           sectionCount: normalized.sections.length,
           seatCount,
+          dePie: zonasDePie.reduce((n, s) => n + (standingCapacity(s.capacity) ?? 0), 0),
+          // Publicado ya, lo dice el inventario; aquí solo se frena lo que todavía no sale a la venta.
+          sinCupo: event.publishedAt
+            ? []
+            : zonasDePie.filter((s) => !standingCapacity(s.capacity)).map((s) => s.name),
           geometryErrors: otherIssues.filter((i) => i.severity === 'error').length,
           geometryWarnings: otherIssues.filter((i) => i.severity === 'warning').length,
           layoutPublishStatus: layoutPayload.layout.publishStatus ?? null,
@@ -108,12 +117,14 @@ export class EventPublishValidationService {
       }
     }
 
-    const seatCount = mapSummary?.seatCount ?? 0;
+    const dePie = mapSummary?.dePie ?? 0;
+    const seatCount = (mapSummary?.seatCount ?? 0) + dePie;
     const capacityMatch =
       seatCount > 0
         ? {
             declared: event.totalCapacity,
             mapSeats: seatCount,
+            dePie,
             matches: event.totalCapacity === seatCount,
             hasExplanation: hasCapacityExplanation(metadata),
           }

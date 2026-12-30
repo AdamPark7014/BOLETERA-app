@@ -23,6 +23,7 @@ import {
   type ScheduleOccurrence,
 } from '@boletera/shared';
 import { AuditService } from '../../common/audit.service';
+import { aforoTotal, zonasConAforo } from '../../common/aforo-del-plano';
 import { isListedEvent, isUnlistedEvent } from '../../common/event-visibility';
 import {
   EVENT_DATE_MARKS,
@@ -350,7 +351,7 @@ export class EventDatesService {
     };
   }
 
-  /** Recintos de la organización con su zona horaria y las butacas de su plano activo. */
+  /** Recintos de la organización con su zona horaria y los lugares de su plano vigente (butacas y de pie). */
   private async venueMap(orgId: string, ids: (string | undefined)[]) {
     const unique = [...new Set(ids.filter((id): id is string => typeof id === 'string' && !!id))];
     const rows = await this.prisma.venue.findMany({
@@ -359,9 +360,7 @@ export class EventDatesService {
     });
     const map = new Map<string, { id: string; name: string; timezone: string; seats: number }>();
     for (const row of rows) {
-      const seats = await this.prisma.seat.count({
-        where: { section: { layout: { venueId: row.id, isActive: true } } },
-      });
+      const seats = aforoTotal(await zonasConAforo(this.prisma, { venueId: row.id }));
       map.set(row.id, {
         id: row.id,
         name: row.name,

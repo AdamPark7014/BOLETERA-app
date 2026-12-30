@@ -32,12 +32,14 @@ import { ChannelManagementService } from '../channel-management/channel-manageme
 import { AuditService } from '../../common/audit.service';
 import { syncEventPriceRange } from '../../common/event-price-range';
 import { ofertasPorNombre, precioDeSeccionNueva } from '../../common/precios-del-plano';
+import { cuposGuardados, standingCapacity } from '../../common/aforo-del-plano';
 import { buildEgressPdfBuffer, egressPdfFilename } from './egress-pdf';
 import { egressOverviewCsv, egressReportCsv } from './egress-csv';
 import {
   SOBRA_CUPO,
   SOBRA_POR_CUPO,
   ajustarCupoDePie,
+  completarCupoDePie,
   cupoSacaDeLaVenta,
   type ZonaSobrante,
   generalesEnUso,
@@ -53,22 +55,6 @@ import {
 } from './lugares-en-uso';
 import { VenueAiInterpreter, type PlanImage, type VenueBrief } from './venue-ai';
 import { planMapEdit, sanitizeTurns, sanitizeZones } from './map-edit.claude';
-
-/**
- * Aforo de una zona de pie (sin butacas dibujadas): entero mayor que 0, o `undefined`. Una zona con butacas no lleva este dato:
- * manda el número de butacas. Aceptar solo lo que se puede vender evita que un 0 o un texto raro se cuele al plano.
- */
-export function standingCapacity(value: unknown): number | undefined {
-  const n =
-    typeof value === 'number'
-      ? value
-      : typeof value === 'string' && value.trim() !== ''
-        ? Number(value)
-        : NaN;
-  if (!Number.isFinite(n)) return undefined;
-  const whole = Math.floor(n);
-  return whole > 0 ? whole : undefined;
-}
 
 /** Lo que la zona no ha vendido. Apartar y bloquear no descuentan el disponible; cobrar sí. */
 const SIN_VENDER: TicketStatus[] = [
@@ -87,21 +73,6 @@ type CupoMovido = {
   sacados: number;
   devueltos: number;
 };
-
-/** Cupo escrito de cada zona de pie: el de su fila o, en planos viejos, el del mapa guardado. */
-function cuposGuardados(
-  sections: Array<{ id: string; slug: string; metadata: unknown }>,
-  mapa: SeatMapData | null
-) {
-  const cupos = new Map<string, number>();
-  for (const s of sections) {
-    const fila = (s.metadata as { capacity?: unknown } | null)?.capacity;
-    const guardada = mapa?.sections?.find((x) => x.id === s.id || (!!x.slug && x.slug === s.slug));
-    const cupo = standingCapacity(fila) ?? standingCapacity(guardada?.capacity);
-    if (cupo != null) cupos.set(s.slug, cupo);
-  }
-  return cupos;
-}
 
 /** Fila y número como quedan impresos en el boleto. */
 function lugarImpreso(seat: { label: string; row?: { label: string } | null }) {
@@ -1596,8 +1567,10 @@ export class VenueLayoutService {
       });
     }
 
-    const totalSeats = snapshotData.sections.reduce((n, s) => n + s.seats.length, 0);
-    if (totalSeats === 0) throw new BadRequestException('No hay asientos en el mapa');
+    const butacasDelPlano = snapshotData.sections.reduce((n, s) => n + s.seats.length, 0);
+    if (!butacasDelPlano && !snapshotData.sections.some((s) => standingCapacity(s.capacity))) {
+      throw new BadRequestException('El mapa no tiene butacas ni zonas de pie con cupo.');
+    }
 
     const result = await this.prisma.$transaction(async (tx) => {
       const vigente = await this.bloqueaPlano(tx, layout.id, 'publicar');
@@ -1633,8 +1606,8 @@ export class VenueLayoutService {
         )
       );
 
-      // Solo lo libre se vuelve a generar; de lo libre, los generales de una zona de pie que sigue se quedan (publicar no
-      // los vuelve a crear). Primero se borra y DESPUÉS se mira qué quedó: un apartado que entra a la vez espera aquí o
+      // Solo lo libre se vuelve a generar; de lo libre, los generales de una zona de pie que sigue se quedan (publicar
+      // solo crea los que falten para su cupo). Primero se borra y DESPUÉS se mira qué quedó: un apartado que entra a la vez espera aquí o
       // sobrevive al borrado.
       // Lo que sobraba por cupo en una zona que deja de ser de pie vuelve a ser libre, y se va con ella.
       const sobrantesIdos = {
@@ -1861,11 +1834,10 @@ export class VenueLayoutService {
         }
       }
 
-      // `totalQuantity` es el aforo físico de la zona (en una de pie, los generales que ya tiene: publicar no los
-      // genera). Disponible, como en el resto del sistema: apartar y bloquear no descuentan; cobrar sí. Se cuenta al
+      // `totalQuantity` es el aforo físico de la zona (en una de pie, sus generales). Disponible, como en el resto del sistema: apartar y bloquear no descuentan; cobrar sí. Se cuenta al
       // final, cuando lo bloqueado ya está en su zona.
       for (const { offerId, butacas, slug } of porContar) {
-        // Zona de pie: lo que no cabe en su cupo no está a la venta.
+        // Zona de pie: lo que no cabe en su cupo no está a la venta, y lo que falta para llenarlo se genera.
         const cupo = cupoDelPlano.get(slug);
         if (!butacas && cupo != null) {
           const oferta = await tx.offer.findUniqueOrThrow({
@@ -1881,6 +1853,7 @@ export class VenueLayoutService {
             cupo,
             ...movido,
           });
+          await completarCupoDePie(tx, oferta, cupo);
         }
         const fuera = await tx.inventoryBlock.count({
           where: { category: SOBRA_CUPO, releasedAt: null, ticket: { offerId } },
@@ -1932,6 +1905,8 @@ export class VenueLayoutService {
         });
       }
 
+      const totalSeats =
+        butacasDelPlano + dePie.reduce((n, slug) => n + (cupoDelPlano.get(slug) ?? 0), 0);
       await syncEventPriceRange(tx, eventId);
       const updatedEvent = await tx.event.update({
         where: { id: eventId },

@@ -39,6 +39,10 @@ type BuildValidationInput = {
   map: {
     sectionCount: number;
     seatCount: number;
+    /** Lugares de las zonas de pie (su cupo). */
+    dePie?: number;
+    /** Zonas de pie sin cupo escrito: publicadas así no tendrían nada que vender. */
+    sinCupo?: string[];
     geometryErrors: number;
     geometryWarnings: number;
     layoutPublishStatus: string | null;
@@ -73,6 +77,7 @@ type BuildValidationInput = {
   inventory: {
     published: boolean;
     ticketCount: number;
+    /** Butacas más lugares de pie: un boleto por cada uno. */
     layoutSeatCount: number;
     totalCapacity: number;
   };
@@ -84,12 +89,13 @@ type BuildValidationInput = {
     message?: string;
   };
   /**
-   * Cupo declarado vs butacas del mapa. `null` si aún no hay mapa con asientos
+   * Cupo declarado vs lugares del mapa (butacas y de pie). `null` si aún no hay mapa con asientos
    * (entonces el check de inventario/mapa ya cubre el hueco).
    */
   capacityMatch: {
     declared: number;
     mapSeats: number;
+    dePie?: number;
     matches: boolean;
     hasExplanation: boolean;
   } | null;
@@ -108,6 +114,14 @@ function item(
 
 const cuenta = (n: number, uno: string, varios: string) =>
   `${n.toLocaleString('es-MX')} ${n === 1 ? uno : varios}`;
+/** «154 asientos», «40 lugares de pie» o «154 asientos y 40 lugares de pie». */
+const lugaresDelMapa = (map: { seatCount: number; dePie?: number }) =>
+  [
+    map.seatCount || !map.dePie ? cuenta(map.seatCount, 'asiento', 'asientos') : '',
+    map.dePie ? cuenta(map.dePie, 'lugar de pie', 'lugares de pie') : '',
+  ]
+    .filter(Boolean)
+    .join(' y ');
 const pesos = (n: number) => `$${n.toLocaleString('es-MX')}`;
 
 function readChannelConfig(metadata: Record<string, unknown> | null): ChannelConfigDto | null {
@@ -149,7 +163,21 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'Dibuja y guarda el mapa en el editor de mapa antes de publicar.'
       )
     );
-  } else if (input.map.seatCount === 0) {
+  } else if (input.map.sinCupo?.length) {
+    const faltan = input.map.sinCupo;
+    checks.push(
+      item(
+        'map',
+        'Mapa de asientos',
+        'blocker',
+        `Falta el cupo de ${faltan
+          .slice(0, 4)
+          .map((zona) => `«${zona}»`)
+          .join(', ')}${faltan.length > 4 ? ` y ${faltan.length - 4} más` : ''}.`,
+        'Es una zona de pie sin cupo: escríbelo en el plano del recinto o dibuja sus butacas.'
+      )
+    );
+  } else if (input.map.seatCount + (input.map.dePie ?? 0) === 0) {
     checks.push(
       item(
         'map',
@@ -177,7 +205,7 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'map',
         'Mapa de asientos',
         'warning',
-        `${input.map.seatCount.toLocaleString('es-MX')} asientos · ${
+        `${lugaresDelMapa(input.map)} · ${
           input.map.geometryWarnings === 1 ? '1 aviso' : `${input.map.geometryWarnings} avisos`
         } en el mapa.`,
         input.map.layoutPublishStatus !== 'PUBLISHED'
@@ -191,7 +219,7 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'map',
         'Mapa de asientos',
         'ok',
-        `${cuenta(input.map.sectionCount, 'sección', 'secciones')} · ${cuenta(input.map.seatCount, 'asiento', 'asientos')}.`,
+        `${cuenta(input.map.sectionCount, 'sección', 'secciones')} · ${lugaresDelMapa(input.map)}.`,
         input.map.layoutPublishStatus && input.map.layoutPublishStatus !== 'PUBLISHED'
           ? 'El mapa del recinto todavía no está publicado.'
           : undefined
@@ -421,8 +449,8 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
           'inventory',
           'Inventario',
           'warning',
-          `${input.inventory.ticketCount.toLocaleString('es-MX')} boletos · el mapa tiene ${input.inventory.layoutSeatCount.toLocaleString('es-MX')} asientos.`,
-          'Puede haber butacas sin boleto. Para crearlos, vuelve a publicar.'
+          `${input.inventory.ticketCount.toLocaleString('es-MX')} boletos · el mapa tiene ${input.inventory.layoutSeatCount.toLocaleString('es-MX')} lugares.`,
+          'Puede haber lugares sin boleto. Para crearlos, vuelve a publicar.'
         )
       );
     } else {
@@ -462,6 +490,8 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
     const { declared, mapSeats, matches, hasExplanation } = input.capacityMatch;
     const declaredLabel = declared.toLocaleString('es-MX');
     const seatsLabel = mapSeats.toLocaleString('es-MX');
+    const lugares = input.capacityMatch.dePie ? 'lugares' : 'butacas';
+    const losDelMapa = `${input.capacityMatch.dePie ? 'los' : 'las'} ${lugares} del mapa`;
     if (matches) {
       checks.push(item('capacity', 'Cupo y aforo', 'ok', `Cupo = aforo del mapa (${seatsLabel}).`));
     } else if (hasExplanation) {
@@ -470,12 +500,12 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
           'capacity',
           'Cupo y aforo',
           'warning',
-          `El cupo declarado (${declaredLabel}) no coincide con las butacas del mapa (${seatsLabel}).`,
+          `El cupo declarado (${declaredLabel}) no coincide con ${losDelMapa} (${seatsLabel}).`,
           'Hay una explicación guardada; igual puedes alinear el cupo al mapa.',
           {
             id: 'sync_capacity',
-            label: `Igualar cupo al mapa (${seatsLabel} butacas)`,
-            detail: 'El cupo del evento pasa a ser el número de butacas del mapa.',
+            label: `Igualar cupo al mapa (${seatsLabel} ${lugares})`,
+            detail: `El cupo del evento pasa a ser el número de ${lugares} del mapa.`,
           }
         )
       );
@@ -485,12 +515,12 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
           'capacity',
           'Cupo y aforo',
           'blocker',
-          `El cupo declarado (${declaredLabel}) no coincide con las butacas del mapa (${seatsLabel}).`,
+          `El cupo declarado (${declaredLabel}) no coincide con ${losDelMapa} (${seatsLabel}).`,
           'Iguala el cupo al mapa, o escribe una explicación de al menos 20 caracteres si la diferencia es a propósito.',
           {
             id: 'sync_capacity',
-            label: `Igualar cupo al mapa (${seatsLabel} butacas)`,
-            detail: 'El cupo del evento pasa a ser el número de butacas del mapa.',
+            label: `Igualar cupo al mapa (${seatsLabel} ${lugares})`,
+            detail: `El cupo del evento pasa a ser el número de ${lugares} del mapa.`,
           }
         )
       );

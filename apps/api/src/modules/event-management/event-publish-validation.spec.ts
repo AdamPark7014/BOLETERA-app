@@ -67,6 +67,36 @@ describe('buildEventPublishValidation (micro A)', () => {
     expect(capacity?.message).toMatch(/100/);
   });
 
+  it('cuenta los lugares de pie: ni el cupo ni el mapa los piden como butacas', () => {
+    const mapa = { ...baseInput().map, seatCount: 154, dePie: 40 };
+    const listo = buildEventPublishValidation(baseInput({ map: mapa }));
+    expect(listo.checks.find((c) => c.id === 'map')?.message).toBe(
+      '2 secciones · 154 asientos y 40 lugares de pie.'
+    );
+    const desfase = buildEventPublishValidation(
+      baseInput({
+        map: mapa,
+        capacityMatch: {
+          declared: 154,
+          mapSeats: 194,
+          dePie: 40,
+          matches: false,
+          hasExplanation: false,
+        },
+      })
+    ).checks.find((c) => c.id === 'capacity');
+    expect(desfase?.message).toContain('los lugares del mapa (194)');
+    expect(desfase?.action?.label).toBe('Igualar cupo al mapa (194 lugares)');
+  });
+
+  it('un recinto solo de pie se puede publicar; una zona de pie sin cupo no', () => {
+    const map = { ...baseInput().map, seatCount: 0, dePie: 300 };
+    expect(buildEventPublishValidation(baseInput({ map })).ready).toBe(true);
+    const sinCupo = buildEventPublishValidation(baseInput({ map: { ...map, sinCupo: ['Pista'] } }));
+    expect(sinCupo.ready).toBe(false);
+    expect(sinCupo.checks.find((c) => c.id === 'map')?.message).toBe('Falta el cupo de «Pista».');
+  });
+
   it('con explicación el desfase es aviso, no bloqueo', () => {
     const result = buildEventPublishValidation(
       baseInput({

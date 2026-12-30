@@ -524,7 +524,7 @@ function EditBody() {
       await loadValidation();
       setAviso({
         tono: 'ok',
-        texto: `Cupo igualado al mapa: ${result.totalCapacity.toLocaleString('es-MX')} butacas.`,
+        texto: `Cupo igualado al mapa: ${result.totalCapacity.toLocaleString('es-MX')} lugares.`,
       });
     } catch (cause) {
       setAviso({ tono: 'error', texto: mensajeDe(cause, 'No se pudo igualar el cupo.') });

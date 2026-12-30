@@ -398,6 +398,14 @@ export function countSeats(map: SeatMapData): number {
   return n;
 }
 
+/** Lo que se puede vender: las butacas y, en las zonas de pie, su cupo. */
+export function countPlaces(map: SeatMapData): number {
+  let n = 0;
+  for (const sec of map.sections)
+    n += sec.seats.length || Math.max(0, Math.floor(Number(sec.capacity) || 0));
+  return n;
+}
+
 /**
  * Ejecuta un trabajo por lotes cediendo el hilo entre tandas.
  *

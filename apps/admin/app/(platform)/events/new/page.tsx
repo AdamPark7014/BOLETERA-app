@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { addFieldDays, fieldToInstant, fieldToIso, resolveVenueZone } from '@boletera/shared';
 import { useRouter } from 'next/navigation';
 import { V4Button, V4Icon, V4Segmented, V4Skeleton, formatTicketAmount } from '@boletera/ui';
-import { countSeats } from '@boletera/venue-engine';
+import { countPlaces } from '@boletera/venue-engine';
 import { ApiError } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import {
@@ -173,7 +173,7 @@ function CreateBody() {
     getVenueLayout(token, form.venueId)
       .then((data) => {
         if (!alive) return;
-        const seats = data.layout?.mapData ? countSeats(data.layout.mapData) : 0;
+        const seats = data.layout?.mapData ? countPlaces(data.layout.mapData) : 0;
         const zonas = (data.layout?.mapData?.sections ?? []).map((seccion) => ({
           id: seccion.slug,
           name: seccion.name,
@@ -243,7 +243,7 @@ function CreateBody() {
     : map.status === 'missing'
       ? 'El recinto no tiene mapa.'
       : map.status === 'empty'
-        ? 'El mapa del recinto no tiene butacas.'
+        ? 'El mapa del recinto no tiene lugares.'
         : undefined;
   const capacityError =
     form.capacity === '' || !Number.isFinite(capacity) || capacity <= 0
@@ -253,7 +253,7 @@ function CreateBody() {
           ? 'El cupo tiene que ser mayor que cero.'
           : undefined
       : map.status === 'ok' && capacity > map.seats
-        ? `El cupo supera las butacas del mapa (${map.seats.toLocaleString('es-MX')}).`
+        ? `El cupo supera los lugares del mapa (${map.seats.toLocaleString('es-MX')}).`
         : undefined;
   const priceError =
     form.basePrice === '' || !Number.isFinite(price) || price <= 0
@@ -580,7 +580,7 @@ function CreateBody() {
                   {map.status === 'loading'
                     ? 'Leyendo el plano del recinto.'
                     : form.venueId
-                      ? 'Este recinto no tiene un plano con butacas. Complétalo en Recintos.'
+                      ? 'Este recinto no tiene un plano con lugares. Complétalo en Recintos.'
                       : 'Elige el recinto y aquí salen sus zonas.'}
                 </p>
               )}

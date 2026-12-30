@@ -1,5 +1,6 @@
 import type { SeatMapData } from '@boletera/shared';
-import { VenueLayoutService, standingCapacity } from './venue-layout.service';
+import { standingCapacity } from '../../common/aforo-del-plano';
+import { VenueLayoutService } from './venue-layout.service';
 
 /**
  * Plano guardado de ida y vuelta (21-12-2026): el aforo de una zona de pie («Pista general») se guardaba en el `mapData` que

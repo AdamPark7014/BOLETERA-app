@@ -84,7 +84,7 @@ function setup(row = dateRow()) {
         )
       ),
     },
-    seat: { count: jest.fn().mockResolvedValue(0) },
+    venueLayout: { findFirst: jest.fn().mockResolvedValue(null) },
     ticket: { count: jest.fn().mockResolvedValue(0) },
     $transaction: jest.fn((fn: (db: typeof tx) => unknown) => fn(tx)),
   };

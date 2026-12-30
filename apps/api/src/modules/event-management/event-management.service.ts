@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { SOLD_ORDERS } from '../../common/sales';
+import { aforoTotal, zonasConAforo } from '../../common/aforo-del-plano';
 import { TOPE_APARTADO_MS } from '../../common/hold-payment-window';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -202,7 +203,7 @@ export class EventManagementService {
           timezone,
           status: EventStatus.DRAFT,
           image: data.imageUrl,
-          totalCapacity: zonas?.reduce((n, z) => n + z.butacas, 0) ?? data.capacity,
+          totalCapacity: zonas ? aforoTotal(zonas) : data.capacity,
           currency: 'MXN',
           minPrice: price,
           maxPrice: new Decimal(Math.max(...precios)),
@@ -220,11 +221,11 @@ export class EventManagementService {
           data: zonas.map((z) => ({
             eventId: created.id,
             name: z.name,
-            zone: z.zone,
+            zone: z.slug,
             basePrice: new Decimal(z.basePrice),
             currency: 'MXN',
-            totalQuantity: z.butacas,
-            remainingQuantity: z.butacas,
+            totalQuantity: z.lugares,
+            remainingQuantity: z.lugares,
             startDate: startsAt,
             endDate: endsAt ?? startsAt,
           })),
@@ -262,31 +263,27 @@ export class EventManagementService {
     venueId: string,
     precios: Array<{ zone: string; basePrice: number }>
   ) {
-    const plano = await this.prisma.venueLayout.findFirst({
-      where: { venueId, isActive: true, venue: { organizationId: orgId } },
-      orderBy: { updatedAt: 'desc' },
-      select: {
-        sections: {
-          orderBy: { sortOrder: 'asc' },
-          select: { slug: true, name: true, _count: { select: { seats: true } } },
-        },
-      },
-    });
-    if (!plano?.sections.length) throw new BadRequestException('El recinto no tiene plano.');
+    const plano = await zonasConAforo(this.prisma, { venueId, organizationId: orgId });
+    if (!plano.length) throw new BadRequestException('El recinto no tiene plano.');
     if (!Array.isArray(precios)) throw new BadRequestException('Escribe el precio de cada zona.');
     const escrito = new Map(precios.map((p) => [p?.zone, Number(p?.basePrice)]));
-    const sobra = [...escrito.keys()].find((z) => !plano.sections.some((s) => s.slug === z));
+    const sobra = [...escrito.keys()].find((z) => !plano.some((s) => s.slug === z));
     if (sobra !== undefined) {
       throw new BadRequestException(
         'El plano del recinto cambió. Vuelve a elegir el recinto y revisa los precios.'
       );
     }
-    return plano.sections.map((s) => {
+    return plano.map((s) => {
       const basePrice = escrito.get(s.slug) ?? 0;
       if (!Number.isFinite(basePrice) || basePrice <= 0) {
         throw new BadRequestException(`Falta el precio de «${s.name}».`);
       }
-      return { zone: s.slug, name: s.name, basePrice, butacas: s._count.seats };
+      if (!s.lugares) {
+        throw new BadRequestException(
+          `«${s.name}» no tiene butacas ni cupo de pie. Escríbelo en el plano del recinto.`
+        );
+      }
+      return { ...s, basePrice };
     });
   }
 
@@ -1645,7 +1642,7 @@ export class EventManagementService {
     return created;
   }
 
-  /** Iguala totalCapacity a las butacas del mapa activo del recinto. */
+  /** Iguala totalCapacity a los lugares del plano vigente: butacas más el cupo de las zonas de pie. */
   async syncCapacityFromMap(orgId: string, eventId: string) {
     if (!orgId) throw new BadRequestException('Tu usuario no tiene organización');
     const event = await this.prisma.event.findFirst({
@@ -1654,14 +1651,10 @@ export class EventManagementService {
     });
     if (!event) throw new NotFoundException('Evento no encontrado');
 
-    const mapSeats = await this.prisma.seat.count({
-      where: {
-        section: { layout: { venueId: event.venueId, isActive: true } },
-      },
-    });
+    const mapSeats = aforoTotal(await zonasConAforo(this.prisma, { venueId: event.venueId }));
     if (mapSeats <= 0) {
       throw new BadRequestException(
-        'El recinto no tiene butacas en el mapa activo. Completa el plano antes de igualar el cupo.'
+        'El recinto no tiene lugares en el mapa activo. Completa el plano antes de igualar el cupo.'
       );
     }
 
