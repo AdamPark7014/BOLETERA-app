@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 22:33 UTC · claude-code (hilo de diseño) · Compra, orden y cuenta corregidas con la medición en oscuro
+
+- **De dónde sale:** la medición y la revisión a ojo de `3f66f4e2` (hilo de recintos, informe `2026-12-30_1524`).
+- **`942a0103`:** la foto del evento en «Mis boletos» se quedaba sin cargar si la lista cambiaba a media petición; ahora se vuelve a pedir y la prueba lo exige.
+- **`c18b7982`:** `PasosCompra` (los mismos tres pasos en carrito, pago, orden y transferencia); cabecera de la orden baja; en teléfono y tableta, evento y asientos antes de pagar; PDF, reenviar y calendario una sola vez, en «Acciones»; «Confirma tu correo» debajo de «Ver QR»; títulos de membresías, abonos y reventa al tamaño común en teléfono; renglones legales de unos 72 caracteres; aviso legal plegable; botón dorado con respuesta al mouse.
+- **`320528c2`:** en el boleto el QR va primero y el lugar debajo; zona junto a los asientos en el pago; ficha de Entrar en teléfono.
+- **Verificado:** `942a0103` y `c18b7982` con CI y fotos en verde; Táctil completa en verde en `c18b7982`. `320528c2` corre en GitHub.
+- **Referencias:** ninguna aplica. **Paridad:** Web hecho; API no aplica; Android e iOS no aplica (acomodo de la web).
+- **Falta:** otra medición; dos dorados (portada y evento más intenso que el resto), último renglón de la cartelera y «200 libres» sobre una sala dibujada llena. Fondo oscuro sin visto bueno de Adam. Nada publicado.
+
 ## 2026-12-30 (tarde, México) · Medición de la tienda oscura con siete páginas más: todavía no es 10
 
 - Se midió main `3f66f4e2` en 11 tamaños, sin publicar. `b6975062` suma a la copia: recuperar contraseña, membresías, abonos, reventa, calendario, términos y privacidad.
