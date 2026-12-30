@@ -743,6 +743,7 @@ function Visor() {
         reducedMotion={e.movimientoReducido ?? undefined}
         stage={venue?.stage}
         aireLibre={venue?.openAir}
+        aspecto={venue?.look}
         aisles={venue?.aisles}
         obstacles={venue?.obstacles}
         stairs={venue?.stairs}

@@ -40,6 +40,26 @@ export interface SeatMapVenueMeta {
   egressPolicy?: SeatMapEgressPolicy;
   /** Recinto a cielo abierto: el 3D va sin muros ni techo. */
   openAir?: boolean;
+  /** Cómo es por dentro el recinto real. Sin esto, el 3D usa la sala oscura de siempre. */
+  look?: SeatMapLook;
+}
+
+/** Aspecto del recinto real, sacado de fotos. Los colores van en `#rrggbb`; lo que falte queda como en la sala de siempre. */
+export interface SeatMapLook {
+  /** Tapizado de las butacas (o color de las sillas). */
+  seat?: string;
+  /** Muros de la sala. Con él, el escenario lleva su boca de escena. */
+  wall?: string;
+  /** Paneles intercalados en el muro. */
+  accent?: string;
+  ceiling?: string;
+  floor?: string;
+  /** Telón del escenario. */
+  curtain?: string;
+  /** Lona de medio punto sobre el público (con `openAir`). */
+  tent?: string;
+  /** Muro con arcos y teja sobre la última fila (plaza de toros). */
+  arcade?: string;
 }
 
 /** Soft CAD constraints persisted with the map */

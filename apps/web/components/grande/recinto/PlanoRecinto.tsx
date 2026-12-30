@@ -193,6 +193,7 @@ export function PlanoRecinto({
               zonasDeColor
               pantalla={pantalla}
               aireLibre={sede?.openAir || esAireLibre(nombre)}
+              aspecto={sede?.look}
               ligero={esTelefonoTactil()}
               height={esTelefonoTactil() ? 320 : 520}
               seats={plano.asientos}

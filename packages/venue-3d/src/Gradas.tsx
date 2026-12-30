@@ -8,6 +8,10 @@ import { conResplandor } from './materiales';
 
 function aGeometria(m: Malla): THREE.BufferGeometry | null {
   if (m.idx.length === 0) return null;
+  // Una cara sin área deja su normal en cero; al normalizarla da un valor inválido y el resplandor lo extiende como un cuadro negro que
+  // tapa medio recinto (pasaba en el Estadio Tlahuicole).
+  for (let i = 0; i < m.nor.length; i += 3)
+    if (m.nor[i] === 0 && m.nor[i + 1] === 0 && m.nor[i + 2] === 0) m.nor[i + 1] = 1;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m.pos), 3));
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(m.nor), 3));

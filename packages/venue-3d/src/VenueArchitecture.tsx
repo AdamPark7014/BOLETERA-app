@@ -9,6 +9,7 @@ import type { LaidOutSeat } from './bowlLayout';
 import type { RenderQuality } from './quality';
 import { conResplandor, maderaListones } from './materiales';
 import { Rotulo } from './Rotulo';
+import { TABLERO_M, texturaMuro, type AspectoRecinto } from './aspectoSala';
 
 export type VenueBounds = {
   cx: number;
@@ -163,6 +164,31 @@ function ribbonTexture(): THREE.CanvasTexture | null {
   return _ribbonTex;
 }
 
+/** Quita del muro lo que queda detrás de un plano vertical. Va después de `conResplandor` (usa su posición de mundo, `vWP`). */
+function cortarDetras<T extends THREE.Material>(
+  mat: T,
+  corte: { x: number; z: number; giro: number } | null
+): T {
+  if (!corte) return mat;
+  const previo = mat.onBeforeCompile;
+  const nx = Math.sin(corte.giro);
+  const nz = Math.cos(corte.giro);
+  const plano = { value: new THREE.Vector3(nx, nz, nx * corte.x + nz * corte.z) };
+  mat.onBeforeCompile = (shader, renderer) => {
+    previo.call(mat, shader, renderer);
+    shader.uniforms.uCorte = plano;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uCorte;')
+      .replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\nif (dot(vWP.xz, uCorte.xy) < uCorte.z) discard;'
+      );
+  };
+  const llave = mat.customProgramCacheKey.bind(mat);
+  mat.customProgramCacheKey = () => llave() + '-corte';
+  return mat;
+}
+
 const _d = new THREE.Object3D();
 
 /** Estructura de techo (armaduras) y luminarias: solo se ve desde dentro del recinto. */
@@ -171,7 +197,10 @@ function RoofRig({
   roofY,
   realista = false,
   metro = 1,
+  color,
 }: {
+  /** Color del techo del recinto real. */
+  color?: string;
   b: VenueBounds;
   roofY: number;
   realista?: boolean;
@@ -225,7 +254,7 @@ function RoofRig({
     if (!realista || !m) return;
     const n = plafones.length;
     const negro = new THREE.Color('#050506');
-    const calido = new THREE.Color('#c98f55');
+    const calido = new THREE.Color(color ? '#f6ead6' : '#c98f55');
     plafones.forEach((p, i) => {
       [
         [i, 0.78, 0.5, 0.015, negro],
@@ -241,17 +270,23 @@ function RoofRig({
     });
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
-  }, [plafones, roofY, metro, realista]);
+  }, [plafones, roofY, metro, realista, color]);
 
   const techoReal = useMemo(
     () =>
       realista
         ? conResplandor(
-            new THREE.MeshStandardMaterial({ color: '#150f0b', roughness: 0.92, metalness: 0 }),
+            new THREE.MeshStandardMaterial({
+              color: color ?? '#150f0b',
+              emissive: color ?? '#000000',
+              emissiveIntensity: color ? 0.14 : 0,
+              roughness: 0.92,
+              metalness: 0,
+            }),
             { resplandor: 1.8 }
           )
         : null,
-    [realista]
+    [realista, color]
   );
   useLayoutEffect(() => {
     const m = truss.current;
@@ -365,7 +400,13 @@ export function VenueArchitecture({
   metro = 1,
   arena = false,
   aireLibre = false,
+  aspecto,
+  corte = null,
 }: {
+  /** El muro no se dibuja detrás de este plano (la boca de escena): si no, cruzaba el fondo del escenario. */
+  corte?: { x: number; z: number; giro: number } | null;
+  /** Colores del recinto real (solo con el dibujo realista). */
+  aspecto?: AspectoRecinto;
   realista?: boolean;
   /** Arena: sin las líneas de luz cálida onduladas del muro (son de una sala con escenario al frente). */
   arena?: boolean;
@@ -405,7 +446,10 @@ export function VenueArchitecture({
         ? conResplandor(
             new THREE.MeshStandardMaterial({
               // Piso negro: la sala está a oscuras y casi toda la luz sale del escenario.
-              color: new THREE.Color(aireLibre ? '#1d2230' : '#06070a'),
+              color: aspecto?.floor
+                ? // Más oscuro que en la foto: es lo más claro bajo la luz de la sala y deslumbraba.
+                  new THREE.Color(aspecto.floor).multiplyScalar(0.42)
+                : new THREE.Color(aireLibre ? '#1d2230' : '#06070a'),
               roughness: 0.46,
               metalness: 0.1,
               transparent: true,
@@ -414,29 +458,67 @@ export function VenueArchitecture({
             { ruido: 0.08, ruidoEscala: 0.9, resplandor: 0.9 }
           )
         : null,
-    [realista, floorColor, floorFade, aireLibre]
+    [realista, floorColor, floorFade, aireLibre, aspecto?.floor]
+  );
+  // Sin el dibujo realista el piso real va a media luz, para que las butacas de color sigan siendo lo que resalta.
+  const pisoLigero = useMemo(
+    () =>
+      aspecto?.floor ? new THREE.Color(aspecto.floor).multiplyScalar(0.5) : (floorColor ?? '#000'),
+    [aspecto?.floor, floorColor]
   );
   const madera = useMemo(() => {
+    if (aspecto?.wall) {
+      const p = texturaMuro(aspecto.wall, aspecto.accent);
+      const vuelta = (Math.PI * (b.rx + b.rz)) / metro;
+      if (p) p.repeat.set(Math.max(4, Math.round(vuelta / TABLERO_M)), wallH / metro / TABLERO_M);
+      return p;
+    }
     if (!realista) return null;
     const t = maderaListones();
     if (t) t.repeat.set(Math.round((b.rx + b.rz) * 4.5), Math.max(1, Math.round(wallH / 2.4)));
     return t;
-  }, [realista, b, wallH]);
+  }, [realista, b, wallH, metro, aspecto?.wall, aspecto?.accent]);
   const muroReal = useMemo(
     () =>
       realista && wallColor
-        ? conResplandor(
-            new THREE.MeshStandardMaterial({
-              map: madera ?? panel ?? undefined,
-              color: '#ffffff',
-              roughness: 0.62,
-              metalness: 0.02,
-              side: THREE.BackSide,
-            }),
-            { resplandor: 1.4 }
+        ? cortarDetras(
+            conResplandor(
+              new THREE.MeshStandardMaterial({
+                map: madera ?? panel ?? undefined,
+                color: '#ffffff',
+                // Un muro claro se ve claro también con la sala a media luz.
+                emissive: aspecto?.wall ? '#ffffff' : '#000000',
+                emissiveMap: aspecto?.wall ? (madera ?? undefined) : undefined,
+                emissiveIntensity: aspecto?.wall ? 0.22 : 0,
+                roughness: 0.62,
+                metalness: 0.02,
+                side: THREE.BackSide,
+              }),
+              { resplandor: 1.4 }
+            ),
+            corte
           )
         : null,
-    [realista, wallColor, panel, madera]
+    [realista, wallColor, panel, madera, aspecto?.wall, corte]
+  );
+  // El dibujo ligero, con los muros de verdad: sin resplandor, pero con el mismo corte para no tapar el escenario.
+  const muroLigero = useMemo(
+    () =>
+      !realista && madera
+        ? cortarDetras(
+            conResplandor(
+              new THREE.MeshStandardMaterial({
+                map: madera,
+                roughness: 0.9,
+                metalness: 0.05,
+                side: THREE.BackSide,
+              }),
+              { resplandor: 0 }
+            ),
+            corte
+          )
+        : null,
+    [realista, madera, corte]
   );
   // Dos líneas de luz cálida que ondulan en el muro (la sala está a oscuras; lo único que no es del escenario).
   const lineasMuro = useMemo(() => {
@@ -544,7 +626,7 @@ export function VenueArchitecture({
             />
           ) : (
             <meshStandardMaterial
-              color={floorColor}
+              color={pisoLigero}
               roughness={0.5}
               metalness={0.2}
               transparent
@@ -558,8 +640,8 @@ export function VenueArchitecture({
       {wallColor ? (
         <mesh position={[b.cx, wallH / 2 - 0.02, b.cz]} scale={[b.rx, 1, b.rz]}>
           <cylinderGeometry args={[1, 1, wallH, 96, 1, true]} />
-          {muroReal ? (
-            <primitive object={muroReal} attach="material" />
+          {(muroReal ?? muroLigero) ? (
+            <primitive object={(muroReal ?? muroLigero)!} attach="material" />
           ) : (
             <meshStandardMaterial
               map={panel ?? undefined}
@@ -579,7 +661,7 @@ export function VenueArchitecture({
       ))}
 
       {/* Cinta LED de la marca sobre la última fila (en el dibujo realista no va: el muro de madera queda limpio). */}
-      {wallColor && !realista ? (
+      {wallColor && !realista && !aspecto?.wall ? (
         <mesh position={[b.cx, ribbonY, b.cz]} scale={[b.rx * 0.992, 1, b.rz * 0.992]}>
           <cylinderGeometry args={[1, 1, ribbonH, 128, 1, true]} />
           <meshStandardMaterial
@@ -638,7 +720,9 @@ export function VenueArchitecture({
         ))}
       </InsideOnly>
 
-      {showRoof ? <RoofRig b={b} roofY={roofY} realista={realista} metro={metro} /> : null}
+      {showRoof ? (
+        <RoofRig b={b} roofY={roofY} realista={realista} metro={metro} color={aspecto?.ceiling} />
+      ) : null}
     </group>
   );
 }

@@ -1,4 +1,5 @@
 # RELEVO
+> **29-12 22:58 México (recintos):** en main, sin publicar: el 3D usa los colores, muros, telón y cielo del recinto real (`venue.look`), también en teléfono. 33 aspectos listos en `recintos-reales-2026-12-28/aspectos.json`, sin cargar: falta el sí de Adam. Detalle en BITACORA.md.
 > **30-12-2026 04:33 UTC (caja):** en main, sin publicar: la puerta de la taquilla web dice puerta y persona por su nombre en «ya entró».
 > **30-12 04:44 UTC · app móvil:** página del recinto con su plano 2D y 3D sin funciones, señal de carga del 3D y aviso de fallas, en Android e iPhone. Sigue: capturas del recinto y de «Crear evento». Al subir a tiendas, declarar datos de fallos.
 > **30-12 04:30 UTC · claude-code (diseño):** en main, sin publicar: puertas por evento, reingreso y entrada en vivo en «Acceso y puertas», y escáner del panel que dice por cuál puerta (`1bd4db3d`, `4ab446d7`, `7a81001f`; sin migraciones; CI y Táctil en verde). Publicar tienda y servidor juntos, con el sí de Adam. Sigue: el resto de los recorridos y los pendientes de la ronda 16.

@@ -29,7 +29,7 @@ import {
 } from './VenueArchitecture';
 import { ConcertStage } from './ConcertStage';
 import { EscenarioSala, pantallaMundo, type PantallaEscenario } from './EscenarioSala';
-import { elencoDeCategoria, tipoDeRecinto } from './elencoCategoria';
+import { elencoDeCategoria, BUTACAS_ARENA, tipoDeRecinto } from './elencoCategoria';
 import { SportsCourt } from './SportsCourt';
 import { PistaTierra } from './PistaTierra';
 import { Exterior, Ruedo } from './Exterior';
@@ -78,6 +78,9 @@ import {
   type SectionPlate,
 } from './bowlLayout';
 import { anclasDePistas } from './anclasPista';
+import { anchoHastaMuro, escenarioRodeado, type AspectoRecinto } from './aspectoSala';
+import { BOCA_FONDO } from './BocaEscena';
+import { Arqueria, Lona } from './Cubiertas';
 import {
   alturasDeNiveles,
   calculateSightlines,
@@ -312,8 +315,10 @@ export interface Venue3DViewerProps {
    * Desde un asiento la sala conserva su tapiz. Sin ella, el tapiz de siempre.
    */
   zonasDeColor?: boolean;
-  /** Solo con el dibujo realista: recinto a cielo abierto (estadio, explanada, plaza): sin muros ni techo, con el cielo del atardecer. */
+  /** Recinto a cielo abierto (estadio, explanada, plaza): sin muros ni techo, con el cielo del atardecer. */
   aireLibre?: boolean;
+  /** Colores y cubierta del recinto real (`venue.look` del plano). Sin él, la sala oscura de siempre. */
+  aspecto?: AspectoRecinto;
   /** Avisa una vez, cuando la escena ya pintó sus primeros cuadros: quien lo use puede tapar la espera y quitarla. */
   onListo?: () => void;
 }
@@ -883,7 +888,14 @@ function overviewFrame(
   const side = stageZ - audienceZ > b.rz * 0.25 ? -1 : 1;
   // Sala con el escenario en un extremo (auditorio, teatro): dentro de la sala, sobre el público, mirando al escenario.
   if (realista && sala && Math.abs(stageZ - audienceZ) > b.rz * 0.25)
-    return salaFrame(b, aspect, stageZ, -side, sala);
+    return salaFrame(
+      b,
+      aspect,
+      stageZ,
+      -side,
+      sala,
+      seats.map((s) => Math.abs(s.pz - stageZ))
+    );
   if (phone && aspect < 0.9)
     return {
       ...phoneOverviewFrame(b, aspect, side, realista, cima, arena),
@@ -988,7 +1000,9 @@ function salaFrame(
   aspect: number,
   stageZ: number,
   sd: number,
-  sala: { w: number; d: number; y: number; h: number; metro: number; alto?: number }
+  sala: { w: number; d: number; y: number; h: number; metro: number; alto?: number },
+  /** Qué tan lejos del escenario queda cada butaca. */
+  lejos: number[]
 ) {
   const m = sala.metro;
   const techo = techoRealista(b, m);
@@ -998,6 +1012,12 @@ function salaFrame(
   // pasar del borde que los controles permiten) hasta unos 8 m de distancia.
   const faltan = 8 * m - Math.abs(ojoZ - stageZ);
   if (faltan > 0) ojoZ -= sd * Math.min(faltan, b.rz * 0.58);
+  // Si casi todo el público queda detrás de la cámara, se abría viendo un escenario sin una sola butaca: se retrocede hasta la última fila.
+  const ojoLejos = Math.abs(ojoZ - stageZ);
+  if (lejos.filter((l) => l < ojoLejos - 2 * m).length < lejos.length * 0.3)
+    ojoZ =
+      b.cz -
+      sd * Math.min(b.rz * 0.86, lejos.reduce((x, l) => Math.max(x, l), 0) + sd * (b.cz - stageZ));
   const d = Math.max(8 * m, Math.abs(ojoZ - stageZ));
   const ancho = sala.w * 1.15;
   const hfov = 2 * Math.atan(ancho / 2 / d);
@@ -1480,6 +1500,7 @@ function Scene({
   etiquetasSobreButacas = false,
   capaDirecta = false,
   aireLibre = false,
+  aspecto,
   pisoDeZona = false,
 }: {
   etiquetasSobreButacas?: boolean;
@@ -1487,6 +1508,8 @@ function Scene({
   capaDirecta?: boolean;
   /** Recinto a cielo abierto (ver `Venue3DViewerProps.aireLibre`). */
   aireLibre?: boolean;
+  /** Ver `Venue3DViewerProps.aspecto`. */
+  aspecto?: AspectoRecinto;
   /** Las zonas de pie llevan su color en el piso. */
   pisoDeZona?: boolean;
   realista?: boolean;
@@ -1615,8 +1638,11 @@ function Scene({
   const tipoRecinto = useMemo(
     // A cielo abierto, o en un plano solo de pie, el escenario es el de una arena: sin proscenio, telones ni ciclorama. (Con el escenario
     // en medio del público, el telón de teatro salía como una torre azul que tapaba las zonas de atrás.)
-    () => (aireLibre || soloDePie ? 'arena' : tipoDeRecinto(venueSeats.length, stageKind)),
-    [venueSeats.length, stageKind, aireLibre, soloDePie]
+    () =>
+      aireLibre || soloDePie || (stagePose && escenarioRodeado(venueSeats, stagePose))
+        ? 'arena'
+        : tipoDeRecinto(venueSeats.length, stageKind),
+    [venueSeats, stagePose, stageKind, aireLibre, soloDePie]
   );
   const elenco = useMemo(() => elencoDeCategoria(categoria), [categoria]);
   // Realista, partido: cuánto piso libre queda entre la cancha y la primera grada (ahí van la mesa de jueces, las bancas, las vallas y los túneles).
@@ -1664,6 +1690,12 @@ function Scene({
           });
     return out;
   }, [realista, stagePose, stageKind, pantallaEnMundo, metro]);
+  // Un estadio, o un escenario con público alrededor, se ve desde arriba aunque sea a cielo abierto: desde adentro se perdían las gradas.
+  const vistaDentro =
+    tipoRecinto === 'sala' ||
+    (aireLibre &&
+      venueSeats.length <= BUTACAS_ARENA &&
+      !(stagePose && escenarioRodeado(venueSeats, stagePose)));
   const canvasAspect = Math.round((viewport.width / Math.max(1, viewport.height)) * 10) / 10 || 1.6;
   const overview = useMemo(
     () =>
@@ -1688,7 +1720,7 @@ function Scene({
             phoneFraming,
             realista,
             // Una arena (concierto o partido) no se ve «desde adentro» de una sala: tiene su vista aérea de siempre.
-            stagePose && (tipoRecinto === 'sala' || aireLibre)
+            stagePose && vistaDentro
               ? {
                   w: stagePose.width,
                   d: stagePose.depth,
@@ -1701,7 +1733,7 @@ function Scene({
             pantallaEnMundo && stageKind !== 'field'
               ? { x: pantallaEnMundo.x, y: pantallaEnMundo.arriba, z: pantallaEnMundo.z }
               : undefined,
-            tipoRecinto === 'arena' && stagePose && !aireLibre
+            tipoRecinto === 'arena' && stagePose && !vistaDentro
               ? {
                   concierto: stageKind !== 'field',
                   escenario: {
@@ -1722,7 +1754,7 @@ function Scene({
       seatSize,
       tipoRecinto,
       pantallaEnMundo,
-      aireLibre,
+      vistaDentro,
       soloDePie,
       colocadas,
       stageKind,
@@ -1765,6 +1797,28 @@ function Scene({
     () =>
       venueBounds(venueSeats, stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }),
     [venueSeats, stagePose, stageZ]
+  );
+  const planoBoca = useMemo(() => {
+    if (!stagePose) return null;
+    const giro = stagePose.rotation ?? 0;
+    const d = stagePose.depth * BOCA_FONDO;
+    return { x: stagePose.x + Math.sin(giro) * d, z: stagePose.z + Math.cos(giro) * d, giro };
+  }, [stagePose]);
+  // En el dibujo ligero no hay muro del frente: el de la sala solo se corta si pasaría por delante del escenario.
+  const escenarioFuera =
+    planoBoca != null &&
+    stagePose != null &&
+    Math.hypot(
+      (stagePose.x - Math.sin(planoBoca.giro) * stagePose.depth * 0.5 - bounds0.cx) / bounds0.rx,
+      (stagePose.z - Math.cos(planoBoca.giro) * stagePose.depth * 0.5 - bounds0.cz) / bounds0.rz
+    ) > 1;
+  // Muro del frente de la sala, a los lados del hueco del escenario.
+  const muroEscenario = useMemo(
+    () =>
+      aspecto?.wall && planoBoca && tipoRecinto === 'sala'
+        ? anchoHastaMuro(bounds0, planoBoca, planoBoca.giro)
+        : null,
+    [aspecto?.wall, planoBoca, tipoRecinto, bounds0]
   );
   const commandPose = useMemo((): {
     shot: CameraShot;
@@ -2028,6 +2082,27 @@ function Scene({
             );
     return Number.isFinite(r) ? r : 0;
   }, [ruedoDeTierra, colocadas, toWorld, stagePose]);
+  // Dónde termina la última fila de una plaza redonda: ahí va la galería de arcos.
+  const orilla = useMemo(() => {
+    if (!aspecto?.arcade || !colocadas || !toWorld || !stagePose) return null;
+    let radio = 0;
+    let alto = 0;
+    for (const z of colocadas)
+      if (z.grada && z.anillo)
+        for (const f of z.filas) {
+          alto = Math.max(alto, f.alto * toWorld.scale);
+          for (const t of f.tramos)
+            for (const l of t.lugares)
+              radio = Math.max(
+                radio,
+                Math.hypot(
+                  (l.x - toWorld.cx) * toWorld.scale - stagePose.x,
+                  (l.y - toWorld.cy) * toWorld.scale - stagePose.z
+                )
+              );
+        }
+    return radio > 0 ? { radio: radio * 1.03, alto } : null;
+  }, [aspecto?.arcade, colocadas, toWorld, stagePose]);
   // Desde un asiento, la butaca propia no se marca: queda a un palmo de la cámara y su champaña se leía como una losa clara abajo.
   const ojo = fromSeat ? (commandPose ? commandPose.pose.eye : selectedSeat) : undefined;
   const marcados = useMemo(() => {
@@ -2047,7 +2122,8 @@ function Scene({
   }, [vistaEjemplo, onEjemplo]);
   // Realista: la luz de la sala la dan el resplandor del escenario y el entorno; las luces generales solo rellenan.
   // La vista general (portada) lleva un poco más de luz de sala que la sentada: el render de Blender se lee mejor así.
-  const kSala = (fromSeat ? 1 : 1.55) * (aireLibre ? 1.25 : 1);
+  // Un recinto con sus colores de verdad lleva la luz de sala encendida: en penumbra todos volvían a verse iguales.
+  const kSala = (fromSeat ? 1 : 1.55) * (aireLibre ? 1.25 : 1) * (aspecto?.wall ? 2.4 : 1);
   const L = realista
     ? {
         ...theme.light,
@@ -2127,6 +2203,8 @@ function Scene({
         realista={realista}
         arena={tipoRecinto === 'arena'}
         aireLibre={aireLibre}
+        aspecto={aspecto}
+        corte={muroEscenario?.izq && (realista || escenarioFuera) ? planoBoca : null}
         metro={metro}
         seats={venueSeats}
         stage={stagePose ? { x: stagePose.x, z: stagePose.z } : { x: 0, z: stageZ }}
@@ -2164,6 +2242,8 @@ function Scene({
           animar={animate}
           tipo={tipoRecinto}
           elenco={elenco}
+          aspecto={aspecto}
+          muro={muroEscenario}
         />
       ) : (
         <ConcertStage
@@ -2204,6 +2284,7 @@ function Scene({
               dimTo: theme.materials.dimTo,
             }}
             tapiz={stageKind === 'field' ? 'azul' : 'vino'}
+            tela={aspecto?.seat}
             oscura={realista && stageKind !== 'field'}
             vivo={!fromSeat}
             rebote={
@@ -2319,8 +2400,20 @@ function Scene({
           metro={metro}
         />
       ) : null}
-      {aireLibre && soloDePie ? (
+      {aireLibre ? (
         <Exterior cx={bounds0.cx} cz={bounds0.cz} rx={bounds0.rx} rz={bounds0.rz} metro={metro} />
+      ) : null}
+      {aireLibre && aspecto?.tent ? (
+        <Lona b={bounds0} giro={stagePose?.rotation ?? 0} color={aspecto.tent} metro={metro} />
+      ) : null}
+      {aspecto?.arcade && orilla && stagePose ? (
+        <Arqueria
+          x={stagePose.x}
+          z={stagePose.z}
+          radio={orilla.radio}
+          piso={orilla.alto}
+          color={aspecto.arcade}
+        />
       ) : null}
       {radioRuedo > 0 && stagePose ? (
         <Ruedo x={stagePose.x} z={stagePose.z} radio={radioRuedo} metro={metro} />
@@ -2560,6 +2653,7 @@ export function Venue3DViewer({
   etiquetasSobreButacas,
   zonasDeColor = false,
   aireLibre = false,
+  aspecto,
 }: Venue3DViewerProps) {
   // El ligero manda: sin el dibujo realista (que cuesta más) ni sus efectos.
   const realista = realistaProp && !ligero;
@@ -3328,8 +3422,9 @@ export function Venue3DViewer({
                 (heatMode === 'price' && precioPorZona) ||
                 zonasBySeat !== null)
             }
-            // El plano solo de zonas también sale a cielo abierto en el teléfono: sin él se le dibujaba la pared de una sala.
-            aireLibre={(realista || soloDePie) && aireLibre}
+            // A cielo abierto y con su aspecto real también en el dibujo ligero del teléfono: sin esto se le dibujaba la pared de una sala.
+            aireLibre={aireLibre}
+            aspecto={aspecto}
             pisoDeZona={zonasBySeat !== null}
             stageKind={stage?.kind}
             soloDePie={soloDePie}

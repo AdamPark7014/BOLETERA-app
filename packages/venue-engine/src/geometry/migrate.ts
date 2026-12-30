@@ -6,6 +6,7 @@ import type {
   SeatMapVenueMeta,
   SeatVisibility,
 } from '@boletera/shared';
+import { aspectoValido } from './aspecto';
 
 function asRecord(v: unknown): Record<string, unknown> | null {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
@@ -293,6 +294,8 @@ function hydrateVenue(raw: unknown): SeatMapVenueMeta | undefined {
       .filter((ex): ex is NonNullable<typeof ex> => ex != null);
   }
   if (o.openAir === true) venue.openAir = true;
+  const look = aspectoValido(o.look);
+  if (look) venue.look = look;
   if (o.units === 'map' || o.units === 'meters') venue.units = o.units;
   if (o.scale != null && Number.isFinite(Number(o.scale))) venue.scale = Number(o.scale);
   if (o.snapPitch != null && Number.isFinite(Number(o.snapPitch)))

@@ -3,6 +3,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { AspectoRecinto } from './aspectoSala';
+import { BOCA_FONDO, BocaEscena } from './BocaEscena';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { trussTexture, type StagePose } from './ConcertStage';
 import { ESCENARIO2 } from './arte/escenario2';
@@ -559,10 +561,15 @@ function BancoYMicro({ x, y, z }: { x: number; y: number; z: number }) {
 
 /** Varias cajas con el mismo material, en una sola geometría (una llamada de dibujo en lugar de una por caja). */
 function cajasUnidas(
-  cajas: { tam: [number, number, number]; pos: [number, number, number] }[]
+  cajas: { tam: [number, number, number]; pos: [number, number, number]; torre?: number }[]
 ): THREE.BufferGeometry {
   const partes = cajas.map((c) => {
     const g = new THREE.BoxGeometry(c.tam[0], c.tam[1], c.tam[2]);
+    if (c.torre) {
+      // Torre parada: la celosía corre a lo alto. Con las medidas de una viga acostada se apretaba y quedaban hilos colgando.
+      const uv = g.attributes.uv!;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) * c.torre, uv.getX(i));
+    }
     g.translate(c.pos[0], c.pos[1], c.pos[2]);
     return g;
   });
@@ -588,7 +595,13 @@ export function EscenarioSala({
   sentado = false,
   tipo = 'sala',
   elenco = 'ninguno',
+  aspecto,
+  muro,
 }: {
+  /** Colores del recinto real: telón y muro de la boca de escena. */
+  aspecto?: AspectoRecinto;
+  /** Muro a cada lado del centro del escenario (unidades del mundo). Solo con `aspecto.wall`. */
+  muro?: { izq: number; der: number } | null;
   /** Altura del techo de la sala (unidades del mundo, sobre el piso): el ciclorama y los telones llegan hasta ahí. */
   techo: number;
   pose?: StagePose;
@@ -630,6 +643,9 @@ export function EscenarioSala({
   const cantante = lugares?.[0] ?? null;
   const charcos = useMemo(() => lugares?.slice(1), [lugares]);
   const ciclorama = useMemo(() => (arena ? null : texturaCiclorama()), [arena]);
+  // Con el aspecto real el fondo del escenario va casi negro, como en las fotos; el azul era de la sala inventada.
+  const fondoNegro = '#0b0b10';
+  const conBoca = !arena && Boolean(aspecto?.wall && muro && muro.izq > 0);
   const telon = useMemo(() => {
     if (arena) return null;
     const t = texturaTelon();
@@ -684,7 +700,7 @@ export function EscenarioSala({
       // Armadura abierta sobre la tarima: dos vigas a lo ancho, dos a lo hondo y cuatro torres en las esquinas.
       const ancho = Wm * 1.08;
       const alto = trussY - H;
-      const cajas: { tam: [number, number, number]; pos: [number, number, number] }[] = [
+      const cajas: Parameters<typeof cajasUnidas>[0] = [
         { tam: [ancho, 0.6, 0.6], pos: [0, trussY, zDelante] },
         { tam: [ancho, 0.6, 0.6], pos: [0, trussY - 0.5, zFondo + 0.5] },
         { tam: [0.6, 0.6, zDelante - zFondo], pos: [-ancho / 2, trussY, (zDelante + zFondo) / 2] },
@@ -692,7 +708,11 @@ export function EscenarioSala({
       ];
       for (const sx of [-1, 1]) {
         for (const zz of [zDelante, zFondo + 0.5])
-          cajas.push({ tam: [0.7, alto, 0.7], pos: [sx * (ancho / 2), H + alto / 2, zz] });
+          cajas.push({
+            tam: [0.7, alto, 0.7],
+            pos: [sx * (ancho / 2), H + alto / 2, zz],
+            torre: alto / ancho,
+          });
       }
       return cajasUnidas(cajas);
     }
@@ -759,9 +779,13 @@ export function EscenarioSala({
         <>
           <mesh position={[0, H + altoCiclo / 2, zFondo + 0.2]}>
             <planeGeometry args={[Wm * 2.1, altoCiclo]} />
-            <meshBasicMaterial map={ciclorama ?? undefined} color="#e4e8fa" />
+            {conBoca ? (
+              <meshBasicMaterial color={fondoNegro} />
+            ) : (
+              <meshBasicMaterial map={ciclorama ?? undefined} color="#e4e8fa" />
+            )}
           </mesh>
-          {telones ? (
+          {telones && !conBoca ? (
             <mesh geometry={telones}>
               <meshStandardMaterial
                 map={telon ?? undefined}
@@ -774,6 +798,19 @@ export function EscenarioSala({
           ) : null}
         </>
       )}
+
+      {conBoca && aspecto && muro ? (
+        <BocaEscena
+          aspecto={aspecto}
+          Wm={Wm}
+          z={Dm * BOCA_FONDO}
+          piso={H}
+          dintel={trussY + 1.4}
+          techo={(techo - py) / metro}
+          izq={muro.izq / metro}
+          der={muro.der / metro}
+        />
+      ) : null}
 
       {/* Pantalla: el arte del evento, sin deformarlo, con un filo dorado fino arriba y abajo. */}
       <mesh position={[0, pantallaY, pantallaZ - 0.1]}>

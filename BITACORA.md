@@ -3,6 +3,19 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 29-12-2026 22:58 México · claude-code (hilo de recintos) · El 3D se parece al recinto real
+
+- **Pedido:** Adam (29-12, 21:57): «Checa cómo se ven en Google las imágenes de los recintos, pero las imágenes para que te des una idea de en qué te está fallando, qué va.»
+- **Hallazgo:** los 37 recintos usaban la misma sala: muros negros de madera, butacas rojas y telón azul. Estadios y explanadas salían encerrados.
+- **Qué cambió:** el plano acepta `venue.look` (butaca, muro, paneles, techo, piso, telón, lona y arcos, en `#rrggbb`; `aspectoValido` descarta lo demás). El 3D lo dibuja en web, Android e iPhone, también en el nivel ligero de los teléfonos. Sin `look` la sala queda igual; `openAir` ahora vale también en el nivel ligero.
+- **Fallas corregidas para todos:** cuadro negro en el Estadio Tlahuicole (normales en cero de las gradas), torres del escenario deshilachadas y salas chicas que abrían sin enseñar butacas.
+- **Datos:** 33 aspectos en `C:\dev\datos\proyectos-claude\black-ticket\recintos-reales-2026-12-28\aspectos.json`, fuera de GitHub y SIN cargar en producción. Colores estimados a ojo; las fotos no se guardaron. El de CCU Tlaxcala también acerca el escenario, que en el plano está lejos de las butacas.
+- **Fotos insuficientes:** Antigua Calera, Centro Cívico Ecatepec, Valle Grande, Atrio de la Catedral, El Ameyal, Teziutlán, Contla, Huatulco, Bimbo Puerto Escondido, Alboa y Estacionamiento Explanada.
+- **Verificación:** 37 planos dibujados a 900×620 y en tamaño de teléfono (Chrome, no un teléfono real); pruebas de plano, visor y tienda en verde; tipos de web y panel sin errores. Capataz: no corrido. Rendimiento en teléfono: no medido.
+- **Paridad:** web, Android e iOS hecho (mismo visor); API no aplica.
+- **Referencias:** ninguna aplica (el visor es propio; solo se vieron fotos).
+- **Falta (Adam):** el sí para publicar y cargar los aspectos.
+
 ## 30-12-2026 04:44 UTC · claude-code (hilo de la app móvil) · Plano del recinto, 3D sin funciones, señal de carga y aviso de fallas
 
 - **Pedido:** Adam (30-12, 02:54 UTC): «Continúa mejorando el sistema».

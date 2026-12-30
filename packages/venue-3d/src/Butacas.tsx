@@ -49,14 +49,15 @@ function tapizar(
   oscura = false,
   vivo = false,
   rebote = 0,
-  penumbra = false
+  penumbra = false,
+  tela?: string
 ) {
   if (elegida) {
     c.set('#f1dba6');
     return;
   }
   _zona.copy(c);
-  c.set(BASES[base]);
+  c.set(tela ?? BASES[base]);
   // El velo de zona es de tono, no de brillo: se desatura para que el tapiz siga siendo vino (o azul) y no se vuelva terracota.
   _zona.getHSL(_hsl);
   _zona.setHSL(_hsl.h, _hsl.s * 0.55, Math.min(_hsl.l, 0.5));
@@ -64,15 +65,16 @@ function tapizar(
   if (oscura && vivo) {
     // Vista general: rojo vino de butaca de teatro (el mismo que desde el asiento), con un velo apenas del tono de la zona. En una arena
     // de concierto la luz del escenario baja con la distancia (`rebote`): las butacas lejanas quedan en la misma penumbra que la pista.
-    c.set(VINO);
-    c.lerp(_zona, 0.06);
+    c.set(tela ?? VINO);
+    // Sobre un tapiz gris o negro hasta un velo leve se leía verde o café: con el color real, la zona la dicen el filo y el letrero.
+    if (!tela) c.lerp(_zona, 0.06);
     if (penumbra) c.multiplyScalar(0.1 + 0.9 * rebote);
   } else if (oscura) {
     // Desde un asiento: tapiz vino oscuro; la luz rebotada del escenario (rebote 0..1, según qué tan cerca de la tarima está la butaca)
     // lo levanta hacia un vino medio con un velo del azul de la tarima, y el canto de arriba recibe más.
-    c.set(VINO);
+    c.set(tela ?? VINO);
     c.multiplyScalar(0.2 + 0.8 * rebote);
-    c.lerp(_vinoSombra, 0.1 * (1 - rebote));
+    if (!tela) c.lerp(_vinoSombra, 0.1 * (1 - rebote));
     c.lerp(_reboteTinte, 0.05 * rebote);
   }
   if (ocupada) c.multiplyScalar(0.55);
@@ -163,6 +165,8 @@ export type ButacasProps = {
   dimAmount?: number;
   look?: SeatLook;
   tapiz?: TapizBase;
+  /** Color real del tapizado de este recinto (`#rrggbb`). Sin él, el de fábrica (`tapiz`). */
+  tela?: string;
   /** Dibujo realista de sala a oscuras: tapiz oscuro (ciruela), tejido marcado y solo el canto de arriba del respaldo iluminado. */
   oscura?: boolean;
   /** Con `oscura`: en la vista general el tapiz es rojo vivo; desde un asiento (sin esto) es casi negro. */
@@ -222,6 +226,7 @@ export function Butacas({
   dimAmount = 0,
   look,
   tapiz = 'vino',
+  tela,
   oscura = false,
   vivo = false,
   capaDirecta = false,
@@ -282,7 +287,7 @@ export function Butacas({
           const d = Math.hypot(s.px - rebote.x, s.pz - rebote.z) / Math.max(rebote.r, 1e-3);
           rb = Math.pow(Math.max(0, 1 - d), 1.3);
         }
-        tapizar(c, tapiz, plegada(s), selectedIds.has(s.id), oscura, vivo, rb, penumbra);
+        tapizar(c, tapiz, plegada(s), selectedIds.has(s.id), oscura, vivo, rb, penumbra, tela);
         if (!selectedIds.has(s.id))
           c.multiplyScalar(0.86 + 0.24 * ((hashId(s.id) >>> 11) % 100) * 0.01);
       }
@@ -299,6 +304,7 @@ export function Butacas({
     focusIds,
     dimAmount,
     tapiz,
+    tela,
     oscura,
     vivo,
     penumbra,
