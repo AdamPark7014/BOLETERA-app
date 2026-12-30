@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 09:55 UTC · claude-code (hilo de recintos) · Segunda medición de la tienda, ahora sobre main sin publicar
+
+- **Cómo se mide main sin publicar ni levantar la tienda:** `gh workflow run tactil.yml -f filtro='espejo de la tienda' -f proyecto=espejo` guarda las respuestas de la tienda con datos de prueba (`e2e/tactil/espejo-tienda.spec.ts`); se bajan y se miden aquí. Límite: la copia no compra ni abre páginas que no se guardaron, así que «recorrido-roto» y «compra-sin-boletos» no cuentan.
+- **Resultado sobre `0fde45ed`, 13 páginas en 11 tamaños:** 15 graves y 13 menores de diseño (antes 24 y 12, en 4 tamaños y con lo publicado). Todavía no es 10. Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_0335\`.
+- **Página del recinto, corregida aquí:** en el teléfono el plano va sin tarjeta; alto apartado para que la página no salte; «Plano 2D» y «Girar 3D» separados 8 px y con respuesta al tocar.
+- **Capataz:** un dibujo vectorial (SVG) ampliado ya no cuenta como foto borrosa; caso agregado a `prueba/limpia.html`.
+- **Falta:** cartelera a 844x390, título del evento, separación entre elementos fuera de la rejilla de 4 px, ciudades y ayuda angostas a 2560.
+- **Sin publicar.** **Paridad:** web hecho; API, Android e iOS no aplica. **Referencias:** ninguna aplica.
+
 ## 30-12-2026 09:26 UTC · claude-code (hilo de diseño) · Página del recinto: datos junto al plano
 
 - **Qué (`75415c30`):** en escritorio, los datos del recinto van en una tarjeta al lado del plano, con «Cómo llegar» como botón; antes eran renglones a todo lo ancho con la pantalla vacía. En tableta la tarjeta va arriba del plano; el teléfono queda igual.

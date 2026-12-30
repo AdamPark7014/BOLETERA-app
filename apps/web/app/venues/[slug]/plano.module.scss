@@ -14,14 +14,17 @@
     background: var(--card);
     color: var(--text);
 
+    // En el teléfono el plano va suelto, sin tarjeta: gana ancho y la página no se vuelve una caja enorme.
     @include bt.phone {
-      padding: 12px;
+      padding: 0;
+      border-radius: 0;
+      background: transparent;
     }
   }
 
   :global(.l-modos) {
     display: inline-flex;
-    gap: 4px;
+    gap: 8px;
     padding: 4px;
     border: 1px solid var(--line);
     border-radius: 999px;
@@ -48,6 +51,20 @@
     font: var(--body-sm);
     font-weight: 600;
     cursor: pointer;
+    transition:
+      background-color 0.15s,
+      opacity 0.15s;
+
+    @media (hover: hover) {
+      &:hover {
+        background: rgba(255, 255, 255, 0.1);
+      }
+    }
+
+    &:active {
+      background: rgba(255, 255, 255, 0.18);
+      opacity: 0.8;
+    }
 
     &:focus-visible {
       outline: 2px solid var(--text);
@@ -62,6 +79,16 @@
   :global(.l-modos) button[aria-pressed='true'] {
     background: #fff;
     color: #000;
+
+    @media (hover: hover) {
+      &:hover {
+        background: rgba(255, 255, 255, 0.86);
+      }
+    }
+
+    &:active {
+      background: rgba(255, 255, 255, 0.72);
+    }
   }
 
   :global(.bgf-porZonaChips) button[aria-pressed='true'] {
@@ -72,16 +99,21 @@
     display: grid;
     justify-items: center;
     align-items: center;
-    min-height: 320px;
+    // Alto apartado desde el principio: al llegar el plano, lo de abajo no salta.
+    --alto: clamp(320px, 60vh, 560px);
+    min-height: var(--alto);
     margin: 16px 0 0;
     overflow: hidden;
     border-radius: 12px;
 
+    @include bt.phone {
+      --alto: 360px;
+    }
+
     img {
       display: block;
       width: 100%;
-      height: auto;
-      max-height: min(72vh, 720px);
+      height: var(--alto);
       object-fit: contain;
     }
   }
