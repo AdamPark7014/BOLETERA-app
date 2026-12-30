@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 09:26 UTC · claude-code (hilo de diseño) · Página del recinto: datos junto al plano
+
+- **Qué (`75415c30`):** en escritorio, los datos del recinto van en una tarjeta al lado del plano, con «Cómo llegar» como botón; antes eran renglones a todo lo ancho con la pantalla vacía. En tableta la tarjeta va arriba del plano; el teléfono queda igual.
+- **Verificado:** 316 pruebas de la tienda y la prueba «tienda publicada» en verde (corrida 52719594582), fotos en 5 tamaños vistas a ojo. CI y Táctil completas de ese commit las canceló un commit posterior; corren en el siguiente.
+- **Referencias:** ninguna aplica. **Paridad:** Web hecho; API, Android e iOS no aplica (acomodo de la web).
+- **Falta:** volver a medir y publicar, solo con 10 y un sí nuevo de Adam.
+
 ## 30-12-2026 09:16 UTC · claude-code (hilo de diseño) · Tienda publicada: lo que marcó la revisión del capataz
 
 - **Pedido de Adam (30-12):** «Continúa mejorando el sistema». La revisión de la tienda publicada quedó debajo de 10; esto corrige su lista.
