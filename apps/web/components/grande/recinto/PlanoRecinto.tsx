@@ -120,7 +120,7 @@ export function PlanoRecinto({
         vigia.disconnect();
         void cargar();
       },
-      { rootMargin: '200px' }
+      { rootMargin: '600px' }
     );
     vigia.observe(nodo);
     return () => vigia.disconnect();
@@ -245,7 +245,10 @@ export function PlanoRecinto({
 
       {plano ? (
         <VistaPorZona mapData={plano.mapa} zonas={plano.zonas} zonaDe={porZona} recinto={nombre} />
-      ) : null}
+      ) : fallo ? null : (
+        // Lugar de las zonas mientras llega el plano: sin él, «Próximos eventos» brincaba hacia abajo.
+        <div style={{ minHeight: 92 }} />
+      )}
       <p className="l-nota">La distribución cambia en cada evento.</p>
     </div>
   );

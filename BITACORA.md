@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 10:41 UTC · claude-code (hilo de recintos) · Tercera medición de la tienda (main sin publicar)
+
+- **Sobre `ab180e96`, 13 páginas en 11 tamaños:** de 15 graves de diseño a 1, y 5 menores. Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_0420\`.
+- **La grave (la página del recinto brinca a 844x390):** ahora se aparta el lugar de las zonas y el plano se pide antes (`PlanoRecinto.tsx`). No pude reproducir el brinco fuera del capataz: falta confirmarlo en la siguiente medición.
+- **A ojo, dos revisores que no escribieron el código:** todavía no es 10. Lo principal: carteles sin foto con letra blanca sobre beige, seis columnas apretadas en tableta, «Zonas y precios» con un hueco, páginas negras con pie crema, y conteos de eventos que no cuadran. Lista enviada al hilo de diseño.
+- **Descartado tras comprobarlo:** los títulos «metidos bajo la barra» eran la captura desplazada.
+- **Espera a Adam:** conservar grande el nombre del evento en la portada (36, 59 y 68 px, fuera del rango del capataz).
+- **Sin publicar.** **Paridad:** web hecho; API, Android e iOS no aplica. **Referencias:** ninguna aplica.
+
 ## 30-12-2026 10:20 UTC · claude-code (hilo de la app móvil) · Android: filas que parten por dato y capturas con letra 2.0
 
 - **Cambio:** `FilaBT.kt`: un subtítulo con « · » que no cabe va un dato por renglón, sin el punto colgado (Sala, Perfil, formularios).
