@@ -1,4 +1,5 @@
 # RELEVO
+> **30-12-2026 09:16 UTC · claude-code (diseño):** en main, sin publicar: tienda corregida según el capataz (`2f5ec37f`, `cad21c40`, `be5c2474`), CI y Táctil en verde. Falta volver a medir y el sí de Adam.
 > **30-12 09:13 UTC · app móvil:** Android: la pantalla tapada por un módulo ya no la lee TalkBack. Sigue: capturas de Android con letra 2.0.
 > **30-12 09:07 UTC · app móvil:** segunda tanda de detalles (renglones que no se parten, Pagos sin centavos de sobra en iPhone, letra grande de administración en Android). Sigue: capturas y «Bloquear lugares» con letra grande.
 > **30-12 07:55 UTC · app móvil:** detalles del comprador (precio en zonas bajitas del plano en iPhone, resumen de zonas y letra grande en Android) y Promotores con todos sus pasados. Sigue: capturas de estos cambios.

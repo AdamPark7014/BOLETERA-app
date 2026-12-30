@@ -3,6 +3,19 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 09:16 UTC · claude-code (hilo de diseño) · Tienda publicada: lo que marcó la revisión del capataz
+
+- **Pedido de Adam (30-12):** «Continúa mejorando el sistema». La revisión de la tienda publicada quedó debajo de 10; esto corrige su lista.
+- **Tienda (`2f5ec37f`, `cad21c40`, `be5c2474`):** fotos pedidas al tamaño en que se ven; dos familias de letra en vez de tres; un solo tamaño de título; una sola columna para encabezado y listados, con el título en línea con el logo en todos los anchos; teléfono acostado con el título y los datos arriba; una sola función, recinto o ciudad sin cartel gigante; ciudades sin foto con sus iniciales.
+- **Panel nuevo (`0dbcf2bf`, `4ecb796c`, `4f15826d`), sigue apagado:** semana del calendario, reembolsos y avance por evento también en tableta.
+- **Panel actual:** «vip · VIP» se dice una vez y el aviso de agotado ya no dice «holds». Bitácora, Calendario, Organización, Precios y Reembolsos siguen en el estilo oscuro viejo: ya están rehechas en el panel nuevo, no se duplican en el viejo.
+- **Pruebas (`5b20a908`):** una corrida de Táctil con filtro sube sus fotos; prueba nueva con 9 páginas en 5 tamaños (nada de lado, título a la vista y en línea con el logo).
+- **Verificado:** CI y Táctil completas en verde en `be5c2474`; 316 pruebas de la tienda; fotos revisadas a ojo. El capataz no se ha vuelto a correr.
+- **Queda abierto:** el título de la portada mide más que el canon (a propósito; pide excepción de Adam o achicarlo); la ficha del recinto se ve vacía en monitor grande.
+- **Referencias:** ninguna aplica (correcciones de una revisión).
+- **Paridad:** Web hecho; API solo un texto; Android e iOS no aplica (acomodo de la web).
+- **Falta:** volver a medir y publicar, solo con 10 y un sí nuevo de Adam.
+
 ## 30-12-2026 09:13 UTC · claude-code (hilo de la app móvil) · Android: la pantalla tapada ya no la lee TalkBack
 
 - **Causa:** Recintos, Cobros, Pagos, Mensajes, Cajas, Facturación, organización y el mapa 3D se abren encima de Administración; lo de abajo seguía en el árbol de accesibilidad. Por eso falló la captura «recinto-bloquear» con letra 2.0: el guion tocó un botón de la pantalla tapada.
