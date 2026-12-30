@@ -7,6 +7,7 @@
 > **30-12-2026 10:17 UTC · claude-code (diseño):** en main, sin publicar: segunda ronda del capataz en la tienda (`ab180e96`), CI y Táctil en verde. Falta la tercera medición y que Adam decida el tamaño del nombre en la portada.
 > **30-12-2026 09:26 UTC · claude-code (diseño):** en main, sin publicar: página del recinto con sus datos junto al plano (`75415c30`). Falta volver a medir la tienda y el sí de Adam.
 > **30-12-2026 09:16 UTC · claude-code (diseño):** en main, sin publicar: tienda corregida según el capataz (`2f5ec37f`, `cad21c40`, `be5c2474`), CI y Táctil en verde. Falta volver a medir y el sí de Adam.
+> **30-12 15:54 UTC · app móvil:** Sala del promotor y Puerta (iPhone, letra grande) sin puntos colgados; compila en verde, faltan capturas nuevas. TestFlight espera el sí de Adam.
 > **30-12 12:50 UTC · app móvil:** iPhone con letra grande: zonas, ventas por día, filtros y barra de compra sin textos partidos. Espera el sí de Adam para otra versión en TestFlight.
 > **30-12 10:20 UTC · app móvil:** Android: filas que parten por dato; capturas con letra 2.0 sin omisiones. Espera el sí de Adam para otra versión en TestFlight.
 > **30-12 09:13 UTC · app móvil:** Android: la pantalla tapada por un módulo ya no la lee TalkBack. Sigue: capturas de Android con letra 2.0.

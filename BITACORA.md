@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 15:54 UTC · claude-code (hilo de la app móvil) · Sala del promotor y Puerta sin puntos colgados
+
+- **Qué cambió:** con letra grande en iPhone, los renglones de varios datos ya parten por dato y no dejan un «·» suelto:
+  conversaciones y mensajes de la Sala del promotor, lugar del boleto en Puerta → Buscar, y función por elegir en Puerta
+  (la hora se queda con su día). El título «Esta sesión · este iPhone» ahora dice «Esta sesión en este iPhone».
+  En Android, la firma de cada mensaje de la Sala usa el mismo acomodo.
+- **Verificado:** compilación y pruebas en GitHub: iPhone 52769644289 y Android 52784678188, en verde. Falta verlo en
+  capturas nuevas.
+- **Pendiente:** capturas de promotor y puerta con letra grande. La siguiente versión de TestFlight espera el sí de Adam.
+
 ## 30-12-2026 15:25 UTC · claude-code (hilo de diseño) · Séptima medición del capataz: once detalles a ojo, corregidos
 
 - **Origen:** la séptima medición dejó 0 graves y once detalles a ojo. Va en `16ee4907`.

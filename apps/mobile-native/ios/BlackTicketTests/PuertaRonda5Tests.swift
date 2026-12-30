@@ -389,8 +389,8 @@ final class PuertaRonda5Tests: XCTestCase {
     }
 
     func testElTituloDeLaSesionDiceQueEsDeEsteAparato() {
-        XCTAssertEqual(PuertaFormatos.tituloDeSesion(aparato: "iPad"), "Esta sesión · este iPad")
-        XCTAssertEqual(PuertaFormatos.tituloDeSesion(aparato: "teléfono"), "Esta sesión · este teléfono")
+        XCTAssertEqual(PuertaFormatos.tituloDeSesion(aparato: "iPad"), "Esta sesión en este iPad")
+        XCTAssertEqual(PuertaFormatos.tituloDeSesion(aparato: "teléfono"), "Esta sesión en este teléfono")
     }
 
     func testLaGraficaSoloSePintaConEntradasEnLosUltimosDiezMinutos() throws {

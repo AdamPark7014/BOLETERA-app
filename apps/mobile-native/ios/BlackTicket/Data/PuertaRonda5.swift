@@ -65,7 +65,7 @@ extension PuertaFormatos {
     /// El título del grupo de cifras del Perfil: dice que son de esta sesión y de este aparato, no del evento (el conteo de
     /// En vivo es de todo el evento y por eso sus números son otros). `aparato` es «teléfono» o «iPad».
     static func tituloDeSesion(aparato: String) -> String {
-        "Esta sesión · este \(aparato)"
+        "Esta sesión en este \(aparato)"
     }
 
     /// La aclaración bajo «Adentro ahora» cuando este teléfono tiene escaneos sin enviar: el número ya los incluye. `nil` si

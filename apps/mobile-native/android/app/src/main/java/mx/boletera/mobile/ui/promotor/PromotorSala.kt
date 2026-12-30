@@ -357,7 +357,11 @@ private fun BurbujaDeMensaje(m: MensajeDeHilo) {
                 .padding(Esp.M),
             verticalArrangement = Arrangement.spacedBy(Esp.Mini),
         ) {
-            Texto(listOf(SalaLogica.autorDe(m), cuando).filter { it.isNotBlank() }.joinToString(" · "), tam = 13.sp, color = piel.tintaSuave)
+            V4Renglones(
+                listOf(SalaLogica.autorDe(m), cuando).filter { it.isNotBlank() }.joinToString(" · "),
+                color = piel.tintaSuave,
+                style = V4Letra.Label.copy(fontWeight = FontWeight.Normal),
+            )
             Texto(m.texto)
         }
     }

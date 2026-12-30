@@ -313,8 +313,9 @@ struct FilaBT: View {
                 Text(datos.titulo).font(Tipo.cuerpo).foregroundStyle(colorTexto).lineLimit(2)
                 if let sub = datos.subtitulo {
                     let partes: [String] = sub.components(separatedBy: " · ")
-                    if datos.subtituloCompleto && partes.count == 2 {
-                        V4Renglones(partes).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
+                    // Con letra grande, «Pregunta · Urgente · mié 30 dic · 06:53» va un dato por renglón, sin «·» al final.
+                    if datos.subtituloCompleto && (partes.count == 2 || (partes.count > 2 && Adaptable.esLetraGrande(tamanoLetra))) {
+                        V4Renglones(linea: sub).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
                     } else {
                         Text(sub).font(piel.tipoSecundario).foregroundStyle(piel.tintaSuave)
                             .lineLimit(datos.subtituloCompleto ? nil : 3)

@@ -190,8 +190,8 @@ struct PromotorSalaHoja: View {
                 .btRol(BtLetra.headline)
                 .foregroundStyle(piel.bt.text1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(SalaLogica.subtituloDeHilo(abierto.hilo, fecha: nil))
-                .btRol(BtLetra.callout)
+            V4Renglones(linea: SalaLogica.subtituloDeHilo(abierto.hilo, fecha: nil))
+                .font(BtLetra.callout.v4Font)
                 .foregroundStyle(piel.bt.text2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: Esp.s) {
@@ -231,8 +231,8 @@ struct PromotorSalaHoja: View {
         let persona: Bool = SalaLogica.esMensajeDePersona(m)
         VStack(alignment: .leading, spacing: 4) {
             if persona {
-                Text(SalaLogica.autorDe(m) + " · " + Formato.fechaHora(m.creado))
-                    .btRol(BtLetra.caption)
+                V4Renglones(linea: SalaLogica.autorDe(m) + " · " + Formato.fechaHora(m.creado))
+                    .font(BtLetra.caption.v4Font)
                     .foregroundStyle(piel.bt.text2)
             }
             Text(m.texto)

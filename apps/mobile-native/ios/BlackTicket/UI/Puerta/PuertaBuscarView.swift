@@ -292,12 +292,18 @@ struct FilaBoletoPuerta: View {
                     if letraGrande {
                         EstadoBoletoPuerta(boleto: boleto)
                     }
-                    Text(boleto.lugar)
-                        .font(V4Taq.texto(16))
-                        .foregroundStyle(c.tx2)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(letraGrande ? 3 : 1)
-                        .minimumScaleFactor(letraGrande ? 1 : 0.72)
+                    if letraGrande {
+                        // «Sección VIP · Fila VIP / Asiento 3»: parte por dato, sin «·» colgado.
+                        TextoPorDatosPuerta(texto: boleto.lugar, lineasPorDato: 2)
+                            .font(V4Taq.texto(16))
+                            .foregroundStyle(c.tx2)
+                    } else {
+                        Text(boleto.lugar)
+                            .font(V4Taq.texto(16))
+                            .foregroundStyle(c.tx2)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.72)
+                    }
                     // Lo que ya hizo en la puerta («Entró a las 20:42 por Puerta 2»): también separa a dos personas con el
                     // mismo nombre cuando el correo llega enmascarado.
                     ForEach(movimientos, id: \.self) { (renglon: String) in

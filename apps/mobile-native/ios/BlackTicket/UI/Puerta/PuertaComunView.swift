@@ -553,7 +553,8 @@ struct ListaFuncionesPuertaView: View {
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
                     if !funcion.detalle.isEmpty {
-                        TextoPorDatosPuerta(texto: V4Hora.a24(PuertaFormatos.unificarHoras(funcion.detalle)), lineasPorDato: 2)
+                        // La hora se queda con su día: «mié 30 dic · 09:53 / Arena Ciudad».
+                        V4Renglones(linea: V4Hora.a24(PuertaFormatos.unificarHoras(funcion.detalle)))
                             .font(Tipo.cuerpo)
                             .foregroundStyle(piel.tintaSuave)
                             .multilineTextAlignment(.leading)
