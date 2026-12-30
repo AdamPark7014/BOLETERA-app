@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 30-12-2026 13:36 UTC · claude-code (hilo de diseño) · Quinta medición del capataz: los nueve detalles a ojo, corregidos
+
+- **Origen:** la quinta medición dejó 0 graves y nueve detalles a ojo. Va en `cdd592be`, `76ac492e` y `9f4a9d6a`.
+- **Qué cambió:** los carteles de la portada dicen día con mes, «N fechas» si es gira y «desde $»; el mes también sale en Buscar y en la lista de espera; la última tarjeta sola de la cartelera va en una ficha con marco; las fichas de recintos miden lo mismo y sus siglas no se repiten; el recinto cuenta una gira como un evento (API, con prueba); las zonas del evento van en el mismo orden arriba y abajo; ícono del carrito nítido; orillas de «Explorar» en Buscar; el pie de Buscar y Entrar toma el fondo de la página.
+- **Verificado:** CI, Táctil completa y fotos en verde en `76ac492e`, revisadas a ojo. `9f4a9d6a` es una regla de estilo para la tableta, sin foto todavía.
+- **Referencias:** ninguna aplica. **Paridad:** Web y API hechos; Android e iOS no aplica (acomodo de la web).
+- **Falta:** sexta medición; que Adam elija el fondo de la tienda y el tamaño del nombre en la portada; publicar, solo con 10 y un sí nuevo.
+
 ## 30-12-2026 12:53 UTC · claude-code (hilo de recintos) · Quinta medición de la tienda (main sin publicar): 0 graves
 
 - **Sobre `fc325630`, 13 páginas en 11 tamaños:** 0 graves y 4 menores de diseño (título de la portada en tres tamaños y foto de portada de 1920 px). Informe: `C:\dev\datos\capataz\black-ticket-main\2026-12-30_0632\`. El total del informe sigue en rojo por 50 avisos de navegación y compra que la copia no puede probar.
