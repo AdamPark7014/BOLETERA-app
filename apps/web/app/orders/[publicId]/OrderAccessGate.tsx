@@ -35,6 +35,8 @@ export function OrderAccessGate({
   const [email, setEmail] = useState('');
   useEffect(() => setEmail(getStoredUser()?.email ?? ''), []);
   const verify = reason === 'verify' && !!email;
+  // Con sesión abierta, pedir que la inicie confunde: la compra es de otro correo.
+  const ajena = !notFound && !failed && !verify && !!email;
 
   return (
     <>
@@ -52,7 +54,9 @@ export function OrderAccessGate({
                   ? 'No pudimos cargar tu compra'
                   : verify
                     ? 'Falta confirmar tu correo'
-                    : 'Inicia sesión para ver tus boletos'}
+                    : ajena
+                      ? 'Esta compra es de otra cuenta'
+                      : 'Inicia sesión para ver tus boletos'}
             </h1>
             <p>
               {notFound
@@ -61,11 +65,13 @@ export function OrderAccessGate({
                   ? (message ?? 'Intenta de nuevo en unos segundos.')
                   : verify
                     ? 'Confírmalo para ver esta compra, o abre el enlace de tu correo de compra.'
-                    : 'Usa el correo con el que compraste o abre el enlace de tu correo.'}
+                    : ajena
+                      ? `Entraste con ${email}. Usa el correo con el que compraste o abre el enlace de tu correo.`
+                      : 'Usa el correo con el que compraste o abre el enlace de tu correo.'}
             </p>
             {verify ? <ConfirmEmailNotice email={email} onVerified={() => onVerified?.()} /> : null}
             <div className={c.vacioAcc}>
-              {verify ? null : notFound || failed ? (
+              {verify ? null : notFound || failed || ajena ? (
                 <Link href="/cuenta" className={`${t.btn} ${t.lg} ${t.tinta}`}>
                   Ir a Mis boletos
                 </Link>

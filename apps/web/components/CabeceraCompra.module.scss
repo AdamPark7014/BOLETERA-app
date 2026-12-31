@@ -115,10 +115,17 @@
   }
 }
 
+// Teléfono angosto: el título cabe en un renglón junto al reloj.
+@media (max-width: 380px) {
+  .cab:has(.lado) .txt h1 {
+    font-size: 27px;
+  }
+}
+
 @media (max-width: 720px) {
   .cab {
     flex-wrap: wrap;
-    gap: 12px 14px;
+    gap: 12px 10px;
   }
 
   .pasos {
@@ -127,15 +134,11 @@
   }
 
   .atras {
-    width: 48px;
-    height: 48px;
+    width: 44px;
+    height: 44px;
   }
 
   .txt {
-    h1 {
-      font-size: 28px;
-    }
-
     p {
       font-size: 14px;
     }
@@ -147,7 +150,7 @@
 
   .reloj {
     min-height: 48px;
-    padding: 0 16px;
+    padding: 0 12px;
 
     > svg {
       display: none;

@@ -1281,20 +1281,20 @@ export default function CuentaPage() {
                         </div>
                       )}
                     {membership.kind === 'ready' && membership.pending.length > 0 && (
-                      <ul className={styles.list}>
+                      <ul className={v.porPagar}>
                         {membership.pending.map((p) => (
                           <li key={p.publicId}>
                             <div>
                               <strong>{p.planName}</strong>
-                              <span className={styles.status}>Pendiente de pago</span>
+                              <span>Pendiente de pago</span>
                             </div>
                             <p>
                               {formatMoney(p.amount, p.currency)} · paga antes del{' '}
                               {formatShortDate(p.expiresAt)}
                             </p>
-                            <div className={styles.orderLinks}>
-                              <Link href={`/membresias/pago/${p.publicId}`}>Continuar pago</Link>
-                            </div>
+                            <Link href={`/membresias/pago/${p.publicId}`} className={v.btnInk}>
+                              Continuar pago
+                            </Link>
                           </li>
                         ))}
                       </ul>

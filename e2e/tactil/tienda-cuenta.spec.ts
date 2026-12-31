@@ -3,7 +3,7 @@
  * Compra de prueba contra la base desechable de CI (cobro de demostración, correos inventados). Además de fotografiar,
  * falla si algo se sale de lado, si el fondo queda claro o si un texto no se lee sobre su fondo.
  */
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
 import { elegirUnAsiento, abrirFicha, esperarPlano, tocarElegirEnElPlano } from './plano';
@@ -285,6 +285,8 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
   });
 
   const vencido = new URLSearchParams(pago);
+  // Apartado que ya no existe en el servidor: el pago no debe seguir contando.
+  vencido.set('holdIds', randomUUID());
   vencido.set('expiresAt', new Date(Date.now() - 60_000).toISOString());
 
   const rutas: [string, string, Sesion][] = [
@@ -334,10 +336,11 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
       // Se recorre entera antes de la foto: lo que carga al acercarse no debe salir en blanco.
       await page.evaluate(async () => {
         for (let y = 0; y < document.body.scrollHeight; y += 400) {
-          window.scrollTo(0, y);
+          window.scrollTo({ top: y, behavior: 'instant' });
           await new Promise((listo) => setTimeout(listo, 60));
         }
-        window.scrollTo(0, 0);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        await new Promise((listo) => setTimeout(listo, 400));
       });
       // Lo importante de cada paso se ve al abrir, sin bajar.
       const [aLaVista] = {
@@ -380,6 +383,12 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
     await page.setViewportSize({ width: ancho, height: alto });
     await abrirFicha(page, `${WEB_URL}/events/${SLUG_CON_RENDER}`);
     await tocarElegirEnElPlano(page);
+    // En tableta abre en 3D: se cambia al plano para poder tocar una butaca.
+    const plano = page
+      .getByRole('group', { name: 'Vista del recinto' })
+      .getByRole('button', { name: 'Plano' });
+    await expect(plano).toBeVisible({ timeout: 60_000 });
+    if ((await plano.getAttribute('aria-pressed')) !== 'true') await plano.tap();
     await esperarPlano(page);
     await elegirUnAsiento(page);
     await page.waitForTimeout(1500);

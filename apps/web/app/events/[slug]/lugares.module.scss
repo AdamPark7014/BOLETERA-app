@@ -1327,6 +1327,12 @@ button.vistaVacia {
   }
 }
 
+// El mismo crema de los demás botones principales.
+:global(html:not([data-tienda='grande'])) .inm {
+  --g-gold: #d8c3a3;
+  --g-gold2: #eadbc0;
+}
+
 .inmEspera {
   display: grid;
   place-items: center;
@@ -1365,12 +1371,12 @@ button.vistaVacia {
 
     // Nivel activo legible sobre negro.
     :global([class*='__secActive']) {
-      background: #f4f2ee;
-      border-color: #f4f2ee;
-      color: #141416;
+      background: #d8c3a3;
+      border-color: #d8c3a3;
+      color: #0b0b0d;
 
       :global(em) {
-        color: #5f5c55;
+        color: #4a3f2e;
       }
     }
 
@@ -1758,6 +1764,8 @@ button.inmCtl,
 
 .inmTotal {
   @extend .glass;
+  // Sin transparencia: los controles del plano se leían por detrás.
+  background: #0e0e11;
   position: absolute;
   z-index: 3;
   left: 50%;

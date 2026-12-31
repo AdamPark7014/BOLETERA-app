@@ -370,9 +370,23 @@
   }
 }
 
-// Teléfono acostado: el QR asoma al abrir.
+// Teléfono acostado: sin la franja del arte, el QR se ve al abrir.
 @media (max-height: 480px) {
   .media {
-    height: 72px;
+    height: 0;
+    mask-image: none;
+  }
+
+  .cover {
+    display: none;
+  }
+
+  .count {
+    right: 16px;
+    left: auto;
+  }
+
+  .mediaCopy {
+    padding: 18px 140px 0 20px;
   }
 }

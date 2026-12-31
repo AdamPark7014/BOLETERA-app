@@ -1234,3 +1234,47 @@
     text-align: left;
   }
 }
+
+// Membresía sin pagar: tarjeta como las demás, con su botón.
+.porPagar {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
+
+  li {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+    padding: 22px;
+    border: 1px solid var(--tv-line);
+    border-radius: 26px;
+    background: var(--tv-card);
+  }
+
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    width: 100%;
+  }
+
+  strong {
+    font: 800 22px / 1.15 var(--tv-f-d);
+    font-stretch: 108%;
+    letter-spacing: -0.035em;
+  }
+
+  span {
+    color: #f2c14e;
+    font-size: 14px;
+  }
+
+  p {
+    margin: 0;
+    color: var(--tv-t2);
+    font-size: 16px;
+    line-height: 1.4;
+  }
+}

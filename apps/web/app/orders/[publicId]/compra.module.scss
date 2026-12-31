@@ -696,3 +696,10 @@ button.filaAcc {
     border-left-width: 4px;
   }
 }
+
+// Teléfono acostado: el correo ocupaba otro renglón.
+@media (max-height: 480px) {
+  .cabCorreo {
+    display: none;
+  }
+}
