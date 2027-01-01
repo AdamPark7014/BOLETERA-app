@@ -39,9 +39,8 @@
   }
 }
 
-.page .updated {
-  margin: 0 0 24px;
-  text-wrap: pretty;
+.updated {
+  margin: 0 0 32px;
   color: var(--text-tertiary);
   font: var(--caption);
   letter-spacing: var(--caption-tracking);
@@ -110,6 +109,12 @@
   &:hover {
     color: var(--text);
   }
+}
+
+// La entrada respira antes del aviso o del índice y no deja una sola palabra en el último renglón.
+.page .updated {
+  margin-bottom: 24px;
+  text-wrap: pretty;
 }
 
 // Aviso de borrador: visible pero en el lenguaje del lienzo (filete dorado).
