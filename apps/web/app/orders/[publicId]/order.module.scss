@@ -861,8 +861,18 @@
 
   // Misma orilla que la barra; el contenido no se estira.
   .page {
-    padding-top: 32px;
+    padding-top: 40px;
     gap: 28px;
+
+    @media (max-width: 720px) {
+      padding-top: 20px;
+    }
+
+    // Teléfono acostado: el encabezado empieza donde en el carrito y el pago.
+    @media (max-width: 1100px) and (max-height: 480px) {
+      gap: 20px;
+      padding-top: 12px;
+    }
   }
 
   .page > * {
@@ -907,12 +917,4 @@
 // Datos para pagar: las dos columnas llegan a la misma orilla que la barra.
 :global(html:not([data-tienda='grande'])) .page:has(> .pagoCols) > * {
   max-width: none;
-}
-
-// Teléfono acostado: el encabezado empieza donde en el carrito y el pago.
-@media (max-width: 1100px) and (max-height: 480px) {
-  .page {
-    gap: 24px;
-    padding-top: 12px;
-  }
 }
