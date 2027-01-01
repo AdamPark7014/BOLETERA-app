@@ -274,7 +274,7 @@ export function PagoCheckout<T extends CompraPendiente>({ config }: { config: Co
                       {formatMoney(compra.amount, compra.currency)}
                     </span>
                   )}
-                  <small className={styles.pgNota}>Precio final, no se suma nada más</small>
+                  <small className={styles.pgNota}>Precio final</small>
                 </dd>
               </div>
               <div>

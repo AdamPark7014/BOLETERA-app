@@ -1439,3 +1439,27 @@
     padding-bottom: 12px;
   }
 }
+
+// Teléfono: el correo usa el ancho de la tarjeta; junto a «Editar» se partía en tres.
+@media (max-width: 480px) {
+  .cuenta {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px 12px;
+  }
+
+  .avatar {
+    width: 44px;
+    height: 44px;
+  }
+
+  .cuentaTxt {
+    display: contents;
+
+    > span {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      font-size: 15px;
+    }
+  }
+}

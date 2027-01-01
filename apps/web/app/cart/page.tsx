@@ -4,7 +4,6 @@ import { venuePlace } from '@/lib/venue-place';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import Image from 'next/image';
 import {
   NamedStatus,
   StageArt,
@@ -12,6 +11,8 @@ import {
   TicketState,
   formatEventDateTime,
 } from '@boletera/ui';
+import { ArteEvento } from '@/components/tienda/ArteEvento';
+import type { ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
 import type { CardEvent } from '@/components/home/EventCard';
 import { ProximosEventos } from '@/components/home/ProximosEventos';
 import { SiteHeader } from '@/components/SiteHeader';
@@ -126,7 +127,9 @@ export default function CartPage() {
   const router = useRouter();
   const [tick, setTick] = useState(0);
   // Los carritos nuevos traen la foto (`item.image`); los guardados antes no: esa foto se pide a la ficha pública.
-  const [images, setImages] = useState<Record<string, string | null>>({});
+  const [images, setImages] = useState<
+    Record<string, { image: string | null; arte: ArteDelEvento | null; hay: boolean }>
+  >({});
 
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 1000);
@@ -156,10 +159,23 @@ export default function CartPage() {
     for (const slug of slugsKey ? slugsKey.split('|') : []) {
       fetch(`${API}/discovery/events/${encodeURIComponent(slug)}`, { signal: controller.signal })
         .then((r) => (r.ok ? r.json() : null))
-        .then((data: { image?: string | null; bannerImage?: string | null } | null) => {
-          if (!data) return;
-          setImages((prev) => ({ ...prev, [slug]: data.image || data.bannerImage || null }));
-        })
+        .then(
+          (
+            data: {
+              image?: string | null;
+              bannerImage?: string | null;
+              artwork?: ArteDelEvento | null;
+            } | null
+          ) => {
+            if (!data) return;
+            const image = data.image || data.bannerImage || null;
+            const arte = data.artwork ?? null;
+            setImages((prev) => ({
+              ...prev,
+              [slug]: { image, arte, hay: Boolean(image || arte) },
+            }));
+          }
+        )
         .catch(() => {});
     }
     return () => controller.abort();
@@ -308,13 +324,13 @@ export default function CartPage() {
                   <article key={item.eventId} className={styles.card}>
                     <div className={styles.cardInner}>
                       <div className={styles.posterThumb} aria-hidden="true">
-                        {item.image || (item.slug && images[item.slug]) ? (
-                          <Image
-                            src={(item.image || images[item.slug ?? '']) as string}
+                        {item.image || images[item.slug ?? '']?.hay ? (
+                          <ArteEvento
+                            arte={images[item.slug ?? '']?.arte ?? null}
+                            variante="card"
+                            respaldo={item.image || images[item.slug ?? '']?.image || null}
                             alt=""
-                            fill
                             sizes="(max-width: 560px) 480px, 240px"
-                            className={styles.posterImg}
                           />
                         ) : (
                           <StageArt seed={item.slug ?? item.eventId} fade={false} />

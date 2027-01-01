@@ -11,6 +11,7 @@ import { API_BASE as API } from '@/lib/api';
 import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
 import { formatMoney } from '@/lib/pricing';
+import { lugar } from '@/lib/tienda/lugar';
 import styles from '@/components/inicio/pago.module.scss';
 
 type ResaleCheckout = {
@@ -25,13 +26,6 @@ type ResaleCheckout = {
   expiresAt: string;
   orderPublicId: string | null;
 };
-
-/** «Balcón · A · 6» se lee «Balcón, fila A, asiento 6»; la fila y el asiento no se parten entre renglones. */
-function lugar(seat: string): string {
-  const partes = seat.split(' · ');
-  if (partes.length !== 3) return seat;
-  return `${partes[0]}, fila\u00a0${partes[1]}, asiento\u00a0${partes[2]}`;
-}
 
 function secondsLeft(iso: string): number {
   return Math.max(0, Math.floor((new Date(iso).getTime() - Date.now()) / 1000));
@@ -141,11 +135,6 @@ export default function ReventaPagoPage() {
           id="pgh"
           titulo="Boleto de reventa"
           volver={{ href: '/resale', etiqueta: 'Volver a la reventa' }}
-          sub={
-            checkout
-              ? `${checkout.eventTitle}${checkout.seat ? ` · ${lugar(checkout.seat)}` : ''}`
-              : undefined
-          }
         >
           {pending && !expired ? <RelojCompra segundos={left} /> : null}
         </CabeceraCompra>
@@ -289,7 +278,7 @@ export default function ReventaPagoPage() {
                 },
               ]}
               total={formatMoney(checkout.amount, checkout.currency)}
-              nota="Precio final, no se suma nada más"
+              nota="Precio final"
             />
           </aside>
         ) : null}

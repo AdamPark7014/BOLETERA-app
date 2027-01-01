@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Field, TicketButton, TicketState } from '@boletera/ui';
+import { Field, TicketButton, TicketState, formatEventDate } from '@boletera/ui';
 import { leerMensaje, mensajeEnEspanol } from '@/lib/api-message';
-import { formatShortDate } from '@/lib/refund-policy';
+import { lugar } from '@/lib/tienda/lugar';
 import { API_BASE as API } from '@/lib/api';
 import { authHeaders } from '@/lib/auth';
 import { formatMoney } from '@/lib/pricing';
@@ -201,8 +201,8 @@ export function MySalesSection() {
               </span>
             </div>
             <p className={styles.cardMeta}>
-              {formatShortDate(s.event.startsAt)}
-              {s.seat ? ` · ${s.seat}` : ''}
+              {formatEventDate(s.event.startsAt)}
+              {s.seat ? ` · ${lugar(s.seat)}` : ''}
             </p>
             {s.payout || s.status === 'ACTIVE' ? (
               <p className={styles.saleAmount}>

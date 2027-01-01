@@ -1,9 +1,10 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { StageArt } from '@boletera/ui';
+import { ArteEvento } from '@/components/tienda/ArteEvento';
+import type { ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
 import { shortWhen } from '@/lib/event-display';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
 import {
@@ -45,6 +46,7 @@ export type TicketEvent = {
   timezone?: string | null;
   venueName?: string | null;
   image?: string | null;
+  arte?: ArteDelEvento | null;
   slug?: string | null;
 };
 
@@ -285,14 +287,16 @@ function Stub({
   return (
     <article className={styles.ticket} aria-label={`Boleto ${index + 1} de ${total}`}>
       <div className={styles.media}>
-        {event?.image ? (
-          <Image
-            src={event.image}
-            alt=""
-            fill
-            sizes="(max-width: 720px) 100vw, 400px"
-            className={styles.cover}
-          />
+        {event?.arte || event?.image ? (
+          <span className={styles.cover}>
+            <ArteEvento
+              arte={event.arte ?? null}
+              variante="banner"
+              respaldo={event.image ?? null}
+              alt=""
+              sizes="(max-width: 720px) 100vw, 400px"
+            />
+          </span>
         ) : (
           <StageArt seed={event?.slug ?? 'boleto'} fade={false} className={styles.cover} />
         )}

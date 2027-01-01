@@ -4,7 +4,7 @@ import { cityIfNew } from '@/lib/venue-place';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { SiteHeader } from '@/components/SiteHeader';
-import { formatEventLong } from '@boletera/ui';
+import { formatEventDateTime } from '@boletera/ui';
 import { ArteEvento } from '@/components/tienda/ArteEvento';
 import { Icono, type NombreIcono } from '@/components/tienda/Icono';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
@@ -483,7 +483,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                     {when ? (
                       <li>
                         <Icono nombre="calendario" tam={18} />
-                        {formatEventLong(when, zonaDelEvento(order.event))}
+                        {formatEventDateTime(when, zonaDelEvento(order.event))}
                         {notaDeHora(order.event) ? ` · ${notaDeHora(order.event)}` : ''}
                       </li>
                     ) : null}
@@ -547,6 +547,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                       timezone: zonaDelEvento(order.event),
                       venueName: order.event.venue?.name,
                       image: eventImage,
+                      arte,
                       slug: order.event.slug,
                     }
                   : null
@@ -631,7 +632,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                 {when ? (
                   <li>
                     <Icono nombre="calendario" tam={18} />
-                    {formatEventLong(when, zonaDelEvento(order.event))}
+                    {formatEventDateTime(when, zonaDelEvento(order.event))}
                     {notaDeHora(order.event) ? ` · ${notaDeHora(order.event)}` : ''}
                   </li>
                 ) : null}

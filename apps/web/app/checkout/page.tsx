@@ -1159,11 +1159,7 @@ function CheckoutForm() {
               {/* Teléfono y tableta: qué se compra, antes de pedir datos. En pantalla ancha lo dice el boleto. */}
               <section className={p.corto} aria-label="Tu compra">
                 <h2>{cartItem?.eventTitle ?? 'Tu apartado'}</h2>
-                <p>
-                  {[fecha, hora ? `${hora} h` : null, cartItem?.venueName]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
+                <p>{[fecha, hora || null, cartItem?.venueName].filter(Boolean).join(' · ')}</p>
                 {[
                   ...seatLines.lines,
                   // Sin fila en la etiqueta («A-1»): la zona y todos en un renglón.
@@ -1201,12 +1197,7 @@ function CheckoutForm() {
                     </span>
                     <span className={p.cuentaTxt}>
                       <b>{name.trim() || 'Tu cuenta'}</b>
-                      <span>
-                        {/* Si no cabe, se parte antes de la arroba y no a media palabra. */}
-                        {email.trim().split('@')[0]}
-                        <wbr />
-                        {email.includes('@') ? `@${email.trim().split('@')[1]}` : ''}
-                      </span>
+                      <span>{email.trim()}</span>
                     </span>
                     <button
                       type="button"
@@ -1570,7 +1561,8 @@ function CheckoutForm() {
                       <div>
                         <dt>Hora</dt>
                         <dd>
-                          {hora}&nbsp;h{notaHora ? ` · ${notaHora}` : ''}
+                          {hora}
+                          {notaHora ? ` · ${notaHora}` : ''}
                         </dd>
                       </div>
                     ) : null}

@@ -138,6 +138,10 @@ function eventoPasado(o: OrderRow): boolean {
   return new Date(o.event.startsAt).getTime() < Date.now() - 6 * 60 * 60 * 1000;
 }
 
+/** «Vie 1 de ene» a media frase: «vence el vie 1 de ene». */
+const minuscula = (fecha: string | null) =>
+  fecha ? fecha.charAt(0).toLowerCase() + fecha.slice(1) : '';
+
 const FORMA_DE_PAGO: Record<string, string> = {
   SPEI: 'Transferencia SPEI',
   OXXO: 'Efectivo en OXXO',
@@ -1068,7 +1072,7 @@ export default function CuentaPage() {
                     )}
                   </span>
                   <div className={v.filaCuerpo}>
-                    <p className={v.plazo}>Paga a más tardar: {formatDeadline(o.expiresAt)}</p>
+                    <p className={v.plazo}>Vence el {minuscula(formatDeadline(o.expiresAt))}</p>
                     <strong>{o.event.title}</strong>
                     <p>
                       {formatMoney(o.totalAmount, o.currency ?? 'MXN')}
@@ -1370,8 +1374,8 @@ export default function CuentaPage() {
                               <span>Pendiente de pago</span>
                             </div>
                             <p>
-                              {formatMoney(p.amount, p.currency)} · paga a más tardar:{' '}
-                              {formatDeadline(p.expiresAt)}
+                              {formatMoney(p.amount, p.currency)} · vence el{' '}
+                              {minuscula(formatDeadline(p.expiresAt))}
                             </p>
                             <Link href={`/membresias/pago/${p.publicId}`} className={v.btnInk}>
                               Continuar pago

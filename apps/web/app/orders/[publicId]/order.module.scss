@@ -442,6 +442,14 @@
   gap: 12px;
 }
 
+// Teléfono: los tres datos iguales, con su botón abajo y a todo lo ancho.
+@media (max-width: 480px) {
+  .copyRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 .copyValue {
   font-family: var(--font-mono);
   font-size: 22px;
