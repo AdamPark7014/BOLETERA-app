@@ -1,5 +1,9 @@
 // Entrar, crear cuenta, código al correo y recuperar la contraseña: pantalla partida (arte del cartel a la izquierda,
 // formulario a la derecha). Portado de la maqueta web-v5 (entrar*.html); el matiz del arte sale del primer evento.
+// Encierra el margen de la tarjeta en monitores grandes: se salía de la página y dejaba a la vista «Saltar al contenido».
+.lgMarco {
+  display: flow-root;
+}
 .lgn {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);

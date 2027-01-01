@@ -524,3 +524,8 @@
     max-width: 35rem;
   }
 }
+
+/* Las listas acaban donde los párrafos: su sangría de 20 px las sacaba de la columna. */
+.page li {
+  max-width: calc(35em - 20px);
+}

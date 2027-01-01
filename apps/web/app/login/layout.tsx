@@ -57,41 +57,43 @@ export default async function Layout({ children }: { children: React.ReactNode }
   } as CSSProperties;
   return (
     <Marco sinPie activa="perfil">
-      <div className={styles.lgn} style={estilo}>
-        <aside
-          className={styles.lgArt}
-          data-vacio={carteles.length === 0 ? '' : undefined}
-          data-unico={unico ? '' : undefined}
-          aria-hidden="true"
-        >
-          <div className={styles.lgGlow} />
-          <div className={styles.lgCol}>
-            {carteles.map((c, i) => (
-              <FotoEvento
-                key={c.id}
-                foto={c.foto}
-                fuentes={
-                  unico
-                    ? [
-                        { variante: 'web', media: '(max-width: 1100px)', sizes: '100vw' },
-                        { variante: 'poster', sizes: '(min-width: 2000px) 700px, 52vw' },
-                      ]
-                    : [{ variante: 'card', sizes: '(max-width: 720px) 100vw, 27vw' }]
-                }
-                legado={{ ancho: 900, alto: 675, sizes: '(max-width: 720px) 100vw, 40vw' }}
-                className={`${POSICION[i]} ${c.foto.tipo === 'legado' ? styles.hor : ''}`}
-                prioridad={i === 0}
-              />
-            ))}
-          </div>
-          {/* Con carteles sobra: el logo ya va en la barra de arriba. */}
-          {carteles.length === 0 ? (
-            <div className={styles.lgLg}>
-              <Logo variante="tinta" tam={64} />
+      <div className={styles.lgMarco}>
+        <div className={styles.lgn} style={estilo}>
+          <aside
+            className={styles.lgArt}
+            data-vacio={carteles.length === 0 ? '' : undefined}
+            data-unico={unico ? '' : undefined}
+            aria-hidden="true"
+          >
+            <div className={styles.lgGlow} />
+            <div className={styles.lgCol}>
+              {carteles.map((c, i) => (
+                <FotoEvento
+                  key={c.id}
+                  foto={c.foto}
+                  fuentes={
+                    unico
+                      ? [
+                          { variante: 'web', media: '(max-width: 1100px)', sizes: '100vw' },
+                          { variante: 'poster', sizes: '(min-width: 2000px) 700px, 52vw' },
+                        ]
+                      : [{ variante: 'card', sizes: '(max-width: 720px) 100vw, 27vw' }]
+                  }
+                  legado={{ ancho: 900, alto: 675, sizes: '(max-width: 720px) 100vw, 40vw' }}
+                  className={`${POSICION[i]} ${c.foto.tipo === 'legado' ? styles.hor : ''}`}
+                  prioridad={i === 0}
+                />
+              ))}
             </div>
-          ) : null}
-        </aside>
-        <ProveedorSocial valor={social}>{children}</ProveedorSocial>
+            {/* Con carteles sobra: el logo ya va en la barra de arriba. */}
+            {carteles.length === 0 ? (
+              <div className={styles.lgLg}>
+                <Logo variante="tinta" tam={64} />
+              </div>
+            ) : null}
+          </aside>
+          <ProveedorSocial valor={social}>{children}</ProveedorSocial>
+        </div>
       </div>
     </Marco>
   );
