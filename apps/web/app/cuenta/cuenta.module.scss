@@ -912,7 +912,8 @@
         justify-self: start;
       }
 
-      > button {
+      > button[type='submit'] {
+        width: auto;
         min-width: 260px;
       }
     }
