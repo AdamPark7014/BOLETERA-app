@@ -213,9 +213,8 @@
   gap: 16px;
 
   > h2 {
-    font: 800 clamp(26px, 2.6vw, 34px) / 1.1 var(--tv-f-d);
-    font-stretch: 108%;
-    letter-spacing: -0.045em;
+    font: 600 clamp(24px, 3.4vw, 28px) / 1.2 var(--tv-f-u);
+    letter-spacing: -0.01em;
   }
 }
 
@@ -459,9 +458,8 @@
   background: var(--tv-card);
 
   > h2 {
-    font: 800 26px / 1.1 var(--tv-f-d);
-    font-stretch: 108%;
-    letter-spacing: -0.045em;
+    font: 600 clamp(24px, 3.4vw, 28px) / 1.2 var(--tv-f-u);
+    letter-spacing: -0.01em;
   }
 }
 
@@ -603,9 +601,8 @@
   background: var(--tv-card);
 
   > h2 {
-    font: 800 24px / 1.15 var(--tv-f-d);
-    font-stretch: 108%;
-    letter-spacing: -0.04em;
+    font: 600 clamp(24px, 3.4vw, 28px) / 1.2 var(--tv-f-u);
+    letter-spacing: -0.01em;
   }
 }
 
@@ -761,8 +758,8 @@
   background: var(--tv-card);
 
   h2 {
-    font: 800 28px / 1.1 var(--tv-f-d);
-    letter-spacing: -0.045em;
+    font: 600 clamp(24px, 3.4vw, 28px) / 1.2 var(--tv-f-u);
+    letter-spacing: -0.01em;
   }
 
   p {
@@ -845,8 +842,8 @@
   border-radius: var(--tv-r5);
 
   h2 {
-    font: 800 26px / 1.1 var(--tv-f-d);
-    letter-spacing: -0.045em;
+    font: 600 clamp(24px, 3.4vw, 28px) / 1.2 var(--tv-f-u);
+    letter-spacing: -0.01em;
   }
 
   p {
@@ -918,9 +915,8 @@
   }
 
   h2 {
-    font: 800 clamp(26px, 2.6vw, 34px) / 1.05 var(--tv-f-d);
-    font-stretch: 108%;
-    letter-spacing: -0.045em;
+    font: 600 22px / 1.2 var(--tv-f-u);
+    letter-spacing: -0.01em;
   }
 
   p {

@@ -85,9 +85,8 @@
 
 .titulo {
   margin-bottom: 20px;
-  font: 800 24px / 1.1 var(--tv-f-d);
-  font-stretch: 108%;
-  letter-spacing: -0.035em;
+  font: 600 22px / 1.2 var(--tv-f-u);
+  letter-spacing: -0.01em;
 }
 
 .subtitulo {
@@ -865,14 +864,14 @@
   }
 
   // Tienda en grande: la barra fija no tapa los enlaces del pie al llegar al final.
-  :global(html[data-tienda='grande'] body):has(.barra) footer {
+  :global(html[data-tienda='grande'] body):has(.pagina:not([data-vencido]) .barra) footer {
     padding-bottom: calc(82px + env(safe-area-inset-bottom));
   }
 }
 
 // La barra fija tampoco tapa los enlaces del pie en la tienda de siempre.
 @media (max-width: 720px) {
-  :global(body):has(.barra) footer {
+  :global(body):has(.pagina:not([data-vencido]) .barra) footer {
     padding-bottom: calc(82px + env(safe-area-inset-bottom));
   }
 }
@@ -1171,7 +1170,7 @@
     }
   }
 
-  :global(html:root body):has(.barra) footer {
+  :global(html:root body):has(.pagina:not([data-vencido]) .barra) footer {
     padding-bottom: calc(82px + env(safe-area-inset-bottom));
   }
 }
@@ -1226,7 +1225,7 @@
 }
 
 @media (max-width: 1100px) {
-  :global(html[data-tienda='grande'] body):has(.barra) footer {
+  :global(html[data-tienda='grande'] body):has(.pagina:not([data-vencido]) .barra) footer {
     padding-bottom: calc(112px + env(safe-area-inset-bottom));
   }
 }
@@ -1392,9 +1391,8 @@
     border-radius: 26px;
 
     strong {
-      font: 800 24px / 1.1 var(--tv-f-d);
-      font-stretch: 108%;
-      letter-spacing: -0.035em;
+      font: 600 22px / 1.2 var(--tv-f-u);
+      letter-spacing: -0.01em;
     }
 
     span {

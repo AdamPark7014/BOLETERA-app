@@ -109,9 +109,8 @@
   box-shadow: inset 0 0 0 1px rgba(61, 220, 151, 0.38);
 }
 .sh {
-  font: 800 clamp(24px, 2.2vw, 30px)/1 var(--bt-f-d);
-  font-stretch: 110%;
-  letter-spacing: -0.045em;
+  font: 600 clamp(24px, 3.4vw, 28px) / 1.2 var(--bt-f-u);
+  letter-spacing: -0.01em;
   margin-bottom: 20px;
 }
 .migas {
@@ -364,9 +363,8 @@
   border-color: var(--bt-line2);
 }
 .vac h2 {
-  font: 800 clamp(24px, 2.2vw, 30px)/1.05 var(--bt-f-d);
-  font-stretch: 112%;
-  letter-spacing: -0.05em;
+  font: 600 clamp(24px, 3.4vw, 28px) / 1.2 var(--bt-f-u);
+  letter-spacing: -0.01em;
 }
 .vac p {
   color: var(--bt-t2);

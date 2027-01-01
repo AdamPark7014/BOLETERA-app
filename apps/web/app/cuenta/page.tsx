@@ -863,7 +863,7 @@ export default function CuentaPage() {
                 maxLength={280}
               />
             </label>
-            <p className={v.nota}>Al aceptar, el QR de este teléfono deja de servir.</p>
+            <p className={v.nota}>Cuando lo acepte, tu QR deja de servir.</p>
             <button
               type="submit"
               className={`${v.btnInk} ${v.btnAncho}`}

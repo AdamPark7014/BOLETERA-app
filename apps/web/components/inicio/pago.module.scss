@@ -64,17 +64,13 @@
   padding: 28px;
 }
 .card h2 {
-  font: 800 24px/1 var(--bt-f-d);
-  font-stretch: 110%;
-  letter-spacing: -0.045em;
+  font: 600 22px / 1.2 var(--bt-f-u);
+  letter-spacing: -0.01em;
 }
 @media (max-width: 720px) {
   .card {
     padding: 20px;
     border-radius: 24px;
-  }
-  .card h2 {
-    font-size: 24px;
   }
 }
 .st {

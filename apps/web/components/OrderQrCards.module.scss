@@ -9,7 +9,7 @@
 }
 
 .title {
-  font: 800 28px / 1 var(--tv-f-d);
+  font: 600 clamp(24px, 3.4vw, 28px) / 1.2 var(--tv-f-u);
 }
 
 .hint,
