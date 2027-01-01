@@ -897,11 +897,23 @@
     max-width: none;
     gap: 16px;
   }
+
+  // Una sola acción principal: guardar los datos.
+  > div + div button[type='submit'] {
+    border: 1px solid var(--tv-line2);
+    background: transparent;
+    color: var(--tv-t1);
+  }
 }
 
 // Los campos de la cuenta miden y se ven como los de transferir, pagar y vender.
 .formStack,
 .clabeCard {
+  label[for] {
+    margin-bottom: 4px;
+    font: 650 15px / 1.2 var(--tv-f-u);
+  }
+
   div:has(> input) {
     height: 52px;
     padding-inline: 16px;

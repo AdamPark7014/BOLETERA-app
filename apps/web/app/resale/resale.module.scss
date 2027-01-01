@@ -458,6 +458,8 @@
   }
   .rl {
     flex: 0 0 84vw;
+    // El carril recorta la sombra de color y dejaba una franja café abajo.
+    box-shadow: 0 0 0 1px var(--bt-line);
     max-width: 360px;
     scroll-snap-align: start;
   }

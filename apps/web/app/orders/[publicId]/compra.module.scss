@@ -234,7 +234,8 @@
   color: var(--tv-t1);
   font: 650 18px / 1.2 var(--tv-f-u);
 
-  span {
+  // Solo el texto: el icono 3D también es un `span` y, si crece, se come la tarjeta.
+  > span:not([aria-hidden]) {
     flex: 1;
     min-width: 0;
   }
