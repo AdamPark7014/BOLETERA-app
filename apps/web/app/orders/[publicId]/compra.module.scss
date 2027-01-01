@@ -240,6 +240,11 @@
     min-width: 0;
   }
 
+  // El dibujo ocupa ~83 % del lienzo: sin esto el icono empieza 5 px después que el título.
+  > span[aria-hidden] {
+    margin-left: -5px;
+  }
+
   svg:last-child {
     flex: none;
     color: var(--tv-t3);

@@ -73,12 +73,15 @@
   justify-content: center;
   margin-top: 36px;
 }
+// Luz de escenario, no un velo: a plena fuerza agrisaba el título y el buscador.
+.esHaz {
+  opacity: 0.6;
+}
 @media (max-width: 720px) {
   // El haz mide más que la pantalla y se leía como un velo gris: aquí se angosta sobre el micrófono.
   .esHaz {
     transform: scaleX(0.38);
     transform-origin: 600px 0;
-    opacity: 0.6;
   }
   .esIn {
     padding: 120px var(--bt-gut) 230px;
