@@ -391,8 +391,12 @@
     flex: 1;
   }
 
-  .venueGrid .tileCta {
+  // La ciudad y «Ver eventos» van abajo: quedan a la misma altura aunque el nombre de al lado use dos renglones.
+  .venueGrid .body > span {
     margin-top: auto;
+  }
+
+  .venueGrid .tileCta {
     padding-top: 4px;
   }
 }
@@ -618,6 +622,18 @@
 
   @include bt.phone {
     font-size: 20px;
+  }
+}
+
+// Ficha del recinto: más aire arriba del título que abajo, para que se lea junto a lo suyo.
+@media (min-width: 721px) {
+  .fichaRecinto .sectionTitle.sectionTitle {
+    margin: 32px 0 0;
+  }
+
+  .fichaRecinto ~ .sectionTitle.sectionTitle,
+  .fichaSola ~ .sectionTitle.sectionTitle {
+    margin: 32px 0 -6px;
   }
 }
 

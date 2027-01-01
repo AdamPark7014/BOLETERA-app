@@ -2265,6 +2265,11 @@ button.inmCtl[aria-expanded='true']::after {
 
 // Tableta: sin el «desde» de la zona (el total ya está abajo) caben completos el evento y su fecha.
 @media (min-width: 761px) and (max-width: 1100px) {
+  // Las mismas orillas que «volver», la zona y el zoom.
+  .inmTotal {
+    width: calc(100% - 24px);
+  }
+
   .inmCtl small {
     display: none;
   }
