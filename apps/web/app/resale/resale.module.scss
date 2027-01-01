@@ -115,7 +115,12 @@
   margin-bottom: 20px;
 }
 .migas {
-  padding-top: 24px;
+  // A la misma altura que en Ayuda, Recintos y las demás páginas con ruta.
+  padding-top: 40px;
+
+  @media (min-width: 721px) and (max-height: 500px) {
+    padding-top: 12px;
+  }
 
   // En el teléfono la ruta no se pinta: el «‹» de la barra ya regresa.
   @media (max-width: 720px) {
@@ -426,7 +431,7 @@
   }
   .cfL li {
     flex-direction: row;
-    align-items: flex-start;
+    align-items: center;
   }
 }
 @media (max-width: 720px) {

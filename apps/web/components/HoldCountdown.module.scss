@@ -109,6 +109,10 @@
   background: var(--card, #1a1a1a);
   // 21 px: el mismo margen interior que las tarjetas con filete de 20 + 1.
   padding: 20px 21px;
+
+  @media (min-width: 721px) {
+    padding-inline: 25px;
+  }
   border-radius: 16px;
 }
 

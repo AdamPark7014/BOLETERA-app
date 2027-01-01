@@ -511,3 +511,16 @@
     }
   }
 }
+
+/* Avisos, datos y enlaces, al ancho del texto: sobresalían 250 px de la columna de lectura. */
+@media (min-width: 721px) {
+  .page:not(:has(.ayuda)) :is(.draftNotice, .dataBlock, .footerLinks) {
+    max-width: 35rem;
+  }
+}
+
+@media (min-width: 721px) and (max-width: 1100px) {
+  .page:not(:has(.ayuda)) .toc {
+    max-width: 35rem;
+  }
+}

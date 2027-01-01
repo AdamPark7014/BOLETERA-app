@@ -163,6 +163,8 @@
   .cab {
     flex-wrap: nowrap;
     gap: 12px;
+    // El mismo alto con o sin reloj y segundo renglón: el botón de regresar no cambia de sitio entre pasos.
+    min-height: 56px;
 
     .pasos {
       flex: none;

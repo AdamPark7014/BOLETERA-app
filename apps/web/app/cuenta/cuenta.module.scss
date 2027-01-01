@@ -922,3 +922,9 @@
     background: var(--tv-card);
   }
 }
+
+// 18 dígitos no piden 1,290 px: el campo y su botón, a un ancho de formulario.
+.clabeCard > * {
+  width: 100%;
+  max-width: 560px;
+}

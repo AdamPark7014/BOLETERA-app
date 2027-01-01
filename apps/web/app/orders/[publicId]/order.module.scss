@@ -691,7 +691,12 @@
 
 .demoNote {
   margin: 0;
-  padding: 12px 16px;
+  padding: 12px 20px;
+
+  @media (min-width: 721px) {
+    padding-inline: 24px;
+  }
+
   border: 0;
   border-radius: 12px;
   background: var(--tv-warn-soft);
@@ -707,6 +712,11 @@
 .copyField {
   border: 1px solid var(--line);
   padding: 16px 20px;
+
+  @media (min-width: 721px) {
+    padding-inline: 24px;
+  }
+
   border-radius: 16px;
   background: var(--card);
 }
@@ -897,4 +907,12 @@
 // Datos para pagar: las dos columnas llegan a la misma orilla que la barra.
 :global(html:not([data-tienda='grande'])) .page:has(> .pagoCols) > * {
   max-width: none;
+}
+
+// Teléfono acostado: el encabezado empieza donde en el carrito y el pago.
+@media (max-width: 1100px) and (max-height: 480px) {
+  .page {
+    gap: 24px;
+    padding-top: 12px;
+  }
 }

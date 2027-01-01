@@ -842,6 +842,10 @@
   box-shadow: 0 0 0 1px var(--bt-line);
   transition: box-shadow 0.2s;
 }
+// Sin foto, el texto arranca donde el de las otras tarjetas.
+.fns a:not(:has(.th)) {
+  padding-left: 24px;
+}
 .fns a:hover {
   box-shadow:
     0 0 0 1px var(--bt-line2),

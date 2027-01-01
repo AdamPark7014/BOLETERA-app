@@ -220,7 +220,12 @@
 }
 
 .migas {
-  padding-top: 24px;
+  // A la misma altura que en Ayuda, Recintos y las demás páginas con ruta.
+  padding-top: 40px;
+
+  @media (min-width: 721px) and (max-height: 500px) {
+    padding-top: 12px;
+  }
 
   // En el teléfono la ruta no se pinta: el «‹» de la barra ya regresa.
   @media (max-width: 720px) {
@@ -240,4 +245,41 @@
   font-stretch: 110%;
   letter-spacing: -0.045em;
   margin-bottom: 20px;
+}
+
+// El texto, a la altura de su número.
+.cfL.v li {
+  align-items: center;
+}
+
+// Escritorio: las dos columnas son tarjetas que empiezan y acaban juntas.
+@media (min-width: 1101px) {
+  .vdG {
+    align-items: stretch;
+  }
+
+  .vdI {
+    display: flex;
+    flex-direction: column;
+    padding: 28px;
+    border: 1px solid var(--bt-line);
+    border-radius: var(--bt-r5);
+    background: var(--bt-card);
+  }
+
+  .vdI .cfL.v {
+    flex: 1;
+    gap: 0;
+  }
+
+  .vdI .cfL.v li {
+    padding: 16px 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .vdI .cfL.v li + li {
+    border-top: 1px solid var(--bt-line);
+  }
 }

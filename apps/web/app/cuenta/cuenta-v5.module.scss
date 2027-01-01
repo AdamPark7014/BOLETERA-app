@@ -359,8 +359,12 @@
 }
 
 :global(html[data-bt-tema='oscuro']) .btnInk {
-  background: var(--tv-champ);
+  // El mismo botón principal que en el resto de la tienda.
+  background: linear-gradient(180deg, #eadbc0, #d8c3a3);
   color: #0b0b0d;
+  box-shadow:
+    0 12px 30px -8px rgba(216, 195, 163, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .btnLinea {
