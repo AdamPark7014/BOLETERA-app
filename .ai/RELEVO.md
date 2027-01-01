@@ -348,6 +348,17 @@
 
 - **Precios (25-12, 04:40 México, claude-code):** cambio de precio de zona probado hasta el cobro y «desde/hasta» corregido, en main sin publicar. Precio por forma de pago: diseño enseñado, espera el sí de Adam. Detalle en `BITACORA.md`.
 
+## 2027-01-01, 16:00 (México) · claude-code — Camino al 10 de la tienda: rondas 17 a 20 y séptima revisión a ojo
+
+- **Decisión de Adam (vigente):** publicar cuando llegue a 10 («Y luego esperas a que llegue a 10 todo, ¿va?», «Va, acaba, por favor»). En vivo sigue `79997cc4`; nada nuevo publicado.
+- **Medición automática:** rondas 17 (`19f8872b`), 18 (`7119bd76`) y 19 (`14531486`): 10/10, sin hallazgos. Ronda 20 sobre `3ad6330a`, corriendo.
+- **A ojo (revisores que no escribieron el código):** sexta, teléfono 6 y tableta/computadora 8; séptima, teléfono 8 y tableta/computadora 7.5. Las dos listas quedaron corregidas.
+- **Lo más grave:** en iPhone (WebKit) los carteles grandes de la portada tapaban su nombre y fecha; `subgrid` con `aspect-ratio` falla en Safari, ahora llevan alto fijo (`14531486`). El capataz mide con Chromium y no lo ve: hay que mirar siempre las fotos de la Táctil. Quedó prueba en `tienda-cuenta.spec.ts`.
+- **Fotos de la Táctil:** `cargarLoDiferido` (`e2e/tactil/comprobaciones.ts`) recorre la página y espera las imágenes; antes salían íconos vacíos.
+- **Otros cambios:** vista 3D sin la etiqueta «VIP» pegada ni líneas sueltas; ficha con foto del alto de la tarjeta; recinto sin columna vacía; día y hora en las tarjetas; recintos y buscar caben en teléfono acostado. Hilo de diseño: cabeceras de compra, login centrado, legales, días contados por calendario, recomendados con arte.
+- **Pendiente:** ronda 20, octava revisión a ojo y, con 10, publicar con `infra/servidor/desplegar.sh` (`CENTUMPAY_LIVE=0`).
+- Paridad: Web hecho (sin publicar) · API no aplica · Android e iOS no aplica (cambios de acomodo de la web). Referencias: ninguna aplica (ajustes de una pantalla existente).
+
 ## 2027-01-01 (México) — Camino al 10 de la tienda: rondas 14 a 16 y dos revisiones a ojo
 
 - **Decisión de Adam:** «Y luego esperas a que llegue a 10 todo, ¿va?» y «Va, acaba, por favor»: se publica solo cuando la tienda llegue a 10. Nada nuevo publicado; en vivo sigue `79997cc4`.
