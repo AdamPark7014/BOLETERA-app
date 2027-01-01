@@ -9,7 +9,9 @@
   scroll-margin-top: 96px;
 
   :global(.l-plano-caja) {
-    padding: 16px;
+    // Mismo margen interior que la ficha de arriba.
+    padding: 24px;
+    border: 1px solid var(--line);
     border-radius: 16px;
     background: var(--card);
     color: var(--text);
@@ -17,6 +19,7 @@
     // En el teléfono el plano va suelto, sin tarjeta: gana ancho y la página no se vuelve una caja enorme.
     @include bt.phone {
       padding: 0;
+      border: 0;
       border-radius: 0;
       background: transparent;
     }

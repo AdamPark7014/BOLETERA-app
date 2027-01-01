@@ -507,6 +507,8 @@
     radial-gradient(50% 60% at 30% 100%, rgba(255, 255, 255, 0.07), transparent 70%),
     radial-gradient(40% 50% at 85% 100%, rgba(216, 180, 106, 0.12), transparent 70%);
   filter: blur(10px);
+  // Se apaga antes de la orilla: el resplandor terminaba en una línea recta.
+  mask-image: linear-gradient(#000 35%, transparent 92%);
 }
 
 .escIn {
@@ -849,6 +851,13 @@
   grid-auto-flow: dense;
   gap: 0 16px;
   padding-bottom: 44px;
+
+  // Alto fijo y no proporción: dentro del subgrid, Safari calcula mal el renglón de una foto con `aspect-ratio`
+  // y en el iPhone la imagen tapaba el nombre, la fecha y el precio.
+  .pic {
+    aspect-ratio: auto;
+    height: var(--cartel-alto);
+  }
 }
 
 // Foto, nombre y datos van en tres renglones comunes: un nombre de dos líneas no baja la fecha y el precio de un solo cartel.
@@ -874,6 +883,8 @@
     font-weight: 640;
     font-size: 16px;
     line-height: 1.2;
+    // Dos renglones parejos: el número del final del nombre no cae solo.
+    text-wrap: balance;
   }
 }
 
@@ -883,29 +894,19 @@
 
   .pic {
     grid-row: span 4;
-    aspect-ratio: auto;
+    height: auto;
     min-height: var(--cartel-alto);
   }
 }
 
 .cartH {
   grid-column: span 2;
-
-  .pic {
-    aspect-ratio: auto;
-    height: var(--cartel-alto);
-  }
 }
 
 // Cierra el último renglón de seis columnas.
 @media (min-width: 1101px) {
   .cartF {
     grid-column: span 2;
-
-    .pic {
-      aspect-ratio: auto;
-      height: var(--cartel-alto);
-    }
   }
 }
 
@@ -948,7 +949,8 @@
   background: rgba(0, 0, 0, 0.68);
   color: #fff;
   border-radius: 999px;
-  padding: 4px 8px;
+  padding: 4px 10px;
+  line-height: 18px;
 
   &[data-agotado] {
     background: #b3343c;
@@ -1044,6 +1046,11 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px 20px;
+
+    // En 360 los cuatro enlaces caben en un renglón.
+    @media (max-width: 380px) {
+      column-gap: 8px;
+    }
   }
 
   a {
@@ -1077,7 +1084,13 @@
 
     .pic {
       grid-row: auto;
+      height: var(--cartel-alto);
     }
+  }
+
+  // El grande deja dos huecos: los dos últimos van anchos y cierran el renglón.
+  .cart:has(.cartG) > .cartItem:nth-last-child(-n + 2) {
+    grid-column: span 2;
   }
 }
 
@@ -1259,6 +1272,7 @@
   }
 
   .cart {
+    --cartel-alto: calc((100cqi - 12px) / 2 * 4 / 3);
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 12px;
   }
@@ -1269,14 +1283,13 @@
 
     .pic {
       grid-row: auto;
-      aspect-ratio: 3 / 4;
+      height: 100cqi;
       min-height: 0;
     }
   }
 
   .cartH .pic {
-    aspect-ratio: 3 / 2;
-    height: auto;
+    height: calc(100cqi * 2 / 3);
   }
 
   .tit {
@@ -1625,7 +1638,7 @@
     padding-top: 16px;
 
     &[data-sin-foto] {
-      grid-template-columns: minmax(0, 560px);
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 

@@ -361,6 +361,26 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
         await expect
           .soft(page.locator('section[aria-labelledby="next-title"] img'), `${nombre} a ${ancho}`)
           .toHaveCount(1);
+      // «/calendario» lleva a la portada: en el iPhone la foto de un cartel llegó a tapar su nombre y su fecha.
+      if (nombre === 'calendario') {
+        const carteles = await page.evaluate(() => {
+          const seccion = document.getElementById('cartelera-titulo')?.closest('section');
+          return [...(seccion?.querySelectorAll('a') ?? [])].flatMap((a) => {
+            const foto = a.firstElementChild?.getBoundingClientRect();
+            const titulo = a.querySelector('b')?.getBoundingClientRect();
+            return foto && titulo
+              ? [{ tapa: foto.bottom > titulo.top + 1, alto: foto.height }]
+              : [];
+          });
+        });
+        expect.soft(carteles.length, `portada a ${ancho}: carteles`).toBeGreaterThan(0);
+        expect
+          .soft(
+            carteles.filter((x) => x.tapa || x.alto < 80),
+            `portada a ${ancho}: foto que tapa su texto o sin alto`
+          )
+          .toEqual([]);
+      }
       expect.soft(r.sobra, `${nombre} a ${ancho}: se sale de lado`).toBeLessThanOrEqual(1);
       expect.soft(r.claro, `${nombre} a ${ancho}: fondo claro`).toBeLessThan(48);
       expect.soft(r.flojos, `${nombre} a ${ancho}: texto que no se lee`).toEqual([]);
