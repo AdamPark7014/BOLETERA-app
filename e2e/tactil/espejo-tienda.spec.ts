@@ -50,6 +50,7 @@ test('espejo de la tienda', async ({ browser }) => {
   };
 
   const recintos = new Set<string>();
+  const ligas = new Set<string>();
   for (const ancho of ANCHOS) {
     const context = await browser.newContext({
       viewport: { width: ancho, height: ancho === 844 ? 390 : 900 },
@@ -71,8 +72,13 @@ test('espejo de la tienda', async ({ browser }) => {
       );
     });
     const visitar = async (ruta: string) => {
-      await page.goto(`${WEB_URL}${ruta}`);
+      const respuesta = await page.goto(`${WEB_URL}${ruta}`);
+      expect.soft(respuesta?.status() ?? 0, `${ruta} responde mal`).toBeLessThan(400);
       await page.waitForTimeout(1500);
+      for (const href of await page
+        .locator('a[href^="/"]')
+        .evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? '')))
+        ligas.add(href.split('#')[0]);
       // Baja por la página para que carguen las fotos diferidas.
       await page.evaluate(async () => {
         for (let y = 0; y < document.body.scrollHeight; y += 600) {
@@ -102,6 +108,9 @@ test('espejo de la tienda', async ({ browser }) => {
       .evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? '')))
       recintos.add(href.split(/[?#]/)[0]);
     for (const ruta of [...recintos].slice(0, 2)) await visitar(ruta);
+    // A 1366 el capataz sigue cada liga: se copia también a dónde llevan, y aquí se ve si alguna está rota.
+    if (ancho === 1366)
+      for (const ruta of [...ligas].filter((l) => l && !indice[l])) await visitar(ruta);
     await Promise.all(pendientes);
     await context.close();
   }

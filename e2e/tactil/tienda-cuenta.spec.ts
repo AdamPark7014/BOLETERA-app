@@ -379,6 +379,8 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
   for (const [ancho, alto] of [
     [390, 844],
     [820, 1180],
+    [844, 390],
+    [1366, 768],
   ] as const) {
     await page.setViewportSize({ width: ancho, height: alto });
     await abrirFicha(page, `${WEB_URL}/events/${SLUG_CON_RENDER}`);
@@ -392,6 +394,10 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
     await esperarPlano(page);
     await elegirUnAsiento(page);
     await page.waitForTimeout(1500);
+    // Con un lugar elegido se sigue viendo qué es cada color y cuáles están ocupados.
+    const clave = page.getByRole('list', { name: 'Zona y precio de cada color' });
+    await expect.soft(clave, `sin clave de colores a ${ancho}`).toBeVisible();
+    await expect.soft(clave).toContainText('Ocupado');
     await page.screenshot({
       path: join(
         process.env.TACTIL_SALIDA || 'capturas',

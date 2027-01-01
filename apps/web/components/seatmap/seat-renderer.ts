@@ -469,7 +469,16 @@ export type SeatLayerInput = {
 };
 
 /** Punto, fuera de la fila, donde va su letra. */
-export type RowEnd = { x: number; y: number; label: string };
+export type RowEnd = {
+  x: number;
+  y: number;
+  label: string;
+  /** Butacas de la fila, de esta punta a la otra: con la punta fuera de la vista, la letra va en la orilla. */
+  fila: readonly number[];
+};
+
+/** Separación de la letra a la orilla del lienzo cuando la punta de su fila queda fuera de la vista. */
+const ORILLA_PX = 14;
 
 /**
  * Extremos de cada fila (por sección y fila), un paso de butaca hacia afuera, para rotular la
@@ -537,7 +546,7 @@ export function computeRowEnds(
         (p) => Math.hypot(p.x - x, p.y - y) < seatPitch * 0.6
       );
       if (nearLabel) continue;
-      const point = { x, y, label };
+      const point = { x, y, label, fila: endIdx === list[0] ? list : [...list].reverse() };
       ends.push(point);
       const bucket = placed.get(k);
       if (bucket) bucket.push(point);
@@ -669,15 +678,35 @@ export function drawSeatLayer(
   }
 
   if (input.showLabels && input.rowEnds?.length) {
-    ctx.fillStyle = input.aro ? 'rgba(250,250,250,0.86)' : 'rgba(250,250,250,0.55)';
+    const tinta = input.aro ? 'rgba(250,250,250,0.86)' : 'rgba(250,250,250,0.72)';
+    ctx.fillStyle = tinta;
     ctx.font = `${input.aro ? 600 : 500} ${Math.max(9, Math.min(12, seatPx * 0.55))}px Geist, Roboto, system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const end of input.rowEnds) {
       const ex = end.x * scale + tx;
       const ey = end.y * scale + ty;
-      if (ex < 0 || ey < 0 || ex > size.width || ey > size.height) continue;
-      ctx.fillText(end.label, ex, ey);
+      if (ex >= 0 && ex <= size.width) {
+        if (ey >= 0 && ey <= size.height) ctx.fillText(end.label, ex, ey);
+        continue;
+      }
+      // Acercado, la punta queda fuera: la letra se pega a la orilla, a la altura de la primera butaca a la vista.
+      const orilla = ex < 0 ? ORILLA_PX : size.width - ORILLA_PX;
+      const i = end.fila.find((n) => {
+        const sx = seats[n].x * scale + tx;
+        return ex < 0 ? sx >= orilla : sx <= orilla;
+      });
+      if (i === undefined) continue;
+      const sx = seats[i].x * scale + tx;
+      const sy = seats[i].y * scale + ty;
+      if (Math.abs(sx - orilla) > seatPx * 2 || sy < 0 || sy > size.height) continue;
+      ctx.fillStyle = 'rgba(9,9,11,0.88)';
+      ctx.beginPath();
+      ctx.arc(orilla, sy, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fafafa';
+      ctx.fillText(end.label, orilla, sy);
+      ctx.fillStyle = tinta;
     }
   }
 

@@ -1292,6 +1292,32 @@ export function EventPurchaseClient({
   // Mientras el 3D arma la escena se ve el plano, atenuado y con el avance: nunca un recuadro negro.
   const esperando3d = grande && view3d && !visorListo;
 
+  /** Tienda de siempre: qué zona y qué precio es cada color, y cuál está ocupado, en su renglón sobre el plano. */
+  const clavePlano =
+    !grande && colorMode === 'precio' && leyenda.length > 0 ? (
+      <ul
+        className={l.clave}
+        data-larga={leyenda.length > 4 || undefined}
+        data-scroll-x
+        aria-label="Zona y precio de cada color"
+      >
+        <li>
+          <i className={l.lgOcupado} aria-hidden="true" />
+          Ocupado
+        </li>
+        {leyenda.map((e) => (
+          <li key={e.precio}>
+            <i style={{ background: e.color }} aria-hidden="true" />
+            {zonasDelPrecio(
+              offers.filter((o) => offerPrice(o) === e.precio).map((o) => o.name || o.zone),
+              offers.filter((o) => offerPrice(o) !== e.precio).map((o) => o.name || o.zone)
+            )}
+            <b>{formatTicketAmount(e.precio)}</b>
+          </li>
+        ))}
+      </ul>
+    ) : null;
+
   // El plano y el visor se arman una vez: con la tienda en grande apagada se pintan como siempre.
   const planoEl = conMapa ? (
     <SeatMapViewer
@@ -1310,6 +1336,7 @@ export function EventPurchaseClient({
       compact
       tones={tones}
       colorMode={colorMode}
+      clave={clavePlano}
       abrirAccesibles={pedirAccesible}
       onAbrirAccesiblesListo={accesibleListo}
       onPickGaZone={(zone) => {

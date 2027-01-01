@@ -184,7 +184,10 @@ export function SeatMapViewer({
   colorMode = 'precio',
   abrirAccesibles = false,
   onAbrirAccesiblesListo,
+  clave,
 }: {
+  /** Clave de colores (zona, precio y ocupado): va en su renglón, entre los niveles y el lienzo. */
+  clave?: ReactNode;
   /**
    * «Necesito un lugar accesible» (panel de selección): abre «Elegir por lista» con el filtro de accesibles
    * puesto y lleva el foco ahí. El visor avisa con `onAbrirAccesiblesListo` para que la petición no se repita.
@@ -755,10 +758,10 @@ export function SeatMapViewer({
   const seatCanvasRef = useRef<HTMLCanvasElement>(null);
   const svgBaseGroupRef = useRef<SVGGElement>(null);
   const svgOverlayGroupRef = useRef<SVGGElement>(null);
-  /** Plano chico de orientación (tienda en grande): el recuadro marca lo que se está viendo. */
+  /** Plano chico de orientación: el recuadro marca lo que se está viendo. */
   const miniRef = useRef<HTMLButtonElement>(null);
   const miniVistaRef = useRef<SVGRectElement>(null);
-  const conMini = grande && compact && !vistaPrevia;
+  const conMini = compact && !vistaPrevia;
   const sizeRef = useRef<CanvasSize>({ width: 0, height: 0, dpr: 1 });
   const sectionCtxRef = useRef<CanvasRenderingContext2D | null>(null);
   const seatCtxRef = useRef<CanvasRenderingContext2D | null>(null);
@@ -1582,6 +1585,8 @@ export function SeatMapViewer({
         </div>
       )}
 
+      {clave}
+
       {compact && !vistaPrevia ? (
         <div className={styles.floatAnchor}>
           <div className={styles.floatStack} role="toolbar" aria-label="Controles del mapa">
@@ -1622,27 +1627,23 @@ export function SeatMapViewer({
               </button>
               {toolsOpen ? (
                 <div className={styles.toolsMenu} role="menu">
-                  {/* Tienda en grande, teléfono: se acerca con dos dedos; aquí queda la forma de hacerlo con uno. */}
-                  {grande ? (
-                    <>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        data-solo-tel=""
-                        onClick={() => gestures.zoomBy(1.5, undefined, undefined, true)}
-                      >
-                        Acercar
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        data-solo-tel=""
-                        onClick={() => gestures.zoomBy(1 / 1.5, undefined, undefined, true)}
-                      >
-                        Alejar
-                      </button>
-                    </>
-                  ) : null}
+                  {/* Teléfono: se acerca con dos dedos; aquí queda la forma de hacerlo con uno. */}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-solo-tel=""
+                    onClick={() => gestures.zoomBy(1.5, undefined, undefined, true)}
+                  >
+                    Acercar
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-solo-tel=""
+                    onClick={() => gestures.zoomBy(1 / 1.5, undefined, undefined, true)}
+                  >
+                    Alejar
+                  </button>
                   <button
                     type="button"
                     role="menuitemcheckbox"

@@ -2419,7 +2419,7 @@ button.inmCtl,
 }
 
 @media (min-width: 761px) {
-  :global(html[data-tienda='grande']) .inm .escena :global([data-solo-tel]) {
+  .inm .escena :global([data-solo-tel]) {
     display: none;
   }
 }
@@ -2597,5 +2597,130 @@ button.inmCtl,
   // Con los pasos de la compra debajo, el nombre del evento pisaba la fila de niveles.
   :global(html[data-tienda='grande']) .inmEscena > .escena[data-vista='plano'] {
     padding-top: 84px;
+  }
+}
+
+// Tienda de siempre: la clave de colores en su renglón, entre los niveles y el plano, sin tapar butacas.
+.clave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 4px 12px;
+  list-style: none;
+  color: #c9c5bd;
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  scrollbar-width: none;
+
+  // Muchos precios: un solo renglón que se recorre, para no quitarle alto al recinto.
+  &[data-larga] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  li {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  i {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+  }
+
+  b {
+    color: #f4f2ee;
+    font-weight: 650;
+  }
+}
+
+.inmEscena:has(> .escena[data-vista='plano']:not([data-grande])) {
+  // La sombra de las orillas apagaba los niveles y la última fila de butacas.
+  &::after {
+    display: none;
+  }
+
+  :global([class*='__miniAncla']) {
+    order: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  :global(html:not([data-tienda='grande'])) {
+    // Qué evento y qué día se compra, siempre arriba; los controles pasan al segundo renglón.
+    .inmEv {
+      display: flex;
+      flex: 1 1 calc(100% - 60px);
+      flex-direction: column;
+      justify-content: center;
+      min-height: 54px;
+      margin-right: 0;
+      padding: 0 4px;
+      border: 0;
+      background: none;
+      backdrop-filter: none;
+
+      h1 {
+        font-size: 15px;
+        line-height: 18px;
+        white-space: normal;
+        text-wrap: balance;
+      }
+    }
+
+    .inmRecinto {
+      display: none;
+    }
+
+    .escena[data-vista='plano'] {
+      padding-top: 126px;
+    }
+
+    // El plano termina donde empieza la tarjeta: las últimas filas no quedan debajo.
+    .inm:has(.inmTotal) .escena[data-vista='plano'] {
+      padding-bottom: 220px;
+    }
+
+    // Se acerca con dos dedos o desde «⋯», que va en el renglón de la clave y no sobre las butacas.
+    .escena[data-vista='plano'] {
+      .clave {
+        min-height: 44px;
+        margin-right: 60px;
+      }
+
+      :global([class*='__floatStack']) {
+        top: auto;
+        bottom: 8px;
+
+        > button {
+          display: none;
+        }
+      }
+    }
+  }
+}
+
+// Teléfono bajito: sin la foto de ejemplo, el lugar y el total caben en un renglón y el plano gana alto.
+@media (max-width: 760px) and (max-height: 740px) {
+  :global(html:not([data-tienda='grande'])) {
+    .inmTotal .inmVista {
+      display: none;
+    }
+
+    .inmTotal .inmVista + .inmLugar {
+      flex: 1 1 calc(100% - 150px);
+    }
+
+    .inm:has(.inmTotal) .escena[data-vista='plano'] {
+      padding-bottom: 160px;
+    }
   }
 }
