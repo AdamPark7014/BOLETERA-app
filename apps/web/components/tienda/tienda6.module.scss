@@ -423,6 +423,20 @@
   }
 }
 
+// Ultrawide: la foto acompaña a la columna de contenido y se funde por los dos lados. De orilla a orilla pedía 4,500 px,
+// más de lo que trae una foto de evento, y se veía suave.
+@media (min-width: 2600px) {
+  .escFoto {
+    inset: 0 14% 0 36%;
+
+    &::after {
+      background:
+        linear-gradient(270deg, #040405 0%, rgba(4, 4, 5, 0.7) 10%, rgba(4, 4, 5, 0) 28%),
+        linear-gradient(90deg, #040405 0%, rgba(4, 4, 5, 0.7) 18%, rgba(4, 4, 5, 0) 42%);
+    }
+  }
+}
+
 .escSinFoto {
   position: absolute;
   inset: 0 0 0 34%;
