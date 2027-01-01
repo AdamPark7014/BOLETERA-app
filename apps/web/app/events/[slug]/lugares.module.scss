@@ -1596,15 +1596,6 @@ button.inmCtl,
   display: flex;
   height: 44px;
   padding: 3px;
-
-  // Táctil y teléfono: cada opción mide 44 px de alto.
-  @media (pointer: coarse), (max-width: 760px) {
-    height: auto;
-
-    button {
-      min-height: 44px;
-    }
-  }
   border-radius: 999px;
 
   button {
@@ -1620,6 +1611,21 @@ button.inmCtl,
   button[aria-pressed='true'] {
     background: rgba(255, 255, 255, 0.14);
     color: #fff;
+  }
+
+  // Táctil y teléfono: cada opción mide 44 px de alto, y el conmutador también, como los controles de al lado.
+  // El borde transparente separa la pastilla de la orilla.
+  @media (pointer: coarse), (max-width: 760px) {
+    padding: 0;
+    border: 0;
+    box-shadow: inset 0 0 0 1px var(--g-line);
+
+    button,
+    button[aria-pressed='true'] {
+      min-height: 44px;
+      border: 4px solid transparent;
+      background-clip: padding-box;
+    }
   }
 }
 
@@ -1852,7 +1858,7 @@ button.inmCtl[aria-expanded='true']::after {
     position: absolute;
     left: 5px;
     bottom: 5px;
-    font-size: 10.5px;
+    font-size: 11px;
     white-space: nowrap;
     background: rgba(0, 0, 0, 0.65);
     padding: 2px 7px;
@@ -2034,10 +2040,9 @@ button.inmCtl[aria-expanded='true']::after {
   }
 
   .inmVista {
-    width: 92px;
+    width: 108px;
 
     figcaption {
-      font-size: 9.5px;
       left: 4px;
       bottom: 4px;
       padding: 2px 5px;
@@ -2244,9 +2249,9 @@ button.inmCtl[aria-expanded='true']::after {
     order: -1;
   }
 
-  // Vista (92) y separación (12): el nombre llena su renglón y la cantidad baja junto al total.
+  // Vista (108) y separación (12): el nombre llena su renglón y la cantidad baja junto al total.
   .inmTotal .inmVista + .inmLugar {
-    flex: 1 1 calc(100% - 104px);
+    flex: 1 1 calc(100% - 120px);
   }
 
   .inmTotal .inmMonto {
@@ -2816,7 +2821,19 @@ button.inmCtl[aria-expanded='true']::after {
 
     .inmTotal {
       bottom: max(8px, env(safe-area-inset-bottom));
+      // Las mismas orillas que los controles de arriba y el zoom.
+      width: calc(100% - 24px);
       padding: 8px 12px;
+    }
+
+    // El evento mide lo mismo que «volver», «Plano / 3D» y la zona.
+    .inmEv {
+      height: 44px;
+      padding: 1px 16px;
+
+      p {
+        line-height: 1.25;
+      }
     }
 
     .inmTotal .inmVista {

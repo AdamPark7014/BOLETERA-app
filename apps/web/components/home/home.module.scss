@@ -979,6 +979,11 @@
   overflow-wrap: anywhere;
 }
 
+// Dos renglones apartados para el nombre: la fecha y el recinto quedan a la misma altura en toda la fila.
+.grid .cardTitle {
+  min-height: 2.6em;
+}
+
 .cardPrice {
   margin-top: auto;
   padding-top: 2px;
@@ -1214,6 +1219,7 @@
   }
 
   .cardTitle {
+    min-height: 0;
     font: inherit;
     font-size: 16px;
     font-weight: 600;
