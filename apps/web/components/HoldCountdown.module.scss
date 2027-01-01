@@ -155,3 +155,17 @@
     display: block;
   }
 }
+
+/* Con ancho de sobra, la cifra va al centro de los dos renglones y no pegada arriba. */
+@media (min-width: 561px) {
+  .wrap:not(.compact) {
+    grid-template-areas:
+      'label time'
+      'hint time'
+      'renew renew';
+
+    .time {
+      align-self: center;
+    }
+  }
+}

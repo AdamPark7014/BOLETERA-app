@@ -1097,10 +1097,11 @@ function CheckoutForm() {
           <div className={`${t.envoltura} ${p.cab}`}>
             <CabeceraCompra
               titulo="Pago"
-              paso={2}
+              paso={expired ? undefined : 2}
               volver={{ href: backHref, etiqueta: 'Volver a elegir lugares' }}
             >
-              <RelojCompra segundos={expired ? 0 : remain} />
+              {/* Vencido: ni pasos palomeados ni un reloj en ceros; lo dice el aviso. */}
+              {expired ? null : <RelojCompra segundos={remain} />}
             </CabeceraCompra>
           </div>
 

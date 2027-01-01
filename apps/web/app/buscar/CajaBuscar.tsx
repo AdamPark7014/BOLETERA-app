@@ -297,9 +297,6 @@ export function CajaBuscar({ consulta, ciudad, ciudades, alBuscar, alBorrar }: P
         </select>
         <Icono nombre="caret-down-bold" tam={12} className={styles.ic} />
       </label>
-      <span className={styles.sbK} aria-hidden="true">
-        <kbd>/</kbd>
-      </span>
       {abierta && items.length > 0 ? (
         <ul id={idLista} className={styles.sgl} role="listbox" aria-label="Sugerencias">
           {items.map((it, i) => (

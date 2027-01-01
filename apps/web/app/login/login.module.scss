@@ -465,3 +465,24 @@
 :global(html:not([data-tienda='grande'])) .motivo {
   display: none;
 }
+
+// Teléfono: la foto llena la franja; la ficha chica y torcida quedaba apretada.
+@media (max-width: 720px) {
+  .lgCol .c2,
+  .lgCol .c3 {
+    display: none;
+  }
+
+  .lgCol .c1.c1,
+  .lgCol img.hor.c1 {
+    inset: 0;
+    translate: none;
+    rotate: none;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    border-radius: 0;
+    box-shadow: none;
+    object-position: 50% 30%;
+  }
+}

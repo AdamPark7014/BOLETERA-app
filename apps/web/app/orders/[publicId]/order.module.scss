@@ -21,9 +21,44 @@
   gap: 32px;
 }
 
-// Una sola columna de datos para pagar: centrada, no cargada a la izquierda.
-.angosta {
-  max-width: 980px;
+// Datos para pagar a la izquierda y la compra a la derecha, como en la orden.
+.pagoCols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: 28px;
+  align-items: start;
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pagoIzq {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+.pagoLado {
+  display: grid;
+  gap: 16px;
+  padding: 28px;
+  border: 1px solid var(--tv-line);
+  border-radius: var(--tv-r5);
+  background: var(--tv-card);
+
+  h2 {
+    margin: 0;
+    font: 800 24px / 1.1 var(--tv-f-d);
+    font-stretch: 108%;
+    letter-spacing: -0.035em;
+    overflow-wrap: anywhere;
+  }
+
+  // En el teléfono el importe ya va arriba, con su botón de copiar.
+  @media (max-width: 1100px) {
+    display: none;
+  }
 }
 
 .srOnly {
@@ -667,7 +702,7 @@
 }
 
 .copyField {
-  border-bottom: 0;
+  border: 1px solid var(--line);
   padding: 16px 20px;
   border-radius: 16px;
   background: var(--card);

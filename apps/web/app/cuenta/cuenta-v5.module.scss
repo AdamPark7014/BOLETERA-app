@@ -1354,3 +1354,13 @@
 .filaAcc .msgReenvio > button {
   width: 100%;
 }
+
+// «Cerrar sesión» es solo un botón: no lleva una tarjeta alrededor.
+.sesion {
+  display: grid;
+  justify-items: start;
+
+  @media (max-width: 720px) {
+    justify-items: stretch;
+  }
+}

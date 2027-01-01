@@ -61,8 +61,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
               <FotoEvento
                 key={c.id}
                 foto={c.foto}
-                fuentes={[{ variante: 'card', sizes: '(max-width: 720px) 150px, 27vw' }]}
-                legado={{ ancho: 900, alto: 675, sizes: '(max-width: 720px) 240px, 40vw' }}
+                fuentes={[{ variante: 'card', sizes: '(max-width: 720px) 100vw, 27vw' }]}
+                legado={{ ancho: 900, alto: 675, sizes: '(max-width: 720px) 100vw, 40vw' }}
                 className={`${POSICION[i]} ${c.foto.tipo === 'legado' ? styles.hor : ''}`}
                 prioridad={i === 0}
               />

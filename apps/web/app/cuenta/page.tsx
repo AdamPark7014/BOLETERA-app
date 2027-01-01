@@ -1001,47 +1001,7 @@ export default function CuentaPage() {
 
   const proximosIzq = (
     <>
-      {state === 'ready' && proximo ? (
-        <section className={v.proximo} aria-labelledby="next-title">
-          <div className={v.proximoArte}>
-            <ArteEvento
-              arte={proximoImg?.arte ?? null}
-              variante="banner"
-              varianteTelefono="card"
-              respaldo={proximoImg?.image ?? null}
-              alt=""
-              sizes="(max-width: 720px) 100vw, 620px"
-            />
-          </div>
-          <div className={v.proximoTxt}>
-            <div className={v.pildoras}>
-              <span className={v.pildora}>Próximo evento</span>
-              <span className={v.pildora}>{diasPara(new Date(proximo.event.startsAt))}</span>
-            </div>
-            <h2 id="next-title" className={v.proximoTit}>
-              {proximo.event.title}
-            </h2>
-            <p className={v.proximoDatos}>
-              <span>
-                <Icono nombre="calendario" tam={18} />
-                {formatEventDateTime(proximo.event.startsAt, zonaDelEvento(proximo.event))}
-                {notaDeHora(proximo.event) ? ` · ${notaDeHora(proximo.event)}` : ''}
-              </span>
-              {proximo.event.venue?.name ? (
-                <span>
-                  <Icono nombre="lugar" tam={18} />
-                  {proximo.event.venue.name}
-                </span>
-              ) : null}
-            </p>
-            <Link href={`/orders/${proximo.publicId}`} className={v.btnChamp}>
-              <Icono nombre="qr" tam={22} />
-              Ver QR
-            </Link>
-          </div>
-        </section>
-      ) : null}
-
+      {/* Lo que vence va primero: abajo del próximo evento no se veía en el teléfono. */}
       {porPagar.length > 0 ? (
         <section className={v.cartera} aria-labelledby="por-pagar-title">
           <h2 id="por-pagar-title">Falta pagar</h2>
@@ -1088,6 +1048,47 @@ export default function CuentaPage() {
               );
             })}
           </ul>
+        </section>
+      ) : null}
+
+      {state === 'ready' && proximo ? (
+        <section className={v.proximo} aria-labelledby="next-title">
+          <div className={v.proximoArte}>
+            <ArteEvento
+              arte={proximoImg?.arte ?? null}
+              variante="banner"
+              varianteTelefono="card"
+              respaldo={proximoImg?.image ?? null}
+              alt=""
+              sizes="(max-width: 720px) 100vw, 620px"
+            />
+          </div>
+          <div className={v.proximoTxt}>
+            <div className={v.pildoras}>
+              <span className={v.pildora}>Próximo evento</span>
+              <span className={v.pildora}>{diasPara(new Date(proximo.event.startsAt))}</span>
+            </div>
+            <h2 id="next-title" className={v.proximoTit}>
+              {proximo.event.title}
+            </h2>
+            <p className={v.proximoDatos}>
+              <span>
+                <Icono nombre="calendario" tam={18} />
+                {formatEventDateTime(proximo.event.startsAt, zonaDelEvento(proximo.event))}
+                {notaDeHora(proximo.event) ? ` · ${notaDeHora(proximo.event)}` : ''}
+              </span>
+              {proximo.event.venue?.name ? (
+                <span>
+                  <Icono nombre="lugar" tam={18} />
+                  {proximo.event.venue.name}
+                </span>
+              ) : null}
+            </p>
+            <Link href={`/orders/${proximo.publicId}`} className={v.btnChamp}>
+              <Icono nombre="qr" tam={22} />
+              Ver QR
+            </Link>
+          </div>
         </section>
       ) : null}
 
@@ -1515,7 +1516,7 @@ export default function CuentaPage() {
                 ) : null}
                 {state === 'ready' && tab === 'datos' ? (
                   <>
-                    <section className={v.section} aria-label="Sesión">
+                    <section className={v.sesion} aria-label="Sesión">
                       <TicketButton type="button" variant="secondary" onClick={logout}>
                         Cerrar sesión
                       </TicketButton>

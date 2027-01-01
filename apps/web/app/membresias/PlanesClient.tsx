@@ -18,9 +18,9 @@ const API = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:4000/api/v1';
 const LOGIN_BACK = '/login?next=%2Fmembresias';
 
 const METHODS = [
-  { id: 'CARD', label: 'Tarjeta', icono: 'tarjeta' },
-  { id: 'SPEI', label: 'SPEI', icono: 'spei' },
-  { id: 'OXXO', label: 'OXXO', icono: 'oxxo' },
+  { id: 'CARD', label: 'Tarjeta de crédito o débito', icono: 'tarjeta' },
+  { id: 'SPEI', label: 'Transferencia SPEI', icono: 'spei' },
+  { id: 'OXXO', label: 'Efectivo en OXXO', icono: 'oxxo' },
 ] as const;
 
 /** El icono del beneficio según lo que dice su tipo o su nombre; sin pista, el sello de verificado. */
@@ -208,9 +208,7 @@ export function PlanesClient({ plans }: { plans: PublicPlan[] }) {
                 <span className={styles.mtT}>
                   <b>{m.label}</b>
                 </span>
-                <i className={styles.mtR}>
-                  <Icono nombre="check-bold" tam={14} />
-                </i>
+                <i className={styles.punto} aria-hidden="true" />
               </label>
             ))}
           </div>

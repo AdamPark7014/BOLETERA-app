@@ -479,6 +479,12 @@
   button.codigoBtn {
     min-height: 48px;
     padding: 0 20px;
+
+    // Sin código todavía: apagado, pero se lee.
+    &:disabled {
+      opacity: 1;
+      color: var(--tv-t2);
+    }
   }
 
   input {
@@ -568,10 +574,12 @@
 
 .boleto {
   overflow: hidden;
-  border: 1px solid var(--tv-line);
   border-radius: var(--tv-r6);
   background: var(--tv-card);
-  box-shadow: 0 30px 60px -40px rgb(11 11 13 / 35%);
+  // El filo va por dentro para que las muescas lo corten.
+  box-shadow:
+    inset 0 0 0 1px var(--tv-line),
+    0 30px 60px -40px rgb(11 11 13 / 35%);
 }
 
 .boletoImg {
@@ -659,16 +667,17 @@
     top: -13px;
     width: 24px;
     height: 24px;
+    border: 1px solid var(--tv-line);
     border-radius: 50%;
     background: var(--tv-bg);
   }
 
   &::before {
-    left: -34px;
+    left: -36px;
   }
 
   &::after {
-    right: -34px;
+    right: -36px;
   }
 }
 
@@ -1461,5 +1470,18 @@
       grid-row: 2;
       font-size: 15px;
     }
+  }
+}
+
+@media (max-width: 720px) {
+  :global(html:not([data-tienda='grande'])) .corto {
+    padding: 20px;
+  }
+}
+
+// Laptop: el nombre del evento con el mismo aire arriba que la tarjeta de al lado.
+@media (min-width: 1101px) and (max-height: 900px) {
+  :global(html:not([data-tienda='grande'])) .boletoCuerpo {
+    padding-top: 28px;
   }
 }

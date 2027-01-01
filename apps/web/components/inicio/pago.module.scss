@@ -371,3 +371,10 @@
 .pgG:not(:has(.pgS, .pgR)) {
   grid-template-columns: minmax(0, 760px);
 }
+
+// El encabezado ya dice qué se compra: en una columna, la tarjeta salía después de los enlaces de salida.
+@media (max-width: 1100px) {
+  .pgS {
+    display: none;
+  }
+}

@@ -112,7 +112,7 @@
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
   gap: 16px;
-  padding: 16px;
+  padding: 20px;
 
   /* Teléfono: la foto chica junto al nombre; lo demás, a todo lo ancho. */
   @media (max-width: 560px) {
@@ -329,8 +329,7 @@
 .trust {
   margin: 0;
   color: var(--text-secondary);
-  font: var(--caption);
-  letter-spacing: var(--caption-tracking);
+  font: var(--body-sm);
 }
 
 .summaryFooter {

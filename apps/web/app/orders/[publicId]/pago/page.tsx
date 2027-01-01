@@ -20,6 +20,8 @@ import { DeferredPaymentPanel } from '../DeferredPaymentPanel';
 import { EmbeddedPaymentPanel, embeddablePaymentUrl } from '../EmbeddedPaymentPanel';
 import { OrderAccessGate } from '../OrderAccessGate';
 import { CabeceraCompra } from '@/components/CabeceraCompra';
+import { DesgloseCompra } from '@/components/DesgloseCompra';
+import { formatMoney } from '@/lib/pricing';
 import { PasosCompra } from '@/components/PasosCompra';
 import styles from '../order.module.scss';
 
@@ -389,7 +391,7 @@ function PagoContent() {
       <>
         <SiteHeader />
         <TiendaRaiz tono={TONO_PAGO} className={styles.shell}>
-          <main id="contenido" tabIndex={-1} className={`${styles.page} ${styles.angosta}`}>
+          <main id="contenido" tabIndex={-1} className={styles.page}>
             <CabeceraCompra
               volver={{ href: orderPath(publicId, token), etiqueta: 'Volver a tu orden' }}
               titulo="Falta un paso"
@@ -401,39 +403,53 @@ function PagoContent() {
               paso={2}
             />
 
-            <DeferredPaymentPanel
-              method={method as 'SPEI' | 'OXXO'}
-              reference={reference}
-              clabe={clabe}
-              concept={concept}
-              amount={orderMeta?.totalAmount}
-              currency={orderMeta?.currency || 'MXN'}
-              expiresAt={orderMeta?.expiresAt}
-              demo={isDemoFlow}
-              onExpire={() => void loadOrder()}
-            />
+            <div className={styles.pagoCols}>
+              <div className={styles.pagoIzq}>
+                <DeferredPaymentPanel
+                  method={method as 'SPEI' | 'OXXO'}
+                  reference={reference}
+                  clabe={clabe}
+                  concept={concept}
+                  amount={orderMeta?.totalAmount}
+                  currency={orderMeta?.currency || 'MXN'}
+                  expiresAt={orderMeta?.expiresAt}
+                  demo={isDemoFlow}
+                  onExpire={() => void loadOrder()}
+                />
 
-            {isDemoFlow && publicId ? (
-              <SimulateDemoPaymentButton
-                orderId={orderMeta?.id}
-                publicId={publicId}
-                accessToken={token}
-              />
-            ) : null}
+                {isDemoFlow && publicId ? (
+                  <SimulateDemoPaymentButton
+                    orderId={orderMeta?.id}
+                    publicId={publicId}
+                    accessToken={token}
+                  />
+                ) : null}
 
-            {failure && (
-              <p className={styles.errorBox} role="alert">
-                {failure.message}
-              </p>
-            )}
+                {failure && (
+                  <p className={styles.errorBox} role="alert">
+                    {failure.message}
+                  </p>
+                )}
 
-            <div className={styles.actions}>
-              <Link href={orderPath(publicId, token)} className={styles.link}>
-                Ver estado de la orden
-              </Link>
-              <Link href="/ayuda" className={styles.ghost}>
-                Necesito ayuda
-              </Link>
+                <div className={styles.actions}>
+                  <Link href={orderPath(publicId, token)} className={styles.link}>
+                    Ver estado de la orden
+                  </Link>
+                  <Link href="/ayuda" className={styles.ghost}>
+                    Necesito ayuda
+                  </Link>
+                </div>
+              </div>
+              {orderMeta?.event?.title && orderMeta.totalAmount ? (
+                <aside className={styles.pagoLado} aria-label="Tu compra">
+                  <h2>{orderMeta.event.title}</h2>
+                  <DesgloseCompra
+                    renglones={[]}
+                    total={formatMoney(orderMeta.totalAmount, orderMeta.currency || 'MXN')}
+                    nota="Incluye cargos e IVA"
+                  />
+                </aside>
+              ) : null}
             </div>
           </main>
         </TiendaRaiz>

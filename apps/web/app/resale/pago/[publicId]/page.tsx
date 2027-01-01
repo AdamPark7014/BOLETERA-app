@@ -133,7 +133,7 @@ export default function ReventaPagoPage() {
       <div className={`${styles.wrap} ${styles.pgTop}`}>
         <CabeceraCompra
           id="pgh"
-          titulo="Boleto de reventa"
+          titulo="Pago"
           volver={{ href: '/resale', etiqueta: 'Volver a la reventa' }}
         >
           {pending && !expired ? <RelojCompra segundos={left} /> : null}

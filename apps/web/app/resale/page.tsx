@@ -108,7 +108,7 @@ export default async function ResalePage() {
                 <Link href="/resale/vender" className={`${c.btn} ${c.btnChamp} ${c.lg}`}>
                   Vender mi boleto
                 </Link>
-                <Link href="/cuenta" className={`${c.btn} ${c.btnGlass} ${c.lg}`}>
+                <Link href="/cuenta" className={`${c.btn} ${c.line} ${c.lg} ${styles.rvB}`}>
                   Mis boletos
                 </Link>
               </div>

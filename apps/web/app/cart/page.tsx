@@ -297,7 +297,7 @@ export default function CartPage() {
             <TicketState
               title="Aún no apartas boletos"
               icon={<IconoModulo id="boletos" tam={96} />}
-              minHeight={360}
+              minHeight={240}
               action={
                 <TicketButton type="button" onClick={() => router.push('/')}>
                   Ver la cartelera

@@ -324,8 +324,9 @@ function Stub({
       <div className={styles.qrArea}>
         {qr && now ? (
           // Reloj con segundos: en la puerta se ve que la pantalla está viva y no es
-          // una captura (junto con la franja de luz sobre el QR).
+          // una captura: el reloj corre y una luz cruza la pastilla. Encima del QR no pasa nada.
           <span className={styles.livePill}>
+            <span className={styles.liveSheen} aria-hidden="true" />
             <i aria-hidden="true" />
             En vivo
             <time dateTime={new Date(now).toISOString()}>
@@ -349,7 +350,6 @@ function Stub({
             />
           </svg>
           <div className={styles.qrFrame}>
-            {qr ? <span className={styles.liveSheen} aria-hidden="true" /> : null}
             {qr ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={qr} alt={`Código QR del boleto ${code ?? ''}`} width={220} height={220} />
