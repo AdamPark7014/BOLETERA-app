@@ -352,7 +352,7 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
       }[nombre] ?? [null];
       if (aLaVista) {
         const caja = await aLaVista.boundingBox();
-        const fin = nombre === 'pedido' && ancho === 844 ? caja?.y : caja && caja.y + caja.height;
+        const fin = caja && caja.y + caja.height;
         expect.soft(fin ?? 9999, `${nombre} a ${ancho}: se ve sin bajar`).toBeLessThanOrEqual(alto);
       }
       const r = await page.evaluate(revisar);

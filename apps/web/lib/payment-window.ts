@@ -14,7 +14,7 @@
  * igual de mal que uno de 24 h delante de un hold que muere en 15.
  */
 
-import { formatDateTime } from '@boletera/ui';
+import { formatEventDateTime } from '@boletera/ui';
 
 export type PaymentMethodId = 'CARD' | 'SPEI' | 'OXXO';
 
@@ -87,10 +87,10 @@ export function describeRemaining(totalSeconds: number): string {
   return `${seconds} segundo${seconds === 1 ? '' : 's'}`;
 }
 
-/** Fecha límite absoluta y legible: «sáb 16 ago, 18:45». */
+/** Fecha límite, como las demás fechas: «Sáb 16 de ago · 18:45». */
 export function formatDeadline(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (!Number.isFinite(date.getTime())) return null;
-  return formatDateTime(date);
+  return formatEventDateTime(date).replace(/ /g, '\u00a0').replace('\u00a0·\u00a0', ' ·\u00a0');
 }

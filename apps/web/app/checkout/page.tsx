@@ -5,6 +5,8 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { Suspense, forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { formatEventDate, formatTicketAmount, formatTime } from '@boletera/ui';
+import { CabeceraCompra, RelojCompra } from '@/components/CabeceraCompra';
+import { DesgloseCompra, RenglonesCompra } from '@/components/DesgloseCompra';
 import { SiteHeader } from '@/components/SiteHeader';
 import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors';
 import { authHeaders, getStoredUser } from '@/lib/auth';
@@ -35,7 +37,6 @@ import {
 import { describeSeats, seatSummaryLines } from '@/components/seatmap/seat-labels';
 import { conCandado, crearCandado } from '@/lib/tienda/candado';
 import {
-  formatCountdown,
   isDeferredMethod,
   paymentWindowNotice,
   secondsUntil,
@@ -285,7 +286,6 @@ function CheckoutForm() {
   const [cuenta, setCuenta] = useState(false);
   const [editarDatos, setEditarDatos] = useState(false);
   const [tono, setTono] = useState({ h: 38, k: 1 });
-  const [tiempoInicial, setTiempoInicial] = useState(0);
   const [loading, setLoading] = useState(false);
   /** Un solo cobro a la vez para «Pagar», «Reintentar» y el envío del formulario (lib/tienda/candado.ts). */
   const [candadoCobro] = useState(crearCandado);
@@ -968,9 +968,6 @@ function CheckoutForm() {
   const total = quotedTotal ?? pricingTotal(pricing);
   const remain = secondsUntil(expiresAt);
   void tick;
-  useEffect(() => {
-    if (tiempoInicial === 0 && remain > 0) setTiempoInicial(remain);
-  }, [remain, tiempoInicial]);
   // El reloj llegó a cero: se marca vencido (lo que antes hacía la barra del apartado) y el aviso se lleva a la vista.
   useEffect(() => {
     if (expiresAt && remain <= 0 && !holdExpired) setHoldExpired(true);
@@ -988,8 +985,6 @@ function CheckoutForm() {
   const hora = cartItem?.startsAt ? formatTime(cartItem.startsAt, cartItem.timezone) : null;
   const notaHora = cartItem?.startsAt ? notaDeHora({ timezone: cartItem.timezone }) : null;
   const pagarDeshabilitado = !canPay || !pricing || pricingLoading || !!typeError;
-  // El aro del reloj se vacía desde el tiempo que había al abrir esta pantalla.
-  const aro = tiempoInicial ? Math.max(0, Math.min(100, (remain / tiempoInicial) * 100)) : 100;
 
   /**
    * Los lugares los tiene otra compra: no se sueltan (no son de este intento) y se vuelve al evento a elegir otros.
@@ -1012,7 +1007,7 @@ function CheckoutForm() {
   if (!montado) {
     return (
       <>
-        <SiteHeader compact />
+        <SiteHeader />
         <TiendaRaiz tono={tono}>
           <main
             id="contenido"
@@ -1075,33 +1070,23 @@ function CheckoutForm() {
     : null;
   const camposVisibles = !cuenta || editarDatos;
   // El desglose va una vez a la vista: junto al total en pantalla ancha, arriba con la compra en tableta y teléfono.
+  const renglones = lineas.length
+    ? lineas.map((linea) => ({ ...linea, valor: formatTicketAmount(linea.valor) }))
+    : [{ clave: 'base', texto: lineaBase, valor: '…' }];
   const desglose = (
-    <dl className={p.lineas}>
-      {lineas.length ? (
-        lineas.map((linea) => (
-          <div key={linea.clave} data-info={linea.informativa ? '' : undefined}>
-            <dt>{linea.texto}</dt>
-            <dd>{formatTicketAmount(linea.valor)}</dd>
-          </div>
-        ))
-      ) : (
-        <div>
-          <dt>{lineaBase}</dt>
-          <dd>…</dd>
-        </div>
-      )}
+    <RenglonesCompra renglones={renglones}>
       {cadaBoleto != null ? (
         <div className={p.cadaBoleto}>
           <dt>Cada boleto, con cargos e IVA</dt>
           <dd>{formatTicketAmount(cadaBoleto)}</dd>
         </div>
       ) : null}
-    </dl>
+    </RenglonesCompra>
   );
 
   return (
     <>
-      <SiteHeader compact />
+      <SiteHeader />
       <TiendaRaiz tono={tono}>
         <main
           id="contenido"
@@ -1110,76 +1095,13 @@ function CheckoutForm() {
           data-vencido={expired && !loading ? '' : undefined}
         >
           <div className={`${t.envoltura} ${p.cab}`}>
-            <Link
-              href={backHref}
-              className={`${t.ibtn} ${p.atras}`}
-              aria-label="Volver a elegir lugares"
+            <CabeceraCompra
+              titulo="Pago"
+              paso={2}
+              volver={{ href: backHref, etiqueta: 'Volver a elegir lugares' }}
             >
-              <Icono nombre="atras" tam={22} />
-            </Link>
-            <div className={p.cabTxt}>
-              <h1>Pago</h1>
-              <p className={p.guia}>Revisa tu compra y elige cómo pagar</p>
-            </div>
-            <ol className={p.pasos} aria-label="Pasos de la compra">
-              <li data-ok="">
-                <b>
-                  <Icono nombre="check" tam={14} />
-                </b>
-                Asientos
-              </li>
-              <li data-on="" aria-current="step">
-                <b>2</b>Pago
-              </li>
-              <li>
-                <b>3</b>Boletos
-              </li>
-            </ol>
-            <div
-              className={p.reloj}
-              role="timer"
-              aria-label="Tiempo para pagar"
-              data-warn={holdWarn ? '' : undefined}
-              data-vencido={expired ? '' : undefined}
-            >
-              <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-                {/* Tienda nueva: con manecillas; un aro solo parecía una opción por marcar. */}
-                <path
-                  className={p.manecillas}
-                  d="M13 8.2V13l3 2"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <circle
-                  cx="13"
-                  cy="13"
-                  r="10.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeOpacity=".25"
-                  strokeWidth="3"
-                />
-                <circle
-                  cx="13"
-                  cy="13"
-                  r="10.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  pathLength="100"
-                  strokeDasharray={`${aro} 100`}
-                  transform="rotate(-90 13 13)"
-                />
-              </svg>
-              <span>
-                <small>Te quedan</small>
-                <b>{expired ? '00:00' : formatCountdown(remain)}</b>
-              </span>
-            </div>
+              <RelojCompra segundos={expired ? 0 : remain} />
+            </CabeceraCompra>
           </div>
 
           {holdWarn ? (
@@ -1538,16 +1460,11 @@ function CheckoutForm() {
 
               <section className={`${p.tarjeta} ${p.resumen}`} aria-label="Resumen del pago">
                 <h2 className={p.titulo}>Resumen</h2>
-                {desglose}
-                <div className={p.total}>
-                  <span>
-                    <b>Total a pagar</b>
-                    <small>Incluye cargos e IVA</small>
-                  </span>
-                  <strong aria-live="polite">
-                    {pricing ? formatTicketAmount(payAmount) : '…'}
-                  </strong>
-                </div>
+                <DesgloseCompra
+                  renglones={renglones}
+                  total={pricing ? formatTicketAmount(payAmount) : '…'}
+                  nota="Incluye cargos e IVA"
+                />
               </section>
 
               {priceChange ? (

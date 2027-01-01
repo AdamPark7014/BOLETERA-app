@@ -370,32 +370,99 @@
   }
 }
 
-// Teléfono acostado: sin la franja del arte, el QR se ve al abrir.
-@media (max-height: 480px) {
+// Teléfono acostado: el QR completo a la izquierda y lo demás al lado, sin bajar.
+@media (min-width: 560px) and (max-width: 1100px) and (max-height: 480px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ticket {
+    position: relative;
+    display: grid;
+    grid-template-columns: 216px minmax(0, 1fr);
+    gap: 8px 24px;
+    align-content: start;
+    padding: 10px 20px 16px 10px;
+    border-radius: 24px;
+  }
+
+  .ticket > *,
+  .qrArea > * {
+    grid-column: 2;
+  }
+
   .media {
+    position: absolute;
+    inset: 0 0 auto;
     height: 0;
     mask-image: none;
   }
 
-  .cover {
+  .cover,
+  .perforation {
     display: none;
   }
 
   .count {
-    top: 12px;
-    right: 14px;
+    top: 14px;
+    right: 16px;
     left: auto;
     min-height: 28px;
     padding: 0 12px;
   }
 
   .mediaCopy {
-    gap: 6px;
-    padding: 18px 20px 0;
+    gap: 4px;
+    padding: 6px 0 0;
   }
 
   .eventTitle {
-    padding-right: 116px;
-    font-size: 19px;
+    padding-right: 124px;
+    font-size: 22px;
+  }
+
+  .qrArea {
+    display: contents;
+
+    > div {
+      grid-column: 1;
+      grid-row: 1 / span 8;
+      align-self: start;
+      width: 216px;
+      height: 216px;
+    }
+  }
+
+  .livePill {
+    justify-self: start;
+  }
+
+  .qrFrame {
+    padding: 9px;
+    border-radius: 16px;
+
+    img {
+      width: 180px;
+      height: 180px;
+    }
+  }
+
+  .qrSkeleton {
+    width: 180px;
+    height: 180px;
+  }
+
+  .facts,
+  .stubActions {
+    padding: 4px 0 0;
+  }
+
+  .facts dd {
+    font-size: 18px;
+  }
+
+  .viewTag {
+    justify-self: start;
+    margin: 0;
   }
 }

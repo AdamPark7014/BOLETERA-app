@@ -24,6 +24,8 @@ import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { fetchCartPricing, formatMoney, type CartPricing } from '@/lib/pricing';
 import { IconoModulo } from '@/components/tienda/IconoModulo';
 import { CabeceraCompra, RelojCompra } from '@/components/CabeceraCompra';
+import { DesgloseCompra } from '@/components/DesgloseCompra';
+import { lineasDeCotizacion } from '@/lib/tienda/cotizacion';
 import styles from './cart.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -227,8 +229,27 @@ export default function CartPage() {
   const priced = active.filter((i) => pricingByEvent[i.eventId]);
   const allPriced = priced.length === active.length && active.length > 0;
   const grandTotal = priced.reduce((s, i) => s + Number(pricingByEvent[i.eventId].total || 0), 0);
-  const grandFees = priced.reduce((s, i) => s + Number(pricingByEvent[i.eventId].fees || 0), 0);
-  const grandTaxes = priced.reduce((s, i) => s + Number(pricingByEvent[i.eventId].taxes || 0), 0);
+  const suma = (campo: 'subtotal' | 'fees' | 'taxes' | 'discount') =>
+    priced.reduce((s, i) => s + Number(pricingByEvent[i.eventId][campo] || 0), 0);
+  const renglones = [
+    ...(active.length > 1
+      ? [
+          { clave: 'eventos', texto: 'Eventos', valor: active.length },
+          { clave: 'asientos', texto: 'Asientos', valor: seatCount },
+        ]
+      : []),
+    ...lineasDeCotizacion(
+      allPriced
+        ? {
+            subtotal: suma('subtotal'),
+            fees: suma('fees'),
+            taxes: suma('taxes'),
+            discount: suma('discount'),
+          }
+        : { subtotal: listSubtotal },
+      'Precio de los boletos'
+    ).map((linea) => ({ ...linea, valor: formatMoney(linea.valor, currency) })),
+  ];
 
   return (
     <>
@@ -488,63 +509,19 @@ export default function CartPage() {
             <aside className={styles.summary} aria-label="Resumen">
               <div className={styles.summaryCard}>
                 <h2>Resumen</h2>
-                <ul className={styles.summaryRows}>
-                  <li className={styles.filaVarios}>
-                    <span>Eventos activos</span>
-                    <strong>{active.length}</strong>
-                  </li>
-                  <li>
-                    <span>Asientos</span>
-                    <strong>{seatCount}</strong>
-                  </li>
-                  {Number.isFinite(soonest) && soonest < Number.POSITIVE_INFINITY && (
-                    <li className={styles.filaVarios}>
-                      <span>Expira en</span>
-                      <strong className={soonest < 120 ? styles.warn : undefined}>
-                        {formatCountdown(soonest)}
-                      </strong>
-                    </li>
-                  )}
-                  {allPriced && active.length === 1 && pricingByEvent[active[0]!.eventId] ? (
-                    <li className={styles.filaUno}>
-                      <span>Precio de los boletos</span>
-                      <strong>
-                        {formatMoney(pricingByEvent[active[0]!.eventId]!.subtotal, currency)}
-                      </strong>
-                    </li>
-                  ) : null}
-                  {allPriced && grandFees > 0 && (
-                    <li>
-                      <span>Cargo por servicio</span>
-                      <strong>{formatMoney(grandFees, currency)}</strong>
-                    </li>
-                  )}
-                  {allPriced && grandTaxes > 0 && (
-                    <li>
-                      <span>IVA del cargo</span>
-                      <strong>{formatMoney(grandTaxes, currency)}</strong>
-                    </li>
-                  )}
-                  {allPriced ? (
-                    <li className={styles.totalRow}>
-                      <span>Total a pagar</span>
-                      <strong>{formatMoney(grandTotal, currency)}</strong>
-                    </li>
-                  ) : listSubtotal > 0 ? (
-                    <li className={styles.totalRow}>
-                      <span>Precio de los boletos</span>
-                      <strong>{formatMoney(listSubtotal, currency)}</strong>
-                    </li>
-                  ) : null}
-                </ul>
+                <DesgloseCompra
+                  renglones={renglones}
+                  total={allPriced ? formatMoney(grandTotal, currency) : undefined}
+                  nota="Incluye cargos e IVA"
+                />
 
-                <p className={styles.hint}>
-                  {allPriced
-                    ? 'Incluye cargos e IVA.'
-                    : pricingLoading
+                {allPriced ? null : (
+                  <p className={styles.hint}>
+                    {pricingLoading
                       ? 'Calculando el total con cargo por servicio e IVA…'
-                      : 'El total con cargo por servicio e IVA se muestra en el checkout, antes de cualquier cobro.'}
-                </p>
+                      : 'El total con cargo por servicio e IVA se muestra en el pago, antes de cualquier cobro.'}
+                  </p>
+                )}
 
                 {active.length === 1 ? (
                   <TicketButton

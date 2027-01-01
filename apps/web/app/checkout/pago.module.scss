@@ -27,138 +27,7 @@
 
 // ------------------------------------------------------------------ cabecera
 .cab {
-  display: flex;
-  align-items: center;
-  gap: 20px;
   padding-bottom: 28px;
-}
-
-.atras {
-  width: 52px;
-  height: 52px;
-}
-
-.cabTxt {
-  min-width: 0;
-
-  h1 {
-    // Escala de títulos del sitio (--bt-h1): el mismo tamaño que el h1 de la ficha del evento.
-    font: 800 var(--bt-h1) / 1 var(--tv-f-d);
-    font-stretch: 112%;
-    letter-spacing: -0.05em;
-  }
-
-  p {
-    margin-top: 8px;
-    color: var(--tv-t2);
-    font-size: 16px;
-  }
-}
-
-.pasos {
-  display: flex;
-  gap: 8px;
-  margin-left: auto;
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 44px;
-    padding: 0 20px 0 8px;
-    border: 1px solid var(--tv-line);
-    border-radius: 24px;
-    background: var(--tv-card);
-    color: var(--tv-t3);
-    font: 600 16px / 1 var(--tv-f-u);
-  }
-
-  b {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    background: var(--tv-sunk);
-    color: var(--tv-t2);
-    font: 700 14px / 1 var(--tv-f-u);
-  }
-
-  li[data-ok] {
-    color: var(--tv-t1);
-
-    b {
-      background: var(--tv-ok);
-      color: #fff;
-    }
-  }
-
-  li[data-on] {
-    border-color: var(--tv-ink);
-    background: var(--tv-ink);
-    color: var(--tv-champ);
-
-    b {
-      background: var(--tv-champ);
-      color: #0b0b0d;
-    }
-  }
-}
-
-:global(html[data-bt-tema='oscuro']) .pasos li[data-on] {
-  border-color: var(--tv-champ);
-  background: var(--tv-champ);
-  color: #0b0b0d;
-
-  b {
-    background: #0b0b0d;
-    color: var(--tv-champ);
-  }
-}
-
-.reloj {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 0 20px 0 16px;
-  border: 1px solid rgb(216 195 163 / 28%);
-  border-radius: 28px;
-  background: #0b0b0d;
-  color: var(--tv-champ);
-
-  span {
-    display: grid;
-    gap: 3px;
-  }
-
-  small {
-    color: rgb(255 255 255 / 72%);
-    font-size: 14px;
-    line-height: 1;
-  }
-
-  b {
-    font: 800 18px / 1 var(--tv-f-d);
-    font-stretch: 112%;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
-  }
-
-  &[data-warn] {
-    background: var(--tv-warn);
-    color: #fff;
-  }
-
-  &[data-vencido] {
-    border-color: transparent;
-    background: #8f1d1d;
-    color: #fff;
-
-    small {
-      color: #fff;
-    }
-  }
 }
 
 .aviso {
@@ -647,67 +516,6 @@
   font: 600 14px / 1.4 var(--tv-f-u);
 }
 
-// ------------------------------------------------------------------ resumen
-.lineas {
-  div {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 12px 0;
-    border-bottom: 1px dashed var(--tv-line2);
-    font-size: 16px;
-  }
-
-  dt {
-    color: var(--tv-t2);
-  }
-
-  dd {
-    margin: 0;
-    font-weight: 650;
-    font-variant-numeric: tabular-nums;
-  }
-
-  // Renglón informativo (descuento): su importe ya va dentro del precio de arriba, no se suma.
-  div[data-info] {
-    dt,
-    dd {
-      color: var(--tv-ok);
-    }
-
-    dd {
-      font-weight: 600;
-    }
-  }
-}
-
-.total {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 20px;
-
-  b {
-    display: block;
-    font: 650 16px / 1.2 var(--tv-f-u);
-  }
-
-  small {
-    display: block;
-    margin-top: 4px;
-    color: var(--tv-t3);
-    font-size: 14px;
-  }
-
-  strong {
-    font: 800 40px / 1 var(--tv-f-d);
-    font-stretch: 112%;
-    letter-spacing: -0.055em;
-    font-variant-numeric: tabular-nums;
-  }
-}
-
 .pagar {
   margin-top: 4px;
 }
@@ -943,25 +751,6 @@
   .boletoCol {
     position: static;
   }
-
-  // Los tres pasos, en su renglón bajo el título.
-  .pasos {
-    flex: 1 0 100%;
-    order: 1;
-    margin: 0;
-  }
-
-  .guia {
-    display: none;
-  }
-
-  .cab {
-    flex-wrap: wrap;
-  }
-
-  .reloj {
-    margin-left: auto;
-  }
 }
 
 @media (max-width: 720px) {
@@ -970,42 +759,7 @@
   }
 
   .cab {
-    gap: 12px 16px;
     padding-bottom: 20px;
-  }
-
-  .atras {
-    width: 48px;
-    height: 48px;
-  }
-
-  .cabTxt {
-    flex: 1;
-
-    h1 {
-      font-size: 32px;
-    }
-
-    p {
-      margin-top: 4px;
-      font-size: 14px;
-    }
-  }
-
-  // El reloj va en el renglón del título (antes ocupaba uno entero): solo el ring y el tiempo.
-  .reloj {
-    min-height: 48px;
-    padding: 0 16px 0 12px;
-    gap: 8px;
-    margin-left: auto;
-  }
-
-  .pasos li {
-    flex: 1 1 auto;
-    justify-content: center;
-    gap: 8px;
-    padding: 0 10px 0 6px;
-    font-size: 14px;
   }
 
   .msiPlan {
@@ -1030,10 +784,6 @@
   // Con el precio en el botón no cabe el círculo: la elegida se ve por el borde y el fondo.
   .metodoPrecio + .radio {
     display: none;
-  }
-
-  .total strong {
-    font-size: 32px;
   }
 
   // El botón del formulario se pasa a la barra de abajo. El selector va doblado: `.btn` (otra hoja) también fija
@@ -1240,7 +990,7 @@
       aspect-ratio: 16 / 3;
     }
 
-    .boletoLineas .lineas div {
+    .boletoLineas dl div {
       padding: 3px 0;
     }
 
@@ -1266,10 +1016,9 @@
 
 // Desglose a la vista, paso y reloj con nombre: solo en la tienda en grande.
 .boletoLineas,
-.manecillas,
 .cuandoTel,
 .mesesAviso,
-.lineas .cadaBoleto,
+.cadaBoleto.cadaBoleto,
 .paraPagar {
   display: none;
 }
@@ -1287,7 +1036,7 @@
     display: block;
   }
 
-  .lineas .cadaBoleto {
+  .cadaBoleto.cadaBoleto {
     display: flex;
   }
 
@@ -1313,8 +1062,8 @@
     grid-column: 1 / -1;
   }
 
-  .boletoLineas .lineas div,
-  .cortoTotal .lineas div {
+  .boletoLineas dl div,
+  .cortoTotal dl div {
     padding: 6px 0;
     border: 0;
     font-size: 15px;
@@ -1349,55 +1098,10 @@
 
 @media (max-width: 1100px) {
   :global(html[data-tienda='grande']) {
-    .guia {
-      display: none;
-    }
-
-    // Teléfono y tableta: los tres pasos con su nombre, en una tira bajo el título.
-    .pasos {
-      display: flex;
-      flex: 1 0 100%;
-      // Después del reloj, que va en el renglón del título.
-      order: 1;
-      gap: 8px;
-      margin: 0;
-
-      li {
-        flex: 1;
-        min-height: 0;
-        padding: 8px 0 0;
-        border: 0;
-        border-top: 3px solid var(--tv-line2);
-        border-radius: 0;
-        background: none;
-        color: var(--tv-t2);
-        font-size: 14px;
-      }
-
-      li[data-ok] {
-        border-color: var(--tv-ok, #3fbf7f);
-        color: var(--tv-t1);
-      }
-
-      li[data-on] {
-        border-color: var(--tv-champ);
-        background: none;
-        color: var(--tv-t1);
-        font-weight: 750;
-      }
-
-      b {
-        display: none;
-      }
-    }
   }
 }
 
 :global(html[data-tienda='grande']) {
-  .manecillas {
-    display: inline;
-  }
-
   // En el teléfono no cabe la columna del plazo: va junto a lo que acepta cada forma de pago.
   @media (max-width: 720px) {
     .cuandoTel {
@@ -1459,9 +1163,6 @@
 
 @media (max-width: 720px) {
   :global(html[data-tienda='grande']) {
-    .reloj small {
-      display: block;
-    }
   }
 }
 
@@ -1658,17 +1359,6 @@
   }
 }
 
-// Teléfono: el tiempo sin el aro, igual que en el carrito.
-@media (max-width: 720px) {
-  .reloj > svg {
-    display: none;
-  }
-
-  .reloj {
-    padding-inline: 16px;
-  }
-}
-
 // Apartado vencido: no queda nada que pagar, así que solo se ve el aviso y por dónde seguir.
 .pagina[data-vencido] {
   .grilla,
@@ -1704,5 +1394,48 @@
     background: linear-gradient(180deg, #eadbc0, #d8c3a3);
     color: #0b0b0d;
     text-decoration: none;
+  }
+}
+
+// Laptop baja: la foto va chica junto al nombre; en franja se cortaban las caras.
+@media (min-width: 1101px) and (max-height: 900px) {
+  :global(html:root) {
+    .boleto {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .boletoImg {
+      grid-column: 2;
+      grid-row: 1;
+      width: 92px;
+      height: 92px;
+      margin: 16px 20px 0 0;
+      aspect-ratio: auto;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .boletoCuerpo {
+      grid-column: 1;
+      grid-row: 1;
+      padding-right: 12px;
+    }
+
+    .corte,
+    .boletoPie {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+// Teléfono acostado: el encabezado en un renglón deja ver la compra.
+@media (max-width: 1100px) and (max-height: 480px) {
+  .pagina {
+    padding-top: 12px;
+  }
+
+  .cab {
+    padding-bottom: 12px;
   }
 }

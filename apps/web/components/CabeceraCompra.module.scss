@@ -103,9 +103,9 @@
   }
 }
 
-// Los tres pasos, en su renglón bajo el título; en tableta solo si también va el reloj.
+// Tableta y teléfono: los tres pasos, siempre en su renglón bajo el título.
 @media (max-width: 1100px) {
-  .cab:has(.lado) {
+  .cab {
     flex-wrap: wrap;
 
     .pasos {
@@ -155,5 +155,50 @@
     > svg {
       display: none;
     }
+  }
+}
+
+// Teléfono acostado: todo en un renglón; en dos, el QR y el total quedaban fuera de la pantalla.
+@media (min-width: 560px) and (max-width: 1100px) and (max-height: 480px) {
+  .cab {
+    flex-wrap: nowrap;
+    gap: 12px;
+
+    .pasos {
+      flex: none;
+      order: 0;
+
+      li {
+        min-height: 40px;
+        padding: 0 12px 0 6px;
+        gap: 6px;
+        font-size: 14px;
+      }
+    }
+  }
+
+  .txt p {
+    margin-top: 2px;
+    font-size: 14px;
+  }
+
+  .reloj {
+    min-height: 44px;
+    padding: 0 12px;
+
+    > svg {
+      display: none;
+    }
+  }
+
+  .atras {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (min-width: 560px) and (max-width: 720px) and (max-height: 480px) {
+  .txt h1 {
+    font-size: 24px;
   }
 }

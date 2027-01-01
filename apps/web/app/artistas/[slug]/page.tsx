@@ -114,7 +114,7 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={hub.page}>
         <nav className={hub.crumb} aria-label="Ruta de navegación">
-          <Link href="/">Cartelera</Link>
+          <Link href="/">Inicio</Link>
           <span aria-hidden="true">/</span>
           <Link href="/artistas">Artistas</Link>
           <span aria-hidden="true">/</span>

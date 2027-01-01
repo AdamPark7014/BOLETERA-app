@@ -35,6 +35,11 @@
   padding-bottom: 24px;
 }
 
+// El correo entero en su renglón: junto a la orden se partía en tres.
+.cabCorreo {
+  display: block;
+}
+
 .compraDatos {
   display: grid;
   gap: 10px;
@@ -309,54 +314,6 @@ button.filaAcc {
 
   > span[role='alert'] {
     color: var(--tv-bad);
-  }
-}
-
-.lineas {
-  display: grid;
-
-  div {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 12px 0;
-    border-bottom: 1px dashed var(--tv-line2);
-    color: var(--tv-t2);
-    font-size: 16px;
-  }
-
-  dd {
-    margin: 0;
-    color: var(--tv-t1);
-    font-weight: 650;
-    font-variant-numeric: tabular-nums;
-  }
-}
-
-.total {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  padding-top: 18px;
-
-  b {
-    display: block;
-    font: 700 17px / 1.2 var(--tv-f-u);
-  }
-
-  small {
-    display: block;
-    margin-top: 4px;
-    color: var(--tv-t2);
-    font-size: 14px;
-  }
-
-  strong {
-    font: 800 clamp(30px, 3.4vw, 40px) / 1 var(--tv-f-d);
-    font-stretch: 108%;
-    letter-spacing: -0.04em;
-    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -698,7 +655,19 @@ button.filaAcc {
 }
 
 // Teléfono acostado: el correo ocupaba otro renglón.
-@media (max-height: 480px) {
+@media (max-width: 1100px) and (max-height: 480px) {
+  .pagina {
+    padding-top: 12px;
+  }
+
+  .cab {
+    padding-bottom: 0;
+  }
+
+  .cols {
+    margin-top: 12px;
+  }
+
   .cabCorreo {
     display: none;
   }

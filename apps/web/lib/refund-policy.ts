@@ -103,7 +103,7 @@ export function formatShortDate(value: string | Date | null | undefined): string
   if (!value) return '—';
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return formatDateLong(date);
+  return formatDateLong(date).replace(/ /g, '\u00a0');
 }
 
 /** Por qué medio vuelve el dinero. Mismo criterio que el API. */

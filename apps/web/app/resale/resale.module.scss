@@ -320,13 +320,20 @@
   letter-spacing: -0.05em;
 }
 .rlB {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 12px;
   margin-top: auto;
 }
-.rlB > * {
-  flex: 1 1 0;
+.rlB > *,
+.rlB > * > button {
+  width: 100%;
   min-width: 0;
+  padding-inline: 12px;
+}
+.rlB > .buy {
+  padding: 0;
 }
 .vac {
   margin-top: 56px;

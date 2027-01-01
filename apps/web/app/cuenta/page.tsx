@@ -17,6 +17,7 @@ import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
 import tienda from '@/components/tienda/tienda.module.scss';
 import { tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
 import { authHeaders, clearSession, getStoredUser, getToken } from '@/lib/auth';
+import { formatDeadline } from '@/lib/payment-window';
 import { formatMoney } from '@/lib/pricing';
 import { zonaDelEvento } from '@/lib/tienda/zona';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
@@ -65,6 +66,8 @@ type OrderRow = {
   status: string;
   totalAmount: string;
   createdAt: string;
+  /** Hasta cuándo se puede pagar una orden pendiente. */
+  expiresAt?: string | null;
   event: {
     title: string;
     slug: string;
@@ -120,11 +123,25 @@ function seatLabel(t: {
 }): string {
   const parts = [
     t.section || null,
-    t.row ? `Fila ${t.row}` : null,
-    t.seatNumber ? `Asiento ${t.seatNumber}` : null,
+    t.row ? `Fila\u00a0${t.row}` : null,
+    t.seatNumber ? `Asiento\u00a0${t.seatNumber}` : null,
   ].filter(Boolean);
   return parts.length ? parts.join(' · ') : 'Entrada general';
 }
+
+/** Una orden pendiente cuyo plazo ya pasó: no se puede pagar aunque siga diciendo «pendiente». */
+function pagoVencido(o: OrderRow): boolean {
+  return !o.expiresAt || new Date(o.expiresAt).getTime() <= Date.now();
+}
+
+function eventoPasado(o: OrderRow): boolean {
+  return new Date(o.event.startsAt).getTime() < Date.now() - 6 * 60 * 60 * 1000;
+}
+
+const FORMA_DE_PAGO: Record<string, string> = {
+  SPEI: 'Transferencia SPEI',
+  OXXO: 'Efectivo en OXXO',
+};
 
 /** Etiquetas de estado en español: la API devuelve constantes en inglés. */
 const ORDER_STATUS_LABEL: Record<string, string> = {
@@ -420,6 +437,15 @@ export default function CuentaPage() {
       .sort((a, b) => new Date(a.event.startsAt).getTime() - new Date(b.event.startsAt).getTime());
   }, [completedOrders]);
 
+  /** Por pagar y a tiempo, de un evento que no ha pasado: van en «Próximos», no en el historial. */
+  const porPagar = useMemo(
+    () =>
+      orders
+        .filter((o) => o.status === 'PENDING' && !pagoVencido(o) && !eventoPasado(o))
+        .sort((a, b) => Date.parse(a.expiresAt ?? '') - Date.parse(b.expiresAt ?? '')),
+    [orders]
+  );
+
   /** Una tarjeta por función: varias compras del mismo evento se agrupan. */
   const upcomingGroups = useMemo(() => {
     const groups = new Map<string, { key: string; orders: typeof upcoming }>();
@@ -439,8 +465,14 @@ export default function CuentaPage() {
   const pedidas = useRef(new Set<string>());
   const slugsVisibles = useMemo(
     () =>
-      [...new Set(upcomingGroups.map((g) => g.orders[0].event.slug).filter(Boolean))].slice(0, 8),
-    [upcomingGroups]
+      [
+        ...new Set(
+          [...upcomingGroups.map((g) => g.orders[0]), ...porPagar]
+            .map((o) => o.event.slug)
+            .filter(Boolean)
+        ),
+      ].slice(0, 8),
+    [upcomingGroups, porPagar]
   );
   useEffect(() => {
     const faltan = slugsVisibles.filter((slug) => !pedidas.current.has(slug));
@@ -480,9 +512,9 @@ export default function CuentaPage() {
   }, [slugsVisibles]);
 
   const past = useMemo(() => {
-    const upcomingIds = new Set(upcoming.map((o) => o.publicId));
+    const upcomingIds = new Set([...upcoming, ...porPagar].map((o) => o.publicId));
     return orders.filter((o) => !upcomingIds.has(o.publicId));
-  }, [orders, upcoming]);
+  }, [orders, upcoming, porPagar]);
 
   /*
    * Reembolsos en curso, arriba y sin abrir orden por orden.
@@ -721,7 +753,7 @@ export default function CuentaPage() {
               )}
               <Link href={`/orders/${order.publicId}`} className={v.refundLink}>
                 Ver detalle
-                <span className={v.srOnly}> del reembolso de {order.event.title}</span>
+                <span className="sr-only"> del reembolso de {order.event.title}</span>
               </Link>
             </div>
           </li>
@@ -1006,6 +1038,55 @@ export default function CuentaPage() {
         </section>
       ) : null}
 
+      {porPagar.length > 0 ? (
+        <section className={v.cartera} aria-labelledby="por-pagar-title">
+          <h2 id="por-pagar-title">Falta pagar</h2>
+          <ul className={v.carteraLista}>
+            {porPagar.map((o) => {
+              const [dia, mes] = formatDayMonth(o.event.startsAt, zonaDelEvento(o.event)).split(
+                ' '
+              );
+              const img = imagenes[o.event.slug];
+              const forma = FORMA_DE_PAGO[String(o.paymentMethod ?? '').toUpperCase()];
+              return (
+                <li key={o.publicId} className={v.fila}>
+                  <div className={v.dia} aria-hidden="true">
+                    <strong>{dia}</strong>
+                    <span>{mes}</span>
+                  </div>
+                  <span className={v.mini} aria-hidden="true">
+                    {img?.arte || img?.image ? (
+                      <ArteEvento
+                        arte={img.arte}
+                        variante="card"
+                        respaldo={img.image}
+                        alt=""
+                        sizes="176px"
+                      />
+                    ) : (
+                      <Icono nombre="boleto" tam={28} />
+                    )}
+                  </span>
+                  <div className={v.filaCuerpo}>
+                    <p className={v.plazo}>Paga a más tardar: {formatDeadline(o.expiresAt)}</p>
+                    <strong>{o.event.title}</strong>
+                    <p>
+                      {formatMoney(o.totalAmount, o.currency ?? 'MXN')}
+                      {forma ? ` · ${forma}` : ''}
+                    </p>
+                  </div>
+                  <div className={v.filaAcc}>
+                    <Link href={`/orders/${o.publicId}`} className={v.btnInk}>
+                      {forma ? 'Ver cómo pagar' : 'Completar pago'}
+                    </Link>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
       {/* Debajo del próximo evento: arriba empujaba «Ver QR» fuera de la pantalla del teléfono. */}
       {proximo ? avisoCorreo : null}
 
@@ -1076,7 +1157,7 @@ export default function CuentaPage() {
                     <strong>{o.event.title}</strong>
                     <p>
                       {o.event.venue?.name}
-                      {count ? ` · ${count} boleto${count === 1 ? '' : 's'}` : ''}
+                      {count ? ` · ${count}\u00a0boleto${count === 1 ? '' : 's'}` : ''}
                     </p>
                     {/*
                       Si el evento se cayó, esa es la noticia. Sin este aviso la tarjeta seguía anunciándolo como
@@ -1289,8 +1370,8 @@ export default function CuentaPage() {
                               <span>Pendiente de pago</span>
                             </div>
                             <p>
-                              {formatMoney(p.amount, p.currency)} · paga antes del{' '}
-                              {formatShortDate(p.expiresAt)}
+                              {formatMoney(p.amount, p.currency)} · paga a más tardar:{' '}
+                              {formatDeadline(p.expiresAt)}
                             </p>
                             <Link href={`/membresias/pago/${p.publicId}`} className={v.btnInk}>
                               Continuar pago
@@ -1362,7 +1443,7 @@ export default function CuentaPage() {
                   <TicketState
                     kind="empty"
                     title="Aún no tienes compras anteriores"
-                    body="Aquí verás tus compras pasadas, canceladas o por pagar."
+                    body="Aquí verás tus compras pasadas, canceladas o vencidas."
                     action={
                       <Link href="/" className={v.btnInk}>
                         Ver la cartelera
@@ -1379,7 +1460,11 @@ export default function CuentaPage() {
                           <div>
                             <strong>{o.event.title}</strong>
                             <span className={v.estado}>
-                              {o.devolucion ? DEVUELTA : (ORDER_STATUS_LABEL[o.status] ?? o.status)}
+                              {o.devolucion
+                                ? DEVUELTA
+                                : o.status === 'PENDING'
+                                  ? 'Vencida sin pagar'
+                                  : (ORDER_STATUS_LABEL[o.status] ?? o.status)}
                             </span>
                           </div>
                           <p>{formatMoney(o.totalAmount, o.currency ?? 'MXN')}</p>
@@ -1392,13 +1477,7 @@ export default function CuentaPage() {
                             </p>
                           ) : null}
                           <div className={v.enlaces}>
-                            {o.status === 'PENDING' ? (
-                              <Link href={`/orders/${o.publicId}`} className={v.btnInk}>
-                                Completar pago
-                              </Link>
-                            ) : (
-                              <Link href={`/orders/${o.publicId}`}>Ver detalle</Link>
-                            )}
+                            <Link href={`/orders/${o.publicId}`}>Ver detalle</Link>
                             {o.status === 'COMPLETED' && (
                               <>
                                 <a

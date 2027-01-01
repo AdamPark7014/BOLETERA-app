@@ -1,0 +1,73 @@
+// El desglose del precio. Se usa dentro y fuera de la tienda: los colores del sitio son el respaldo.
+.desglose,
+.renglones {
+  --d-t1: var(--tv-t1, var(--bt-t1, var(--text)));
+  --d-t2: var(--tv-t2, var(--bt-t2, var(--text-secondary)));
+  --d-line: var(--tv-line2, var(--bt-line2, var(--line-strong)));
+  --d-ui: var(--tv-f-u, var(--bt-f-u, var(--font-geist)));
+  --d-display: var(--tv-f-d, var(--bt-f-d, var(--font-archivo)));
+}
+
+.renglones {
+  margin: 0;
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px dashed var(--d-line);
+    font: 400 16px / 1.4 var(--d-ui);
+  }
+
+  dt {
+    color: var(--d-t2);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--d-t1);
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  > div[data-info] {
+    dt,
+    dd {
+      color: var(--tv-ok, var(--bt-ok, #6ee7b0));
+    }
+  }
+}
+
+.total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0;
+  padding-top: 20px;
+
+  b {
+    display: block;
+    color: var(--d-t1);
+    font: 650 16px / 1.2 var(--d-ui);
+  }
+
+  small {
+    display: block;
+    margin-top: 4px;
+    color: var(--d-t2);
+    font: 400 14px / 1.3 var(--d-ui);
+  }
+
+  strong {
+    color: var(--d-t1);
+    font: 800 32px / 1 var(--d-display);
+    font-stretch: 112%;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.045em;
+    white-space: nowrap;
+  }
+}

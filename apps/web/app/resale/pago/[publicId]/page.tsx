@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { comun as c } from '@/components/inicio/Campo';
 import { CabeceraCompra, RelojCompra } from '@/components/CabeceraCompra';
+import { DesgloseCompra } from '@/components/DesgloseCompra';
 import { Icono } from '@/components/inicio/Icono';
 import { API_BASE as API } from '@/lib/api';
 import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors';
@@ -196,23 +197,6 @@ export default function ReventaPagoPage() {
           ) : null}
 
           {checkout ? (
-            <dl className={`${styles.pgF} ${styles.card}`} aria-label="Desglose del pago">
-              <div>
-                <dt>Precio del vendedor</dt>
-                <dd>{formatMoney(precioVendedor, checkout.currency)}</dd>
-              </div>
-              <div>
-                <dt>Cargo por servicio</dt>
-                <dd>{formatMoney(checkout.fee, checkout.currency)}</dd>
-              </div>
-              <div>
-                <dt>Total</dt>
-                <dd className={styles.big}>{formatMoney(checkout.amount, checkout.currency)}</dd>
-              </div>
-            </dl>
-          ) : null}
-
-          {checkout ? (
             <p className={styles.pgL}>
               El QR del vendedor deja de valer y recibes uno nuevo a tu nombre.
             </p>
@@ -286,6 +270,29 @@ export default function ReventaPagoPage() {
             </Link>
           </p>
         </section>
+
+        {checkout ? (
+          <aside className={`${styles.pgR} ${styles.card}`} aria-labelledby="pg-resumen">
+            <h2 id="pg-resumen">{checkout.eventTitle}</h2>
+            {checkout.seat ? <p className={styles.pgRl}>{lugar(checkout.seat)}</p> : null}
+            <DesgloseCompra
+              renglones={[
+                {
+                  clave: 'base',
+                  texto: 'Precio del vendedor',
+                  valor: formatMoney(precioVendedor, checkout.currency),
+                },
+                {
+                  clave: 'cargo',
+                  texto: 'Cargo por servicio',
+                  valor: formatMoney(checkout.fee, checkout.currency),
+                },
+              ]}
+              total={formatMoney(checkout.amount, checkout.currency)}
+              nota="Precio final, no se suma nada más"
+            />
+          </aside>
+        ) : null}
       </div>
     </div>
   );

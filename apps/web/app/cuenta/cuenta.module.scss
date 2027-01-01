@@ -713,13 +713,20 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-width: 640px;
   padding: 20px;
   background: var(--card);
   border-radius: 18px;
 
   @include bt.phone {
     padding: 16px;
+  }
+
+  // Mientras faltan dígitos, el botón se apaga sin dejar de leerse.
+  button:disabled {
+    opacity: 1;
+    border-color: var(--line-strong);
+    background: transparent;
+    color: var(--text-secondary);
   }
 }
 

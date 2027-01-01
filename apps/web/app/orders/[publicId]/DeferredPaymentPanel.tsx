@@ -68,13 +68,12 @@ export function DeferredPaymentPanel({
           <CopyField label="Referencia" value={reference} primary hint="Dísela al cajero." />
         )}
         {exactAmount && (
-          <div className={styles.copyField}>
-            <span className={styles.copyLabel}>Importe exacto</span>
-            <div className={styles.copyRow}>
-              <strong className={styles.amount}>{exactAmount}</strong>
-            </div>
-            <span className={styles.copyHint}>Incluye cargos e IVA</span>
-          </div>
+          <CopyField
+            label="Importe exacto"
+            value={Number(amount).toFixed(2)}
+            display={exactAmount}
+            hint="Incluye cargos e IVA"
+          />
         )}
       </div>
 

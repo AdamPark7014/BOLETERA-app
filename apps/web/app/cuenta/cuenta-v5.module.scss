@@ -769,9 +769,43 @@
   }
 }
 
-/* «Confirma tu correo»: va entre las pestañas y el contenido, con aire a ambos lados. */
-.avisoCorreo {
-  margin-block: 24px;
+/* «Confirma tu correo»: un renglón entre las pestañas y el contenido; sale en todas las pestañas y no debe estorbar. */
+.avisoCorreo.avisoCorreo {
+  margin-block: 24px 0;
+  padding: 14px 14px 14px 20px;
+  border-radius: 26px;
+
+  &:not([data-abierto]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+  }
+
+  &[data-abierto] {
+    padding: 22px 20px;
+  }
+
+  h2 {
+    font: 700 17px / 1.25 var(--tv-f-u);
+    letter-spacing: -0.01em;
+  }
+
+  p {
+    margin-top: 2px;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .btnLinea {
+    flex: none;
+    min-height: 44px;
+    padding-inline: 18px;
+  }
+}
+
+.izq > .avisoCorreo.avisoCorreo {
+  margin-block: 0;
 }
 
 /* El formulario del código es el de Entrar: aquí toma los colores y la letra de la tienda. */
@@ -1146,7 +1180,16 @@
   }
 
   .proximoArte {
-    width: min(60%, 520px);
+    width: 54%;
+  }
+
+  // El nombre se queda de su lado: largo, llegaba hasta la cara del artista.
+  .proximoTxt {
+    max-width: 50%;
+  }
+
+  .proximoTit {
+    font-size: 40px;
   }
 }
 
@@ -1187,6 +1230,10 @@
     align-items: flex-end;
     min-height: 0;
     padding: 260px 20px 24px;
+  }
+
+  .proximoTxt {
+    max-width: none;
   }
 
   .proximoArte {
@@ -1239,7 +1286,6 @@
 .porPagar {
   display: grid;
   gap: 14px;
-  max-width: 640px;
 
   li {
     display: grid;
@@ -1282,4 +1328,25 @@
 // Un botón no va subrayado aunque esté entre enlaces.
 .btnInk.btnInk {
   text-decoration: none;
+}
+
+// El dinero y el plazo de una compra por pagar.
+.plazo {
+  color: #f2c14e !important;
+  font-weight: 650;
+}
+
+// Tableta: fecha y nombre arriba, botones abajo; en un renglón el nombre se partía palabra por palabra.
+@media (min-width: 721px) and (max-width: 1100px) {
+  .fila {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .filaAcc {
+    grid-column: 1 / -1;
+
+    > * {
+      flex: 1 1 200px;
+    }
+  }
 }

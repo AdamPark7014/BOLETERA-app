@@ -27,14 +27,19 @@ export function ConfirmEmailNotice({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <section className={`${v.aviso} ${v.avisoCorreo}`} aria-labelledby="confirm-email-title">
-      <h2 id="confirm-email-title">Confirma tu correo</h2>
-      {open ? null : (
+    <section
+      className={`${v.aviso} ${v.avisoCorreo}`}
+      aria-labelledby="confirm-email-title"
+      data-abierto={open ? '' : undefined}
+    >
+      <div>
+        <h2 id="confirm-email-title">Confirma tu correo</h2>
         <p>
-          Así ves las compras y los boletos que llegaron a {email}. Al confirmar, la contraseña que
-          pusiste antes deja de funcionar; puedes poner una nueva en tu cuenta.
+          {open
+            ? 'Al confirmar, la contraseña que pusiste antes deja de funcionar; puedes poner una nueva en tu cuenta.'
+            : 'Así ves también lo que te llegó por correo.'}
         </p>
-      )}
+      </div>
       {open ? (
         <div className={v.codigoEnCuenta}>
           <CodeLogin
@@ -47,7 +52,7 @@ export function ConfirmEmailNotice({
         </div>
       ) : (
         <button type="button" className={v.btnLinea} onClick={() => setOpen(true)}>
-          Mandarme el código
+          Confirmar
         </button>
       )}
     </section>

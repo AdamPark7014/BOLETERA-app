@@ -13,6 +13,8 @@ import t from '@/components/tienda/tienda.module.scss';
 import { useTenantBrand } from '@/components/TenantBrand';
 import { OrderQrCards } from '@/components/OrderQrCards';
 import { CabeceraCompra } from '@/components/CabeceraCompra';
+import { DesgloseCompra } from '@/components/DesgloseCompra';
+import { lineasDeCotizacion } from '@/lib/tienda/cotizacion';
 import { SimulateDemoPaymentButton } from '@/components/SimulateDemoPaymentButton';
 import { fetchOrderResource, orderPath, resolveOrderAccessToken } from '@/lib/order-access';
 import { ordenMuerta, soltarIntentoDeOrden } from '@/lib/checkout-attempt';
@@ -122,8 +124,8 @@ type OrderDetail = {
 function seatLabel(t: OrderTicket) {
   const parts = [
     t.section,
-    t.row ? `Fila ${t.row}` : null,
-    t.seatNumber ? `Asiento ${t.seatNumber}` : null,
+    t.row ? `Fila\u00a0${t.row}` : null,
+    t.seatNumber ? `Asiento\u00a0${t.seatNumber}` : null,
   ].filter(Boolean);
   return parts.length ? parts.join(' · ') : null;
 }
@@ -368,6 +370,22 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
   const refunded = orderHasRefund(order.status);
   const eventCancelled = order.event?.status === 'CANCELLED';
   const hasBreakdown = order.subtotal != null && order.fees != null && order.taxAmount != null;
+  // El precio ya llega con el descuento restado; en una cortesía llega completo y el descuento sí se resta.
+  const suma = Number(order.subtotal) + Number(order.fees) + Number(order.taxAmount);
+  const yaRestado = Math.abs(suma - Number(order.totalAmount)) < 0.02;
+  const renglones = lineasDeCotizacion(
+    {
+      subtotal: order.subtotal,
+      fees: order.fees,
+      taxes: order.taxAmount,
+      discount: order.discountAmount,
+    },
+    'Precio de los boletos',
+    yaRestado ? 'Descuento incluido' : 'Descuento'
+  ).map((linea) => ({
+    ...linea,
+    valor: `${linea.clave === 'desc' && !yaRestado ? '−' : ''}${formatMoney(linea.valor, order.currency)}`,
+  }));
   const reembolso = summarizeRefunds(order.refunds);
 
   // Lo que dice la etiqueta de arriba: el estado real de la orden, no un texto genérico.
@@ -420,7 +438,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
             <>
               Orden <code>{order.publicId}</code>
               {ownEmail(order.buyerEmail) ? (
-                <span className={c.cabCorreo}> · {order.buyerEmail}</span>
+                <span className={c.cabCorreo}>{order.buyerEmail}</span>
               ) : null}
             </>
           }
@@ -699,38 +717,18 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
           {hasBreakdown && (
             <section className={c.tarjeta} aria-labelledby="desglose-titulo">
               <h2 id="desglose-titulo">Desglose</h2>
-              <dl className={c.lineas}>
-                <div>
-                  <dt>Precio de los boletos</dt>
-                  <dd>{formatMoney(order.subtotal ?? 0, order.currency)}</dd>
-                </div>
-                <div>
-                  <dt>Cargo por servicio</dt>
-                  <dd>{formatMoney(order.fees ?? 0, order.currency)}</dd>
-                </div>
-                <div>
-                  <dt>IVA del cargo</dt>
-                  <dd>{formatMoney(order.taxAmount ?? 0, order.currency)}</dd>
-                </div>
-                {Number(order.discountAmount ?? 0) > 0 && (
-                  <div>
-                    <dt>Descuento</dt>
-                    <dd>−{formatMoney(order.discountAmount ?? 0, order.currency)}</dd>
-                  </div>
-                )}
-              </dl>
-              <div className={c.total}>
-                <span>
-                  <b>
-                    {completed
-                      ? 'Total cobrado'
-                      : order.status === 'CANCELLED'
-                        ? 'Total de la orden'
-                        : 'Total a pagar'}
-                  </b>
-                </span>
-                <strong>{formatMoney(order.totalAmount, order.currency)}</strong>
-              </div>
+              <DesgloseCompra
+                renglones={renglones}
+                total={formatMoney(order.totalAmount, order.currency)}
+                etiqueta={
+                  completed
+                    ? 'Total pagado'
+                    : order.status === 'CANCELLED'
+                      ? 'Total de la orden'
+                      : 'Total a pagar'
+                }
+                nota={Number(order.fees ?? 0) > 0 ? 'Incluye cargos e IVA' : undefined}
+              />
             </section>
           )}
 

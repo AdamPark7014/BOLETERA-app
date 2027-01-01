@@ -57,11 +57,20 @@ export type ConfigPago<T extends CompraPendiente> = {
 };
 
 /** Valor largo (CLABE, referencia) con su botón de copiar. */
-function Copiable({ valor, etiqueta }: { valor: string; etiqueta: string }) {
+function Copiable({
+  valor,
+  muestra,
+  etiqueta,
+}: {
+  valor: string;
+  /** Cómo se lee, si no es igual a lo que se copia. */
+  muestra?: string;
+  etiqueta: string;
+}) {
   const [copiado, setCopiado] = useState(false);
   return (
     <span className={styles.cpv}>
-      <b className={styles.cvv}>{valor}</b>
+      <b className={styles.cvv}>{muestra ?? valor}</b>
       <button
         type="button"
         className={`${c.btn} ${c.line} ${c.sm}`}
@@ -252,8 +261,21 @@ export function PagoCheckout<T extends CompraPendiente>({ config }: { config: Co
                 <dd>{METODO[metodo] ?? metodo}</dd>
               </div>
               <div>
-                <dt>Importe exacto</dt>
-                <dd className={styles.big}>{formatMoney(compra.amount, compra.currency)}</dd>
+                <dt>Total a pagar</dt>
+                <dd>
+                  {pendiente && diferido ? (
+                    <Copiable
+                      valor={Number(compra.amount).toFixed(2)}
+                      muestra={formatMoney(compra.amount, compra.currency)}
+                      etiqueta="importe"
+                    />
+                  ) : (
+                    <span className={styles.big}>
+                      {formatMoney(compra.amount, compra.currency)}
+                    </span>
+                  )}
+                  <small className={styles.pgNota}>Precio final, no se suma nada más</small>
+                </dd>
               </div>
               <div>
                 <dt>Paga antes de</dt>

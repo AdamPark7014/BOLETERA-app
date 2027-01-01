@@ -100,7 +100,7 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={styles.page}>
         <nav className={styles.crumb} aria-label="Ruta de navegación">
-          <Link href="/">Cartelera</Link>
+          <Link href="/">Inicio</Link>
           <span aria-hidden="true">/</span>
           <Link href="/venues">Recintos</Link>
           <span aria-hidden="true">/</span>
