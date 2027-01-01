@@ -17,6 +17,7 @@ import { IconoModulo } from '@/components/tienda/IconoModulo';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
 import tienda from '@/components/tienda/tienda.module.scss';
 import { tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
+import { claveDia, diasEntre } from '@/lib/inicio/fechas';
 import { authHeaders, clearSession, getStoredUser, getToken } from '@/lib/auth';
 import { formatDeadline } from '@/lib/payment-window';
 import { formatMoney } from '@/lib/pricing';
@@ -774,8 +775,9 @@ export default function CuentaPage() {
   const proximo = upcomingGroups[0]?.orders[0];
   const proximoImg = proximo ? imagenes[proximo.event.slug] : undefined;
   const tono = tonoDe(proximoImg?.arte ?? null);
-  const diasPara = (cuando: Date) => {
-    const n = Math.ceil((cuando.getTime() - Date.now()) / 86_400_000);
+  // Días de calendario, no bloques de 24 h redondeados hacia arriba: del 1 de enero al 3 de marzo son 61, no 62.
+  const diasPara = (cuando: string, zona?: string | null) => {
+    const n = diasEntre(claveDia(new Date()), claveDia(cuando, zona));
     return n <= 0 ? 'Hoy' : n === 1 ? 'Mañana' : `En ${n} días`;
   };
   const botonLinea = ({
@@ -1075,7 +1077,12 @@ export default function CuentaPage() {
           <div className={v.proximoTxt}>
             <div className={v.pildoras}>
               <span className={v.pildora}>Próximo evento</span>
-              <span className={v.pildora}>{diasPara(new Date(proximo.event.startsAt))}</span>
+              <span className={v.pildora}>
+                {diasPara(
+                  proximo.event.startsAt,
+                  proximo.event.timezone ?? proximo.event.venue?.timezone
+                )}
+              </span>
             </div>
             <h2 id="next-title" className={v.proximoTit}>
               {proximo.event.title}

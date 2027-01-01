@@ -612,3 +612,8 @@
     color: var(--danger);
   }
 }
+
+// Sin boletos: «A la venta» sube; entre el botón y los carteles quedaban 170 px muertos.
+.page[data-vacio] > section[aria-labelledby='proximos-title'] {
+  padding-top: 0;
+}

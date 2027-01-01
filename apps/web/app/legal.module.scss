@@ -531,9 +531,31 @@
   }
 }
 
+// Tableta: letra un punto mayor y columna de 700 px; con 560 quedaba un cuarto de la pantalla vacío a la derecha.
 @media (min-width: 721px) and (max-width: 1100px) {
-  .page:not(:has(.ayuda)) .toc {
-    max-width: 35rem;
+  .page:not(:has(.ayuda)) {
+    p,
+    li,
+    .toc,
+    .draftNotice,
+    .dataBlock,
+    .footerLinks {
+      max-width: 700px;
+    }
+
+    > p:not(.updated),
+    > ul > li,
+    > ol > li,
+    > section p,
+    > section li {
+      font-size: 17px;
+      line-height: 1.55;
+    }
+
+    ul > li,
+    ol > li {
+      max-width: 680px;
+    }
   }
 }
 

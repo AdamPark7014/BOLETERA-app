@@ -135,8 +135,8 @@ export default async function ResalePage() {
               </div>
               <h2 id="v1">No pudimos cargar los listados</h2>
               <p>Intenta de nuevo en unos minutos.</p>
-              <Link href="/resale/vender" className={`${c.btn} ${c.btnInk}`}>
-                Vender mi boleto
+              <Link href="/" className={`${c.btn} ${c.line}`}>
+                Ver la cartelera
               </Link>
             </section>
           ) : !listings.length ? (
@@ -149,8 +149,8 @@ export default async function ResalePage() {
                 </div>
                 <h2 id="v1">Todavía no hay boletos en reventa</h2>
                 <p>Cuando alguien publique uno lo verás aquí con su precio y asiento.</p>
-                <Link href="/resale/vender" className={`${c.btn} ${c.btnInk}`}>
-                  Vender mi boleto
+                <Link href="/" className={`${c.btn} ${c.line}`}>
+                  Ver la cartelera
                 </Link>
               </section>
               <section className={styles.cf} aria-labelledby="cf">

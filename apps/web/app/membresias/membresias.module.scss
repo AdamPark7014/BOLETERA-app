@@ -645,7 +645,7 @@
   padding-bottom: 120px;
 }
 .empH h2 {
-  font: 800 clamp(30px, 3vw, 44px)/1 var(--bt-f-d);
+  font: 800 clamp(24px, 2.2vw, 30px)/1.05 var(--bt-f-d);
   font-stretch: 112%;
   letter-spacing: -0.05em;
   text-wrap: balance;
@@ -976,5 +976,14 @@
 @media (max-width: 720px) {
   .mh {
     margin-top: 20px;
+  }
+}
+
+// Tableta: los dos boletos, al centro de su tarjeta; cargados a la derecha dejaban un hueco de 280 px.
+@media (min-width: 721px) and (max-width: 1100px) {
+  .abSt:not(.mini) {
+    width: 100%;
+    max-width: 470px;
+    margin-inline: auto;
   }
 }
