@@ -1,4 +1,5 @@
 # RELEVO
+> 01-01 15:05 México · claude-code (mejoras del sistema) · Concepto SPEI: «BLACK TICKET <referencia>» en vez de «BOLETERA …» (`packages/payments/src/banorte/spei.ts`, con prueba). Nada lo lee para conciliar. Sin publicar: sale con el diseño.
 > 01-01 05:35 México · claude-code (mejoras del sistema) · Cobro real APAGADO (CENTUMPAY_LIVE=0) por orden de Adam; no hubo compra de prueba ni pagos a medias. Servidor libre para publicar. Encender de nuevo requiere otro sí de Adam.
 > 30-12 18:00 México · claude-code (mejoras del sistema) · Cobro real ENCENDIDO en el servidor para la compra de prueba de Adam (pueden cobrar «Prueba interna» y Boaventura); «desde» de Boaventura en 650; reenviados sus 2 boletos (Gran VIP A-10 y A-11) a Adam. Sin código. Falta la compra, la devolución y decidir si se apaga.
 > **30-12-2026 23:03 UTC · claude-code (diseño):** en main, sin publicar: tanda completa en `4d944714`, en verde y lista para medir. El fondo oscuro sigue sin visto bueno de Adam.

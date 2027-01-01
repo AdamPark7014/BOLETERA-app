@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 01-01-2027, 15:05 (México) · claude-code (mejoras del sistema) · El concepto SPEI dice «BLACK TICKET»
+
+- **Origen:** hallazgo del hilo de los recintos 3D, pasado por el coordinador (no es pedido directo de Adam): el concepto de la transferencia SPEI que ve el comprador decía «BOLETERA …».
+- **Revisado antes de cambiar:** nada lee ese texto. La conciliación de Banorte y el webhook no lo usan (la orden se liga por `reference`), el correo y las pantallas solo lo muestran tal cual, y ninguna prueba dependía de él. Largo nuevo: 25 caracteres, dentro de los 40 de SPEI.
+- **Hecho:** `buildSpeiReference` pasó a `packages/payments/src/banorte/spei.ts` (sin imports, para poder probarlo) y ahora arma «BLACK TICKET <referencia>»; `payworks.ts` lo reexporta. Prueba nueva `payworks.spei.test.ts`, sumada al `test` del paquete. La copia compilada vieja `payworks.js` quedó con el mismo texto.
+- **Verificado:** `pnpm test` en `packages/payments` 69/69 y `check-types` limpio.
+- **Sin publicar:** sale con la publicación del diseño. Web: no aplica (solo muestra el texto). API: hecho. Android e iOS: no aplica (muestran lo que manda la API).
+- **Referencias:** ninguna aplica (cambio de un texto).
+
 ## 2027-01-01 (México) — Camino al 10 de la tienda: rondas 14 a 16 y dos revisiones a ojo
 
 - **Decisión de Adam:** «Y luego esperas a que llegue a 10 todo, ¿va?» y «Va, acaba, por favor»: se publica solo cuando la tienda llegue a 10. Nada nuevo publicado; en vivo sigue `79997cc4`.

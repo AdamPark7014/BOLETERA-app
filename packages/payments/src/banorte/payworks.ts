@@ -155,22 +155,5 @@ export async function queryBanorteTransactionStatus(
   }
 }
 
-/** Referencia SPEI única ligada a la orden (abono a cuenta Banorte). */
-export function buildSpeiReference(
-  publicId: string,
-  accountClabe: string
-): {
-  clabe: string;
-  concept: string;
-  reference: string;
-} {
-  const reference = publicId
-    .replace(/[^A-Z0-9]/gi, '')
-    .slice(-12)
-    .toUpperCase();
-  return {
-    clabe: accountClabe,
-    concept: `BOLETERA ${reference}`,
-    reference,
-  };
-}
+// El concepto SPEI vive en spei.ts (sin imports) para probarlo con node:test.
+export { buildSpeiReference } from './spei';

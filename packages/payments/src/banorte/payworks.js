@@ -82,7 +82,7 @@ function buildSpeiReference(publicId, accountClabe) {
     .toUpperCase();
   return {
     clabe: accountClabe,
-    concept: `BOLETERA ${reference}`,
+    concept: `BLACK TICKET ${reference}`,
     reference,
   };
 }
