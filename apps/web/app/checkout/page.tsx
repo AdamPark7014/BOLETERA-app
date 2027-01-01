@@ -1058,7 +1058,8 @@ function CheckoutForm() {
     ...zoneLabels.map((z) => z.replace(/ ×\d+$/, '')),
   ];
   const zonaUnica = [...new Set(zonasTexto)];
-  const lineaBase = `${ticketCount} ${ticketCount === 1 ? 'boleto' : 'boletos'}${zonaUnica.length === 1 ? ` · ${zonaUnica[0]}` : ''}`;
+  // El mismo nombre que en el carrito y en la orden; cuántos son se lee arriba y en la barra.
+  const lineaBase = 'Precio de los boletos';
   const iniciales = inicialesDe(name);
   const lineas = lineasDeCotizacion(
     pricing,
@@ -1270,7 +1271,12 @@ function CheckoutForm() {
                     </span>
                     <span className={p.cuentaTxt}>
                       <b>{name.trim() || 'Tu cuenta'}</b>
-                      <span>{email.trim()}</span>
+                      <span>
+                        {/* Si no cabe, se parte antes de la arroba y no a media palabra. */}
+                        {email.trim().split('@')[0]}
+                        <wbr />
+                        {email.includes('@') ? `@${email.trim().split('@')[1]}` : ''}
+                      </span>
                     </span>
                     <button
                       type="button"

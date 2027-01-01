@@ -1278,3 +1278,8 @@
     line-height: 1.4;
   }
 }
+
+// Un botón no va subrayado aunque esté entre enlaces.
+.btnInk.btnInk {
+  text-decoration: none;
+}

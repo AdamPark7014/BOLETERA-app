@@ -329,7 +329,7 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
       await page.evaluate((v) => {
         for (const [k, valor] of Object.entries(v)) localStorage.setItem(k, valor);
       }, guardado(quien));
-      if (nombre === 'carrito-vacio')
+      if (nombre === 'carrito-vacio' || nombre === 'pago-vencido')
         await page.evaluate(() => localStorage.removeItem('boletera-cart'));
       await page.goto(`${WEB_URL}/${ruta}`);
       await page.waitForTimeout(3000);
