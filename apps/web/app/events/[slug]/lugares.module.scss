@@ -2648,8 +2648,24 @@ button.inmCtl,
     display: none;
   }
 
-  :global([class*='__miniAncla']) {
-    order: 0;
+  @media (min-width: 761px) {
+    :global([class*='__miniAncla']) {
+      order: 0;
+    }
+  }
+
+  // Botón, alineado con los niveles: como texto suelto parecía un rótulo.
+  :global([class*='__listPicker']) {
+    margin: 6px 0 0 12px;
+    padding: 0;
+
+    > summary {
+      padding: 0 16px;
+      border: 1px solid rgb(255 255 255 / 16%);
+      border-radius: 999px;
+      color: #f4f2ee;
+      font-weight: 600;
+    }
   }
 }
 
@@ -2704,6 +2720,39 @@ button.inmCtl,
           display: none;
         }
       }
+
+      // El plano chico baja al renglón de «Elegir por lista»: sobre el lienzo tapaba tres filas.
+      :global([class*='__miniAncla']),
+      :global([class*='__listPicker']) {
+        order: 1;
+      }
+
+      :global([class*='__miniAncla']) {
+        margin-top: 0;
+      }
+
+      :global([class*='__miniAncla'] > button) {
+        top: 6px;
+        right: 12px;
+        left: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: auto;
+        height: 44px;
+        padding: 0 14px;
+        border-radius: 999px;
+        box-shadow: none;
+
+        svg {
+          width: 32px;
+          height: 32px;
+        }
+
+        span {
+          font-size: 14px;
+        }
+      }
     }
   }
 }
@@ -2721,6 +2770,41 @@ button.inmCtl,
 
     .inm:has(.inmTotal) .escena[data-vista='plano'] {
       padding-bottom: 160px;
+    }
+  }
+}
+
+// Teléfono acostado: evento, clave, plano y «Continuar al pago» en una sola pantalla. Los niveles están en la zona.
+@media (min-width: 761px) and (max-height: 500px) {
+  :global(html:not([data-tienda='grande'])) {
+    .inm {
+      height: calc(100svh - var(--apartado-barra, 0px));
+      min-height: 320px;
+    }
+
+    .escena[data-vista='plano'] {
+      padding-top: 76px;
+      padding-bottom: 84px;
+
+      :global([class*='__sections']),
+      :global([class*='__listPicker']):not([open]) {
+        display: none;
+      }
+    }
+
+    .inmTotal {
+      bottom: max(8px, env(safe-area-inset-bottom));
+      padding: 8px 12px;
+    }
+
+    .inmTotal .inmVista {
+      display: none;
+    }
+
+    .inmPie {
+      bottom: max(12px, env(safe-area-inset-bottom));
+      flex-direction: row;
+      justify-content: center;
     }
   }
 }
