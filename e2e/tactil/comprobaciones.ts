@@ -82,6 +82,32 @@ export function bloqueosDeDesplazamiento(page: Page): Promise<string[]> {
   });
 }
 
+/** Recorre la página entera y espera sus imágenes: lo que carga al acercarse no debe salir en blanco en la foto. */
+export async function cargarLoDiferido(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const pausa = (ms: number) => new Promise((listo) => setTimeout(listo, ms));
+    for (let y = 0; y < document.body.scrollHeight; y += 400) {
+      window.scrollTo({ top: y, behavior: 'instant' });
+      await pausa(60);
+    }
+    const faltan = [...document.images].filter((i) => i.offsetParent && !i.complete);
+    await Promise.race([
+      Promise.all(
+        faltan.map(
+          (i) =>
+            new Promise((listo) => {
+              i.addEventListener('load', listo, { once: true });
+              i.addEventListener('error', listo, { once: true });
+            })
+        )
+      ),
+      pausa(5000),
+    ]);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    await pausa(400);
+  });
+}
+
 /** Baja hasta el final (insiste mientras la página siga creciendo por cargas perezosas). */
 export async function comprobarQueLlegaAlFinal(page: Page): Promise<number> {
   let max = 0;

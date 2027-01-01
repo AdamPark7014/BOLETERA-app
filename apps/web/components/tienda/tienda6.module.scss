@@ -190,7 +190,10 @@
 @media (min-width: 761px) {
   .hd:has(> .buscar):not(:has(> .hdCats)) {
     display: grid;
-    grid-template-columns: minmax(max-content, 1fr) minmax(0, 460px) minmax(max-content, 1fr);
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, min(460px, 100% - 410px)) minmax(
+        max-content,
+        1fr
+      );
 
     > .hdLogo {
       justify-self: start;
@@ -1062,6 +1065,11 @@
     align-items: center;
     justify-content: center;
 
+    // «Ayuda» mide menos que su área táctil: centrada quedaba 2 px adentro del margen.
+    &:first-child {
+      justify-content: flex-start;
+    }
+
     &:hover {
       color: var(--t-ink, #141416);
     }
@@ -1663,6 +1671,12 @@
     align-items: start;
     column-gap: 24px;
     margin: 12px 0;
+  }
+
+  // Con foto al lado no caben juntos: fecha y recinto se partían a media línea.
+  .ficIn:not([data-sin-foto]) .tarDatos {
+    grid-template-columns: 1fr;
+    row-gap: 8px;
   }
 
   .zonas {

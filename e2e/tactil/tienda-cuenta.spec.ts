@@ -6,6 +6,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
+import { cargarLoDiferido } from './comprobaciones';
 import { elegirUnAsiento, abrirFicha, esperarPlano, tocarElegirEnElPlano } from './plano';
 import {
   ADMIN_URL,
@@ -334,14 +335,7 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
       await page.goto(`${WEB_URL}/${ruta}`);
       await page.waitForTimeout(3000);
       // Se recorre entera antes de la foto: lo que carga al acercarse no debe salir en blanco.
-      await page.evaluate(async () => {
-        for (let y = 0; y < document.body.scrollHeight; y += 400) {
-          window.scrollTo({ top: y, behavior: 'instant' });
-          await new Promise((listo) => setTimeout(listo, 60));
-        }
-        window.scrollTo({ top: 0, behavior: 'instant' });
-        await new Promise((listo) => setTimeout(listo, 400));
-      });
+      await cargarLoDiferido(page);
       // Lo importante de cada paso se ve al abrir, sin bajar.
       const [aLaVista] = {
         carrito: [page.getByRole('button', { name: 'Continuar al pago' })],

@@ -811,6 +811,11 @@
     padding-top: 12px;
     margin-bottom: -16px;
   }
+
+  /* La tarjeta del recinto era más alta que la pantalla: nunca se veía entera. */
+  .venueGrid .art {
+    aspect-ratio: 5 / 2;
+  }
 }
 
 /* Ficha del recinto. En escritorio los datos van en una tarjeta junto al plano: en renglones a todo lo ancho quedaban tres

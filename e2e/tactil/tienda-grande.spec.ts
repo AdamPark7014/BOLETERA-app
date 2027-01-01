@@ -5,7 +5,7 @@
  */
 import { join } from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { esperarHidratado } from './comprobaciones';
+import { cargarLoDiferido, esperarHidratado } from './comprobaciones';
 import { API_URL, EXIGIR, WEB_GRANDE_URL, WEB_URL } from './entorno';
 import { medirFotoPrincipal, puntoEnPantalla } from './foco';
 import { barraDeSeleccion, elegirUnAsiento, esperarPlano } from './plano';
@@ -434,6 +434,7 @@ test('fotos de la tienda publicada: título a la vista y nada de lado', async ({
           return Math.max(...fondos);
         });
         expect.soft(luz, `${nombre} a ${ancho} sale con fondo claro`).toBeLessThan(40);
+        await cargarLoDiferido(page);
         await page.screenshot({
           fullPage: true,
           path: join(
