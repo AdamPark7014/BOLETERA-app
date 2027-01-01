@@ -39,8 +39,9 @@
   }
 }
 
-.updated {
-  margin: 0 0 32px;
+.page .updated {
+  margin: 0 0 24px;
+  text-wrap: pretty;
   color: var(--text-tertiary);
   font: var(--caption);
   letter-spacing: var(--caption-tracking);

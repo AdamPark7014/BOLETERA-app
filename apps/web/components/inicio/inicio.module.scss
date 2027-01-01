@@ -1690,7 +1690,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: 4px 16px;
+  overflow-x: clip;
   margin-bottom: 12px;
   font: 600 14px / 1.2 var(--bt-f-u);
   color: oklch(0.86 0.08 var(--ev-h));
@@ -1701,9 +1702,15 @@
   color: rgb(255 255 255 / 94%);
 }
 
+// El punto cuelga en el hueco: si la categoría baja de renglón queda fuera del recorte, no suelto al principio.
+.pCatTx {
+  position: relative;
+}
+
 .pCatTx::before {
   content: '·';
-  margin-right: 8px;
+  position: absolute;
+  left: -10px;
   color: rgb(255 255 255 / 55%);
 }
 
