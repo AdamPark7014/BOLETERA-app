@@ -61,6 +61,21 @@ test('espejo de la tienda', async ({ browser }) => {
     const pendientes: Promise<unknown>[] = [];
     page.on('response', (r) => {
       const q = r.request();
+      // Del precio final se guarda la respuesta aunque sea POST: sin ella la copia no deja continuar al pago.
+      const precio = q.method() === 'POST' && r.url().endsWith('/pricing/calculate-cart');
+      if (precio && r.ok())
+        pendientes.push(
+          r
+            .body()
+            .then((b) => {
+              const llave = `POST ${new URL(r.url()).pathname}`;
+              if (indice[llave]) return;
+              const archivo = String(Object.keys(indice).length);
+              writeFileSync(join(SALIDA, 'cuerpos', archivo), b);
+              indice[llave] = { archivo, estado: 200, tipo: 'application/json' };
+            })
+            .catch(() => undefined)
+        );
       if (q.method() !== 'GET' || r.status() >= 300) return;
       pendientes.push(
         r
@@ -109,8 +124,14 @@ test('espejo de la tienda', async ({ browser }) => {
       recintos.add(href.split(/[?#]/)[0]);
     for (const ruta of [...recintos].slice(0, 2)) await visitar(ruta);
     // A 1366 el capataz sigue cada liga: se copia también a dónde llevan, y aquí se ve si alguna está rota.
-    if (ancho === 1366)
+    if (ancho === 1366) {
       for (const ruta of [...ligas].filter((l) => l && !indice[l])) await visitar(ruta);
+      await page.goto(`${WEB_URL}/events/evento-de-prueba-tactil?comprar=1`);
+      await page.getByRole('button', { name: /^Mejor lugar/ }).click({ timeout: 60_000 });
+      await expect(page.getByRole('button', { name: 'Continuar al pago' })).toBeEnabled({
+        timeout: 30_000,
+      });
+    }
     await Promise.all(pendientes);
     await context.close();
   }
