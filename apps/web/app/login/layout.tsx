@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
-import { FotoEvento } from '@/components/inicio/Arte';
+import { focoCss, FotoEvento } from '@/components/inicio/Arte';
 import { Logo } from '@/components/inicio/Logo';
 import { Marco } from '@/components/inicio/Marco';
 import { API_BASE, getTenantHostHeaders } from '@/lib/api';
@@ -46,13 +46,22 @@ export default async function Layout({ children }: { children: React.ReactNode }
   // Con arte propio, carteles verticales; con la imagen de siempre (un banner apaisado) la ficha es apaisada, porque
   // recortada a cartel vertical se amplía y sale borrosa.
   const [carteles, social] = await Promise.all([cargarCartelesArte(3), leerAccesoSocial()]);
-  const estilo = { '--ev-h': carteles[0]?.tono.h ?? 38 } as CSSProperties;
+  // Un solo cartel con arte propio llena el panel: una ficha suelta se veía perdida. La imagen de siempre no, se amplía.
+  const unico = carteles.length === 1 && carteles[0]?.foto.tipo === 'arte' ? carteles[0] : null;
+  const alto = unico ? focoCss(unico.foto, 'poster') : null;
+  const ancho = unico ? focoCss(unico.foto, 'web') : null;
+  const estilo = {
+    '--ev-h': carteles[0]?.tono.h ?? 38,
+    ...(alto ? { '--fx': alto.x, '--fy': alto.y } : {}),
+    ...(ancho ? { '--wx': ancho.x, '--wy': ancho.y } : {}),
+  } as CSSProperties;
   return (
     <Marco sinPie activa="perfil">
       <div className={styles.lgn} style={estilo}>
         <aside
           className={styles.lgArt}
           data-vacio={carteles.length === 0 ? '' : undefined}
+          data-unico={unico ? '' : undefined}
           aria-hidden="true"
         >
           <div className={styles.lgGlow} />
@@ -61,7 +70,14 @@ export default async function Layout({ children }: { children: React.ReactNode }
               <FotoEvento
                 key={c.id}
                 foto={c.foto}
-                fuentes={[{ variante: 'card', sizes: '(max-width: 720px) 100vw, 27vw' }]}
+                fuentes={
+                  unico
+                    ? [
+                        { variante: 'web', media: '(max-width: 1100px)', sizes: '100vw' },
+                        { variante: 'poster', sizes: '(min-width: 2000px) 700px, 52vw' },
+                      ]
+                    : [{ variante: 'card', sizes: '(max-width: 720px) 100vw, 27vw' }]
+                }
                 legado={{ ancho: 900, alto: 675, sizes: '(max-width: 720px) 100vw, 40vw' }}
                 className={`${POSICION[i]} ${c.foto.tipo === 'legado' ? styles.hor : ''}`}
                 prioridad={i === 0}
