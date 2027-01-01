@@ -828,3 +828,26 @@
     grid-template-columns: 1fr;
   }
 }
+
+// Teléfono acostado: los carteles corren de lado, como en vertical; de dos en dos cada uno medía más que la pantalla.
+@media (min-width: 721px) and (max-width: 1100px) and (max-height: 500px) {
+  .rs:not(.c2) {
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin-inline: calc(var(--bt-gut) * -1);
+    padding: 0 var(--bt-gut) 8px;
+    scrollbar-width: none;
+    scroll-padding-inline: var(--bt-gut);
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    > div {
+      flex: 0 0 240px;
+      scroll-snap-align: start;
+    }
+  }
+}
