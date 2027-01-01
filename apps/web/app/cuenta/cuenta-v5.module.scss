@@ -886,7 +886,6 @@
   grid-template-columns: minmax(0, 1fr) 420px;
   gap: 28px;
   align-items: start;
-  margin-top: 32px;
 }
 
 .forma {
@@ -1237,6 +1236,11 @@
   .formas {
     margin-top: 24px;
     gap: 20px;
+  }
+
+  // Junto al aviso de arriba, al mismo paso que las pestañas: el hueco era el doble que entre tarjetas.
+  .formas {
+    margin-top: -8px;
   }
 
   // El arte arriba con la orilla que se funde; el texto debajo sobre base sólida.
