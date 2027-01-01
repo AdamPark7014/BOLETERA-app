@@ -13,7 +13,7 @@ export function ProximosEventos({ eventos }: { eventos: CardEvent[] }) {
   const lista = onePerEvent(eventos).slice(0, MAXIMO);
   if (!lista.length) return null;
   return (
-    <section className={styles.section} aria-labelledby="proximos-title">
+    <section className={`${styles.section} ${styles.trasVacio}`} aria-labelledby="proximos-title">
       <h2 className={styles.h2} id="proximos-title" style={{ marginBottom: 20 }}>
         A la venta
       </h2>

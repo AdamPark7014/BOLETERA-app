@@ -560,7 +560,8 @@ export function EventFicha(p: EventFichaProps) {
                       prioridad
                       // En el teléfono la foto apaisada llena un hueco 4:3: hace falta un tercio más de ancho.
                       sizesTelefono="135vw"
-                      sizes="(max-width: 760px) 135vw, 68vw"
+                      // En tableta llena el alto de la tarjeta (≈1.5 veces más que su hueco).
+                      sizes="(max-width: 760px) 135vw, (max-width: 1100px) 120vw, 68vw"
                       // La foto de siempre es un banner apaisado (≈2.4:1) recortado a 4:3 o 3:2: se pide por el alto.
                       sizesRespaldo="(max-width: 760px) 180vw, 100vw"
                       className={s6.ficImg}

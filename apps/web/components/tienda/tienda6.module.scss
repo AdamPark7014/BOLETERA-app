@@ -283,7 +283,7 @@
 }
 
 .accHueco {
-  width: 86px;
+  width: 76px;
   height: 44px;
 }
 
@@ -1594,6 +1594,29 @@
 
   .ficFoto {
     aspect-ratio: 16 / 10;
+  }
+}
+
+// La foto mide lo mismo que la tarjeta de compra: sueltas al centro, ninguna orilla quedaba pareja.
+@media (min-width: 761px) and (min-height: 481px) {
+  .ficIn {
+    align-items: stretch;
+    align-content: center;
+  }
+
+  .ficFoto {
+    aspect-ratio: auto;
+
+    :global(img),
+    > svg {
+      position: absolute;
+      inset: 0;
+    }
+  }
+
+  // El área táctil de los enlaces sumaba aire arriba y abajo: la tarjeta quedaba cargada hacia arriba.
+  .tarEnlaces {
+    margin: 4px 0 -12px;
   }
 }
 

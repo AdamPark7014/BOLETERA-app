@@ -711,7 +711,10 @@
   }
 
   .venueGrid > li:only-child .art {
-    aspect-ratio: 5 / 2;
+    // Llena la tarjeta de orilla a orilla: más baja que el texto, dejaba franjas arriba y abajo.
+    align-self: stretch;
+    aspect-ratio: auto;
+    min-height: clamp(212px, 22vw, 320px);
   }
 
   .venueGrid > li:only-child .body {
@@ -883,7 +886,8 @@
 }
 
 @media (min-width: 1100px) {
-  /* Sin plano: los datos en un solo renglón a todo lo ancho; la tarjeta a media página dejaba un hueco negro al lado. */
+  /* Los datos en un solo renglón a todo lo ancho: junto al plano, la tarjeta corta dejaba media columna vacía. */
+  .fichaRecinto .metaBlock,
   .fichaSola .metaBlock {
     display: flex;
     flex-direction: row;
@@ -901,23 +905,6 @@
 
     .metaLinks {
       flex: 0 1 240px;
-    }
-  }
-
-  .fichaRecinto {
-    display: grid;
-    grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
-    align-items: start;
-
-    /* Al lado de los datos, «Plano 2D / Girar 3D» ya dice qué es; el título se queda para el lector de pantalla. */
-    .sectionTitle {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
     }
   }
 }

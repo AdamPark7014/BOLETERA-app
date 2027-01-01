@@ -1855,6 +1855,11 @@
   align-items: center;
   gap: 8px;
   margin-left: auto;
+
+  // La tarjeta recorta lo que sobresale: el resplandor del botón salía cortado en línea recta.
+  .vista:not([data-tipo='render']) & > * {
+    box-shadow: none;
+  }
 }
 
 @media (max-width: 760px) {

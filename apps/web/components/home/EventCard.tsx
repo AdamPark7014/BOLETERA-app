@@ -10,6 +10,7 @@ import {
   sizedImage,
   type OfferLite,
 } from '@/lib/event-display';
+import { partesFecha } from '@/lib/inicio/fechas';
 import { zonaDelEvento } from '@/lib/tienda/zona';
 import styles from './home.module.scss';
 
@@ -43,6 +44,7 @@ export function EventCard({ event, eager = false }: { event: CardEvent; eager?: 
   // Las fotos de Unsplash se piden grandes: la tarjeta es vertical y recorta una portada horizontal.
   const img = sizedImage(event.image || event.bannerImage, 1600);
   const when = dateBlock(event.startsAt, zonaDelEvento(event));
+  const { diaSem, hora } = partesFecha(event.startsAt, zonaDelEvento(event));
   const venueName = event.venue?.name?.trim() ?? '';
   const city = cityIfNew(event.venue?.name, event.venue?.city);
 
@@ -83,6 +85,11 @@ export function EventCard({ event, eager = false }: { event: CardEvent; eager?: 
       </span>
       <span className={styles.cardBody}>
         <span className={styles.cardTitle}>{event.title}</span>
+        {dates || hora ? (
+          <span className={styles.cardMeta}>
+            {dates ? `${dates} fechas` : `${diaSem} · ${hora}`}
+          </span>
+        ) : null}
         {venueName || city ? (
           // La ciudad baja a su renglón y el «·» se va: antes quedaba colgado al final de la línea
           // («Teatro Degollado ·» / «Guadalajara», revisión r11).
@@ -92,7 +99,6 @@ export function EventCard({ event, eager = false }: { event: CardEvent; eager?: 
             {city ? <span className={styles.cardCity}>{city}</span> : null}
           </span>
         ) : null}
-        {dates ? <span className={styles.cardMeta}>{dates} fechas</span> : null}
         {status.kind !== 'soldout' && price > 0 ? (
           <span className={styles.cardPrice}>desde {priceLabel(price)}</span>
         ) : null}
