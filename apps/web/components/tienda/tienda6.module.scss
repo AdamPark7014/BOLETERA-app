@@ -484,6 +484,19 @@
   opacity: 0.4;
 }
 
+// En ultrawide la foto termina antes de la orilla: la luz de la derecha la sigue y no cae sobre negro.
+@media (min-width: 2600px) {
+  .hazA {
+    left: 38%;
+    width: 22%;
+  }
+
+  .hazB {
+    left: 62%;
+    width: 22%;
+  }
+}
+
 .bruma {
   position: absolute;
   inset: auto 0 0 0;

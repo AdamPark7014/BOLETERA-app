@@ -678,6 +678,10 @@
     line-height: 16px;
   }
 
+  .miniRotulo {
+    white-space: nowrap;
+  }
+
   // Solo en la píldora del teléfono; en la tarjeta manda el rótulo del escenario, arriba de su barra.
   .miniTodo {
     display: none;
