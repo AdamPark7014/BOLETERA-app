@@ -13,6 +13,8 @@ export type VariantSpec = {
   ratio: number;
   /** Ancho del archivo grande cuando la foto da para tanto. */
   nominalW: number;
+  /** Tope del recorte si la foto da para más que el nominal (pantallas de doble densidad). Nunca se agranda. */
+  maxW?: number;
   /** Menos que esto (2x de una pantalla típica) se ve borroso: la foto se compone en vez de recortarse. */
   minMasterW: number;
   /** Anchos sugeridos (1x, 2x, 3x…); siempre dentro de `ART_WIDTHS`. */
@@ -104,7 +106,8 @@ export const VARIANTS: VariantSpec[] = [
     ratio: 16 / 9,
     nominalW: 1920,
     minMasterW: 1280,
-    widths: [640, 1280, 1920],
+    maxW: 3200,
+    widths: [640, 1280, 1920, 2560],
     titled: true,
     focus: { x: 0.64, y: 0.38 },
     titledFocus: { x: 0.5, y: 0.4 },
@@ -713,7 +716,7 @@ export function planMode(
   spec: VariantSpec,
   options: { cutsText?: boolean } = {}
 ): ModePlan {
-  const masterW = Math.min(spec.nominalW, Math.floor(cover.width * MAX_UPSCALE));
+  const masterW = Math.min(spec.maxW ?? spec.nominalW, Math.floor(cover.width * MAX_UPSCALE));
   if (masterW >= spec.minMasterW && !options.cutsText) {
     const width = Math.max(masterW, spec.minMasterW);
     return { mode: 'recorte', width, height: Math.round(width / spec.ratio) };

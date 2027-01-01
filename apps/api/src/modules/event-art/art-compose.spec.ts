@@ -226,7 +226,7 @@ describe('art-compose', () => {
               true,
             ]);
           } else {
-            expect([label, r.width <= spec.nominalW]).toEqual([label, true]);
+            expect([label, r.width <= (spec.maxW ?? spec.nominalW)]).toEqual([label, true]);
             expect([label, r.width <= Math.ceil(ctx.src.width * MAX_UPSCALE) + 1]).toEqual([
               label,
               true,

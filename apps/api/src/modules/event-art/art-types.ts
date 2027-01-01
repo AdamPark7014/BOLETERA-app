@@ -225,5 +225,5 @@ export type Artwork = {
 /** Anchos que el servidor acepta en `?w=` (lista cerrada: nadie puede pedir 7000 variantes). */
 export const ART_WIDTHS = [
   128, 192, 256, 320, 360, 384, 390, 480, 512, 640, 720, 768, 780, 960, 1024, 1080, 1170, 1200,
-  1280, 1600, 1920, 2400,
+  1280, 1600, 1920, 2400, 2560, 3200,
 ] as const;

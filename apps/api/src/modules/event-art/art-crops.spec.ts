@@ -351,3 +351,12 @@ describe('art-crops', () => {
     });
   });
 });
+
+describe('portada en pantallas de doble densidad', () => {
+  const web = VARIANTS.find((v) => v.name === 'web')!;
+  const cubre = (width: number) => ({ left: 0, top: 0, width, height: width / web.ratio });
+  it('con una foto grande guarda hasta 3200 px y nunca más que la foto', () => {
+    expect(planMode({ width: 4000, height: 2250 }, cubre(4000), web).width).toBe(3200);
+    expect(planMode({ width: 2400, height: 1350 }, cubre(2400), web).width).toBe(2400);
+  });
+});

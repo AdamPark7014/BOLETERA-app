@@ -91,7 +91,7 @@ type LiteArtwork = {       // lo mismo, sin source completa ni analysis
 | `poster` | 3:4 | 1200×1600 | 360 · 720 · 1080 | sí | cartel de la ficha (web), boleto, cartera, PDF, correo |
 | `phone` | 9:19.5 | 1170×2535 | 390 · 780 | sí | ficha del evento en la app (héroe a pantalla completa), compartir historia |
 | `tablet` | 4:3 | 1600×1200 | 512 · 1024 | no | ficha en tablet |
-| `web` | 16:9 | 1920×1080 | 640 · 1280 | sí | héroe de la ficha y del inicio en escritorio, vista previa al compartir |
+| `web` | 16:9 | 1920×1080; hasta 3200×1800 si la foto da | 640 · 1280 · 1920 · 2560 | sí | héroe de la ficha y del inicio en escritorio, vista previa al compartir |
 | `banner` | 12:5 | 2400×1000 | 960 · 1920 | no | franjas (inicio, categoría, panel) |
 
 **`clean` o `titled`.** Si la pantalla ya escribe el título y la fecha (pie de tarjeta, h1 de la ficha, lista), usa

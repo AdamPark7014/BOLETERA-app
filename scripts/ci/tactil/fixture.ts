@@ -111,10 +111,10 @@ const butacas = (z: (typeof ZONAS)[number]) =>
 const VARIANTES = [
   { nombre: 'icon', razon: '1:1', ancho: 512, alto: 512, focoY: 0.5 },
   { nombre: 'card', razon: '4:5', ancho: 800, alto: 1000, focoY: 0.2 },
-  { nombre: 'poster', razon: '3:4', ancho: 900, alto: 1200, focoY: 0.2 },
+  { nombre: 'poster', razon: '3:4', ancho: 1200, alto: 1600, focoY: 0.2 },
   { nombre: 'phone', razon: '9:19.5', ancho: 780, alto: 1690, focoY: 0.07 },
   { nombre: 'tablet', razon: '3:4', ancho: 1536, alto: 2048, focoY: 0.2 },
-  { nombre: 'web', razon: '16:9', ancho: 1920, alto: 1080, focoY: 0.3 },
+  { nombre: 'web', razon: '16:9', ancho: 3200, alto: 1800, focoY: 0.3 },
   { nombre: 'banner', razon: '21:9', ancho: 2100, alto: 900, focoY: 0.35 },
 ];
 
@@ -153,7 +153,7 @@ async function crearArte(artDir: string) {
         jpg: `/media/art/${id}/${archivo}.jpg`,
         webp: `/media/art/${id}/${archivo}.webp`,
         avif: `/media/art/${id}/${archivo}.avif`,
-        widths: [390, 480, 780].filter((w) => w < v.ancho),
+        widths: [390, 480, 780, 1280, 1920, 2560].filter((w) => w < v.ancho),
       },
     };
   }
