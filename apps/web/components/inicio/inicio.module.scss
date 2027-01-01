@@ -1772,19 +1772,6 @@
 }
 
 // Sin foto: el matiz del evento y su glifo
-.pVacia {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  background: radial-gradient(
-    80% 70% at 50% 28%,
-    hsl(var(--ev-h) calc(58% * var(--k, 1)) 28%),
-    hsl(var(--ev-h) calc(50% * var(--k, 1)) 10%)
-  );
-  color: hsl(var(--ev-h) calc(60% * var(--k, 1)) 78% / 26%);
-}
-
 .prow {
   display: grid;
   gap: 24px;

@@ -923,8 +923,22 @@
   }
 }
 
-// 18 dígitos no piden 1,290 px: el campo y su botón, a un ancho de formulario.
-.clabeCard > * {
-  width: 100%;
-  max-width: 560px;
+// 18 dígitos no piden 1,290 px: el campo a un ancho de formulario y su botón al lado, a la altura de la caja.
+@media (min-width: 721px) {
+  .clabeCard {
+    flex-direction: row;
+    align-items: flex-start;
+
+    > :first-child {
+      flex: 0 1 560px;
+    }
+
+    > button {
+      flex: 1 0 auto;
+      max-width: 220px;
+      min-height: 52px;
+      // Lo que miden la etiqueta y su margen.
+      margin-top: 26px;
+    }
+  }
 }

@@ -75,7 +75,8 @@ export function IconoModulo({
           width={tam}
           height={tam}
           alt=""
-          loading="lazy"
+          // El tema es siempre oscuro: esta es la que se ve, y diferida llegaba tarde al recorrer rápido.
+          loading="eager"
           decoding="async"
         />
       ) : null}

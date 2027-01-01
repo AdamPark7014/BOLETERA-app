@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { StageArt } from '@boletera/ui';
 import { diaConMes, dinero } from '@/lib/inicio/fechas';
 import { textos } from '@/lib/inicio/textos';
 import type { Cartel as CartelEvento } from '@/lib/inicio/tipos';
@@ -51,9 +52,8 @@ export function Cartel({ c, oculto }: { c: CartelEvento; oculto?: string }) {
             }}
           />
           {c.foto.tipo === 'ninguna' ? (
-            <div className={styles.pVacia}>
-              <Icono nombre="ticket-fill" tam={96} />
-            </div>
+            // Sin foto: la misma luz de escenario que en la cartelera, no un cuadro café vacío.
+            <StageArt seed={c.href.split('/').pop() ?? c.id} />
           ) : null}
         </div>
         {c.estado ? (

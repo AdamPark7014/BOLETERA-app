@@ -329,7 +329,14 @@ function Stub({
             <i aria-hidden="true" />
             En vivo
             <time dateTime={new Date(now).toISOString()}>
-              {new Date(now).toLocaleTimeString('es-MX', { hour12: false })}
+              {new Date(now).toLocaleTimeString('es-MX', {
+                hourCycle: 'h23',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                // La hora del recinto, como la ve quien revisa en la puerta; no la del aparato.
+                timeZone: event?.timezone || 'America/Mexico_City',
+              })}
             </time>
           </span>
         ) : null}

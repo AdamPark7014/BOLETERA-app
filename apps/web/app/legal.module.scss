@@ -113,6 +113,7 @@
 
 // Aviso de borrador: visible pero en el lenguaje del lienzo (filete dorado).
 .draftNotice {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -121,9 +122,20 @@
   background: var(--ink-raised);
   border: 1px solid var(--line);
   border-radius: var(--r-l);
-  box-shadow: inset 2px 0 0 var(--gold);
   color: var(--text-secondary);
   font: var(--body-sm);
+
+  // Raya recta: pegada a la orilla redonda se curvaba como media luna.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 20px;
+    bottom: 20px;
+    left: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--gold);
+  }
 
   strong {
     color: var(--text);

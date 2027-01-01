@@ -62,13 +62,10 @@ export default async function MembresiasPage() {
         <div className={styles.wrap}>
           <section className={`${styles.mh} ${sinPlanes ? styles.vacH : ''}`} aria-labelledby="mh">
             <div>
-              <p className={`${styles.kick} ${styles.gold}`}>Membresía</p>
               <h1 id="mh">Membresía Black</h1>
               {!sinPlanes ? (
                 <>
-                  <p className={styles.mhL}>
-                    Planes de membresía: preventa, accesos y beneficios en cada evento.
-                  </p>
+                  <p className={styles.mhL}>Preventa, accesos y beneficios en cada evento.</p>
                   <p className={styles.mhM}>
                     <Icono nombre="credit-card" tam={18} />
                     Tarjeta · SPEI · OXXO
