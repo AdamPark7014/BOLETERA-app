@@ -15,7 +15,9 @@ export type NombreModulo =
   | 'oxxo'
   | 'ayuda'
   | 'soporte'
-  | 'seguridad';
+  | 'seguridad'
+  | 'musica'
+  | 'teatro';
 
 const ANCHOS = [64, 128, 192] as const;
 

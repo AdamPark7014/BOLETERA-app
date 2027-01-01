@@ -493,7 +493,6 @@
 // Teléfono: la tarjeta es alta y el resplandor ovalado se cortaba en seco.
 @media (max-width: 720px) {
   .rvH {
-    background:
-      radial-gradient(260px 260px at 100% 0, hsl(var(--ev-h) 60% 24% / 0.7), transparent), #0b0b0d;
+    background: linear-gradient(205deg, hsl(var(--ev-h) 55% 20% / 0.75), transparent 62%), #0b0b0d;
   }
 }

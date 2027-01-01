@@ -184,96 +184,99 @@ export function MyDataSection({
   }
 
   return (
-    <section className={styles.section} aria-labelledby="mis-datos-title">
-      <h2 id="mis-datos-title">Mis datos</h2>
-      <form onSubmit={saveProfile} className={styles.formStack} noValidate>
-        <Field
-          id="datos-firstName"
-          label="Nombre"
-          value={firstName}
-          autoComplete="given-name"
-          onChange={(e) => setFirstName(e.target.value)}
-          error={showErrors ? errors.firstName : undefined}
-          required
-        />
-        <Field
-          id="datos-lastName"
-          label="Apellido"
-          value={lastName}
-          autoComplete="family-name"
-          onChange={(e) => setLastName(e.target.value)}
-        />
-        <Field
-          id="datos-email"
-          label="Correo"
-          type="email"
-          value={user?.email ?? ''}
-          readOnly
-          hint="Con este correo entras y te llegan tus boletos."
-        />
-        <Field
-          id="datos-phone"
-          label="Celular (opcional)"
-          type="tel"
-          inputMode="numeric"
-          autoComplete="tel-national"
-          placeholder="10 dígitos"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value.replace(/[^\d\s-]/g, '').slice(0, 14))}
-          error={showErrors ? errors.phone : undefined}
-        />
-        {notice ? (
-          <p
-            className={notice.kind === 'ok' ? styles.hint : styles.toastErr}
-            role={notice.kind === 'ok' ? 'status' : 'alert'}
-          >
-            {notice.text}
-          </p>
-        ) : null}
-        <TicketButton type="submit" disabled={busy}>
-          {busy ? 'Guardando…' : 'Guardar datos'}
-        </TicketButton>
-      </form>
-
-      <h3 className={styles.subTitle}>Cambiar contraseña</h3>
-      <form onSubmit={changePassword} className={styles.formStack} noValidate>
-        <Field
-          id="datos-current"
-          label="Contraseña actual"
-          type={showPass ? 'text' : 'password'}
-          autoComplete="current-password"
-          value={current}
-          onChange={(e) => setCurrent(e.target.value)}
-        />
-        <Field
-          id="datos-next"
-          label="Contraseña nueva"
-          type={showPass ? 'text' : 'password'}
-          autoComplete="new-password"
-          value={next}
-          onChange={(e) => setNext(e.target.value)}
-          hint="Mínimo 8 caracteres."
-        />
-        <label className={styles.checkRow}>
-          <input
-            type="checkbox"
-            checked={showPass}
-            onChange={(e) => setShowPass(e.target.checked)}
+    <section className={`${styles.section} ${styles.datos}`} aria-labelledby="mis-datos-title">
+      <div>
+        <h2 id="mis-datos-title">Mis datos</h2>
+        <form onSubmit={saveProfile} className={styles.formStack} noValidate>
+          <Field
+            id="datos-firstName"
+            label="Nombre"
+            value={firstName}
+            autoComplete="given-name"
+            onChange={(e) => setFirstName(e.target.value)}
+            error={showErrors ? errors.firstName : undefined}
+            required
           />
-          <span>Mostrar contraseñas</span>
-        </label>
-        {passNotice ? (
-          <p
-            className={passNotice.kind === 'ok' ? styles.hint : styles.toastErr}
-            role={passNotice.kind === 'ok' ? 'status' : 'alert'}
-          >
-            {passNotice.text}
-          </p>
-        ) : null}
-        <TicketButton type="submit" variant="secondary" disabled={passBusy}>
-          {passBusy ? 'Cambiando…' : 'Cambiar contraseña'}
-        </TicketButton>
-      </form>
+          <Field
+            id="datos-lastName"
+            label="Apellido"
+            value={lastName}
+            autoComplete="family-name"
+            onChange={(e) => setLastName(e.target.value)}
+          />
+          <Field
+            id="datos-email"
+            label="Correo"
+            type="email"
+            value={user?.email ?? ''}
+            readOnly
+            hint="Con este correo entras y te llegan tus boletos."
+          />
+          <Field
+            id="datos-phone"
+            label="Celular (opcional)"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            placeholder="10 dígitos"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value.replace(/[^\d\s-]/g, '').slice(0, 14))}
+            error={showErrors ? errors.phone : undefined}
+          />
+          {notice ? (
+            <p
+              className={notice.kind === 'ok' ? styles.hint : styles.toastErr}
+              role={notice.kind === 'ok' ? 'status' : 'alert'}
+            >
+              {notice.text}
+            </p>
+          ) : null}
+          <TicketButton type="submit" disabled={busy}>
+            {busy ? 'Guardando…' : 'Guardar datos'}
+          </TicketButton>
+        </form>
+      </div>
+      <div>
+        <h3 className={styles.subTitle}>Cambiar contraseña</h3>
+        <form onSubmit={changePassword} className={styles.formStack} noValidate>
+          <Field
+            id="datos-current"
+            label="Contraseña actual"
+            type={showPass ? 'text' : 'password'}
+            autoComplete="current-password"
+            value={current}
+            onChange={(e) => setCurrent(e.target.value)}
+          />
+          <Field
+            id="datos-next"
+            label="Contraseña nueva"
+            type={showPass ? 'text' : 'password'}
+            autoComplete="new-password"
+            value={next}
+            onChange={(e) => setNext(e.target.value)}
+            hint="Mínimo 8 caracteres."
+          />
+          <label className={styles.checkRow}>
+            <input
+              type="checkbox"
+              checked={showPass}
+              onChange={(e) => setShowPass(e.target.checked)}
+            />
+            <span>Mostrar contraseñas</span>
+          </label>
+          {passNotice ? (
+            <p
+              className={passNotice.kind === 'ok' ? styles.hint : styles.toastErr}
+              role={passNotice.kind === 'ok' ? 'status' : 'alert'}
+            >
+              {passNotice.text}
+            </p>
+          ) : null}
+          <TicketButton type="submit" variant="secondary" disabled={passBusy}>
+            {passBusy ? 'Cambiando…' : 'Cambiar contraseña'}
+          </TicketButton>
+        </form>
+      </div>
     </section>
   );
 }

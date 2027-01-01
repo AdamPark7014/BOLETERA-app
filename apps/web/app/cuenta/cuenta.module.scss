@@ -71,7 +71,9 @@
   color: var(--text);
   font: var(--body);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: var(--tv-champ, var(--bt-champ, #d8c3a3));
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
   cursor: pointer;
 }
 
@@ -829,7 +831,9 @@
   color: var(--text);
   font: var(--body);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: var(--tv-champ, var(--bt-champ, #d8c3a3));
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
 }
 
 .saleAsk {
@@ -863,5 +867,46 @@
 
   @media (min-width: 721px) {
     bottom: 32px;
+  }
+}
+
+// Mis datos y contraseña: uno al lado del otro en escritorio, a todo el ancho en teléfono y tableta.
+.datos.datos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+
+  @media (min-width: 1101px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 48px;
+  }
+
+  h2,
+  h3 {
+    margin: 0 0 20px;
+    font:
+      800 26px / 1.1 var(--font-archivo),
+      system-ui,
+      sans-serif;
+    font-stretch: 108%;
+    letter-spacing: -0.035em;
+  }
+
+  .formStack {
+    max-width: none;
+    gap: 16px;
+  }
+}
+
+// Los campos de la cuenta miden y se ven como los de transferir, pagar y vender.
+.formStack,
+.clabeCard {
+  div:has(> input) {
+    height: 52px;
+    padding-inline: 16px;
+    border: 1.5px solid var(--tv-borde-campo);
+    border-radius: 16px;
+    background: var(--tv-card);
   }
 }

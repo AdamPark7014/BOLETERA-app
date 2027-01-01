@@ -54,7 +54,9 @@
   color: var(--text);
   font: var(--body);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: var(--tv-champ, var(--bt-champ, #d8c3a3));
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
   cursor: pointer;
 }
 
@@ -181,7 +183,9 @@
 
     a:hover {
       text-decoration: underline;
-      text-underline-offset: 3px;
+      text-decoration-color: var(--tv-champ, var(--bt-champ, #d8c3a3));
+      text-decoration-thickness: 1.5px;
+      text-underline-offset: 4px;
     }
   }
 }
@@ -580,5 +584,31 @@
   .page {
     gap: 16px;
     padding-top: 12px;
+  }
+}
+
+// «Asientos» a la altura del primer renglón de chips.
+.facts > div:has(.seatChips) dt {
+  line-height: 36px;
+}
+
+// Quitar y vaciar son acciones, no enlaces: píldora con su ✕.
+.quitar.quitar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong, var(--line));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--body-sm);
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--danger);
+    color: var(--danger);
   }
 }

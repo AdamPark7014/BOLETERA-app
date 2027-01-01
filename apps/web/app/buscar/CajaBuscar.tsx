@@ -13,7 +13,6 @@ export const EJEMPLOS = [
   'para ir con niños el domingo',
   'boletos baratos para el clásico',
   'teatro mañana en Puebla',
-  'festival este fin de semana',
 ];
 
 type Sugerencia = {

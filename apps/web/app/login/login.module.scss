@@ -165,7 +165,9 @@
   display: inline-block;
   color: var(--bt-t3);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: var(--tv-champ, var(--bt-champ, #d8c3a3));
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
   padding: 14px 8px;
   margin: -14px -8px;
 }

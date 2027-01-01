@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Field, TicketButton, TicketState, formatEventDate } from '@boletera/ui';
+import { IconoModulo } from '@/components/tienda/IconoModulo';
 import { leerMensaje, mensajeEnEspanol } from '@/lib/api-message';
 import { lugar } from '@/lib/tienda/lugar';
 import { API_BASE as API } from '@/lib/api';
@@ -82,6 +83,7 @@ export function MySalesSection() {
         <h2 id="sales-title">En reventa</h2>
         <TicketState
           kind="empty"
+          icon={<IconoModulo id="reventa" tam={80} />}
           title="Aún no vendes boletos"
           body="Si no puedes ir a un evento, ponlo en reventa oficial: el comprador recibe un QR nuevo y tú cobras lo que pediste."
           action={
@@ -129,6 +131,12 @@ export function MySalesSection() {
 
   async function saveClabe(e: React.FormEvent) {
     e.preventDefault();
+    if (clabe.length !== 18) {
+      setClabeMsg(
+        `La CLABE lleva 18 dígitos; ${clabe.length ? `van ${clabe.length}` : 'escríbela completa'}.`
+      );
+      return;
+    }
     setSavingClabe(true);
     setClabeMsg(null);
     try {
@@ -175,11 +183,7 @@ export function MySalesSection() {
           placeholder={clabeMasked ?? '18 dígitos'}
           hint={clabeHint}
         />
-        <TicketButton
-          type="submit"
-          variant="secondary"
-          disabled={savingClabe || clabe.length !== 18}
-        >
+        <TicketButton type="submit" variant="secondary" disabled={savingClabe}>
           {savingClabe ? 'Guardando…' : 'Guardar CLABE'}
         </TicketButton>
       </form>

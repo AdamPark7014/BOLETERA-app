@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { formatPrice } from '@boletera/ui';
+import { formatEventDateTime, formatPrice } from '@boletera/ui';
 import { networkError } from '@/lib/api-errors';
 import { leerMensaje } from '@/lib/api-message';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
@@ -21,44 +21,31 @@ const LOGIN_BACK = '/login?next=%2Fabonos';
 const MAX_QTY = 10;
 
 const METHODS = [
-  { id: 'CARD', label: 'Tarjeta', icono: 'tarjeta' },
-  { id: 'SPEI', label: 'SPEI', icono: 'spei' },
-  { id: 'OXXO', label: 'OXXO', icono: 'oxxo' },
+  { id: 'CARD', label: 'Tarjeta de crédito o débito', icono: 'tarjeta' },
+  { id: 'SPEI', label: 'Transferencia SPEI', icono: 'spei' },
+  { id: 'OXXO', label: 'Efectivo en OXXO', icono: 'oxxo' },
 ] as const;
 type MethodId = (typeof METHODS)[number]['id'];
 
 // Cada fecha se lee en la zona de su recinto (la que manda la API); sin ella, en la hora de México.
 const formatos = new Map<string, Intl.DateTimeFormat>();
-function formato(zona: string | null | undefined, tipo: 'dia' | 'funcion'): Intl.DateTimeFormat {
+function formato(zona: string | null | undefined): Intl.DateTimeFormat {
   const timeZone = zonaValida(zona);
-  const clave = `${tipo}|${timeZone}`;
-  let f = formatos.get(clave);
+  let f = formatos.get(timeZone);
   if (!f) {
-    f =
-      tipo === 'dia'
-        ? new Intl.DateTimeFormat('es-MX', {
-            timeZone,
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-          })
-        : new Intl.DateTimeFormat('es-MX', {
-            timeZone,
-            weekday: 'short',
-            day: 'numeric',
-            month: 'short',
-            hour: '2-digit',
-            minute: '2-digit',
-            // 24 h como el resto de la tienda («20:00», no «8:00 p.m.»).
-            hourCycle: 'h23',
-          });
-    formatos.set(clave, f);
+    f = new Intl.DateTimeFormat('es-MX', {
+      timeZone,
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+    formatos.set(timeZone, f);
   }
   return f;
 }
 
 function range(a: string, b: string, zona?: string | null) {
-  const f = formato(zona, 'dia');
+  const f = formato(zona);
   return `${f.format(new Date(a))} al ${f.format(new Date(b))}`;
 }
 
@@ -72,7 +59,7 @@ function rangoDeFunciones(eventos: { startsAt: string }[], zona?: string | null)
     .map((e) => new Date(e.startsAt).getTime())
     .filter((t) => !Number.isNaN(t));
   if (tiempos.length === 0) return null;
-  const f = formato(zona, 'dia');
+  const f = formato(zona);
   const primero = f.format(new Date(Math.min(...tiempos)));
   const ultimo = f.format(new Date(Math.max(...tiempos)));
   return primero === ultimo ? primero : `${primero} al ${ultimo}`;
@@ -307,7 +294,7 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
                             <span>
                               <b>{e.title}</b>
                               <small>
-                                {formato(zonaDelEvento(e), 'funcion').format(new Date(e.startsAt))}
+                                {formatEventDateTime(e.startsAt, zonaDelEvento(e))}
                                 {notaDeHora(e) ? ` · ${notaDeHora(e)}` : ''}
                               </small>
                             </span>
@@ -389,9 +376,7 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
                     <span className={styles.mtT}>
                       <b>{m.label}</b>
                     </span>
-                    <i className={styles.mtR}>
-                      <Icono nombre="check-bold" tam={14} />
-                    </i>
+                    <i className={styles.punto} aria-hidden="true" />
                   </label>
                 ))}
               </div>

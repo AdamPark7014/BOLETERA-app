@@ -480,13 +480,24 @@ export default function CartPage() {
                           )}
                           <button
                             type="button"
-                            className={styles.textLink}
+                            className={styles.quitar}
                             onClick={() => {
                               if (idx < 0) return;
                               releaseItem(item);
                               removeAt(idx);
                             }}
                           >
+                            <svg
+                              aria-hidden="true"
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.4"
+                            >
+                              <path d="M6 6l12 12M18 6L6 18" />
+                            </svg>
                             Quitar
                           </button>
                         </div>
@@ -560,11 +571,23 @@ export default function CartPage() {
                   <Link href="/events">Seguir explorando</Link>
                   <button
                     type="button"
+                    className={styles.quitar}
                     onClick={() => {
                       active.forEach((item) => releaseItem(item));
                       clear();
                     }}
                   >
+                    <svg
+                      aria-hidden="true"
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                    >
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
                     Vaciar carrito
                   </button>
                 </div>

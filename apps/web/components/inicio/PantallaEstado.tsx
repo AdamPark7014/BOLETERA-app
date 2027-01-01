@@ -44,7 +44,7 @@ export function PantallaEstado({
             <stop offset="1" stopColor="hsl(2 50% 12%)" />
           </linearGradient>
         </defs>
-        <path d="M470 0h260L880 560H320z" fill="url(#es-haz)" />
+        <path className={styles.esHaz} d="M470 0h260L880 560H320z" fill="url(#es-haz)" />
         <path d="M0 0h190c30 160 40 330 0 620H0z" fill="url(#es-cortina)" opacity=".9" />
         <path d="M1200 0h-190c-30 160-40 330 0 620h190z" fill="url(#es-cortina)" opacity=".9" />
       </svg>

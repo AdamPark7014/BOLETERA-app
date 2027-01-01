@@ -13,6 +13,7 @@ import {
 import { SiteHeader } from '@/components/SiteHeader';
 import { ArteEvento } from '@/components/tienda/ArteEvento';
 import { Icono, type NombreIcono } from '@/components/tienda/Icono';
+import { IconoModulo } from '@/components/tienda/IconoModulo';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
 import tienda from '@/components/tienda/tienda.module.scss';
 import { tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
@@ -115,7 +116,7 @@ const TRANSFER_STATUS_LABEL: Record<string, string> = {
   EXPIRED: 'Vencida',
 };
 
-/** «Nivel 300 · Fila A · Asiento 17» a partir de lo que traiga el boleto; sin lugar, «Entrada general». */
+/** «Nivel 300, fila A, asiento 17» a partir de lo que traiga el boleto; sin lugar, «Entrada general». */
 function seatLabel(t: {
   section?: string | null;
   row?: string | null;
@@ -123,10 +124,14 @@ function seatLabel(t: {
 }): string {
   const parts = [
     t.section || null,
-    t.row ? `Fila\u00a0${t.row}` : null,
-    t.seatNumber ? `Asiento\u00a0${t.seatNumber}` : null,
+    t.row ? `fila\u00a0${t.row}` : null,
+    t.seatNumber ? `asiento\u00a0${t.seatNumber}` : null,
   ].filter(Boolean);
-  return parts.length ? parts.join(' · ') : 'Entrada general';
+  return parts.length ? capitalizar(parts.join(', ')) : 'Entrada general';
+}
+
+function capitalizar(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 /** Una orden pendiente cuyo plazo ya pasó: no se puede pagar aunque siga diciendo «pendiente». */
@@ -948,7 +953,11 @@ export default function CuentaPage() {
                   required
                 />
               </label>
-              <button type="submit" className={`${v.btnInk} ${v.btnAncho}`} disabled={cfdiBusy}>
+              <button
+                type="submit"
+                className={`${v.btnInk} ${v.btnAncho}`}
+                disabled={cfdiBusy || !cfdiOrderId}
+              >
                 {cfdiBusy ? 'Pidiendo factura…' : 'Pedir factura'}
               </button>
             </form>
@@ -1259,7 +1268,10 @@ export default function CuentaPage() {
                     type="button"
                     role="tab"
                     className={v.tab}
-                    aria-selected={tab === item.id}
+                    // «Transferir y facturar» se abre desde Próximos: esa pestaña sigue marcada.
+                    aria-selected={
+                      tab === item.id || (tab === 'transferir' && item.id === 'proximos')
+                    }
                     onClick={() => setTab(item.id)}
                   >
                     <Icono nombre={item.icono} tam={20} />
@@ -1447,6 +1459,7 @@ export default function CuentaPage() {
                 {state === 'ready' && tab === 'pasados' && past.length === 0 ? (
                   <TicketState
                     kind="empty"
+                    icon={<IconoModulo id="compras" tam={80} />}
                     title="Aún no tienes compras anteriores"
                     body="Aquí verás tus compras pasadas, canceladas o vencidas."
                     action={

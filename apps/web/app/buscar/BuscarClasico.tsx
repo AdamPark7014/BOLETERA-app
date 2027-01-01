@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Cartel } from '@/components/inicio/Cartel';
 import { Icono } from '@/components/inicio/Icono';
 import type { NombreGlifo } from '@/components/inicio/glifos';
+import { IconoModulo, type NombreModulo } from '@/components/tienda/IconoModulo';
 import { onePerEvent } from '@/lib/event-dates';
 import { cartelDe } from '@/lib/inicio/datos';
 import { sinImagenesSeguidas } from '@/lib/inicio/variedad';
@@ -25,13 +26,13 @@ const CATEGORIAS_SALIDA = [
   { href: '/categoria/FESTIVAL', etiqueta: 'Festivales', icono: 'tent' },
 ] as const satisfies readonly { href: string; etiqueta: string; icono: NombreGlifo }[];
 
-const EXPLORAR: { href: string; etiqueta: string; icono: NombreGlifo }[] = [
-  { href: '/venues', etiqueta: 'Recintos', icono: 'house' },
-  { href: '/artistas', etiqueta: 'Artistas', icono: 'microphone-stage' },
-  { href: '/ciudades', etiqueta: 'Ciudades', icono: 'map-pin-area' },
-  { href: '/puntos-de-venta', etiqueta: 'Puntos de venta', icono: 'storefront' },
-  { href: '/resale', etiqueta: 'Reventa oficial', icono: 'swap' },
-  { href: '/ayuda', etiqueta: 'Ayuda', icono: 'lifebuoy' },
+const EXPLORAR: { href: string; etiqueta: string; icono: NombreModulo }[] = [
+  { href: '/venues', etiqueta: 'Recintos', icono: 'teatro' },
+  { href: '/artistas', etiqueta: 'Artistas', icono: 'musica' },
+  { href: '/ciudades', etiqueta: 'Ciudades', icono: 'como_llegar' },
+  { href: '/puntos-de-venta', etiqueta: 'Puntos de venta', icono: 'boletos' },
+  { href: '/resale', etiqueta: 'Reventa oficial', icono: 'reventa' },
+  { href: '/ayuda', etiqueta: 'Ayuda', icono: 'ayuda' },
 ];
 
 const VISTOS = 'bt-viewed-events';
@@ -270,9 +271,7 @@ function BuscarInner() {
                 {EXPLORAR.map((a) => (
                   <li key={a.href}>
                     <Link href={a.href}>
-                      <i className={styles.ib}>
-                        <Icono nombre={a.icono} tam={24} />
-                      </i>
+                      <IconoModulo id={a.icono} tam={56} />
                       <span>{a.etiqueta}</span>
                     </Link>
                   </li>

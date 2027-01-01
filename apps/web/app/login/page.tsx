@@ -235,10 +235,6 @@ export default function LoginPage() {
                 {mode === 'login' ? 'Créala' : 'Ya tengo cuenta'}
               </button>
             </p>
-            {/* El pie no sale en el teléfono: Ayuda (con términos, privacidad y eliminar la cuenta) queda a un toque. */}
-            <p className={own.lgH}>
-              <Link href="/ayuda">Ayuda, términos y privacidad</Link>
-            </p>
           </>
         )}
       </div>

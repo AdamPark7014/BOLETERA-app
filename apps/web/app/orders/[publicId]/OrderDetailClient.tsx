@@ -7,6 +7,7 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { formatEventDateTime } from '@boletera/ui';
 import { ArteEvento } from '@/components/tienda/ArteEvento';
 import { Icono, type NombreIcono } from '@/components/tienda/Icono';
+import { IconoModulo, type NombreModulo } from '@/components/tienda/IconoModulo';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
 import { tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
 import t from '@/components/tienda/tienda.module.scss';
@@ -413,20 +414,18 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
   const titulo = showDeferred ? 'Falta un paso' : vigente ? 'Tus boletos' : 'Tu orden';
   const volver = { href: '/cuenta', etiqueta: 'Ir a Mis boletos' };
 
-  const fila = (icono: NombreIcono) =>
+  const fila = (icono: NombreModulo) =>
     function Fila({ label, onClick, busy }: { label: string; onClick: () => void; busy: boolean }) {
       return (
         <button type="button" className={c.filaAcc} onClick={onClick} disabled={busy}>
-          <i className={c.ib}>
-            <Icono nombre={icono} tam={22} />
-          </i>
+          <IconoModulo id={icono} tam={56} />
           <span>{label}</span>
           <Icono nombre="chevron" tam={16} />
         </button>
       );
     };
-  const filaPdf = fila('pdf');
-  const filaReenviar = fila('correo');
+  const filaPdf = fila('boletos');
+  const filaReenviar = fila('transferencias');
 
   return envoltura(
     <main id="contenido" tabIndex={-1} className={c.pagina}>
@@ -677,9 +676,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
               ) : null}
               {cal && vigente ? (
                 <a className={c.filaAcc} href={cal} target="_blank" rel="noreferrer">
-                  <i className={c.ib}>
-                    <Icono nombre="calendarioMas" tam={22} />
-                  </i>
+                  <IconoModulo id="agregar_calendario" tam={56} />
                   <span>Agregar al calendario</span>
                   <Icono nombre="chevron" tam={16} />
                 </a>
@@ -689,26 +686,20 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                   href={orderPath(order.publicId, token, '/pago', { method })}
                   className={c.filaAcc}
                 >
-                  <i className={c.ib}>
-                    <Icono nombre="recibo" tam={22} />
-                  </i>
+                  <IconoModulo id="tarjeta" tam={56} />
                   <span>Ver instrucciones completas</span>
                   <Icono nombre="chevron" tam={16} />
                 </Link>
               ) : null}
               {order.event?.slug ? (
                 <Link href={`/events/${order.event.slug}`} className={c.filaAcc}>
-                  <i className={c.ib}>
-                    <Icono nombre="ojo" tam={22} />
-                  </i>
+                  <IconoModulo id="musica" tam={56} />
                   <span>Ver evento</span>
                   <Icono nombre="chevron" tam={16} />
                 </Link>
               ) : null}
               <Link href="/cuenta" className={c.filaAcc}>
-                <i className={c.ib}>
-                  <Icono nombre="boleto" tam={22} />
-                </i>
+                <IconoModulo id="compras" tam={56} />
                 <span>Ir a Mis boletos</span>
                 <Icono nombre="chevron" tam={16} />
               </Link>

@@ -23,6 +23,12 @@ import { CabeceraCompra } from '@/components/CabeceraCompra';
 import { DesgloseCompra } from '@/components/DesgloseCompra';
 import { formatMoney } from '@/lib/pricing';
 import { PasosCompra } from '@/components/PasosCompra';
+import { formatEventDateTime } from '@boletera/ui';
+import { Icono } from '@/components/tienda/Icono';
+import { zonaDelEvento } from '@/lib/tienda/zona';
+import { notaDeHora } from '@/lib/tienda/zona-nota';
+import { cityIfNew } from '@/lib/venue-place';
+import compra from '../compra.module.scss';
 import styles from '../order.module.scss';
 
 /** Matiz dorado de la tienda: el paso de pago no conoce el arte del evento. */
@@ -40,7 +46,13 @@ type OrderMeta = {
   paymentMethod?: string | null;
   /** Fecha límite real; para OXXO/SPEI son horas, no los 15 min del hold. */
   expiresAt?: string | null;
-  event?: { title?: string; slug?: string } | null;
+  event?: {
+    title?: string;
+    slug?: string;
+    startsAt?: string | null;
+    timezone?: string | null;
+    venue?: { name?: string; city?: string; timezone?: string | null } | null;
+  } | null;
   pendingPayment?: {
     reference?: string | null;
     metadata?: {
@@ -443,6 +455,27 @@ function PagoContent() {
               {orderMeta?.event?.title && orderMeta.totalAmount ? (
                 <aside className={styles.pagoLado} aria-label="Tu compra">
                   <h2>{orderMeta.event.title}</h2>
+                  <ul className={compra.compraDatos}>
+                    {orderMeta.event.startsAt ? (
+                      <li>
+                        <Icono nombre="calendario" tam={18} />
+                        {formatEventDateTime(
+                          orderMeta.event.startsAt,
+                          zonaDelEvento(orderMeta.event)
+                        )}
+                        {notaDeHora(orderMeta.event) ? ` · ${notaDeHora(orderMeta.event)}` : ''}
+                      </li>
+                    ) : null}
+                    {orderMeta.event.venue?.name ? (
+                      <li>
+                        <Icono nombre="lugar" tam={18} />
+                        {orderMeta.event.venue.name}
+                        {cityIfNew(orderMeta.event.venue.name, orderMeta.event.venue.city ?? '')
+                          ? ` · ${orderMeta.event.venue.city}`
+                          : ''}
+                      </li>
+                    ) : null}
+                  </ul>
                   <DesgloseCompra
                     renglones={[]}
                     total={formatMoney(orderMeta.totalAmount, orderMeta.currency || 'MXN')}

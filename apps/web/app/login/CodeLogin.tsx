@@ -1,7 +1,6 @@
 'use client';
 
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { Campo, comun as c } from '@/components/inicio/Campo';
 import { Icono } from '@/components/inicio/Icono';
 import { saveSession } from '@/lib/auth';
@@ -133,11 +132,6 @@ export function CodeLogin({
           {backLabel}
         </button>
       </p>
-      {confirming ? null : (
-        <p className={own.lgH}>
-          <Link href="/ayuda">Ayuda, términos y privacidad</Link>
-        </p>
-      )}
     </>
   );
 

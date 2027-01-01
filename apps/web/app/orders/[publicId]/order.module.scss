@@ -537,7 +537,9 @@
   color: var(--text);
   font: var(--body);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: var(--tv-champ, var(--bt-champ, #d8c3a3));
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
   background: none;
   border: 0;
   cursor: pointer;
@@ -689,11 +691,12 @@
 
 .demoNote {
   margin: 0;
-  padding: 0;
+  padding: 12px 16px;
   border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 14px;
+  border-radius: 12px;
+  background: var(--tv-warn-soft);
+  color: var(--tv-warn) !important;
+  font: 600 14px / 1.4 var(--tv-f-u) !important;
 }
 
 .payGrid {

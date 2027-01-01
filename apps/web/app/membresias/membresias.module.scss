@@ -201,7 +201,6 @@
 .mt.on {
   border-color: var(--bt-ink);
   background: var(--bt-card);
-  box-shadow: 0 0 0 1.5px rgba(216, 195, 163, 0.38);
 }
 :global(html[data-bt-tema='oscuro']) .mt.on {
   border-color: var(--bt-champ);
@@ -384,7 +383,6 @@
 .mbp .mt:has(input:checked) {
   border-color: var(--bt-ink);
   background: var(--bt-card);
-  box-shadow: 0 0 0 1.5px rgba(216, 195, 163, 0.38);
 }
 :global(html[data-bt-tema='oscuro']) .mbp .mt:has(input:checked) {
   border-color: var(--bt-champ);
@@ -498,9 +496,7 @@
 }
 .pl:has(input:checked) {
   border-color: var(--bt-ink);
-  box-shadow:
-    0 0 0 1.5px rgba(216, 195, 163, 0.42),
-    0 30px 50px -36px rgba(11, 11, 13, 0.4);
+  box-shadow: 0 30px 50px -36px rgba(11, 11, 13, 0.4);
 }
 .pl:has(input:checked) .mtR {
   background: var(--bt-ink);
@@ -612,7 +608,8 @@
     flex-wrap: wrap;
   }
   .plT {
-    flex: 1 1 calc(100% - 44px);
+    // Lo que deja libre la palomita de 30 px con sus 16 px: si no cabe, baja junto al precio y parece viñeta.
+    flex: 1 1 calc(100% - 50px);
   }
   .plP {
     order: 3;

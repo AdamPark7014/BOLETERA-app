@@ -74,6 +74,11 @@
   margin-top: 36px;
 }
 @media (max-width: 720px) {
+  // El haz mide más que la pantalla y se leía como un velo gris: aquí se angosta sobre el micrófono.
+  .esHaz {
+    transform: scaleX(0.38);
+    transform-origin: 600px 0;
+  }
   .esIn {
     padding: 120px var(--bt-gut) 230px;
   }
