@@ -78,7 +78,7 @@ describe('Cupones de campaña', () => {
       code: 'VERANO10',
       organizationId: undefined,
       startDate: new Date('2026-01-01'),
-      endDate: new Date('2027-01-01'),
+      endDate: new Date('2100-01-01'),
       usageLimit: 0,
       usageCount: 0,
       value: 10,

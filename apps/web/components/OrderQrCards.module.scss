@@ -382,12 +382,15 @@
   }
 
   .count {
-    right: 16px;
+    top: 12px;
+    right: 14px;
     left: auto;
+    min-height: 28px;
+    padding: 0 12px;
   }
 
   .mediaCopy {
-    gap: 4px;
+    gap: 6px;
     padding: 18px 20px 0;
   }
 

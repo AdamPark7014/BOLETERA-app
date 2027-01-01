@@ -82,7 +82,7 @@ describe('códigos de descuento por organización (auditoría 19-12-2026)', () =
       usageLimit: null,
       usageCount: 0,
       startDate: new Date('2026-01-01T00:00:00Z'),
-      endDate: new Date('2027-01-01T00:00:00Z'),
+      endDate: new Date('2100-01-01T00:00:00Z'),
     });
     return built;
   }

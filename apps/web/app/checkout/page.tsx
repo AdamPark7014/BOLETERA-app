@@ -1103,7 +1103,12 @@ function CheckoutForm() {
     <>
       <SiteHeader compact />
       <TiendaRaiz tono={tono}>
-        <main id="contenido" tabIndex={-1} className={p.pagina}>
+        <main
+          id="contenido"
+          tabIndex={-1}
+          className={p.pagina}
+          data-vencido={expired && !loading ? '' : undefined}
+        >
           <div className={`${t.envoltura} ${p.cab}`}>
             <Link
               href={backHref}
@@ -1188,9 +1193,12 @@ function CheckoutForm() {
             <div className={t.envoltura}>
               <div className={p.alerta} role="alert" ref={expiredRef}>
                 <strong>El apartado venció.</strong>
-                <span>Tus lugares se liberaron. Vuelve al evento y elige de nuevo.</span>
+                <span>
+                  Tus lugares se liberaron.{' '}
+                  {cartItem?.slug ? 'Vuelve al evento' : 'Busca tu evento'} y elige de nuevo.
+                </span>
                 <Link href={backHref} className={p.alertaLink}>
-                  Volver al evento
+                  {cartItem?.slug ? 'Volver al evento' : 'Ver la cartelera'}
                 </Link>
               </div>
             </div>
