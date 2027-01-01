@@ -12,21 +12,8 @@ import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import { tiendaGrande } from '@/lib/tienda/interruptor';
 import { StageArt, TicketState } from '@boletera/ui';
+import { mismaRegion } from '@/lib/tienda/region';
 import styles from '../hub.module.scss';
-
-const fold = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-
-/** El estado repite la ciudad («Puebla, Puebla») o es su sigla («Ciudad de México, CDMX»). */
-function sameRegion(city: string, state: string): boolean {
-  const c = fold(city);
-  const s = fold(state);
-  return c === s || (s === 'cdmx' && c.includes('ciudad de mexico'));
-}
 
 type VenueHit = {
   id: string;
@@ -136,7 +123,7 @@ export default async function VenuesPage({
                     <span>
                       {/* «Puebla, Puebla» y «Ciudad de México, CDMX» repetían la ciudad (revisión r12). */}
                       {v.city}
-                      {v.state && !sameRegion(v.city, v.state) ? `, ${v.state}` : ''} ·{' '}
+                      {v.state && !mismaRegion(v.city, v.state) ? `, ${v.state}` : ''} ·{' '}
                       {v.eventCount} evento
                       {v.eventCount === 1 ? '' : 's'}
                     </span>

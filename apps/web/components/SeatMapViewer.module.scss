@@ -415,6 +415,10 @@
   height: 100%;
   pointer-events: none;
   display: block;
+
+  &[data-acercado] {
+    mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  }
 }
 
 .dragging {
@@ -704,7 +708,7 @@
 
 .miniVista {
   // Deja ver las zonas de abajo: relleno entero, el recuadro borraba la que se está viendo.
-  fill: rgb(255 255 255 / 24%);
+  fill: rgb(255 255 255 / 10%);
   stroke: #fff;
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;

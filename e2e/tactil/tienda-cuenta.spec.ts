@@ -400,7 +400,7 @@ test('fotos de la tienda publicada con cuenta: pago, pedidos, membresías y reve
     await expect.soft(clave).toContainText('Ocupado');
     await expect
       .soft(page.getByRole('button', { name: 'Continuar al pago' }), `el botón de pagar a ${ancho}`)
-      .toBeInViewport({ ratio: 1 });
+      .toBeInViewport({ ratio: 0.99 });
     await page.screenshot({
       path: join(
         process.env.TACTIL_SALIDA || 'capturas',

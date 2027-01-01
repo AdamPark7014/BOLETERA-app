@@ -158,6 +158,22 @@ function getHatch(ctx: CanvasRenderingContext2D): CanvasPattern | null {
   return hatchPattern;
 }
 
+/**
+ * El rectángulo de una zona suele pasar por el centro de su primera y última fila: las butacas salían mordiendo el
+ * borde. Solo se abre a lo alto (a los lados ya van las letras de fila) y solo si es un rectángulo derecho.
+ */
+export function conHolgura(
+  pts: readonly (readonly [number, number])[],
+  aire: number
+): readonly (readonly [number, number])[] {
+  if (pts.length !== 4) return pts;
+  const ys = [...new Set(pts.map((p) => p[1]))];
+  const xs = new Set(pts.map((p) => p[0]));
+  if (ys.length !== 2 || xs.size !== 2) return pts;
+  const arriba = Math.min(...ys);
+  return pts.map(([x, y]) => [x, y === arriba ? y - aire : y + aire] as const);
+}
+
 export function drawSectionLayer(
   ctx: CanvasRenderingContext2D,
   size: CanvasSize,
@@ -172,6 +188,8 @@ export function drawSectionLayer(
     dimFactor?: number;
     /** Tienda en grande: el nombre va impreso sobre su zona, sin placa negra. */
     rotuloImpreso?: boolean;
+    /** Aire, en unidades del plano, que se le da arriba y abajo a una zona rectangular para no morder sus butacas. */
+    holgura?: number;
   }
 ): void {
   ctx.clearRect(0, 0, size.width, size.height);
@@ -182,7 +200,7 @@ export function drawSectionLayer(
   const dimFactor = opts.dimFactor ?? 0.3;
 
   for (const paint of paints) {
-    const pts = paint.shape.points;
+    const pts = opts.holgura ? conHolgura(paint.shape.points, opts.holgura) : paint.shape.points;
     if (pts.length < 3) continue;
     const bandas = paint.shape.bandas;
     if (bandas) {
@@ -683,6 +701,7 @@ export function drawSeatLayer(
     ctx.font = `${input.aro ? 600 : 500} ${Math.max(9, Math.min(12, seatPx * 0.55))}px Geist, Roboto, system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    const enOrilla: { label: string; x: number; y: number }[] = [];
     for (const end of input.rowEnds) {
       const ex = end.x * scale + tx;
       const ey = end.y * scale + ty;
@@ -700,14 +719,22 @@ export function drawSeatLayer(
       const sx = seats[i].x * scale + tx;
       const sy = seats[i].y * scale + ty;
       if (Math.abs(sx - orilla) > seatPx * 2 || sy < 0 || sy > size.height) continue;
-      ctx.fillStyle = 'rgba(9,9,11,0.88)';
-      ctx.beginPath();
-      ctx.arc(orilla, sy, 11, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fafafa';
-      ctx.fillText(end.label, orilla, sy);
-      ctx.fillStyle = tinta;
+      enOrilla.push({ label: end.label, x: orilla, y: sy });
     }
+    // Las butacas se desvanecen hacia la orilla y la letra va en limpio: se ve que la fila sigue, no que está cortada.
+    for (const x of new Set(enOrilla.map((l) => l.x))) {
+      const izq = x === ORILLA_PX;
+      const borde = izq ? 0 : size.width;
+      const dentro = izq ? ORILLA_PX * 4 : size.width - ORILLA_PX * 4;
+      const velo = ctx.createLinearGradient(borde, 0, dentro, 0);
+      velo.addColorStop(0, 'rgba(3,3,4,1)');
+      velo.addColorStop(0.45, 'rgba(3,3,4,0.94)');
+      velo.addColorStop(1, 'rgba(3,3,4,0)');
+      ctx.fillStyle = velo;
+      ctx.fillRect(Math.min(borde, dentro), 0, ORILLA_PX * 4, size.height);
+    }
+    ctx.fillStyle = '#fafafa';
+    for (const l of enOrilla) ctx.fillText(l.label, l.x, l.y);
   }
 
   // Foco: anillo doble (oscuro + claro) para que se vea sobre cualquier relleno

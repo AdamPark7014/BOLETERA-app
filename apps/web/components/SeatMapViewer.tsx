@@ -838,7 +838,11 @@ export function SeatMapViewer({
       r.setAttribute('y', String(y));
       r.setAttribute('width', String(Math.max(0, ancho)));
       r.setAttribute('height', String(Math.max(0, alto)));
-      miniRef.current.toggleAttribute('data-visto', ancho * alto < b.width * b.height * 0.45);
+      const acercado = ancho * alto < b.width * b.height * 0.45;
+      miniRef.current.toggleAttribute('data-visto', acercado);
+      // Acercado, el plano se desvanece arriba y abajo: las filas que siguen no se ven partidas por la mitad.
+      seatCanvasRef.current?.toggleAttribute('data-acercado', acercado);
+      sectionCanvasRef.current?.toggleAttribute('data-acercado', acercado);
     }
 
     const seatPx = st.seatPitch * view.scale * 0.86;
@@ -867,6 +871,7 @@ export function SeatMapViewer({
         fadedAlpha: 0.36,
         dimFactor: 0.8,
         rotuloImpreso: Boolean(st.aro),
+        holgura: showSeats ? st.seatPitch * 0.45 : 0,
       });
     }
 

@@ -188,7 +188,7 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
 
       {rutaMapa ? (
         <Bloque id="plano" titulo="Plano del recinto" sub="Míralo desde arriba o gíralo en 3D.">
-          <PlanoRecinto nombre={recinto.name} rutaMapa={rutaMapa} />
+          <PlanoRecinto nombre={recinto.name} rutaMapa={rutaMapa} sobrio />
         </Bloque>
       ) : null}
 

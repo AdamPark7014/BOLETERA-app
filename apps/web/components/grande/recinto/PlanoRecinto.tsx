@@ -10,6 +10,7 @@ import type { Seat3D, Venue3DViewerProps } from '@boletera/venue-3d';
 import type { SeatMapData } from '@boletera/shared';
 import { API_BASE } from '@/lib/api';
 import { SOBRIOS } from '@/lib/tienda/plano';
+import { tonosEvento } from '@/lib/tienda/tonos';
 import { esAireLibre } from '@/lib/tienda/aire-libre';
 import { AL_ACERCARSE, precargarAlVer } from '@/lib/tienda/precarga-3d';
 import { lugaresPorZona } from '@/components/seatmap/lugares-zona';
@@ -35,10 +36,13 @@ type Modo = '2d' | 'girar';
 export function PlanoRecinto({
   nombre,
   rutaMapa,
+  sobrio = false,
 }: {
   nombre: string;
   /** De dónde sale el mapa: el de una función o el que el recinto tiene en uso. */
   rutaMapa: string;
+  /** Tienda en grande: sus tonos apagados. En la de siempre, los mismos colores con que se vende la función. */
+  sobrio?: boolean;
 }) {
   const [modo, setModo] = useState<Modo>('2d');
   const [Visor, setVisor] = useState<ComponentType<Venue3DViewerProps> | null>(null);
@@ -57,23 +61,30 @@ export function PlanoRecinto({
       const motor = await import('@boletera/venue-engine');
       const { asientosVisor } = await import('../ficha/asientos-visor');
       const normal = motor.normalizeSeatMap(mapa as Parameters<typeof motor.normalizeSeatMap>[0]);
-      // Los colores de la tienda en grande (negro y dorado), no los que traiga el mapa.
+      // Los colores de la tienda, no los que traiga el mapa.
       // Del lugar más caro al más barato, como en la ficha y al comprar: la misma zona lleva el mismo color en todos lados.
       const rangos = [...new Set(normal.sections.flatMap((s) => s.priceRank ?? []))].sort(
         (a, b) => a - b
       );
       const zonaDe = zonasDeRecinto(normal.sections.map((s) => s.name));
       const zonas = new Map<string, ZonaVista>();
+      const puestos = new Map<string, number>();
       const porPrecio = [...normal.sections].sort(
         (a, b) => (a.priceRank ?? Infinity) - (b.priceRank ?? Infinity) || 0
       );
       for (const s of porPrecio) {
         const zona = zonaDe(s.name);
-        if (!zonas.has(zona)) {
-          const puesto = rangos.indexOf(s.priceRank ?? -1);
-          const color = SOBRIOS[(puesto >= 0 ? puesto : zonas.size) % SOBRIOS.length]!;
-          zonas.set(zona, { clave: zona, nombre: zona, color });
-        }
+        if (puestos.has(zona)) continue;
+        const puesto = rangos.indexOf(s.priceRank ?? -1);
+        puestos.set(zona, puesto >= 0 ? puesto : puestos.size);
+      }
+      const ultimo = Math.max(0, ...puestos.values());
+      const rampa = tonosEvento(
+        Array.from({ length: ultimo + 1 }, (_, i) => ({ id: `${i}`, basePrice: ultimo + 1 - i }))
+      );
+      for (const [zona, puesto] of puestos) {
+        const color = sobrio ? SOBRIOS[puesto % SOBRIOS.length]! : rampa.get(`${puesto}`)!;
+        zonas.set(zona, { clave: zona, nombre: zona, color });
       }
       const pintado = {
         ...normal,
@@ -100,7 +111,7 @@ export function PlanoRecinto({
     } finally {
       setCargando(false);
     }
-  }, [rutaMapa]);
+  }, [rutaMapa, sobrio]);
 
   // El mapa se baja solo al llegar a la sección (con sus zonas); con el ahorro de datos encendido, se pide.
   const caja = useRef<HTMLDivElement>(null);

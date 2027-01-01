@@ -12,6 +12,7 @@ import { esNoEncontrado } from '@/lib/tienda/errores-api';
 import type { EventHit } from '@/components/EventDiscoveryPanel';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
+import { mismaRegion } from '@/lib/tienda/region';
 import { tiendaGrande } from '@/lib/tienda/interruptor';
 import { sinCreditoDeFoto } from '@/lib/tienda/portada';
 import styles from '../../hub.module.scss';
@@ -110,7 +111,7 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
           <h1>{venue.name}</h1>
           <p>
             {venue.city}
-            {venue.state ? `, ${venue.state}` : ''}
+            {venue.state && !mismaRegion(venue.city, venue.state) ? `, ${venue.state}` : ''}
           </p>
           <FollowButton kind="VENUE" targetId={venue.id} name={venue.name} />
         </header>

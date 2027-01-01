@@ -2656,7 +2656,7 @@ button.inmCtl,
 
   // Botón, alineado con los niveles: como texto suelto parecía un rótulo.
   :global([class*='__listPicker']) {
-    margin: 6px 0 0 12px;
+    margin: 6px 0 12px 12px;
     padding: 0;
 
     > summary {
@@ -2732,7 +2732,7 @@ button.inmCtl,
       }
 
       :global([class*='__miniAncla'] > button) {
-        top: 6px;
+        top: 14px;
         right: 12px;
         left: auto;
         display: flex;

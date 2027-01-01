@@ -773,7 +773,7 @@ export function EventFicha(p: EventFichaProps) {
                     {grande && render3d ? null : render3d ? (
                       <p className={f.vistaEtq}>
                         {/* Los lugares libres se dicen abajo, con su total: aquí contradecían la sala dibujada con público. */}
-                        {venueName} en 3D · Vista de ejemplo
+                        En 3D · Vista de ejemplo
                       </p>
                     ) : (
                       <p className={f.leyenda}>
@@ -817,10 +817,12 @@ export function EventFicha(p: EventFichaProps) {
                 {totales && !(grande && conMapa) ? (
                   <p className={f.dkResumen}>
                     <b>{totales.libres.toLocaleString('es-MX')}</b>{' '}
-                    {conMapa ? 'lugares libres' : 'boletos disponibles'}
-                    {totales.total
-                      ? ` de ${totales.total.toLocaleString('es-MX')} ${conMapa && conButacas ? 'butacas' : 'en total'}`
-                      : ''}
+                    {totales.total ? `de ${totales.total.toLocaleString('es-MX')} ` : ''}
+                    {!conMapa
+                      ? 'boletos disponibles'
+                      : conButacas
+                        ? 'butacas libres'
+                        : 'lugares libres'}
                   </p>
                 ) : null}
               </header>

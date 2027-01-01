@@ -9,6 +9,7 @@ import { Badge, Card, formatEventDateTime, formatPrice } from '@boletera/ui';
 import { EventPosterArt } from './EventPosterArt';
 import type { EventHit } from './EventDiscoveryPanel';
 import { zonaDelEvento } from '@/lib/tienda/zona';
+import { mismaRegion } from '@/lib/tienda/region';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
 import styles from './HomeModules.module.scss';
 
@@ -227,7 +228,7 @@ export function HomeModules({
                         <strong>{v.name}</strong>
                         <span>
                           {v.city}
-                          {v.state ? `, ${v.state}` : ''}
+                          {v.state && !mismaRegion(v.city, v.state) ? `, ${v.state}` : ''}
                         </span>
                       </div>
                     </Card>
