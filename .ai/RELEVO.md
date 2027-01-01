@@ -347,6 +347,19 @@
 
 - **Precios (25-12, 04:40 México, claude-code):** cambio de precio de zona probado hasta el cobro y «desde/hasta» corregido, en main sin publicar. Precio por forma de pago: diseño enseñado, espera el sí de Adam. Detalle en `BITACORA.md`.
 
+## 2027-01-01 (México) — Camino al 10 de la tienda: rondas 14 a 16 y dos revisiones a ojo
+
+- **Decisión de Adam:** «Y luego esperas a que llegue a 10 todo, ¿va?» y «Va, acaba, por favor»: se publica solo cuando la tienda llegue a 10. Nada nuevo publicado; en vivo sigue `79997cc4`.
+- **Medición:** ronda 14 (`0e79b459`) con un bloqueo que era de la copia; ronda 15 (`cfcb20ec`) 9.8; ronda 16 (`632a17dd`) 9.7, 0 bloqueos, 0 graves, 2 menores (entrar en monitor y foto de portada a 3440), corregidos después. A ojo por un tercero: 6 y luego 7 de 10.
+- **Elegir lugares:** clave con zona y precio, letra de fila en la orilla con las butacas desvanecidas, zonas que no muerden sus filas, todo en una pantalla con el teléfono acostado, escenario rotulado en el plano chico (`5bb14a1e`, `d2d928d0`, `7303dddf`, `b449ec4c`).
+- **Recintos:** el plano usa los colores con que se vende la función y «Ciudad de México, CDMX» ya no se repite (`lib/tienda/region.ts`).
+- **Portada:** títulos y precios parejos por renglón (subgrid), foto acotada en ultrawide (`632a17dd`, `f06f2312`, `b449ec4c`).
+- **API, arte del evento:** la variante `web` guarda hasta 3200 px si la foto da (`0a496c60`). Los eventos ya guardados conservan 1920 hasta regenerar su arte.
+- **Compra, cuenta, membresías, reventa y entrar** (hilo de diseño): `8db98fdf`, `c88bd89b`, `37878ecc`, `66dbd9fd`.
+- **Prueba:** el botón de pagar pedía 100 % visible y medía 99.99 %; ahora 99 %. Táctil de `632a17dd` en verde.
+- **Pendiente:** ronda 17 y sexta revisión a ojo de `66dbd9fd` en adelante; publicar al 10; la referencia de SPEI dice «BOLETERA …» (`packages/payments/src/banorte/payworks.ts:173`), falta que cobros confirme si algo la lee; medir panel y caja en vivo con la sesión de Adam.
+- **Paridad:** Web hecho sin publicar; API hecho sin publicar (arte 3200); Android e iOS no aplica (pantallas web). Referencias: ninguna aplica (pulido de pantallas existentes).
+
 ## 2026-12-30 (noche, México) · Segunda medición de la tienda oscura: 3 graves automáticos y 6 de 10 a ojo
 
 - Se midió main `4d944714` en 11 tamaños y 19 páginas, sin publicar: 3 graves y 6 menores (antes 14 y 28, con el calendario incluido). Quedan: foco invisible en Buscar de 820 a 1180, foto ampliada en portada a 1180 y 1366, y título más grande en membresías, abonos y reventa desde 820.
