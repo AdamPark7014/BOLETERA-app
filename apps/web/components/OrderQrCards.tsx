@@ -17,7 +17,6 @@ import { DeviceGate } from './DeviceGate';
 import { plainSeatLabel, seatNote } from './seatmap/seat-labels';
 import { readLastTicketQr, saveLastTicketQr } from '@/lib/offline-ticket';
 import styles from './OrderQrCards.module.scss';
-import ring from './OrderQrCards-ring.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 /** Ventana del QR firmado (~15 s); el anillo y el sondeo usan el mismo periodo. */
@@ -282,7 +281,7 @@ function Stub({
   ];
   // «Visibilidad limitada» viaja pegado al nombre de la sección: se dice aparte, en una etiqueta, no dentro de ella.
   const viewNote = seat?.section ? seatNote([seat.section]) : null;
-  const dashOffset = 100 * (1 - Math.max(0, Math.min(1, progress)));
+  const avance = 100 * Math.max(0, Math.min(1, progress));
 
   return (
     <article className={styles.ticket} aria-label={`Boleto ${index + 1} de ${total}`}>
@@ -334,32 +333,20 @@ function Stub({
             </time>
           </span>
         ) : null}
-        <div className={ring.qrRingWrap}>
-          <svg className={ring.qrRing} viewBox="0 0 100 100" aria-hidden="true">
-            {/* Sigue el contorno del cuadro: un círculo detrás solo asomaba por los lados. */}
-            <rect x="2" y="2" width="96" height="96" rx="11" className={ring.qrRingTrack} />
-            <rect
-              x="2"
-              y="2"
-              width="96"
-              height="96"
-              rx="11"
-              pathLength={100}
-              className={ring.qrRingProgress}
-              style={{ strokeDasharray: 100, strokeDashoffset: dashOffset }}
-            />
-          </svg>
-          <div className={styles.qrFrame}>
-            {qr ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={qr} alt={`Código QR del boleto ${code ?? ''}`} width={220} height={220} />
-            ) : (
-              <span className={styles.qrSkeleton} role={loading ? 'status' : undefined}>
-                {loading ? <span className="sr-only">Cargando código QR…</span> : null}
-              </span>
-            )}
-          </div>
+        <div className={styles.qrFrame}>
+          {qr ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={qr} alt={`Código QR del boleto ${code ?? ''}`} width={220} height={220} />
+          ) : (
+            <span className={styles.qrSkeleton} role={loading ? 'status' : undefined}>
+              {loading ? <span className="sr-only">Cargando código QR…</span> : null}
+            </span>
+          )}
         </div>
+        {/* Lo que falta para el código nuevo: una barra aparte; rodeando el QR parecía un marco roto. */}
+        <span className={styles.cambio} aria-hidden="true">
+          <i style={{ width: `${avance}%` }} />
+        </span>
         <span className={styles.rotateText}>
           {left != null ? `Cambia en ${left} s` : 'Preparando código…'}
         </span>

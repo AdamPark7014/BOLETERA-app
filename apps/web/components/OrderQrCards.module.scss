@@ -220,6 +220,28 @@ span.cover img {
   background: repeating-linear-gradient(45deg, #f1f1f1 0 8px, #e4e4e4 8px 16px);
 }
 
+.cambio {
+  display: block;
+  width: 244px;
+  max-width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--tv-line2);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--tv-champ);
+    transition: width 1s linear;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}
+
 .rotateText {
   color: var(--tv-t2);
   font-size: 14px;
@@ -433,9 +455,11 @@ span.cover img {
 
     > div {
       order: -1;
-      width: 216px;
-      height: 216px;
     }
+  }
+
+  .cambio {
+    width: 198px;
   }
 
   .code {

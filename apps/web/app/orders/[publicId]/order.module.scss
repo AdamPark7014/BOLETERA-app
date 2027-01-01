@@ -890,3 +890,8 @@
     background: var(--tv-card);
   }
 }
+
+// Datos para pagar: las dos columnas llegan a la misma orilla que la barra.
+:global(html:not([data-tienda='grande'])) .page:has(> .pagoCols) > * {
+  max-width: none;
+}

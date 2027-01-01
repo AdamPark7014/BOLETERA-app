@@ -151,7 +151,9 @@ export function HoldCountdown({
       </strong>
       <span className={styles.hint}>
         {isExpired ? (expiredHint ?? copy.expiredHint) : (hint ?? copy.hint)}
-        {deadline && !isExpired ? ` · Fecha límite: ${deadline}` : ''}
+        {deadline && !isExpired ? (
+          <span className={styles.limite}>Fecha límite: {deadline}</span>
+        ) : null}
       </span>
       {onRenew && (isUrgent || isExpired) && (
         <button type="button" className={styles.renew} onClick={onRenew} disabled={renewing}>
