@@ -678,15 +678,9 @@
     line-height: 16px;
   }
 
-  // El color del texto y el del escenario son el mismo: la palabra es su rótulo.
-  span::before {
-    content: '';
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    margin-right: 5px;
-    border-radius: 2px;
-    background: #f6dfa4;
+  // Solo en la píldora del teléfono; en la tarjeta manda el rótulo del escenario, arriba de su barra.
+  .miniTodo {
+    display: none;
   }
 
   @media (min-width: 1101px) {

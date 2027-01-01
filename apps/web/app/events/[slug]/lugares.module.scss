@@ -1623,6 +1623,23 @@ button.inmCtl,
   }
 }
 
+// Abre la lista de zonas: sin la flecha parecía un rótulo.
+button.inmCtl[aria-expanded]::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: -4px 2px 0;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+button.inmCtl[aria-expanded='true']::after {
+  margin-top: 4px;
+  transform: rotate(225deg);
+}
+
 .inmCtl {
   @extend .glass;
   flex: none;
@@ -2749,7 +2766,12 @@ button.inmCtl,
           height: 32px;
         }
 
-        span {
+        :global([class*='__miniRotulo']) {
+          display: none;
+        }
+
+        :global([class*='__miniTodo']) {
+          display: inline;
           font-size: 14px;
         }
       }

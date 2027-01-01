@@ -725,13 +725,13 @@ export function drawSeatLayer(
     for (const x of new Set(enOrilla.map((l) => l.x))) {
       const izq = x === ORILLA_PX;
       const borde = izq ? 0 : size.width;
-      const dentro = izq ? ORILLA_PX * 4 : size.width - ORILLA_PX * 4;
+      const dentro = izq ? ORILLA_PX * 3 : size.width - ORILLA_PX * 3;
       const velo = ctx.createLinearGradient(borde, 0, dentro, 0);
       velo.addColorStop(0, 'rgba(3,3,4,1)');
-      velo.addColorStop(0.45, 'rgba(3,3,4,0.94)');
+      velo.addColorStop(0.55, 'rgba(3,3,4,0.96)');
       velo.addColorStop(1, 'rgba(3,3,4,0)');
       ctx.fillStyle = velo;
-      ctx.fillRect(Math.min(borde, dentro), 0, ORILLA_PX * 4, size.height);
+      ctx.fillRect(Math.min(borde, dentro), 0, ORILLA_PX * 3, size.height);
     }
     ctx.fillStyle = '#fafafa';
     for (const l of enOrilla) ctx.fillText(l.label, l.x, l.y);

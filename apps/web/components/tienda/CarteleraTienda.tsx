@@ -95,12 +95,14 @@ function Tarjeta({ c, forma }: { c: Cartel; forma: FormaCartel }) {
       </div>
       <div className={styles.cartTx}>
         <b>{c.titulo}</b>
-        <span>
-          {diaConMes(c.fecha)} · {c.fechas ? `${c.fechas} fechas` : c.fecha.hora}
-        </span>
-        {/* Recinto y ciudad, cada uno en su renglón: juntos quedaba el «·» colgado o «Ciudad de / México». */}
-        {c.lugar ? c.lugar.split(' · ').map((l) => <span key={l}>{l}</span>) : null}
-        {c.precio ? <strong>desde {dinero(c.precio, c.moneda)}</strong> : null}
+        <div>
+          <span>
+            {diaConMes(c.fecha)} · {c.fechas ? `${c.fechas} fechas` : c.fecha.hora}
+          </span>
+          {/* Recinto y ciudad, cada uno en su renglón: juntos quedaba el «·» colgado o «Ciudad de / México». */}
+          {c.lugar ? c.lugar.split(' · ').map((l) => <span key={l}>{l}</span>) : null}
+          {c.precio ? <strong>desde {dinero(c.precio, c.moneda)}</strong> : null}
+        </div>
       </div>
     </Link>
   );

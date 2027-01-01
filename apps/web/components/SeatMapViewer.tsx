@@ -1708,6 +1708,7 @@ export function SeatMapViewer({
               gestures.fitRect(encuadre(), fitPadding(), true);
             }}
           >
+            <span className={styles.miniRotulo}>{stageName}</span>
             <svg
               viewBox={`${fitBounds.minX} ${fitBounds.minY} ${fitBounds.width} ${fitBounds.height}`}
               aria-hidden="true"
@@ -1728,7 +1729,7 @@ export function SeatMapViewer({
               />
               <rect ref={miniVistaRef} className={styles.miniVista} />
             </svg>
-            <span>{stageName}</span>
+            <span className={styles.miniTodo}>Ver todo</span>
           </button>
         </div>
       ) : null}
