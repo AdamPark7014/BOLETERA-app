@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 01-01-2027, 05:35 (México) · claude-code (mejoras del sistema) · Cobro real apagado
+
+- **Adam (01-01, 05:29):** «Va, acaba, por favor. Y sí, apágalo, por favor.»
+- **Antes de apagar:** se comprobó que no había ninguna orden nueva desde que se encendió, ninguna orden pendiente de pago y ningún boleto apartado. La compra de prueba no se hizo.
+- **Hecho:** `CENTUMPAY_LIVE` volvió a 0 en el servidor (con respaldo del `.env`) y se recreó solo la API, que quedó sana. La tienda ya no ofrece tarjeta en ningún evento.
+- **Sin cambios de código.** El servidor quedó libre para publicar y se avisó al hilo que publica.
+- **Pendiente:** la primera compra real sigue sin hacerse; el evento «Prueba interna» está intacto y encender el cobro otra vez requiere un nuevo sí de Adam.
+
 ## 30-12-2026, 18:00 (México) · claude-code (mejoras del sistema) · Cobro real encendido para la compra de prueba, precio «desde» de Boaventura y reenvío de sus 2 boletos
 
 - **Adam (30-12, 17:51):** «si todo si porfa», a la lista del coordinador que incluía el cobro real de la compra de prueba, el reenvío de los 2 boletos de Boaventura y su precio «desde».
