@@ -316,8 +316,8 @@
 .mh h1 {
   // El mismo tamaño de título que las demás páginas.
   font: 800 var(--bt-h1) / 1 var(--bt-f-d);
-  font-stretch: 114%;
-  letter-spacing: -0.04em;
+  font-stretch: 112%;
+  letter-spacing: -0.03em;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -411,8 +411,8 @@
 }
 .payT strong {
   font: 800 clamp(30px, 3vw, 44px)/1 var(--bt-f-d);
-  font-stretch: 114%;
-  letter-spacing: -0.055em;
+  font-stretch: 112%;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 .pls {
@@ -816,6 +816,11 @@
   margin: -8px 0 16px;
   color: var(--bt-t2);
   font-size: 16px;
+
+  // Vacío, su margen juntaba el título con la tarjeta.
+  &:empty {
+    display: none;
+  }
 }
 .fns {
   display: grid;

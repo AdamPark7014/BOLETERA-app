@@ -970,6 +970,7 @@
 
       h2 {
         font: 800 20px / 1.2 var(--tv-f-d);
+        font-stretch: 112%;
         letter-spacing: -0.03em;
         overflow-wrap: anywhere;
       }
@@ -1114,10 +1115,10 @@
   }
 }
 
-// En el teléfono no cabe la columna del plazo: va junto a lo que acepta cada forma de pago.
+// En el teléfono no cabe la columna del plazo: va en su renglón, bajo lo que acepta cada forma de pago.
 @media (max-width: 720px) {
   .cuandoTel {
-    display: inline;
+    display: block;
   }
 }
 
@@ -1330,6 +1331,7 @@
 
       h2 {
         font: 800 20px / 1.2 var(--tv-f-d);
+        font-stretch: 112%;
         letter-spacing: -0.03em;
         overflow-wrap: anywhere;
       }

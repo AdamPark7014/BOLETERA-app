@@ -18,9 +18,9 @@ const API = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:4000/api/v1';
 const LOGIN_BACK = '/login?next=%2Fmembresias';
 
 const METHODS = [
-  { id: 'CARD', label: 'Tarjeta de crédito o débito', icono: 'tarjeta' },
-  { id: 'SPEI', label: 'Transferencia SPEI', icono: 'spei' },
-  { id: 'OXXO', label: 'Efectivo en OXXO', icono: 'oxxo' },
+  { id: 'CARD', label: 'Tarjeta de crédito o débito', plazo: 'Al instante', icono: 'tarjeta' },
+  { id: 'SPEI', label: 'Transferencia SPEI', plazo: 'Hasta 12 h para pagar', icono: 'spei' },
+  { id: 'OXXO', label: 'Efectivo en OXXO', plazo: 'Hasta 24 h para pagar', icono: 'oxxo' },
 ] as const;
 
 /** El icono del beneficio según lo que dice su tipo o su nombre; sin pista, el sello de verificado. */
@@ -152,35 +152,31 @@ export function PlanesClient({ plans }: { plans: PublicPlan[] }) {
           </div>
         </section>
 
-        {plan ? (
+        {plan?.benefits.length ? (
           <section aria-labelledby="bf">
             <h2 className={styles.sh} id="bf">
               Beneficios de {plan.name}
             </h2>
-            {plan.benefits.length === 0 ? (
-              <p className={styles.mhL}>Este plan todavía no tiene beneficios publicados.</p>
-            ) : (
-              <ul className={styles.bfs}>
-                {plan.benefits.map((b) => (
-                  <li key={b.id}>
-                    <i className={styles.ib}>
-                      <Icono nombre={iconoBeneficio(b.type, b.name)} tam={24} />
-                    </i>
-                    <div>
-                      <b>{b.name}</b>
-                      {b.description ? <span>{b.description}</span> : null}
-                    </div>
-                    {b.redemptionLimit != null ? (
-                      <span className={styles.usos}>
-                        {b.redemptionLimit} {b.redemptionLimit === 1 ? 'uso' : 'usos'}
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ul className={styles.bfs}>
+              {plan.benefits.map((b) => (
+                <li key={b.id}>
+                  <i className={styles.ib}>
+                    <Icono nombre={iconoBeneficio(b.type, b.name)} tam={24} />
+                  </i>
+                  <div>
+                    <b>{b.name}</b>
+                    {b.description ? <span>{b.description}</span> : null}
+                  </div>
+                  {b.redemptionLimit != null ? (
+                    <span className={styles.usos}>
+                      {b.redemptionLimit} {b.redemptionLimit === 1 ? 'uso' : 'usos'}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
           </section>
-        ) : faltan ? (
+        ) : !plan && faltan ? (
           <p className={styles.mhL}>Todos los planes están sin cupo por ahora.</p>
         ) : null}
       </div>
@@ -207,6 +203,7 @@ export function PlanesClient({ plans }: { plans: PublicPlan[] }) {
                 </i>
                 <span className={styles.mtT}>
                   <b>{m.label}</b>
+                  <small>{m.plazo}</small>
                 </span>
                 <i className={styles.punto} aria-hidden="true" />
               </label>

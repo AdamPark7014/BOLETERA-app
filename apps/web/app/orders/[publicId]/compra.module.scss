@@ -552,6 +552,8 @@ button.filaAcc {
 
 .sinAccesoCorreo {
   display: block;
+  // Separa las dos frases: una dirección no lleva punto final.
+  margin-bottom: 8px;
   color: var(--tv-t1);
 }
 

@@ -346,7 +346,9 @@
 
   h2 {
     margin: 0;
-    line-height: 1.1;
+    font: 800 20px / 1.2 var(--bt-f-d);
+    font-stretch: 112%;
+    letter-spacing: -0.03em;
     overflow-wrap: anywhere;
   }
 }

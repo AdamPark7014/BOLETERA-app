@@ -142,8 +142,8 @@
 .rvT h1 {
   // El mismo tamaño de título que las demás páginas.
   font: 800 var(--bt-h1) / 1 var(--bt-f-d);
-  font-stretch: 114%;
-  letter-spacing: -0.04em;
+  font-stretch: 112%;
+  letter-spacing: -0.03em;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -222,12 +222,13 @@
 .rlArt {
   position: relative;
   aspect-ratio: 16/9.5;
-  background: #06060a;
 }
 .rlArt img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  // La foto se funde con el cuerpo de la tarjeta: terminaba en un escalón recto.
+  mask-image: linear-gradient(#000 62%, transparent);
 }
 .rlV {
   position: absolute;

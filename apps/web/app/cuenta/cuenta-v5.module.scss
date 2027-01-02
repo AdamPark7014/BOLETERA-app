@@ -30,7 +30,7 @@
   // El mismo tamaño de título que las demás páginas.
   font: 800 var(--bt-h1) / 1 var(--tv-f-d);
   font-stretch: 112%;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.03em;
 }
 
 // ------------------------------------------------------------------ pestañas
@@ -1362,9 +1362,14 @@
   justify-items: start;
 
   // Igual que «Cambiar contraseña», que va justo encima.
-  button {
+  &.sesion button {
+    min-width: min(260px, 100%);
     min-height: 52px;
     background: transparent;
+
+    &:hover {
+      background: var(--tv-sunk);
+    }
   }
 
   @media (max-width: 720px) {

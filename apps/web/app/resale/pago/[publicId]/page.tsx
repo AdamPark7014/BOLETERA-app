@@ -12,6 +12,8 @@ import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors'
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
 import { formatMoney } from '@/lib/pricing';
 import { lugar } from '@/lib/tienda/lugar';
+import { zonaDelEvento } from '@/lib/tienda/zona';
+import { formatEventDateTime } from '@boletera/ui';
 import styles from '@/components/inicio/pago.module.scss';
 
 type ResaleCheckout = {
@@ -19,6 +21,11 @@ type ResaleCheckout = {
   publicId: string;
   status: 'PENDING' | 'COMPLETED' | 'FAILED' | 'PENDING_REFUND' | string;
   eventTitle: string;
+  event?: {
+    startsAt: string;
+    timezone: string;
+    venue: { name: string; city: string | null } | null;
+  };
   seat: string;
   amount: string;
   fee: string;
@@ -263,6 +270,20 @@ export default function ReventaPagoPage() {
         {checkout ? (
           <aside className={`${styles.pgR} ${styles.card}`} aria-labelledby="pg-resumen">
             <h2 id="pg-resumen">{checkout.eventTitle}</h2>
+            {checkout.event ? (
+              <p className={styles.pgRl}>
+                {formatEventDateTime(
+                  checkout.event.startsAt,
+                  zonaDelEvento({ timezone: checkout.event.timezone })
+                )}
+                {checkout.event.venue ? (
+                  <>
+                    <br />
+                    {checkout.event.venue.name}
+                  </>
+                ) : null}
+              </p>
+            ) : null}
             {checkout.seat ? <p className={styles.pgRl}>{lugar(checkout.seat)}</p> : null}
             <DesgloseCompra
               renglones={[

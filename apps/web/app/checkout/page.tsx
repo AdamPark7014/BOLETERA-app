@@ -1323,7 +1323,6 @@ function CheckoutForm() {
                               {precio ? item.when : item.detail}
                               {precio ? null : (
                                 <span className={p.cuandoTel}>
-                                  {' · '}
                                   {/* «12 h» no se parte al final del renglón. */}
                                   {item.when.replace(/ h$/, '\u00a0h')}
                                   {item.id === 'CARD' ? null : ' para pagar'}

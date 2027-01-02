@@ -1888,7 +1888,8 @@
 
   .vistaPie {
     .vista[data-tipo='render'] & {
-      inset: auto 14px 14px;
+      // La misma orilla que «Zonas y precios», que va debajo.
+      inset: auto 20px 20px;
     }
   }
 

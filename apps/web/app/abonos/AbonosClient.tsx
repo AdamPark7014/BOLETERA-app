@@ -21,9 +21,9 @@ const LOGIN_BACK = '/login?next=%2Fabonos';
 const MAX_QTY = 10;
 
 const METHODS = [
-  { id: 'CARD', label: 'Tarjeta de crédito o débito', icono: 'tarjeta' },
-  { id: 'SPEI', label: 'Transferencia SPEI', icono: 'spei' },
-  { id: 'OXXO', label: 'Efectivo en OXXO', icono: 'oxxo' },
+  { id: 'CARD', label: 'Tarjeta de crédito o débito', plazo: 'Al instante', icono: 'tarjeta' },
+  { id: 'SPEI', label: 'Transferencia SPEI', plazo: 'Hasta 12 h para pagar', icono: 'spei' },
+  { id: 'OXXO', label: 'Efectivo en OXXO', plazo: 'Hasta 24 h para pagar', icono: 'oxxo' },
 ] as const;
 type MethodId = (typeof METHODS)[number]['id'];
 
@@ -386,6 +386,7 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
                     </i>
                     <span className={styles.mtT}>
                       <b>{m.label}</b>
+                      <small>{m.plazo}</small>
                     </span>
                     <i className={styles.punto} aria-hidden="true" />
                   </label>

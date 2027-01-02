@@ -177,7 +177,15 @@ export class ResaleCheckoutService implements ExternalChargeHandler, OnModuleIni
   async status(userId: string, publicId: string) {
     const row = await this.prisma.resaleCheckout.findUnique({
       where: { publicId: String(publicId ?? '').slice(0, 64) },
-      include: { listing: { include: { ticket: { include: { event: true } } } } },
+      include: {
+        listing: {
+          include: {
+            ticket: {
+              include: { event: { include: { venue: { select: { name: true, city: true } } } } },
+            },
+          },
+        },
+      },
     });
     if (!row || row.buyerId !== userId) throw new NotFoundException('Compra no encontrada');
     const order = row.orderId
@@ -191,6 +199,11 @@ export class ResaleCheckoutService implements ExternalChargeHandler, OnModuleIni
       publicId: row.publicId,
       status: row.status,
       eventTitle: row.listing.ticket.event.title,
+      event: {
+        startsAt: row.listing.ticket.event.startsAt.toISOString(),
+        timezone: row.listing.ticket.event.timezone,
+        venue: row.listing.ticket.event.venue,
+      },
       seat: [row.listing.ticket.section, row.listing.ticket.row, row.listing.ticket.seatNumber]
         .filter(Boolean)
         .join(' · '),
