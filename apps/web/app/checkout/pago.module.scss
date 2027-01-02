@@ -618,9 +618,10 @@
   padding: 24px 28px 24px;
 
   h3 {
-    font: 800 24px / 1.1 var(--tv-f-d);
-    font-stretch: 110%;
-    letter-spacing: -0.04em;
+    // La misma medida que en el carrito y la orden.
+    font: 800 20px / 1.2 var(--tv-f-d);
+    font-stretch: 112%;
+    letter-spacing: -0.03em;
   }
 }
 

@@ -3,7 +3,7 @@ import { SigueViendo } from '@/components/grande/SigueViendo';
 import { noIndexMetadata } from '@/lib/seo';
 import { tiendaGrande } from '@/lib/tienda/interruptor';
 
-export const metadata: Metadata = noIndexMetadata('Tu apartado');
+export const metadata: Metadata = noIndexMetadata('Carrito');
 
 export default async function CartLayout({ children }: { children: React.ReactNode }) {
   return (

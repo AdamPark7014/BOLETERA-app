@@ -2834,10 +2834,14 @@ button.inmCtl[aria-expanded='true']::after {
     // El evento mide lo mismo que «volver», «Plano / 3D» y la zona.
     .inmEv {
       height: 44px;
-      padding: 1px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 0 16px;
 
+      h1,
       p {
-        line-height: 1.25;
+        line-height: 17px;
       }
     }
 

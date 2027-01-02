@@ -234,7 +234,7 @@
 // La cartelera empieza a la altura de las demás páginas; «A la venta» no deja media pantalla vacía tras un aviso.
 @media (min-width: 721px) {
   .wrap > .section:first-child:has(.pageTitle) {
-    padding-top: 40px;
+    padding-top: 38px;
   }
 
   .section.trasVacio {

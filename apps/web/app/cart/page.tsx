@@ -279,7 +279,7 @@ export default function CartPage() {
       >
         {/* Sin boletos no hay pasos que contar. */}
         <CabeceraCompra
-          titulo="Tu apartado"
+          titulo="Carrito"
           paso={active.length ? 1 : undefined}
           volver={
             active.length === 1 && active[0]!.slug

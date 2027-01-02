@@ -144,8 +144,9 @@
 }
 .pgG {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
-  gap: clamp(28px, 4vw, 64px);
+  // Las columnas del pago de boletos.
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: 28px;
   align-items: start;
   padding: 8px 0 120px;
 }

@@ -62,7 +62,7 @@
     justify-content: center;
     justify-items: start;
     gap: 4px 24px;
-    padding-block: 16px;
+    padding-block: 24px;
     text-align: left;
 
     > :first-child {
@@ -73,6 +73,12 @@
 
     > :not(:first-child) {
       grid-column: 2;
+    }
+
+    // Equilibrado, el renglón dejaba hueco a la derecha y el bloque se veía cargado a la izquierda.
+    .body {
+      max-width: 40ch;
+      text-wrap: pretty;
     }
 
     .action {

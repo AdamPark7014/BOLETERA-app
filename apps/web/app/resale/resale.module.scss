@@ -362,7 +362,7 @@
   font: 500 16px/1.5 var(--bt-f-u);
   color: var(--bt-t1);
   // Sin una palabra sola en el último renglón.
-  text-wrap: balance;
+  text-wrap: pretty;
 }
 .cfL.v {
   grid-template-columns: 1fr;
