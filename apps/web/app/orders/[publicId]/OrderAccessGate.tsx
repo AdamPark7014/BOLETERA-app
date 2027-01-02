@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { TicketState } from '@boletera/ui';
 import { ConfirmEmailNotice } from '@/app/cuenta/ConfirmEmailNotice';
 import { getStoredUser } from '@/lib/auth';
+import { CabeceraCompra } from '@/components/CabeceraCompra';
 import { SiteHeader } from '@/components/SiteHeader';
-import { Icono } from '@/components/tienda/Icono';
+import { IconoModulo } from '@/components/tienda/IconoModulo';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
 import t from '@/components/tienda/tienda.module.scss';
 import { tonoDe } from '@/lib/tienda/arte';
@@ -43,50 +45,64 @@ export function OrderAccessGate({
       <SiteHeader />
       <TiendaRaiz tono={tonoDe(null)}>
         <main id="contenido" tabIndex={-1} className={c.pagina}>
-          <div className={`${t.envoltura} ${c.vacio}`}>
-            <i className={c.ib}>
-              <Icono nombre={notFound ? 'info' : failed ? 'alerta' : 'candadoLinea'} tam={28} />
-            </i>
-            <h1>
-              {notFound
-                ? 'No encontramos esa compra'
-                : failed
-                  ? 'No pudimos cargar tu compra'
-                  : verify
-                    ? 'Falta confirmar tu correo'
-                    : ajena
-                      ? 'Esta compra es de otra cuenta'
-                      : 'Inicia sesión para ver tus boletos'}
-            </h1>
-            <p>
-              {notFound
-                ? 'Revisa el enlace de tu correo de confirmación.'
-                : failed
-                  ? (message ?? 'Intenta de nuevo en unos segundos.')
-                  : verify
-                    ? 'Confírmalo para ver esta compra, o abre el enlace de tu correo de compra.'
-                    : ajena
-                      ? `Entraste con ${email}. Usa el correo con el que compraste o abre el enlace de tu correo.`
-                      : 'Usa el correo con el que compraste o abre el enlace de tu correo.'}
-            </p>
+          <div className={`${t.envoltura} ${c.cab}`}>
+            <CabeceraCompra
+              volver={{ href: '/cuenta', etiqueta: 'Ir a Mis boletos' }}
+              titulo="Tu compra"
+            />
+          </div>
+          <div className={`${t.envoltura} ${c.sinAcceso}`}>
+            <TicketState
+              kind={failed ? 'error' : 'empty'}
+              icon={
+                <IconoModulo
+                  id={notFound ? 'compras' : failed ? 'soporte' : 'seguridad'}
+                  tam={96}
+                />
+              }
+              title={
+                notFound
+                  ? 'No encontramos esa compra'
+                  : failed
+                    ? 'No pudimos cargar tu compra'
+                    : verify
+                      ? 'Falta confirmar tu correo'
+                      : ajena
+                        ? 'Esta compra es de otra cuenta'
+                        : 'Inicia sesión para ver tus boletos'
+              }
+              body={
+                notFound
+                  ? 'Revisa el enlace de tu correo de confirmación.'
+                  : failed
+                    ? (message ?? 'Intenta de nuevo en unos segundos.')
+                    : verify
+                      ? 'Confírmalo para ver esta compra, o abre el enlace de tu correo de compra.'
+                      : ajena
+                        ? `Entraste con ${email}. Usa el correo con el que compraste o abre el enlace de tu correo.`
+                        : 'Usa el correo con el que compraste o abre el enlace de tu correo.'
+              }
+              action={
+                <div className={c.sinAccesoAcc}>
+                  {verify ? null : notFound || failed || ajena ? (
+                    <Link href="/cuenta" className="bt-action">
+                      Ir a Mis boletos
+                    </Link>
+                  ) : (
+                    <Link
+                      href={`/login?next=${encodeURIComponent(`/orders/${publicId}`)}`}
+                      className={`${t.btn} ${t.tinta}`}
+                    >
+                      Entrar
+                    </Link>
+                  )}
+                  <Link href="/ayuda" className="bt-action">
+                    Ayuda
+                  </Link>
+                </div>
+              }
+            />
             {verify ? <ConfirmEmailNotice email={email} onVerified={() => onVerified?.()} /> : null}
-            <div className={c.vacioAcc}>
-              {verify ? null : notFound || failed || ajena ? (
-                <Link href="/cuenta" className={`${t.btn} ${t.lg} ${t.tinta}`}>
-                  Ir a Mis boletos
-                </Link>
-              ) : (
-                <Link
-                  href={`/login?next=${encodeURIComponent(`/orders/${publicId}`)}`}
-                  className={`${t.btn} ${t.lg} ${t.tinta}`}
-                >
-                  Entrar
-                </Link>
-              )}
-              <Link href="/ayuda" className={`${t.btn} ${t.lg} ${t.linea}`}>
-                Ayuda
-              </Link>
-            </div>
           </div>
         </main>
       </TiendaRaiz>

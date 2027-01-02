@@ -277,21 +277,6 @@
 }
 
 // ------------------------------------------------------------------ acciones y desglose
-.ib {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 16px;
-  background: var(--tv-ink);
-  color: var(--tv-champ);
-}
-
-:global(html[data-bt-tema='oscuro']) .ib {
-  border: 1px solid var(--tv-line2);
-}
-
 button.filaAcc {
   width: 100%;
   border: 0;
@@ -559,32 +544,17 @@ button.filaAcc {
 }
 
 // ------------------------------------------------------------------ pantalla sin acceso
-.vacio {
-  display: grid;
-  justify-items: start;
-  gap: 16px;
-  max-width: 640px;
-  margin: 0 auto;
-  padding: clamp(36px, 7vw, 72px) 0;
-
-  h1 {
-    font: 800 var(--bt-h1) / 1 var(--tv-f-d);
-    font-stretch: 112%;
-    letter-spacing: -0.05em;
-  }
-
-  p {
-    color: var(--tv-t2);
-    font-size: 18px;
-    line-height: 1.5;
-  }
+// Compra ajena, sin sesión o que no existe: el mismo estado vacío que el resto de la tienda.
+.sinAcceso {
+  // Un correo largo se parte en vez de salirse.
+  overflow-wrap: anywhere;
 }
 
-.vacioAcc {
+.sinAccesoAcc {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 8px;
+  justify-content: center;
+  gap: 12px;
 }
 
 .heroCorreo {
@@ -695,5 +665,17 @@ button.filaAcc {
     .cols {
       margin-top: 28px;
     }
+  }
+}
+
+@media (max-width: 720px) {
+  .pagina[data-por-pagar] .cab {
+    padding-bottom: 0;
+  }
+}
+
+@media (max-width: 1100px) and (max-height: 480px) {
+  .pagina[data-por-pagar] .cols {
+    margin-top: 20px;
   }
 }
