@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 02-01-2027 · Ronda 30 (10 automático) y revisión a ojo 16
+
+- Ronda 30 (`2027-01-02_1007`, sobre `49958753`): 10 automático, 0 tachones, 1 a ojo, 3 exceptuados por Adam.
+- Revisión a ojo 16: teléfono 8.5, computadora 9.5, sin graves.
+- Corregido en `3aea24a2`: «Puntos de venta» vacío centrado acostado (texto más corto); títulos de la ficha de recinto a 24 px en teléfono; selector de ciudad de Buscar centrado en su caja; los dos carteles anchos de la portada en teléfono con la misma proporción; boleto acostado con 20 px parejos; «Te quedan» y el aviso de demostración a 29 px como las tarjetas de CLABE; «Confirma tu correo» y «Transferir» con el mismo margen de 28; iconos de políticas a plomo con el título; «36 libres de 36» en un renglón a 820.
+- Verificado: 9 estilos con formato y compilación (Buscar solo se cambió en Git: el archivo del disco es ajeno). Falta verlo en pantalla.
+- Referencias: ninguna aplica (ajustes de margen). Paridad: Web hecho · API no aplica · Android e iOS no aplica (estilos de la tienda web).
+- Pendiente: ronda 31 y revisión 17; con 10 a ojo, publicar. En vivo sigue `79997cc4`.
+
 ## 2027-01-02 09:36 México · Ronda 29 y revisión a ojo 15 (claude-code)
 
 - Ronda 29 (`C:\dev\datos\capataz\black-ticket-main\2027-01-02_0855`) sobre `fb611d1f`: **10 automático**, 0 tachones.
