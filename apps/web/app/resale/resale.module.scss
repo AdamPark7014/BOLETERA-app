@@ -389,7 +389,8 @@
   padding: 28px;
   border-radius: 28px;
   background: var(--bt-card);
-  box-shadow: 0 0 0 1px var(--bt-line);
+  // Filo por dentro: por fuera la tarjeta sobresalía 1 px de la columna.
+  box-shadow: inset 0 0 0 1px var(--bt-line);
 }
 .cfL b {
   width: 44px;

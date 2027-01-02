@@ -109,8 +109,8 @@ export default async function TerminosPage() {
         <h3>Cancelación del evento</h3>
         <p>
           Si el promotor cancela el evento, se reembolsa el{' '}
-          <strong>100 % del precio del boleto</strong>. El reembolso se realiza por el mismo medio
-          de pago con el que compraste, sin que tengas que solicitarlo, dentro de los{' '}
+          <strong>100&nbsp;% del precio del boleto</strong>. El reembolso se realiza por el mismo
+          medio de pago con el que compraste, sin que tengas que solicitarlo, dentro de los{' '}
           {legal('diasReembolsoCancelacion')} días hábiles siguientes al aviso de cancelación. El
           plazo real de abono depende de tu banco.
         </p>

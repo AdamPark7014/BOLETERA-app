@@ -1725,17 +1725,13 @@
   padding-bottom: 0.06em;
 }
 
-// La fecha de todos los carteles cae a la misma altura: el título ocupa siempre dos renglones, y uno de 29 a 36 letras
-// baja de tamaño para caber en ellos en vez de empujar la fecha.
+// La fecha de todos los carteles cae a la misma altura: el título ocupa siempre dos renglones. Si alguno trae de 29 a 36
+// letras, la lista entera baja de tamaño (buscar.module.scss), no solo ese cartel.
 .poster:not([data-legado]) .pBd h3 {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   min-height: calc(1.96 * var(--fs-h3) + 0.06em);
-}
-
-.pBd h3[data-medio] {
-  font-size: clamp(20px, 0.72 * var(--fs-h3), 24px);
 }
 
 // Un título largo (más de 36 letras) baja de tamaño y se lee completo: nada con puntos suspensivos.
