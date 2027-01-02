@@ -19,7 +19,7 @@ const RENDERS: Record<string, Render> = {
     ancha: '/tienda/recintos/auditorio-metropolitano/ancha.webp',
     tel: '/tienda/recintos/auditorio-metropolitano/tel.webp',
     anchaSet:
-      '/tienda/recintos/auditorio-metropolitano/ancha.webp 1920w, /tienda/recintos/auditorio-metropolitano/ancha-3840.webp 3840w',
+      '/tienda/recintos/auditorio-metropolitano/ancha.webp 1920w, /tienda/recintos/auditorio-metropolitano/ancha-2560.webp 2560w, /tienda/recintos/auditorio-metropolitano/ancha-3840.webp 3840w',
     telSet:
       '/tienda/recintos/auditorio-metropolitano/tel.webp 780w, /tienda/recintos/auditorio-metropolitano/tel-1560.webp 1560w',
     asiento: '/tienda/recintos/auditorio-metropolitano/asiento.webp',
