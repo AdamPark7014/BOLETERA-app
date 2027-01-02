@@ -299,9 +299,9 @@ export default function CartPage() {
               icon={<IconoModulo id="boletos" tam={96} />}
               minHeight={240}
               action={
-                <TicketButton type="button" onClick={() => router.push('/')}>
+                <Link href="/" className="bt-action">
                   Ver la cartelera
-                </TicketButton>
+                </Link>
               }
             />
             <ProximosEventos eventos={enVenta} />

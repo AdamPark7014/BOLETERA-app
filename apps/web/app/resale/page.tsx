@@ -151,9 +151,9 @@ export default async function ResalePage() {
                 }
               />
               <section className={styles.cf} aria-labelledby="cf">
-                <h3 id="cf" className={styles.sh}>
+                <h2 id="cf" className={styles.sh}>
                   Cómo funciona
-                </h3>
+                </h2>
                 <ol className={styles.cfL}>
                   <li>
                     <b>1</b>

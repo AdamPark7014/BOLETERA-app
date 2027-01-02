@@ -1128,7 +1128,7 @@ export default function CuentaPage() {
               title="Aún no tienes boletos próximos"
               body="Cuando compres, tus boletos aparecen aquí, listos para la puerta."
               action={
-                <Link href="/" className={v.btnInk}>
+                <Link href="/" className="bt-action">
                   Ver la cartelera
                 </Link>
               }
@@ -1473,7 +1473,7 @@ export default function CuentaPage() {
                     title="Aún no tienes compras anteriores"
                     body="Aquí verás tus compras pasadas, canceladas o vencidas."
                     action={
-                      <Link href="/" className={v.btnInk}>
+                      <Link href="/" className="bt-action">
                         Ver la cartelera
                       </Link>
                     }

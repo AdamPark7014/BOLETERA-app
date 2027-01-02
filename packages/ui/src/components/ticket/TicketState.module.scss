@@ -44,6 +44,8 @@
   /* Cada producto fija su cuerpo (panel 14, tienda 16, taquilla 18). */
   font-size: var(--ticket-state-body, 14px);
   line-height: 1.5;
+  /* Sin una palabra sola en el último renglón. */
+  text-wrap: balance;
   color: var(--text-secondary, #a8a29a);
 }
 
