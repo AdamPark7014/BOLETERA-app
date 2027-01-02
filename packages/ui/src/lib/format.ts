@@ -171,8 +171,13 @@ function capitalize(text: string): string {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
+// Solo formas cortas. Según la versión de ICU, es-MX escribe «12 dic» o «12 de dic»: aquí siempre «12 dic».
 function clean(text: string): string {
-  return text.replace(/\./g, '').replace(/,/g, '').replace(/\s+/g, ' ').trim();
+  return text
+    .replace(/[.,]/g, '')
+    .replace(/\s+de\s+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /** "Sáb 12 dic" */

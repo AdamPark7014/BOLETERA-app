@@ -87,7 +87,7 @@ export function describeRemaining(totalSeconds: number): string {
   return `${seconds} segundo${seconds === 1 ? '' : 's'}`;
 }
 
-/** Fecha límite, como las demás fechas: «Sáb 16 de ago · 18:45». */
+/** Fecha límite, como las demás fechas: «Sáb 16 ago · 18:45». */
 export function formatDeadline(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const date = new Date(iso);

@@ -1202,7 +1202,7 @@ export function EventFicha(p: EventFichaProps) {
             inert={!barraVisible || undefined}
           >
             <div className={f.barraIn}>
-              <span className={f.barraIm}>
+              <span className={f.barraIm} data-sin-foto={tieneArte ? undefined : ''}>
                 {/* Solo se monta cuando la barra se ve: una imagen perezosa oculta confundía al detector de LCP. */}
                 {barraVisible ? (
                   <ArteEvento

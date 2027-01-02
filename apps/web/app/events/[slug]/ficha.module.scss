@@ -1101,6 +1101,11 @@
   border-radius: 16px;
   overflow: hidden;
   background: #1c1c22;
+
+  // Sin foto del evento no hay miniatura: se veía un cuadro gris vacío.
+  &[data-sin-foto] {
+    display: none;
+  }
 }
 
 .barraImg {

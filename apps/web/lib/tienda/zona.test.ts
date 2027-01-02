@@ -58,14 +58,14 @@ test('el día también cambia con la zona del evento', () => {
   assert.equal(dayKey(MEDIANOCHE, 'America/Cancun'), '2027-01-02');
   assert.match(fechaConAnio(MEDIANOCHE), /viernes 1 de enero de 2027/i);
   assert.match(fechaConAnio(MEDIANOCHE, 'America/Cancun'), /sábado 2 de enero de 2027/i);
-  assert.equal(formatEventDate(MEDIANOCHE, 'America/Cancun'), 'Sáb 2 de ene');
-  assert.equal(formatEventDate(MEDIANOCHE), 'Vie 1 de ene');
+  assert.equal(formatEventDate(MEDIANOCHE, 'America/Cancun'), 'Sáb 2 ene');
+  assert.equal(formatEventDate(MEDIANOCHE), 'Vie 1 ene');
 });
 
 test('los formatos de evento de @boletera/ui llevan la hora del recinto', () => {
-  assert.equal(formatEventDateTime(INSTANTE), 'Vie 1 de ene · 20:00');
-  assert.equal(formatEventDateTime(INSTANTE, 'America/Cancun'), 'Vie 1 de ene · 21:00');
-  assert.equal(formatEventDateTime(INSTANTE, 'America/Tijuana'), 'Vie 1 de ene · 18:00');
+  assert.equal(formatEventDateTime(INSTANTE), 'Vie 1 ene · 20:00');
+  assert.equal(formatEventDateTime(INSTANTE, 'America/Cancun'), 'Vie 1 ene · 21:00');
+  assert.equal(formatEventDateTime(INSTANTE, 'America/Tijuana'), 'Vie 1 ene · 18:00');
   assert.equal(formatEventLong(MEDIANOCHE, 'America/Cancun'), 'Sábado, 2 de enero, 00:30');
   assert.equal(formatEventLong(MEDIANOCHE), 'Viernes, 1 de enero, 23:30');
 });

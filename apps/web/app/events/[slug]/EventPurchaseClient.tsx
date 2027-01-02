@@ -1815,6 +1815,7 @@ export function EventPurchaseClient({
           .format(new Date(startsAt))
           .replace(/\./g, '')
           .replace(/,/g, '')
+          .replace(/ de /g, ' ')
           .replace(/^./, (c) => c.toUpperCase()),
         horaCorta(startsAt, timezone),
       ])
