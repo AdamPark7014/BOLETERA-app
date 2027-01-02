@@ -348,6 +348,17 @@
 
 - **Precios (25-12, 04:40 México, claude-code):** cambio de precio de zona probado hasta el cobro y «desde/hasta» corregido, en main sin publicar. Precio por forma de pago: diseño enseñado, espera el sí de Adam. Detalle en `BITACORA.md`.
 
+## 2027-01-02 · Tienda: ronda 27 y revisión a ojo 13 (hora de México)
+
+- Ronda 27 (`2027-01-02_0617`, commit `034a1a9e`): **10 automático**. Revisión 13: 8.5 en teléfono y 8.5 en tableta y computadora, sin fallas graves.
+- Corregido en el commit anterior a esta entrada: todos los títulos de página con el mismo ancho y aire de letra (112 %, -0.03em, 800); Buscar sin resplandor y a la altura de las demás páginas; estados vacíos con el dibujo a un lado con el teléfono acostado (`TicketState`, también lo usan panel y caja); plazos de pago en abonos y membresías (los mismos 12 h y 24 h del pago de boletos); un plan sin beneficios ya no muestra la sección vacía; nombre del evento con la misma letra en carrito, pago, orden y reventa; foto de reventa fundida con su tarjeta; «Cerrar sesión» igual que «Cambiar contraseña»; datos del evento en el paso SPEI de tableta y teléfono.
+- API: el estado de una compra de reventa ahora trae fecha, zona y recinto del evento (`event`), y la página de pago los muestra. Es un campo nuevo; no quita nada.
+- Pruebas: 323 de la web y 17 de reventa pasan; tipos de web y API sin errores. Panel y caja no se vieron en pantalla.
+- Nada publicado: en vivo sigue `79997cc4`.
+- Paridad: Web hecho · API hecho · Android e iOS no aplica (la app de compradores va en su propio hilo; el campo nuevo no le estorba).
+- Referencias: ninguna aplica (ajustes de medidas).
+- Pendiente: ronda 28 y revisión 14; con 10 a ojo, publicar.
+
 ## 2027-01-02 · Tienda: rondas 25 y 26, revisiones a ojo 11 y 12 (hora de México)
 
 - Ronda 25: 6.9 por un solo aviso («la compra no avanza» a 1366). Repetido cinco veces sobre la misma copia, las cinco llegaron al pago: fue la PC lenta. Ronda 26 (`2027-01-02_0456`, commit `34ad87ab`): **10 automático**, 0 tachones.
