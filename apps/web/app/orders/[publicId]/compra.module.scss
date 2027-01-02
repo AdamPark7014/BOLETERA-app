@@ -675,3 +675,25 @@ button.filaAcc {
     display: none;
   }
 }
+
+// Nombre del evento: con la letra ancha, como en el pago y en el boleto.
+.tarjeta .nombreEvento {
+  font: 800 24px / 1.1 var(--tv-f-d);
+  font-stretch: 108%;
+  letter-spacing: -0.035em;
+}
+
+// «Falta un paso»: la cabecera y el contenido arrancan a la misma altura que en la pantalla de pago.
+@media (min-width: 721px) and (min-height: 501px) {
+  .pagina[data-por-pagar] {
+    padding-top: 40px;
+
+    .cab {
+      padding-bottom: 0;
+    }
+
+    .cols {
+      margin-top: 32px;
+    }
+  }
+}

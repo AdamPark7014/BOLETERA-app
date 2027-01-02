@@ -428,7 +428,12 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
   const filaReenviar = fila('transferencias');
 
   return envoltura(
-    <main id="contenido" tabIndex={-1} className={c.pagina}>
+    <main
+      id="contenido"
+      tabIndex={-1}
+      className={c.pagina}
+      data-por-pagar={showDeferred ? '' : undefined}
+    >
       <div className={`${t.envoltura} ${c.cab}`}>
         <CabeceraCompra
           volver={volver}
@@ -436,7 +441,7 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
           sub={
             <>
               Orden <code>{order.publicId}</code>
-              {ownEmail(order.buyerEmail) ? (
+              {ownEmail(order.buyerEmail) && !showDeferred ? (
                 <span className={c.cabCorreo}>{order.buyerEmail}</span>
               ) : null}
             </>
@@ -626,7 +631,9 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
         <aside className={c.der} aria-label="Detalle de la orden">
           {showDeferred && order.event ? (
             <section className={c.tarjeta} aria-labelledby="compra-titulo">
-              <h2 id="compra-titulo">{order.event.title}</h2>
+              <h2 id="compra-titulo" className={c.nombreEvento}>
+                {order.event.title}
+              </h2>
               <ul className={c.compraDatos}>
                 {when ? (
                   <li>

@@ -1123,13 +1123,16 @@ export default function CuentaPage() {
           )}
 
           {state === 'ready' && upcomingGroups.length === 0 && receivedCount === 0 && (
-            <div className={v.vacio}>
-              <h3>Aún no tienes boletos próximos</h3>
-              <p>Cuando compres, tus boletos aparecen aquí, listos para la puerta.</p>
-              <Link href="/" className={v.btnInk}>
-                Ver la cartelera
-              </Link>
-            </div>
+            <TicketState
+              icon={<IconoModulo id="boletos" tam={96} />}
+              title="Aún no tienes boletos próximos"
+              body="Cuando compres, tus boletos aparecen aquí, listos para la puerta."
+              action={
+                <Link href="/" className={v.btnInk}>
+                  Ver la cartelera
+                </Link>
+              }
+            />
           )}
 
           <ul className={v.carteraLista}>
@@ -1466,7 +1469,7 @@ export default function CuentaPage() {
                 {state === 'ready' && tab === 'pasados' && past.length === 0 ? (
                   <TicketState
                     kind="empty"
-                    icon={<IconoModulo id="compras" tam={80} />}
+                    icon={<IconoModulo id="compras" tam={96} />}
                     title="Aún no tienes compras anteriores"
                     body="Aquí verás tus compras pasadas, canceladas o vencidas."
                     action={

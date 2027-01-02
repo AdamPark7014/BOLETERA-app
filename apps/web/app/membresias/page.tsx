@@ -1,8 +1,10 @@
 import Link from 'next/link';
+import { TicketState } from '@boletera/ui';
 import { comun as c } from '@/components/inicio/Campo';
 import { Icono } from '@/components/inicio/Icono';
 import { Marco } from '@/components/inicio/Marco';
 import { TarjetaMembresia } from '@/components/inicio/TarjetaMembresia';
+import { IconoModulo } from '@/components/tienda/IconoModulo';
 import { API_BASE as API, getTenantHostHeaders } from '@/lib/api';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import styles from './membresias.module.scss';
@@ -82,10 +84,24 @@ export default async function MembresiasPage() {
             </div>
           ) : sinPlanes ? (
             <section className={styles.emp} aria-labelledby="sin-planes">
-              <div className={styles.empH}>
-                <h2 id="sin-planes">Por ahora no hay planes a la venta</h2>
-                <p>Cuando se abra uno lo verás aquí. Esto es lo que trae la membresía.</p>
-              </div>
+              <TicketState
+                icon={<IconoModulo id="tarjeta" tam={96} />}
+                title="Por ahora no hay planes a la venta"
+                body="Cuando se abra uno lo verás aquí."
+                action={
+                  <div className={styles.empA}>
+                    <Link href="/" className={`${c.btn} ${c.line}`}>
+                      Ver la cartelera
+                    </Link>
+                    <Link href="/abonos" className={`${c.btn} ${c.line}`}>
+                      Ver abonos de temporada
+                    </Link>
+                  </div>
+                }
+              />
+              <h2 id="sin-planes" className={styles.sh}>
+                Lo que trae la membresía
+              </h2>
               <ul className={`${styles.bfs} ${styles.empP}`}>
                 {SIN_PLANES.map((p) => (
                   <li key={p.titulo}>
@@ -99,14 +115,6 @@ export default async function MembresiasPage() {
                   </li>
                 ))}
               </ul>
-              <div className={styles.empA}>
-                <Link href="/" className={`${c.btn} ${c.btnInk} ${c.lg}`}>
-                  Ver la cartelera
-                </Link>
-                <Link href="/abonos" className={`${c.btn} ${c.line} ${c.lg}`}>
-                  Ver abonos de temporada
-                </Link>
-              </div>
             </section>
           ) : (
             <PlanesClient plans={state.plans} />

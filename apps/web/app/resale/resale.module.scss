@@ -339,42 +339,8 @@
 .rlB > .buy {
   padding: 0;
 }
-.vac {
-  margin-top: 56px;
-  display: grid;
-  justify-items: center;
-  gap: 16px;
-  padding: 68px 24px;
-  text-align: center;
-  border-radius: 36px;
-  border: 1.5px dashed var(--bt-line2);
-}
-.vacI .ib {
-  width: 88px;
-  height: 88px;
-  border-radius: 28px;
-  background: var(--bt-ink);
-  border-color: var(--bt-ink);
-  color: var(--bt-champ);
-}
-// En Noche la tinta es casi el fondo y el cuadro del icono desaparecía: se levanta con un fondo claro tenue y su filo.
-:global(html[data-bt-tema='oscuro']) .vacI .ib {
-  background: rgb(255 255 255 / 10%);
-  border-color: var(--bt-line2);
-}
-.vac h2 {
-  font: 600 clamp(24px, 3.4vw, 28px) / 1.2 var(--bt-f-u);
-  letter-spacing: -0.01em;
-}
-.vac p {
-  color: var(--bt-t2);
-  font-size: 16px;
-}
-.vac > a {
-  margin-top: 12px;
-}
 .cf {
-  margin-top: 56px;
+  margin-top: 24px;
   padding-bottom: 120px;
 }
 .cfL {
@@ -470,11 +436,6 @@
   .rvS {
     margin-top: 44px;
     padding-bottom: 40px;
-  }
-  .vac {
-    margin-top: 44px;
-    padding: 44px 20px;
-    border-radius: 30px;
   }
   .cf {
     padding-bottom: 32px;

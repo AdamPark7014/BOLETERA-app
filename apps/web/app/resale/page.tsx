@@ -1,4 +1,4 @@
-import { formatEventDateTime, formatPrice } from '@boletera/ui';
+import { TicketState, formatEventDateTime, formatPrice } from '@boletera/ui';
 import { zonaDelEvento } from '@/lib/tienda/zona';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
 import type { CSSProperties } from 'react';
@@ -9,6 +9,7 @@ import { comun as c } from '@/components/inicio/Campo';
 import { Crumbs } from '@/components/Crumbs';
 import { Icono } from '@/components/inicio/Icono';
 import { Marco } from '@/components/inicio/Marco';
+import { IconoModulo } from '@/components/tienda/IconoModulo';
 import { cargarCartelesPorSlug } from '@/lib/inicio/marco';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import styles from './resale.module.scss';
@@ -127,32 +128,28 @@ export default async function ResalePage() {
           </section>
 
           {failed ? (
-            <section className={styles.vac} aria-labelledby="v1">
-              <div className={styles.vacI}>
-                <i className={styles.ib}>
-                  <Icono nombre="warning-circle-fill" tam={30} />
-                </i>
-              </div>
-              <h2 id="v1">No pudimos cargar los listados</h2>
-              <p>Intenta de nuevo en unos minutos.</p>
-              <Link href="/" className={`${c.btn} ${c.line}`}>
-                Ver la cartelera
-              </Link>
-            </section>
-          ) : !listings.length ? (
-            <>
-              <section className={styles.vac} aria-labelledby="v1">
-                <div className={styles.vacI}>
-                  <i className={styles.ib}>
-                    <Icono nombre="tag" tam={30} />
-                  </i>
-                </div>
-                <h2 id="v1">Todavía no hay boletos en reventa</h2>
-                <p>Cuando alguien publique uno lo verás aquí con su precio y asiento.</p>
+            <TicketState
+              kind="error"
+              title="No pudimos cargar los listados"
+              body="Intenta de nuevo en unos minutos."
+              action={
                 <Link href="/" className={`${c.btn} ${c.line}`}>
                   Ver la cartelera
                 </Link>
-              </section>
+              }
+            />
+          ) : !listings.length ? (
+            <>
+              <TicketState
+                icon={<IconoModulo id="reventa" tam={96} />}
+                title="Todavía no hay boletos en reventa"
+                body="Cuando alguien publique uno lo verás aquí con su precio y asiento."
+                action={
+                  <Link href="/" className={`${c.btn} ${c.line}`}>
+                    Ver la cartelera
+                  </Link>
+                }
+              />
               <section className={styles.cf} aria-labelledby="cf">
                 <h3 id="cf" className={styles.sh}>
                   Cómo funciona

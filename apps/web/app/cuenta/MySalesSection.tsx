@@ -83,7 +83,7 @@ export function MySalesSection() {
         <h2 id="sales-title">En reventa</h2>
         <TicketState
           kind="empty"
-          icon={<IconoModulo id="reventa" tam={80} />}
+          icon={<IconoModulo id="reventa" tam={96} />}
           title="Aún no vendes boletos"
           body="Si no puedes ir a un evento, ponlo en reventa oficial: el comprador recibe un QR nuevo y tú cobras lo que pediste."
           action={

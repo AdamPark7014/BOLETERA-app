@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { formatEventDateTime, formatPrice } from '@boletera/ui';
+import { TicketState, formatEventDateTime, formatPrice } from '@boletera/ui';
 import { networkError } from '@/lib/api-errors';
 import { leerMensaje } from '@/lib/api-message';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
@@ -189,10 +189,24 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
 
       {sinAbonos ? (
         <section className={styles.emp} aria-labelledby="sin-abonos">
-          <div className={styles.empH}>
-            <h2 id="sin-abonos">Por ahora no hay abonos a la venta</h2>
-            <p>Cuando se abra una temporada la verás aquí. Esto es lo que trae un abono.</p>
-          </div>
+          <TicketState
+            icon={<IconoModulo id="calendario" tam={96} />}
+            title="Por ahora no hay abonos a la venta"
+            body="Cuando se abra una temporada la verás aquí."
+            action={
+              <div className={styles.empA}>
+                <Link href="/" className={`${c.btn} ${c.line}`}>
+                  Ver la cartelera
+                </Link>
+                <Link href="/membresias" className={`${c.btn} ${c.line}`}>
+                  Ver membresías
+                </Link>
+              </div>
+            }
+          />
+          <h2 id="sin-abonos" className={styles.sh}>
+            Lo que trae un abono
+          </h2>
           <ul className={`${styles.bfs} ${styles.empP}`}>
             {[
               ['tag', 'Un solo pago', 'Toda la temporada en una compra.'],
@@ -210,14 +224,6 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
               </li>
             ))}
           </ul>
-          <div className={styles.empA}>
-            <Link href="/" className={`${c.btn} ${c.btnInk} ${c.lg}`}>
-              Ver la cartelera
-            </Link>
-            <Link href="/membresias" className={`${c.btn} ${c.line} ${c.lg}`}>
-              Ver membresías
-            </Link>
-          </div>
         </section>
       ) : (
         <div className={styles.plG}>
