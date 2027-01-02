@@ -371,6 +371,11 @@
 .fechasHero {
   width: 100%;
   margin-top: 28px;
+
+  // Con una sola fecha no hay nada que elegir, y el margen dejaba un hueco en la tarjeta.
+  &:empty {
+    display: none;
+  }
 }
 
 // ------------------------------------------------------------------ dock

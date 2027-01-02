@@ -628,7 +628,7 @@
 // Ficha del recinto: más aire arriba del título que abajo, para que se lea junto a lo suyo.
 @media (min-width: 721px) {
   .fichaRecinto .sectionTitle.sectionTitle {
-    margin: 32px 0 0;
+    margin: 32px 0 5px;
   }
 
   .fichaRecinto ~ .sectionTitle.sectionTitle,

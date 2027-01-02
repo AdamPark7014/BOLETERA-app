@@ -387,6 +387,18 @@
 }
 
 // ------------------------------------------------------------------ escenario (héroe)
+// El velo se apaga poco a poco: con una sola parada al final se veía una banda vertical sobre la foto.
+$velo-izquierdo: linear-gradient(
+  90deg,
+  #040405 0%,
+  rgba(4, 4, 5, 0.7) 18%,
+  rgba(4, 4, 5, 0.44) 26%,
+  rgba(4, 4, 5, 0.22) 34%,
+  rgba(4, 4, 5, 0.08) 42%,
+  rgba(4, 4, 5, 0.02) 50%,
+  rgba(4, 4, 5, 0) 58%
+);
+
 .esc {
   position: relative;
   background: var(--t-stage);
@@ -422,7 +434,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, #040405 0%, rgba(4, 4, 5, 0.7) 18%, rgba(4, 4, 5, 0) 42%);
+    background: $velo-izquierdo;
   }
 }
 
@@ -435,7 +447,7 @@
     &::after {
       background:
         linear-gradient(270deg, #040405 0%, rgba(4, 4, 5, 0.7) 10%, rgba(4, 4, 5, 0) 28%),
-        linear-gradient(90deg, #040405 0%, rgba(4, 4, 5, 0.7) 18%, rgba(4, 4, 5, 0) 42%);
+        $velo-izquierdo;
     }
   }
 }
@@ -1069,7 +1081,7 @@
     // «Ayuda» mide menos que su área táctil: centrada quedaba 2 px adentro del margen.
     &:first-child {
       justify-content: flex-start;
-      margin-right: -3px;
+      margin-right: -4px;
     }
 
     &:hover {
