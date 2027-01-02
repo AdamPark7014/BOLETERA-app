@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 2027-01-02 09:36 México · Ronda 29 y revisión a ojo 15 (claude-code)
+
+- Ronda 29 (`C:\dev\datos\capataz\black-ticket-main\2027-01-02_0855`) sobre `fb611d1f`: **10 automático**, 0 tachones.
+- Revisión a ojo 15: teléfono 9, computadora 9.5; sin graves. Corregido en `53abb5e9`: las tarjetas de la ficha (zonas, recinto,
+  acerca, políticas) llevan un solo margen interior (`--aire`: 40 / 28 / 20 px); carrito, «Falta un paso» y membresía a 28 px
+  como el pago (20 en teléfono); Vender con la separación de los pagos; mensaje de los estados vacíos acostados en un renglón.
+- Estilos compilan; sin cambios de código. Paridad: Web hecho; API, Android e iOS no aplica. Referencias: ninguna aplica (medidas).
+- Pendiente: ronda 30 y revisión 16; con 10 a ojo, publicar. En vivo sigue `79997cc4`.
+
 ## 2027-01-02 08:26 México · Ronda 28 y revisión a ojo 14 (claude-code)
 
 - Ronda 28 (`C:\dev\datos\capataz\black-ticket-main\2027-01-02_0743`) sobre `6ff77ff9`: **10 automático**, 0 tachones.
