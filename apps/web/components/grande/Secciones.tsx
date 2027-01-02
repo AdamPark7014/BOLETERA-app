@@ -513,7 +513,7 @@ export function App({ eventos }: { eventos: Destacada[] }) {
               <Foto foto={e.foto} titulo={e.tituloCompleto} sizes="260px" ancho={520} />
               <h4>{e.tituloCompleto}</h4>
               <p>
-                {e.fecha.diaSem} {e.fecha.dia} {e.fecha.mes} · {e.fecha.hora}&nbsp;h
+                {e.fecha.diaSem} {e.fecha.dia} {e.fecha.mes} · {e.fecha.hora}
                 <br />
                 {e.lugar}
               </p>

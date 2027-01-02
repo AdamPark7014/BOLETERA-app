@@ -1361,6 +1361,12 @@
   display: grid;
   justify-items: start;
 
+  // Igual que «Cambiar contraseña», que va justo encima.
+  button {
+    min-height: 52px;
+    background: transparent;
+  }
+
   @media (max-width: 720px) {
     justify-items: stretch;
   }

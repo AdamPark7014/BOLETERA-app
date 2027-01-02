@@ -11,12 +11,12 @@
   text-align: center;
   // La luz se apaga antes de la orilla: cortaba en línea recta contra el fondo de la página.
   background:
-    linear-gradient(0deg, #09090b 0%, rgb(9 9 11 / 0%) 34%),
+    linear-gradient(0deg, #08080a 0%, rgb(8 8 10 / 0%) 34%),
     radial-gradient(
       70% 80% at 50% 38%,
       hsl(var(--ev-h) calc(62% * var(--k)) 20%),
       hsl(var(--ev-h) calc(56% * var(--k)) 9%) 60%,
-      #09090b
+      #08080a
     );
 }
 .esSvg {

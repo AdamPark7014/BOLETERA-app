@@ -516,11 +516,7 @@ export function EventFicha(p: EventFichaProps) {
             }
             startsAt={startsAt}
             zona={zona}
-            hora={unirConPunto([
-              `${horaCorta(startsAt, zona)}\u00a0h`,
-              nota,
-              doors && `Puertas\u00a0${doors}`,
-            ])}
+            hora={unirConPunto([horaCorta(startsAt, zona), nota, doors && `Puertas\u00a0${doors}`])}
             lugar={[venueName, venueCity].filter(Boolean).join(', ')}
             edad={edadChip}
             zonas={zonasPrecio}
@@ -1122,7 +1118,7 @@ export function EventFicha(p: EventFichaProps) {
                   <div>
                     <dt>Inicio</dt>
                     <dd>
-                      {fechaConAnio(startsAt, zona)}, {horaCorta(startsAt, zona)}
+                      {`${fechaConAnio(startsAt, zona)},\u00A0${horaCorta(startsAt, zona)}`}
                       {nota ? `\u00A0· ${nota}` : ''}
                     </dd>
                   </div>

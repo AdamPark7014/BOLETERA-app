@@ -67,7 +67,7 @@ export function Cartel({ c, oculto }: { c: CartelEvento; oculto?: string }) {
         <div className={styles.pBd}>
           <span className={styles.pCat}>
             <span className={styles.pCuando}>
-              {diaConMes(c.fecha)} · {c.fecha.hora}&nbsp;h
+              {diaConMes(c.fecha)} · {c.fecha.hora}
             </span>
             {c.categoria ? <span className={styles.pCatTx}>{c.categoria}</span> : null}
           </span>

@@ -1114,12 +1114,10 @@
   }
 }
 
-:global(html[data-tienda='grande']) {
-  // En el teléfono no cabe la columna del plazo: va junto a lo que acepta cada forma de pago.
-  @media (max-width: 720px) {
-    .cuandoTel {
-      display: inline;
-    }
+// En el teléfono no cabe la columna del plazo: va junto a lo que acepta cada forma de pago.
+@media (max-width: 720px) {
+  .cuandoTel {
+    display: inline;
   }
 }
 

@@ -9,7 +9,7 @@
   --t-tx: #5f5c55;
   --t-gold: #9a6f22;
   --t-chip: #ebe6da;
-  --t-stage: #09090b;
+  --t-stage: #08080a;
   --t-display: var(--bt-f-archivo, var(--font-archivo)), system-ui, sans-serif;
   background: var(--t-bg);
   color: var(--t-ink);
@@ -23,7 +23,7 @@
   flex-direction: column;
 
   :global(html[data-bt-tema='oscuro']) & {
-    --t-bg: #09090b;
+    --t-bg: #08080a;
     --t-bg2: #121215;
     --t-line: #25252b;
     --t-ink: #f4f2ee;
@@ -121,7 +121,7 @@
     position: sticky;
     top: 0;
     // Sólido: con transparencia se leía el texto que pasaba debajo («Elige tu lugar», «ESCENARIO»).
-    background: #09090b;
+    background: #08080a;
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -390,13 +390,13 @@
 // El velo se apaga poco a poco: con una sola parada al final se veía una banda vertical sobre la foto.
 $velo-izquierdo: linear-gradient(
   90deg,
-  #09090b 0%,
-  rgba(9, 9, 11, 0.7) 18%,
-  rgba(9, 9, 11, 0.44) 26%,
-  rgba(9, 9, 11, 0.22) 34%,
-  rgba(9, 9, 11, 0.08) 42%,
-  rgba(9, 9, 11, 0.02) 50%,
-  rgba(9, 9, 11, 0) 58%
+  #08080a 0%,
+  rgba(8, 8, 10, 0.7) 18%,
+  rgba(8, 8, 10, 0.44) 26%,
+  rgba(8, 8, 10, 0.22) 34%,
+  rgba(8, 8, 10, 0.08) 42%,
+  rgba(8, 8, 10, 0.02) 50%,
+  rgba(8, 8, 10, 0) 58%
 );
 
 .esc {
@@ -413,7 +413,7 @@ $velo-izquierdo: linear-gradient(
     inset: 0;
     z-index: -1;
     background:
-      linear-gradient(0deg, #09090b 0%, rgba(9, 9, 11, 0.6) 16%, rgba(9, 9, 11, 0) 38%),
+      linear-gradient(0deg, #08080a 0%, rgba(8, 8, 10, 0.6) 16%, rgba(8, 8, 10, 0) 38%),
       radial-gradient(60% 50% at 70% 100%, rgba(216, 180, 106, 0.22), transparent 70%);
   }
 }
@@ -446,7 +446,7 @@ $velo-izquierdo: linear-gradient(
 
     &::after {
       background:
-        linear-gradient(270deg, #09090b 0%, rgba(9, 9, 11, 0.7) 10%, rgba(9, 9, 11, 0) 28%),
+        linear-gradient(270deg, #08080a 0%, rgba(8, 8, 10, 0.7) 10%, rgba(8, 8, 10, 0) 28%),
         $velo-izquierdo;
     }
   }
@@ -471,6 +471,8 @@ $velo-izquierdo: linear-gradient(
   mix-blend-mode: screen;
   filter: blur(26px);
   opacity: 0.5;
+  // Los haces se apagan antes de la orilla: terminaban en una línea recta contra la página.
+  mask-image: linear-gradient(#000 45%, transparent 82%);
 
   &::before {
     content: '';
@@ -661,7 +663,7 @@ $velo-izquierdo: linear-gradient(
 // ------------------------------------------------------------------ recinto (un solo evento)
 .r3 {
   position: relative;
-  background: #09090b;
+  background: #08080a;
   color: #fff;
   overflow: hidden;
 }
@@ -1028,7 +1030,7 @@ $velo-izquierdo: linear-gradient(
 
   // Fuera de `.raiz` (páginas con el pie común) no hay variables de la tienda: en oscuro quedaba crema.
   :global(html[data-bt-tema='oscuro']) & {
-    --t-bg: #09090b;
+    --t-bg: #08080a;
     --t-line: #25252b;
     --t-tx: #a5a29b;
     --t-ink: #f4f2ee;
@@ -1218,8 +1220,8 @@ $velo-izquierdo: linear-gradient(
 
   .esc::before {
     background:
-      linear-gradient(0deg, #09090b 38%, rgba(9, 9, 11, 0) 62%),
-      linear-gradient(180deg, rgba(9, 9, 11, 0.7), transparent 18%);
+      linear-gradient(0deg, #08080a 38%, rgba(8, 8, 10, 0) 62%),
+      linear-gradient(180deg, rgba(8, 8, 10, 0.7), transparent 18%);
   }
 
   .hazA {
@@ -1335,7 +1337,7 @@ $velo-izquierdo: linear-gradient(
 
 // ------------------------------------------------------------------ ficha del evento (galería 24-12-2026)
 .fic {
-  --t-stage: #09090b;
+  --t-stage: #08080a;
   --t-gold: #d8b46a;
   --t-display: var(--bt-f-archivo, var(--font-archivo)), system-ui, sans-serif;
   position: relative;
@@ -1657,9 +1659,12 @@ $velo-izquierdo: linear-gradient(
     border-radius: 0;
     margin: 0 calc(-1 * var(--bt-margen));
     aspect-ratio: 4 / 3;
-    // La foto oscura se perdía en el fondo: un filo marca dónde empieza y dónde termina.
-    border-block: 1px solid rgba(255, 255, 255, 0.2);
     box-shadow: none;
+  }
+
+  // La foto se funde con la ficha; el filo que la cerraba se veía como una raya a todo lo ancho.
+  .ficImg {
+    mask-image: linear-gradient(180deg, #000 72%, transparent);
   }
 
   .tar {

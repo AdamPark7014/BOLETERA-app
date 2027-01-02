@@ -519,7 +519,8 @@
 
     > .toc {
       grid-column: 1;
-      grid-row: 4 / span 200;
+      // Arranca a la altura del aviso: más abajo dejaba un hueco a su izquierda.
+      grid-row: 3 / span 200;
       position: sticky;
       top: 96px;
 

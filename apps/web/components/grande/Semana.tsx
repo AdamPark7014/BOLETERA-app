@@ -114,7 +114,7 @@ export function Semana({
               <div className="meta">
                 <span>
                   <Ico id="cal" />
-                  {primero.diaSem} {primero.diaNum} {primero.mes} · {primero.hora}&nbsp;h
+                  {primero.diaSem} {primero.diaNum} {primero.mes} · {primero.hora}
                 </span>
                 <span>
                   <Ico id="pin" />

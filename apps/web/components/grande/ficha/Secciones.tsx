@@ -33,7 +33,7 @@ export type DatosFicha = {
 /** Lo que la ficha no ha dicho aún: el día, la hora y las puertas ya van en la portada y en «El recinto». */
 function hechosDe(d: DatosFicha, g_: FichaGrande): Hecho[] {
   const duracion = duracionTexto(g_.durationMinutes);
-  const hora = `${fechaConAnio(d.startsAt, d.zona)}, ${horaCorta(d.startsAt, d.zona)}\u00a0h`;
+  const hora = `${fechaConAnio(d.startsAt, d.zona)}, ${horaCorta(d.startsAt, d.zona)}`;
   return [
     ...(d.nota ? [{ etiqueta: 'Inicio', valor: `${hora}\u00A0· ${d.nota}` }] : []),
     ...(duracion ? [{ etiqueta: 'Duración', valor: duracion }] : []),

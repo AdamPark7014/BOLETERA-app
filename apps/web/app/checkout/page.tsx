@@ -140,7 +140,7 @@ const METHODS: { id: PaymentMethodId; label: string; detail: string; when: strin
   {
     id: 'OXXO',
     label: 'Efectivo en OXXO',
-    detail: 'Paga en tienda con referencia',
+    detail: 'En cualquier tienda',
     when: 'Hasta 24 h',
   },
 ];

@@ -388,6 +388,10 @@
   .lgn {
     grid-template-columns: 1fr;
   }
+  // El título, a la misma altura que en las demás páginas.
+  .lgF {
+    padding-top: 38px;
+  }
   .lgArt {
     display: none;
   }
