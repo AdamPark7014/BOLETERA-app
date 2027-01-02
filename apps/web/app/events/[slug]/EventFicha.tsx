@@ -732,7 +732,8 @@ export function EventFicha(p: EventFichaProps) {
                         className={f.vistaImg}
                         src={render3d.ancha}
                         srcSet={render3d.anchaSet}
-                        sizes="(max-width: 1100px) 130vw, 100vw"
+                        // Teléfono acostado: la de 1920 basta; la de 3840 tardaba en pintarse y la caja salía negra.
+                        sizes="(max-height: 480px) 75vw, 100vw"
                         width={1920}
                         height={1080}
                         alt={`${venueName ?? 'Recinto'} en 3D, visto desde el público`}

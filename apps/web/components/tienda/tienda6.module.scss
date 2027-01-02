@@ -1050,9 +1050,10 @@
     flex-wrap: wrap;
     gap: 8px 20px;
 
-    // En 360 los cuatro enlaces caben en un renglón.
+    // En 360 los cuatro enlaces caben en un renglón sin leerse de corrido.
     @media (max-width: 380px) {
-      column-gap: 8px;
+      column-gap: 15px;
+      font-size: 13px;
     }
   }
 
@@ -1068,6 +1069,7 @@
     // «Ayuda» mide menos que su área táctil: centrada quedaba 2 px adentro del margen.
     &:first-child {
       justify-content: flex-start;
+      margin-right: -3px;
     }
 
     &:hover {

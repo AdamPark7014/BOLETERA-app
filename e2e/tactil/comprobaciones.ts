@@ -103,6 +103,15 @@ export async function cargarLoDiferido(page: Page): Promise<void> {
       ),
       pausa(5000),
     ]);
+    // Cargada no es pintada: una foto grande salía como caja negra si se tomaba antes de decodificarla.
+    await Promise.race([
+      Promise.all(
+        [...document.images]
+          .filter((i) => i.offsetParent && i.complete)
+          .map((i) => i.decode().catch(() => undefined))
+      ),
+      pausa(5000),
+    ]);
     window.scrollTo({ top: 0, behavior: 'instant' });
     await pausa(400);
   });
