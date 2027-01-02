@@ -79,7 +79,14 @@ export function OrderAccessGate({
                     : verify
                       ? 'Confírmalo para ver esta compra, o abre el enlace de tu correo de compra.'
                       : ajena
-                        ? `Entraste con ${email}. Usa el correo con el que compraste o abre el enlace de tu correo.`
+                        ? [
+                            'Entraste con ',
+                            // En su renglón: junto al texto se partía a media dirección.
+                            <span key="correo" className={c.sinAccesoCorreo}>
+                              {email}
+                            </span>,
+                            'Usa el correo con el que compraste o abre el enlace de tu correo.',
+                          ]
                         : 'Usa el correo con el que compraste o abre el enlace de tu correo.'
               }
               action={

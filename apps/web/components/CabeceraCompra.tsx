@@ -47,7 +47,7 @@ export function CabeceraCompra({
   children?: ReactNode;
 }) {
   return (
-    <header className={s.cab}>
+    <header className={s.cab} data-sub={sub ? '' : undefined}>
       {volver ? (
         <Link href={volver.href} className={s.atras} aria-label={volver.etiqueta}>
           <Icono nombre="atras" tam={22} />
@@ -55,8 +55,8 @@ export function CabeceraCompra({
       ) : null}
       <div className={s.txt}>
         <h1 id={id}>{titulo}</h1>
-        {sub ? <p>{sub}</p> : null}
       </div>
+      {sub ? <p className={s.sub}>{sub}</p> : null}
       {paso ? <PasosCompra actual={paso} className={s.pasos} /> : null}
       {children ? <div className={s.lado}>{children}</div> : null}
     </header>

@@ -62,7 +62,8 @@ function rangoDeFunciones(eventos: { startsAt: string }[], zona?: string | null)
   const f = formato(zona);
   const primero = f.format(new Date(Math.min(...tiempos)));
   const ultimo = f.format(new Date(Math.max(...tiempos)));
-  return primero === ultimo ? primero : `${primero} al ${ultimo}`;
+  // Con una sola fecha basta la del renglón de la función.
+  return primero === ultimo ? null : `${primero} al ${ultimo}`;
 }
 
 /** Elegir abono → cantidad y método → pagar. El cobro es el de las órdenes (Banorte). */
@@ -277,8 +278,12 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
                       Funciones incluidas
                     </h2>
                     <p className={styles.abR}>
-                      {rangoDeFunciones(pass.events, pass.venue?.timezone)}
-                      {pass.venue ? ` · ${pass.venue.name}, ${pass.venue.city}` : ''}
+                      {[
+                        rangoDeFunciones(pass.events, pass.venue?.timezone),
+                        pass.venue ? `${pass.venue.name}, ${pass.venue.city}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                     <ul className={styles.fns}>
                       {pass.events.map((e) => (

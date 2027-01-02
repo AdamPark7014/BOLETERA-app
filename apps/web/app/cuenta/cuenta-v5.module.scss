@@ -225,7 +225,7 @@
   gap: 20px;
   padding: 16px;
   border: 1px solid var(--tv-line);
-  border-radius: 28px;
+  border-radius: 24px;
   background: var(--tv-card);
 }
 
@@ -774,7 +774,7 @@
 .avisoCorreo.avisoCorreo {
   margin-block: 24px 0;
   padding: 14px 14px 14px 20px;
-  border-radius: 26px;
+  border-radius: 24px;
 
   &:not([data-abierto]) {
     display: flex;
@@ -841,7 +841,7 @@
   min-height: 52px;
   padding: 0 24px;
   border: 1px solid var(--tv-line2);
-  border-radius: 26px;
+  border-radius: 24px;
   background: var(--tv-card);
   color: var(--tv-t1);
   font: 700 16px / 1 var(--tv-f-u);
@@ -1269,7 +1269,6 @@
   .refunds,
   .aviso {
     padding: 22px 20px;
-    border-radius: 28px;
   }
 
   .refundSide {
@@ -1289,7 +1288,7 @@
     gap: 12px;
     padding: 22px;
     border: 1px solid var(--tv-line);
-    border-radius: 26px;
+    border-radius: 24px;
     background: var(--tv-card);
   }
 
@@ -1309,8 +1308,14 @@
   }
 
   span {
-    color: #f2c14e;
-    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--tv-warn-soft);
+    color: var(--tv-warn);
+    font: 700 14px / 1 var(--tv-f-u);
   }
 
   p {
@@ -1396,5 +1401,12 @@
     justify-self: start;
     width: auto;
     min-width: 280px;
+  }
+}
+
+// Teléfono acostado: el título a la altura del de la compra.
+@media (max-width: 1100px) and (max-height: 480px) {
+  .pagina {
+    padding-top: 26px;
   }
 }

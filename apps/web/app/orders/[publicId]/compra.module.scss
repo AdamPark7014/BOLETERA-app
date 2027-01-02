@@ -8,7 +8,7 @@
 
 .pagina {
   position: relative;
-  padding: 28px 0 88px;
+  padding: 40px 0 88px;
 
   // Los paneles de siempre (pago diferido, reembolso, QR, historia) hablan en los tokens del sitio: aquí se les
   // prestan los de la tienda para que sigan el tema claro y el oscuro.
@@ -32,7 +32,7 @@
 
 // ------------------------------------------------------------------ cabecera
 .cab {
-  padding-bottom: 24px;
+  padding-bottom: 28px;
 }
 
 // El correo entero en su renglón: junto a la orden se partía en tres.
@@ -550,6 +550,11 @@ button.filaAcc {
   overflow-wrap: anywhere;
 }
 
+.sinAccesoCorreo {
+  display: block;
+  color: var(--tv-t1);
+}
+
 .sinAccesoAcc {
   display: flex;
   flex-wrap: wrap;
@@ -619,7 +624,6 @@ button.filaAcc {
   .refundPanel,
   .cancelBanner {
     padding: 22px 20px;
-    border-radius: 28px;
   }
 
   .refundPanel {
@@ -656,8 +660,6 @@ button.filaAcc {
 // «Falta un paso»: la cabecera y el contenido arrancan a la misma altura que en la pantalla de pago.
 @media (min-width: 721px) and (min-height: 501px) {
   .pagina[data-por-pagar] {
-    padding-top: 40px;
-
     .cab {
       padding-bottom: 0;
     }

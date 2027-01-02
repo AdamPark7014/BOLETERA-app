@@ -11,7 +11,7 @@
   gap: 4px 16px;
   padding: 16px 18px;
   background: var(--card, #1a1a1a);
-  border: 1px solid var(--gold, #a68a6b);
+  border: 1px solid var(--line, #34343a);
   border-radius: 18px;
 }
 
@@ -105,15 +105,12 @@
 
 /* Pasada 2: neutro; el dorado queda para la acción principal. */
 .wrap {
-  border: 0;
-  background: var(--card, #1a1a1a);
-  // 21 px: el mismo margen interior que las tarjetas con filete de 20 + 1.
-  padding: 20px 21px;
+  padding: 20px;
 
   @media (min-width: 721px) {
-    padding-inline: 25px;
+    padding-inline: 24px;
   }
-  border-radius: 16px;
+  border-radius: 24px;
 }
 
 .label {
@@ -137,6 +134,7 @@
   align-items: center;
   gap: 0 12px;
   padding: 8px 16px;
+  border: 0;
   border-radius: 12px;
 
   .label {

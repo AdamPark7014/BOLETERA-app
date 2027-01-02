@@ -9,7 +9,7 @@ export interface TicketStateProps {
   /** Una frase corta y cálida, sin signos de exclamación. */
   title: string;
   /** Opcional: una línea de contexto, nunca instrucciones de uso. */
-  body?: string;
+  body?: ReactNode;
   /** Dibujo propio en lugar del trazo gris (decorativo). */
   icon?: ReactNode;
   /** Una sola acción (enlace o botón ya estilado por quien llama). */

@@ -6,7 +6,7 @@
 
 .pagina {
   position: relative;
-  padding: 36px 0 72px;
+  padding: 40px 0 72px;
 
   // El selector de tipos de comprador habla en los tokens del sitio: aquí se le prestan los de la tienda.
   --card: var(--tv-card);
@@ -782,7 +782,6 @@
 
   .tarjeta {
     padding: 24px 20px;
-    border-radius: 28px;
   }
 
   .metodo {
@@ -966,7 +965,7 @@
       gap: 6px;
       padding: 20px 24px;
       border: 1px solid var(--tv-line);
-      border-radius: 28px;
+      border-radius: 24px;
       background: var(--tv-card);
 
       h2 {
@@ -1328,7 +1327,7 @@
       gap: 6px;
       padding: 20px 28px;
       border: 1px solid var(--tv-line);
-      border-radius: 28px;
+      border-radius: 24px;
       background: var(--tv-card);
 
       h2 {
@@ -1380,35 +1379,6 @@
   .grilla,
   .barra {
     display: none;
-  }
-
-  .alerta {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-    max-width: 640px;
-    padding: 24px;
-    border-radius: 26px;
-
-    strong {
-      font: 600 22px / 1.2 var(--tv-f-u);
-      letter-spacing: -0.01em;
-    }
-
-    span {
-      color: var(--tv-t1);
-      font-weight: 400;
-    }
-  }
-
-  .alertaLink {
-    min-height: 52px;
-    margin-top: 8px;
-    padding: 0 26px;
-    border-radius: 999px;
-    background: linear-gradient(180deg, #eadbc0, #d8c3a3);
-    color: #0b0b0d;
-    text-decoration: none;
   }
 }
 
@@ -1490,23 +1460,5 @@
 @media (min-width: 1101px) and (max-height: 900px) {
   :global(html:not([data-tienda='grande'])) .boletoCuerpo {
     padding-top: 28px;
-  }
-}
-
-// Vencido en tableta y escritorio: el aviso ocupa el ancho de la página, con el botón al otro lado.
-@media (min-width: 721px) {
-  .pagina[data-vencido] .alerta {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 10px 32px;
-    max-width: none;
-    padding: 32px;
-
-    .alertaLink {
-      grid-row: 1 / span 2;
-      grid-column: 2;
-      margin-top: 0;
-    }
   }
 }

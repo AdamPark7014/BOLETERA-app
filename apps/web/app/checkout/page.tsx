@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Suspense, forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { formatEventDate, formatTicketAmount, formatTime } from '@boletera/ui';
+import { TicketState, formatEventDate, formatTicketAmount, formatTime } from '@boletera/ui';
 import { CabeceraCompra, RelojCompra } from '@/components/CabeceraCompra';
 import { DesgloseCompra, RenglonesCompra } from '@/components/DesgloseCompra';
 import { SiteHeader } from '@/components/SiteHeader';
@@ -1114,15 +1114,20 @@ function CheckoutForm() {
           ) : null}
           {expired ? (
             <div className={t.envoltura}>
-              <div className={p.alerta} role="alert" ref={expiredRef}>
-                <strong>El apartado venció.</strong>
-                <span>
-                  Tus lugares se liberaron.{' '}
-                  {cartItem?.slug ? 'Vuelve al evento' : 'Busca tu evento'} y elige de nuevo.
-                </span>
-                <Link href={backHref} className={p.alertaLink}>
-                  {cartItem?.slug ? 'Volver al evento' : 'Ver la cartelera'}
-                </Link>
+              <div ref={expiredRef}>
+                <TicketState
+                  kind="error"
+                  icon={<IconoModulo id="boletos" tam={96} />}
+                  title="El apartado venció"
+                  body={`Tus lugares se liberaron. ${
+                    cartItem?.slug ? 'Vuelve al evento' : 'Busca tu evento'
+                  } y elige de nuevo.`}
+                  action={
+                    <Link href={backHref} className="bt-action">
+                      {cartItem?.slug ? 'Volver al evento' : 'Ver la cartelera'}
+                    </Link>
+                  }
+                />
               </div>
             </div>
           ) : null}
