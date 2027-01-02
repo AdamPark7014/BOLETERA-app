@@ -115,7 +115,12 @@
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
   gap: 16px;
-  padding: 20px;
+  // El mismo margen interior que las tarjetas del pago y la orden.
+  padding: 28px;
+
+  @media (max-width: 720px) {
+    padding: 20px;
+  }
 
   /* Teléfono: la foto chica junto al nombre; lo demás, a todo lo ancho. */
   @media (max-width: 560px) {
@@ -316,10 +321,14 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 20px;
+  padding: 28px;
   background: var(--ink-raised);
   border: 1px solid var(--line);
   border-radius: 24px;
+
+  @media (max-width: 720px) {
+    padding: 20px;
+  }
 
   h2 {
     margin: 0;

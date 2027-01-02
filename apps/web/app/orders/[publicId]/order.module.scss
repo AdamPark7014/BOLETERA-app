@@ -60,11 +60,14 @@
   @media (max-width: 1100px) {
     order: -1;
     gap: 12px;
-    padding: 20px;
 
     > :not(h2, ul) {
       display: none;
     }
+  }
+
+  @media (max-width: 720px) {
+    padding: 20px;
   }
 }
 
@@ -721,7 +724,7 @@
   padding: 16px 20px;
 
   @media (min-width: 721px) {
-    padding-inline: 24px;
+    padding-inline: 28px;
   }
 
   border-radius: 24px;

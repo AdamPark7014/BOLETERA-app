@@ -72,7 +72,7 @@
 .vdG {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 420px;
-  gap: clamp(28px, 4vw, 64px);
+  gap: 28px;
   align-items: start;
   padding: 24px 0 120px;
 }

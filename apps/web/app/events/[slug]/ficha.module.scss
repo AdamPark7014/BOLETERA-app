@@ -4,8 +4,20 @@
 // =============================================================================
 
 .pagina {
+  // Margen interior de todas las tarjetas: el texto arranca en la misma línea de una a otra.
+  --aire: 40px;
+
   position: relative;
   padding-bottom: 72px;
+
+  @media (max-width: 1100px) {
+    --aire: 28px;
+  }
+
+  @media (max-width: 720px) {
+    --aire: 20px;
+  }
+
   // Marfil de la galería aprobada (ficha-lap-claro): el bloque negro del recinto va sobre marfil, no sobre gris frío.
   background: #f6f3ec;
 
@@ -874,7 +886,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 28px clamp(32px, 5vw, 80px);
-  padding: clamp(28px, 4vw, 56px);
+  padding: var(--aire);
   border-radius: var(--tv-r5);
   overflow: hidden;
   color: #fff;
@@ -988,10 +1000,13 @@
   gap: 20px;
 }
 
+.saber > .saberCard {
+  padding: var(--aire);
+}
+
 .saberCard {
   display: flex;
   flex-direction: column;
-  padding: 32px 32px 32px;
 
   h3 {
     margin-bottom: 24px;
@@ -1573,7 +1588,6 @@
   // En el teléfono la tarjeta del recinto no pasa de un tercio de la pantalla.
   .recinto {
     gap: 16px;
-    padding: 20px 16px 16px;
   }
 
   .recintoKick {
@@ -1628,14 +1642,7 @@
     }
   }
 
-  // En el teléfono son secciones seguidas, no tarjetas: la descripción larga ocupaba más de media pantalla encajonada.
   .saberCard {
-    padding: 24px 0;
-    border: 0;
-    border-top: 1px solid var(--tv-line);
-    border-radius: 0;
-    background: transparent;
-
     h3 {
       margin-bottom: 16px;
     }
@@ -1719,12 +1726,12 @@
   > .dkZonas,
   > .verMas,
   > .dkCta {
-    margin-inline: clamp(20px, 3vw, 40px);
+    margin-inline: var(--aire);
   }
 
   // Con `width: 100%` más el margen, «Ver las N zonas» se salía del bloque y en el teléfono quedaba cortado.
   > .verMas {
-    width: calc(100% - 2 * clamp(20px, 3vw, 40px));
+    width: calc(100% - 2 * var(--aire));
   }
 
   > .dkCab {
@@ -1821,7 +1828,7 @@
   }
 
   &[data-tipo='plano'] {
-    padding: clamp(20px, 3vw, 40px) clamp(20px, 3vw, 40px) 0;
+    padding: var(--aire) var(--aire) 0;
     background: transparent;
   }
 }
@@ -1845,7 +1852,7 @@
   .vista[data-tipo='render'] & {
     position: absolute;
     // Las mismas orillas que las zonas de abajo.
-    inset: auto clamp(20px, 3vw, 40px) 20px;
+    inset: auto var(--aire) 20px;
   }
 
   .vista[data-tipo='plano'] & {
