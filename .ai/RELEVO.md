@@ -348,6 +348,18 @@
 
 - **Precios (25-12, 04:40 México, claude-code):** cambio de precio de zona probado hasta el cobro y «desde/hasta» corregido, en main sin publicar. Precio por forma de pago: diseño enseñado, espera el sí de Adam. Detalle en `BITACORA.md`.
 
+## 2027-01-01, 20:10 (México) · claude-code — Camino al 10 de la tienda: rondas 20 a 24 y revisiones a ojo 8.ª a 10.ª
+
+- **Decisión de Adam (vigente):** publicar cuando llegue a 10 («Y luego esperas a que llegue a 10 todo, ¿va?», «Va, acaba, por favor»). En vivo sigue `79997cc4`; nada nuevo publicado.
+- **Medición automática:** ronda 20, 8.8 (legales con letra de 17 px); 21 (`efe01033`), 22 (`b71e6cd7`) y 24 (`4ae27e8c`): 10/10; 23 (`6ec3f7f4`): 9.4 (foto 3D estirada a 844 y un h3 en reventa), corregida.
+- **A ojo (revisores que no escribieron el código), teléfono / tableta y computadora:** 8.ª 8.5/8.5, 9.ª 9/8.5, 10.ª 8.5/8.8. Ninguna falla grave en la 10.ª; su lista quedó corregida en código y falta verla en fotos.
+- **Cambios del tramo:** títulos de sección de la ficha en letra normal; conmutador de vistas de 44 px; imagen de 2560 para la vista 3D; fotos de prueba que esperan a que la imagen termine de pintar (`decode()`), porque en Safari la vista 3D salía negra.
+- **Último lote (`4ba124ef`, `d16ee027`, `9db71b4b`, `ed01480f`):** sin ruta «Inicio / X» en las páginas de primer nivel (`Crumbs` devuelve null ahí); 404 con luz dorada que se funde con la página; barra de compra sin cuadro gris cuando el evento no trae foto; compra ajena o inexistente con el estado vacío común; buscar con un solo tamaño de título.
+- **Fechas cortas:** `packages/ui/src/lib/format.ts` ya no deja pasar «12 de dic» (lo escribe la ICU nueva); siempre «Sáb 12 dic». Alcanza también a panel, taquilla, correos y PDF, que usan el mismo formateador.
+- **Verificado:** 323 pruebas de la web, tipos y estilos sin errores. Panel, taquilla y API no se probaron aparte por el cambio de fechas.
+- **Pendiente:** ronda 25, 11.ª revisión a ojo y, con 10, publicar con `infra/servidor/desplegar.sh` (`CENTUMPAY_LIVE=0`).
+- Paridad: Web hecho (sin publicar) · API hecho (solo formato de fecha, sin publicar) · Android e iOS no aplica (acomodo de la web). Referencias: ninguna aplica (ajustes de pantallas existentes).
+
 ## 2027-01-01, 16:00 (México) · claude-code — Camino al 10 de la tienda: rondas 17 a 20 y séptima revisión a ojo
 
 - **Decisión de Adam (vigente):** publicar cuando llegue a 10 («Y luego esperas a que llegue a 10 todo, ¿va?», «Va, acaba, por favor»). En vivo sigue `79997cc4`; nada nuevo publicado.
