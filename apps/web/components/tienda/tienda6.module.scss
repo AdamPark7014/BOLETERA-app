@@ -1306,8 +1306,9 @@ $velo-izquierdo: linear-gradient(
     grid-row: span 3;
 
     .pic {
+      // Misma proporción que los otros anchos: dos seguidos de distinto alto se veían desparejos.
       grid-row: auto;
-      height: 100cqi;
+      height: calc(100cqi * 2 / 3);
       min-height: 0;
     }
   }

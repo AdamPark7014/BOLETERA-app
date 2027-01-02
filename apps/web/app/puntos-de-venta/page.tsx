@@ -98,7 +98,7 @@ export default async function PointsOfSalePage() {
                 decoding="async"
               />
             }
-            body="Cuando un recinto abra su taquilla para los próximos eventos, aparecerá aquí con su horario."
+            body="Cuando un recinto abra su taquilla, aparecerá aquí con su horario."
             action={
               <Link href="/" className="bt-action">
                 Ver la cartelera

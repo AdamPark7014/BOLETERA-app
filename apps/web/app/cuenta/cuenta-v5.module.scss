@@ -773,8 +773,13 @@
 /* «Confirma tu correo»: un renglón entre las pestañas y el contenido; sale en todas las pestañas y no debe estorbar. */
 .avisoCorreo.avisoCorreo {
   margin-block: 24px 0;
-  padding: 14px 14px 14px 20px;
+  padding: 16px 20px;
   border-radius: 24px;
+
+  // El mismo margen interior que las tarjetas de abajo.
+  @media (min-width: 721px) {
+    padding-inline: 28px;
+  }
 
   &:not([data-abierto]) {
     display: flex;
@@ -784,7 +789,7 @@
   }
 
   &[data-abierto] {
-    padding: 22px 20px;
+    padding-block: 22px;
   }
 
   h2 {
@@ -868,7 +873,7 @@
 .forma {
   display: grid;
   gap: 24px;
-  padding: 32px;
+  padding: 28px;
   border: 1px solid var(--tv-line);
   border-radius: var(--tv-r5);
   background: var(--tv-card);

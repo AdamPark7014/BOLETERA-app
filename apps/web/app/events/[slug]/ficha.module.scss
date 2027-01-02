@@ -1065,6 +1065,11 @@
     align-items: center;
     color: var(--tv-t2);
     font: 400 16px / 1.4 var(--tv-f-u);
+
+    // El dibujo trae aire propio en su lienzo: así su orilla queda a plomo con el título.
+    > :first-child {
+      margin-left: -4px;
+    }
   }
 
   a {
@@ -1220,6 +1225,13 @@
     gap: 4px 12px;
     min-height: 64px;
     padding: 12px 16px;
+
+    // Tres zonas en fila en la tableta: el cupo cabe en un renglón y las tres miden lo mismo.
+    @media (min-width: 721px) and (max-width: 900px) {
+      height: 100%;
+      column-gap: 6px;
+      padding-inline: 12px;
+    }
   }
 
   .zonaNombre {
