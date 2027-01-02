@@ -200,7 +200,7 @@ export function textos(idioma: Idioma = IDIOMA): Textos {
 
 /** Etiqueta de cada categoría de la API (plural, como se lee en el menú). */
 export const ETIQUETA_CATEGORIA: Record<string, string> = {
-  MUSIC: 'Música',
+  MUSIC: 'Conciertos',
   SPORTS: 'Deportes',
   THEATER: 'Teatro',
   COMEDY: 'Comedia',
@@ -213,9 +213,9 @@ export const ETIQUETA_CATEGORIA: Record<string, string> = {
   OTHER: 'Otros eventos',
 };
 
-/** Etiqueta en singular para el renglón «Música · Pop» de una tarjeta. */
+/** Etiqueta en singular para el renglón «Concierto · Pop» de una tarjeta. */
 export const ETIQUETA_CATEGORIA_UNA: Record<string, string> = {
-  MUSIC: 'Música',
+  MUSIC: 'Concierto',
   SPORTS: 'Deportes',
   THEATER: 'Teatro',
   COMEDY: 'Comedia',

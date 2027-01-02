@@ -54,7 +54,7 @@ export function LoQueViene({ proximos }: { proximos: NonNullable<InicioDatos['pr
                   <span className={styles.wM}>
                     {[
                       `${f.diaSem} ${Number(f.dia)} ${f.mes.toLocaleLowerCase('es-MX')}`,
-                      `${f.hora} h`,
+                      f.hora,
                       f.lugarLargo,
                     ]
                       .filter(Boolean)
@@ -62,7 +62,8 @@ export function LoQueViene({ proximos }: { proximos: NonNullable<InicioDatos['pr
                   </span>
                 </span>
                 <span className={styles.mzWh}>
-                  {f.diaSem} · {f.hora} h<small>{f.lugarLargo}</small>
+                  {f.diaSem} · {f.hora}
+                  <small>{f.lugarLargo}</small>
                 </span>
                 <i className={styles.mzGo}>
                   <Icono nombre="arrow-right-bold" tam={22} />

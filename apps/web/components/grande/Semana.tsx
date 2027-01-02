@@ -153,7 +153,7 @@ export function Semana({
                         <Nombre titulo={e.titulo} />
                       </h3>
                       <p className="fila-hora">
-                        {`${e.hora}\u00A0h`} <Muestra si={e.muestra} />
+                        {e.hora} <Muestra si={e.muestra} />
                       </p>
                       {e.recinto ? <p>{e.recinto}</p> : null}
                     </div>

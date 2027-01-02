@@ -9,7 +9,7 @@
   --t-tx: #5f5c55;
   --t-gold: #9a6f22;
   --t-chip: #ebe6da;
-  --t-stage: #040405;
+  --t-stage: #09090b;
   --t-display: var(--bt-f-archivo, var(--font-archivo)), system-ui, sans-serif;
   background: var(--t-bg);
   color: var(--t-ink);
@@ -390,13 +390,13 @@
 // El velo se apaga poco a poco: con una sola parada al final se veía una banda vertical sobre la foto.
 $velo-izquierdo: linear-gradient(
   90deg,
-  #040405 0%,
-  rgba(4, 4, 5, 0.7) 18%,
-  rgba(4, 4, 5, 0.44) 26%,
-  rgba(4, 4, 5, 0.22) 34%,
-  rgba(4, 4, 5, 0.08) 42%,
-  rgba(4, 4, 5, 0.02) 50%,
-  rgba(4, 4, 5, 0) 58%
+  #09090b 0%,
+  rgba(9, 9, 11, 0.7) 18%,
+  rgba(9, 9, 11, 0.44) 26%,
+  rgba(9, 9, 11, 0.22) 34%,
+  rgba(9, 9, 11, 0.08) 42%,
+  rgba(9, 9, 11, 0.02) 50%,
+  rgba(9, 9, 11, 0) 58%
 );
 
 .esc {
@@ -413,7 +413,7 @@ $velo-izquierdo: linear-gradient(
     inset: 0;
     z-index: -1;
     background:
-      linear-gradient(0deg, #040405 0%, rgba(4, 4, 5, 0.6) 16%, rgba(4, 4, 5, 0) 38%),
+      linear-gradient(0deg, #09090b 0%, rgba(9, 9, 11, 0.6) 16%, rgba(9, 9, 11, 0) 38%),
       radial-gradient(60% 50% at 70% 100%, rgba(216, 180, 106, 0.22), transparent 70%);
   }
 }
@@ -446,7 +446,7 @@ $velo-izquierdo: linear-gradient(
 
     &::after {
       background:
-        linear-gradient(270deg, #040405 0%, rgba(4, 4, 5, 0.7) 10%, rgba(4, 4, 5, 0) 28%),
+        linear-gradient(270deg, #09090b 0%, rgba(9, 9, 11, 0.7) 10%, rgba(9, 9, 11, 0) 28%),
         $velo-izquierdo;
     }
   }
@@ -661,7 +661,7 @@ $velo-izquierdo: linear-gradient(
 // ------------------------------------------------------------------ recinto (un solo evento)
 .r3 {
   position: relative;
-  background: #040405;
+  background: #09090b;
   color: #fff;
   overflow: hidden;
 }
@@ -1218,8 +1218,8 @@ $velo-izquierdo: linear-gradient(
 
   .esc::before {
     background:
-      linear-gradient(0deg, #040405 38%, rgba(4, 4, 5, 0) 62%),
-      linear-gradient(180deg, rgba(4, 4, 5, 0.7), transparent 18%);
+      linear-gradient(0deg, #09090b 38%, rgba(9, 9, 11, 0) 62%),
+      linear-gradient(180deg, rgba(9, 9, 11, 0.7), transparent 18%);
   }
 
   .hazA {
@@ -1335,7 +1335,7 @@ $velo-izquierdo: linear-gradient(
 
 // ------------------------------------------------------------------ ficha del evento (galería 24-12-2026)
 .fic {
-  --t-stage: #040405;
+  --t-stage: #09090b;
   --t-gold: #d8b46a;
   --t-display: var(--bt-f-archivo, var(--font-archivo)), system-ui, sans-serif;
   position: relative;

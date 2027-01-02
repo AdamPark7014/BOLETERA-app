@@ -1181,6 +1181,11 @@
     padding-top: 24px;
   }
 
+  // El título queda a la misma altura que en las demás páginas.
+  .wrap > .section:first-child:has(.pageTitle) {
+    padding-top: 20px;
+  }
+
   // Con dos columnas cada cartel medía más que la pantalla.
   .grid[style*='--cols-h'] {
     grid-template-columns: repeat(var(--cols-h), minmax(0, 1fr));

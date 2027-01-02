@@ -120,7 +120,7 @@ function Diapositiva({
             {d.fecha.mes.toLocaleUpperCase('es-MX')} {d.fecha.anio}
           </span>
           <hr className={styles.stubHr} />
-          <span className={styles.stubDh}>{d.fecha.hora} h</span>
+          <span className={styles.stubDh}>{d.fecha.hora}</span>
           {d.fecha.en ? <span className={styles.stubDen}>{d.fecha.en}</span> : null}
         </div>
       </div>

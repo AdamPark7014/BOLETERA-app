@@ -91,7 +91,7 @@ export default async function PointsOfSalePage() {
             icon={
               // eslint-disable-next-line @next/next/no-img-element -- webp ya optimizado
               <img
-                src="/iconos-v5/como_llegar-oscuro-192.webp"
+                src="/iconos-v5/boletos-oscuro-192.webp"
                 alt=""
                 width={96}
                 height={96}

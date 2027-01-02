@@ -234,7 +234,7 @@ export function destacadoDe(ev: EventoInicio, ahora: Date, t: Textos = textos())
       mes: p.mes,
       anio: p.anio,
       hora: p.hora,
-      largo: `${p.diaSem} ${p.dia} ${p.mes} · ${p.hora}\u00A0h`,
+      largo: `${p.diaSem} ${p.dia} ${p.mes} · ${p.hora}`,
       en,
       zona,
     },

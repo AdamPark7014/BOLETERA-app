@@ -738,14 +738,20 @@
   align-items: center;
   gap: 8px;
   white-space: nowrap;
-  min-height: 44px;
+  // Del mismo alto que «Elegir en el plano», que va a su lado.
+  min-height: 56px;
   margin-left: auto;
-  padding: 0 20px;
+  padding: 0 24px;
   border: 1px solid rgb(255 255 255 / 26%);
-  border-radius: 24px;
+  border-radius: 28px;
   background: rgb(255 255 255 / 8%);
   color: #fff;
-  font: 600 14px / 1 var(--tv-f-u);
+  font: 600 16px / 1 var(--tv-f-u);
+
+  @media (max-width: 760px), (max-height: 480px) {
+    min-height: 48px;
+  }
+
   transition:
     background 0.2s,
     border-color 0.2s;
@@ -1844,6 +1850,11 @@
 
   .vista[data-tipo='plano'] & {
     padding-top: 16px;
+
+    // Centrada con los botones: su margen de arriba la bajaba 6 px.
+    .leyenda {
+      margin-top: 0;
+    }
   }
 }
 
