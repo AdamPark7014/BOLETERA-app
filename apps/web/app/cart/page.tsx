@@ -296,6 +296,7 @@ export default function CartPage() {
           <>
             <TicketState
               title="Aún no apartas boletos"
+              body="Cuando elijas tus lugares, aquí los verás apartados mientras pagas."
               icon={<IconoModulo id="boletos" tam={96} />}
               minHeight={240}
               action={

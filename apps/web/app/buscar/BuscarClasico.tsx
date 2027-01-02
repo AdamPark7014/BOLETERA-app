@@ -252,7 +252,7 @@ function BuscarInner() {
         {state === 'idle' && !tooShort ? (
           <>
             <section aria-label="Ejemplos">
-              <h2 className={`${styles.sh} ${styles.sm}`}>Prueba con tus palabras</h2>
+              <h2 className={styles.sh}>Prueba con tus palabras</h2>
               <ul className={styles.ejs}>
                 {EJEMPLOS.map((ex) => (
                   <li key={ex}>
@@ -266,7 +266,7 @@ function BuscarInner() {
               </ul>
             </section>
             <nav className={styles.expl} aria-label="Explorar">
-              <h2 className={`${styles.sh} ${styles.sm}`}>Explorar</h2>
+              <h2 className={styles.sh}>Explorar</h2>
               <ul>
                 {EXPLORAR.map((a) => (
                   <li key={a.href}>
@@ -283,7 +283,7 @@ function BuscarInner() {
 
         {results.length > 0 ? (
           <section aria-labelledby="res">
-            <h2 className={`${styles.sh} ${styles.sm}`} id="res">
+            <h2 className={styles.sh} id="res">
               {results.length === 1 ? '1 resultado' : `${results.length} resultados`}
             </h2>
             {enFilas ? (

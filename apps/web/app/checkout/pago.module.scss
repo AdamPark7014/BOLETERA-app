@@ -1425,7 +1425,8 @@
       grid-row: 1;
       width: 92px;
       height: 92px;
-      margin: 16px 28px 0 0;
+      // A la misma distancia de arriba que de la derecha.
+      margin: 28px 28px 0 0;
       aspect-ratio: auto;
       border-radius: 16px;
       overflow: hidden;

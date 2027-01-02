@@ -317,8 +317,10 @@
 .bqB {
   padding: 44px 0 120px;
 }
-.bqSec {
-  margin-top: 72px;
+// El mismo aire antes de cada sección.
+.bqSec,
+.expl {
+  margin-top: 56px;
 }
 .rs {
   display: grid;
@@ -347,10 +349,6 @@
 .rs.dim {
   opacity: 0.3;
   filter: saturate(0.6);
-}
-.sh.sm {
-  font-size: 24px;
-  margin-bottom: 16px;
 }
 .sgl {
   position: absolute;
@@ -482,9 +480,6 @@
 .ejs .ic:last-child {
   color: var(--bt-t3);
 }
-.expl {
-  margin-top: 36px;
-}
 .expl ul {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -592,7 +587,8 @@
   .bqB {
     padding: 32px 0 40px;
   }
-  .bqSec {
+  .bqSec,
+  .expl {
     margin-top: 48px;
   }
   .rs,

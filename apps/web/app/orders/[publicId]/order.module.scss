@@ -919,3 +919,10 @@
 :global(html:not([data-tienda='grande'])) .page:has(> .pagoCols) > * {
   max-width: none;
 }
+
+// Los datos para pagar son lo principal de la pantalla: su título no es menor que los de las tarjetas de al lado.
+.section .payTitle {
+  font-size: clamp(24px, 3.4vw, 28px);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}

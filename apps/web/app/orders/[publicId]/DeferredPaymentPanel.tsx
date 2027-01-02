@@ -46,7 +46,7 @@ export function DeferredPaymentPanel({
 
   return (
     <section className={styles.section} aria-label={`Instrucciones de pago ${method}`}>
-      <h2>{isSpei ? 'Transferencia SPEI' : 'Pago en OXXO'}</h2>
+      <h2 className={styles.payTitle}>{isSpei ? 'Transferencia SPEI' : 'Pago en OXXO'}</h2>
 
       {demo && (
         <p className={styles.demoNote} role="status">
