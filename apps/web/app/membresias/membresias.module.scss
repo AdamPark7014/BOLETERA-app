@@ -560,6 +560,8 @@
   margin-top: 4px;
   font-size: 16px;
   color: var(--bt-t2);
+  // Sin una palabra sola en el último renglón.
+  text-wrap: balance;
 }
 @media (max-width: 1100px) {
   .mh {

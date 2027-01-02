@@ -54,6 +54,8 @@
 .cfL p {
   font: 500 18px/1.45 var(--bt-f-u);
   color: var(--bt-t1);
+  // Sin una palabra sola en el último renglón.
+  text-wrap: balance;
 }
 .cfL.v {
   grid-template-columns: 1fr;
