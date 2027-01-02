@@ -113,7 +113,8 @@ export async function cargarLoDiferido(page: Page): Promise<void> {
       pausa(5000),
     ]);
     window.scrollTo({ top: 0, behavior: 'instant' });
-    await pausa(400);
+    // La barra de compra fija tarda en irse: a medio desvanecer salía encima de los precios.
+    await pausa(1000);
   });
 }
 
