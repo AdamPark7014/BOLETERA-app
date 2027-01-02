@@ -348,6 +348,18 @@
 
 - **Precios (25-12, 04:40 México, claude-code):** cambio de precio de zona probado hasta el cobro y «desde/hasta» corregido, en main sin publicar. Precio por forma de pago: diseño enseñado, espera el sí de Adam. Detalle en `BITACORA.md`.
 
+## 2027-01-02 · Tienda: rondas 25 y 26, revisiones a ojo 11 y 12 (hora de México)
+
+- Ronda 25: 6.9 por un solo aviso («la compra no avanza» a 1366). Repetido cinco veces sobre la misma copia, las cinco llegaron al pago: fue la PC lenta. Ronda 26 (`2027-01-02_0456`, commit `34ad87ab`): **10 automático**, 0 tachones.
+- Revisión a ojo 11: teléfono 8.5, tableta y computadora 9. Revisión 12: teléfono 9.4, tableta y computadora 8.5. Ninguna falla grave en las dos.
+- `ea70ee31` y `34ad87ab` corrigen la 11: títulos parejos con el teléfono acostado, 404 con el botón a la vista, «Concierto» en todas partes, botones del plano del mismo alto, pasos de la compra a la misma altura, radio 24, correo completo en compra ajena.
+- El commit siguiente corrige la 12: portada y haces fundidos con el fondo real (#08080a; antes se usó #09090b por error), foto de la ficha sin la raya de abajo en teléfono, plazos de cada forma de pago en teléfono, horas sin «h» en todos los carteles, índice legal a la altura del aviso, título de «Vender boleto», botones de «Mis datos», altura de Entrar y Buscar acostado.
+- Decidido: en tableta los pasos de la compra van en su propio renglón (título, pasos y reloj juntos no caben).
+- Pruebas: 323 de la web, tipos y estilos pasan. Nada publicado: en vivo sigue `79997cc4`.
+- Paridad: Web hecho · API no aplica · Android e iOS no aplica (son arreglos de la tienda web).
+- Referencias: ninguna aplica (ajustes de medidas).
+- Pendiente: ronda 27 y revisión 13; con 10 a ojo, publicar (Adam ya dijo que sí para cuando llegue a 10).
+
 ## 2027-01-01, 20:10 (México) · claude-code — Camino al 10 de la tienda: rondas 20 a 24 y revisiones a ojo 8.ª a 10.ª
 
 - **Decisión de Adam (vigente):** publicar cuando llegue a 10 («Y luego esperas a que llegue a 10 todo, ¿va?», «Va, acaba, por favor»). En vivo sigue `79997cc4`; nada nuevo publicado.
