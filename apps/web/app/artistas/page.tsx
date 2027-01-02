@@ -74,11 +74,6 @@ export default async function ArtistsPage({
     <>
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={hub.page}>
-        <nav className={hub.crumb} aria-label="Ruta de navegación">
-          <Link href="/">Inicio</Link>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page">Artistas</span>
-        </nav>
         <header className={hub.hero}>
           <h1>Artistas</h1>
           <p>Todas sus fechas con boletos oficiales.</p>

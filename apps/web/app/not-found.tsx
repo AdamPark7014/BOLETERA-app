@@ -16,8 +16,8 @@ export default async function NotFound() {
     <Marco sinPie transparente>
       <PantallaEstado
         kicker={grande ? undefined : 'Error 404'}
-        dorado={grande}
-        matiz={grande ? 38 : undefined}
+        dorado
+        matiz={38}
         titulo="No encontramos esta página"
         texto="La dirección no existe o el evento ya terminó. Busca lo que quieras ver desde la cartelera."
         acciones={

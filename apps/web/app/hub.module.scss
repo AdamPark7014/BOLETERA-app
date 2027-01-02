@@ -637,6 +637,14 @@
   }
 }
 
+@include bt.phone {
+  .fichaRecinto .sectionTitle.sectionTitle,
+  .fichaRecinto ~ .sectionTitle.sectionTitle,
+  .fichaSola ~ .sectionTitle.sectionTitle {
+    margin-top: 24px;
+  }
+}
+
 /* Sin foto, las iniciales distinguen a cada artista o recinto: las luces solas se veían iguales en todas las tarjetas. */
 @media (min-width: 721px) {
   // Con siglas, las luces van sin confeti: un papel claro caía entre las letras y se leía «C-M».

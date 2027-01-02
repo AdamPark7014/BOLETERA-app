@@ -65,11 +65,6 @@ export default async function PointsOfSalePage() {
     <>
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={hub.page}>
-        <nav className={hub.crumb} aria-label="Ruta de navegación">
-          <Link href="/">Inicio</Link>
-          <span aria-hidden="true">/</span>
-          <span aria-current="page">Puntos de venta</span>
-        </nav>
         <header className={hub.hero}>
           <h1>Puntos de venta</h1>
           {/* Sin taquillas, el aviso de abajo ya lo explica. */}

@@ -21,10 +21,10 @@ export function PantallaEstado({
   texto: string;
   acciones: ReactNode;
   matiz?: number;
-  /** Con la tienda en grande: micrófono de escenario en dorado. */
+  /** Micrófono de escenario en dorado. */
   dorado?: boolean;
 }) {
-  const estilo = { '--ev-h': matiz, '--k': 1 } as CSSProperties;
+  const estilo = { '--ev-h': matiz, '--k': dorado ? 0.45 : 1 } as CSSProperties;
   return (
     <section className={styles.es} style={estilo}>
       <svg
