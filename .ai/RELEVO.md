@@ -348,6 +348,19 @@
 
 - **Precios (25-12, 04:40 México, claude-code):** cambio de precio de zona probado hasta el cobro y «desde/hasta» corregido, en main sin publicar. Precio por forma de pago: diseño enseñado, espera el sí de Adam. Detalle en `BITACORA.md`.
 
+## 2027-01-02 08:26 México · Ronda 28 y revisión a ojo 14 (claude-code)
+
+- Ronda 28 (`C:\dev\datos\capataz\black-ticket-main\2027-01-02_0743`) sobre `6ff77ff9`: **10 automático**, 0 tachones.
+- Revisión a ojo 14: teléfono 8, computadora 9; sin graves. Corregido en `fc6711c7`: nombre del evento a 20 px con la misma letra
+  en carrito, pago, orden y reventa (en la tienda de siempre el carrito no la llevaba: la regla estaba solo en la tienda grande); título
+  «Carrito» (antes «Tu apartado», se partía en dos renglones en el teléfono); Buscar, Cuenta y Cartelera a la altura de las demás;
+  grises secundarios de la tienda en un solo tono cálido (#a8a29a); pago de reventa, membresía y abono con las columnas del pago de boletos;
+  estados vacíos acostados al centro; caja del evento en asientos acostado con aire parejo.
+- Decidido: título dentro de la tarjeta en Vender y portadas; franja de foto en Entrar; legales con columna de lectura al centro en tableta.
+- Pruebas: web pasan, tipos sin errores, estilos compilan. Paridad: Web hecho; API, Android e iOS no aplica (solo estilos y un título).
+  Referencias: ninguna aplica (ajustes de medida).
+- Pendiente: ronda 29 y revisión 15; con 10 a ojo, publicar (Adam, 01-01: «Va, acaba, por favor»). En vivo sigue `79997cc4`.
+
 ## 2027-01-02 · Tienda: ronda 27 y revisión a ojo 13 (hora de México)
 
 - Ronda 27 (`2027-01-02_0617`, commit `034a1a9e`): **10 automático**. Revisión 13: 8.5 en teléfono y 8.5 en tableta y computadora, sin fallas graves.
